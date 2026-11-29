@@ -1,0 +1,8 @@
+	id 37, type PipeWire:Interface:Device/3
+ 		object.serial = "41"
+ 		factory.id = "14"
+ 		client.id = "33"
+ 		device.api = "v4l2"
+ 		device.description = "BACK"
+ 		device.name = "v4l2_device._sys_class_video4linux_video0"
+ 		media.class = "Video/Device"

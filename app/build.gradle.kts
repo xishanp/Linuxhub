@@ -22,6 +22,19 @@ android {
         ndk {
             abiFilters += "arm64-v8a"
         }
+        // WD（Wayland 直连）呈现链：Anland 协议 + SurfaceControl 上屏。
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=none")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {

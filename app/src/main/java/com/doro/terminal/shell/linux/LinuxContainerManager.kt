@@ -359,10 +359,11 @@ class LinuxContainerManager(private val context: Context) {
             // MediaTek guest drivers. Install it once during initialization or
             // on the first launch of an older container; never delete software
             // drivers, because they are the safe fallback.
-            if (gpuAcceleration && config.gpuProfile != GpuProfile.SOFTWARE) {
+            val gpuProfile = migrateLegacySoftwareGpuProfile(config, gpuAcceleration)
+            if (gpuAcceleration && gpuProfile != GpuProfile.SOFTWARE) {
                 installMesaGpuRuntime()
             }
-            prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
+            prepareGpuRuntime(gpuProfile, gpuAcceleration)
             DesktopDefaults.executableAssets.forEach { profileAsset ->
                 copyProfileAsset(
                     profileAsset,
@@ -514,6 +515,33 @@ class LinuxContainerManager(private val context: Context) {
             "desktop/gnome/pulseaudio.pa",
             File(share, "pulseaudio.pa"),
         )
+        // Snapshot uses GStreamer -> PipeWire -> WirePlumber, not camera.sock.
+        // The distro default config probes /proc/<pid>/root for Flatpak; Husk
+        // deliberately does not expose that path, so the probe's ENOENT leaves
+        // every client permanently waiting for Flatpak permissions.
+        val pipewireConfig = File(paths.rootfsDir, "etc/pipewire/pipewire.conf")
+        copyAsset("desktop/gnome/pipewire.conf", pipewireConfig)
+        // Android creates asset-backed files as 0600.  Husk presents them as
+        // guest root-owned files, so a fake non-root desktop identity cannot
+        // read them until the Unix mode is explicitly widened.
+        pipewireConfig.setReadable(true, false)
+        // Standard desktop clients (Snapshot, GStreamer, browser media) use
+        // PipeWire/WirePlumber. Keep the single media entry point in sync on
+        // every launch; no Kotlin/sessiond inline daemon fallback remains.
+        val wireplumberConfig = File(paths.rootfsDir, "etc/wireplumber/wireplumber.conf")
+        copyAsset("desktop/gnome/wireplumber.conf", wireplumberConfig)
+        wireplumberConfig.setReadable(true, false)
+        val mediaSession = File(paths.rootfsDir, "usr/local/bin/husk-media-session")
+        copyAsset("desktop/gnome/husk-media-session.sh", mediaSession)
+        mediaSession.setReadable(true, false)
+        mediaSession.setExecutable(true, false)
+        val v4l2Preload = File(
+            paths.rootfsDir,
+            "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so",
+        )
+        copyAsset("husk/arm64-v8a/libhusk_v4l2.so", v4l2Preload)
+        v4l2Preload.setReadable(true, false)
+        v4l2Preload.setExecutable(true, false)
 
         val legacyTrayMarker = File(paths.rootfsDir, ".doro-appindicator-no-legacy-tray-v1")
         if (!legacyTrayMarker.isFile) {
@@ -543,6 +571,32 @@ class LinuxContainerManager(private val context: Context) {
         )
         marker.writeText("ubuntu-session-v2\n")
 
+    }
+
+    /**
+     * Older APKs resolved AUTO -> SOFTWARE before PanVK existed and persisted
+     * that fallback as if it were a deliberate user choice. Upgrade that legacy
+     * state once when the current device exposes a complete Mali/PanVK stack.
+     * A marker prevents a later explicit SOFTWARE selection from being
+     * overridden again.
+     */
+    private fun migrateLegacySoftwareGpuProfile(
+        config: ContainerConfig,
+        enabled: Boolean,
+    ): GpuProfile {
+        val marker = File(paths.rootfsDir, "etc/linuxhub-panvk-auto-migration-v1")
+        val target = GpuProfileMigration.resolve(
+            requested = config.gpuProfile,
+            enabled = enabled,
+            markerExists = marker.isFile,
+            detected = DeviceGpuProbe.detect(paths.rootfsDir),
+        )
+        if (target == config.gpuProfile) return target
+        val updated = config.copy(gpuProfile = target)
+        saveConfig(updated)
+        marker.writeText("mediatek\n")
+        appendLog("GPU PROFILE legacy-software -> mediatek detected=PANVK")
+        return target
     }
 
     /**
@@ -1253,8 +1307,11 @@ class LinuxContainerManager(private val context: Context) {
         }.onFailure { appendLog("WARN GNOME stop failed: ${it.message}") }
     }
 
-    fun startDesktop(display: String, gpuAcceleration: Boolean = true): Process {
-        appendLog("DESKTOP_STAGE begin display=$display gpu=$gpuAcceleration")
+    fun startDesktop(
+        display: String,
+        gpuAcceleration: Boolean = true,
+    ): Process {
+        appendLog("DESKTOP_STAGE begin backend=wd display=$display gpu=$gpuAcceleration")
         val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
         ensureInstalledPackages()
         ensureVendorRuntimeRepair()
@@ -1268,7 +1325,8 @@ class LinuxContainerManager(private val context: Context) {
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
         removeLegacyGpuWrappers()
-        val gpuCapability = prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
+        val gpuProfile = migrateLegacySoftwareGpuProfile(config, gpuAcceleration)
+        val gpuCapability = prepareGpuRuntime(gpuProfile, gpuAcceleration)
         appendLog("GPU_CAPABILITY ${gpuCapability.id}")
         appendLog("GPU_RENDER_MODE ${gpuCapability.id}")
         ensureX11ControlAsset()
@@ -1280,6 +1338,10 @@ class LinuxContainerManager(private val context: Context) {
         installDesktopCompatibility()
         patchApplicationLaunchers(File(paths.rootfsDir, "home/${config.username}"))
         ensureGnomeSessionAssets(config.username)
+        // The desktop and its hardware endpoints must share one app-owned
+        // helper lifecycle. Starting here also covers resumed sessions where
+        // onCreate ran before the rootfs was available.
+        HuskBridgeController.ensureStarted(context)
         appendLog("DESKTOP_STAGE runtime-ready")
 
         // Start the host-side FIFO reader before the guest session starts

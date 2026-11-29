@@ -358,6 +358,8 @@ class DesktopDefaultsTest {
         val script = asset(launcher.asset)
         assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"))
         assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl"))
+        assertTrue(script.contains("[ \"${'$'}gpu_mode\" = \"panvk\" ]"))
+        assertTrue(script.contains("PANVK_DXVK_COMPAT=0"))
         assertTrue(script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
     }
 

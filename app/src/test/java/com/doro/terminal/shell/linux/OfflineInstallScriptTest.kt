@@ -16,16 +16,18 @@ class OfflineInstallScriptTest {
     fun installsDependencyBatchesWithCompleteDpkgRuns() {
         val script = OfflineInstallScript.build("bootstrap-packages.txt")
         assertTrue(script.contains("while IFS= read -r package"))
-        assertTrue(script.contains("xargs -a \"\$batch\" dpkg \$dpkg_opts -i"))
-        assertFalse(script.contains("--unpack"))
-        assertTrue(script.indexOf("while IFS=") < script.indexOf("xargs -a"))
+        assertTrue(script.contains("install_batch()"))
+        assertTrue(script.contains("dpkg \$dpkg_opts --unpack \"\$package\""))
+        assertTrue(script.contains("dpkg \$dpkg_opts --configure -a"))
+        assertTrue(script.indexOf("install_batch()") < script.indexOf("--unpack"))
     }
 
     @Test
     fun neverUsesOnlinePackageRepair() {
         val script = OfflineInstallScript.build("bootstrap-packages.txt")
         assertFalse(script.contains("apt-get"))
-        assertFalse(script.contains("|| true"))
+        assertTrue(script.contains("install_batch \"\$batch\" || exit \$?"))
+        assertFalse(script.contains("--unpack \"\$package\" || true"))
     }
 
     @Test

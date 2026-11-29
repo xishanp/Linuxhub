@@ -1,0 +1,38 @@
+PipeWire 'pipewire-0' [1.0.5, husk@localhost, cookie:2731205691]
+ └─ Clients:
+        32. WirePlumber                         [1.0.5, husk@localhost, pid:15690]
+        33. WirePlumber [export]                [1.0.5, husk@localhost, pid:15690]
+        40. gnome-shell                         [1.0.5, husk@localhost, pid:15569]
+        41. xdg-desktop-portal                  [1.0.5, husk@localhost, pid:16078]
+        42. wpctl                               [1.0.5, root@localhost, pid:16427]
+
+Audio
+ ├─ Devices:
+ │  
+ ├─ Sinks:
+ │  
+ ├─ Sink endpoints:
+ │  
+ ├─ Sources:
+ │  
+ ├─ Source endpoints:
+ │  
+ └─ Streams:
+
+Video
+ ├─ Devices:
+ │      37. BACK                                [v4l2]
+ │  
+ ├─ Sinks:
+ │  
+ ├─ Sink endpoints:
+ │  
+ ├─ Sources:
+ │  *   38. BACK (V4L2)                        
+ │  
+ ├─ Source endpoints:
+ │  
+ └─ Streams:
+
+Settings
+ └─ Default Configured Node Names:

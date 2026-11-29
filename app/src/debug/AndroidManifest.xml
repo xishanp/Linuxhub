@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only (the `com.linuxhub.myth.husk` test build), never the release app.
+
+  Why this exists: the Husk guest expects the host to be able to hand it camera
+  frames, microphone PCM and GNSS fixes through /run/husk/*.sock. Without the
+  declarations below Android refuses those sources at the platform level, so
+  even a host bridge would have nothing to forward - the A-hw gate then reports
+  "permission absent" instead of naming the real, single cause.
+
+  Kept in src/debug so the published app (com.linuxhub.myth) is untouched: the
+  release manifest still requests only what it actually uses.
+
+  These are runtime permissions: on this ROM `adb shell pm grant` is refused
+  (uid 2000 lacks GRANT_RUNTIME_PERMISSIONS), so a test build is installed with
+  `adb install -g`, which grants declared runtime permissions at install time -
+  the same end state as the user tapping 允许 once.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+</manifest>

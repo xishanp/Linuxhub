@@ -188,12 +188,17 @@ class DesktopCompatibilityTest {
         assertTrue(DesktopCompatibility.patchDesktop(thunar) == thunar)
     }
 
-    @Test fun interactiveProfileKeepsTheDesktopOnSoftwareRendering() {
+    @Test fun interactiveProfilePreservesGlobalPanVkAndKeepsLegacyFallback() {
         val profile = GpuRuntimeEnvironment.profileScript()
+        assertTrue(profile.contains("case \"\$(cat /etc/doro-gpu-mode 2>/dev/null || true)\" in"))
+        assertTrue(profile.contains("export DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk"))
+        assertTrue(profile.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"))
         assertTrue(profile.contains("export GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
-        assertTrue(profile.contains("unset MESA_LOADER_DRIVER_OVERRIDE"))
         assertFalse(profile.contains("GALLIUM_DRIVER=kgsl"))
-        assertFalse(profile.contains("VK_ICD_FILENAMES="))
+        val validation = ProcessBuilder("/bin/sh", "-n").redirectErrorStream(true).start()
+        validation.outputStream.bufferedWriter().use { it.write(profile) }
+        val diagnostics = validation.inputStream.bufferedReader().use { it.readText() }
+        assertEquals(diagnostics, 0, validation.waitFor())
     }
 
     @Test fun applicationLauncherUsesHighestAdrenoTierWithFallbacks() {

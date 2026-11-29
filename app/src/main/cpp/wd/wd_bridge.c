@@ -1,0 +1,812 @@
+/*
+ * Husk WD (Wayland direct) 宿主侧 JNI 桥。
+ *
+ * 链路：
+ *   guest: mutter --wd ──(unix socket)──► libdisplay_daemon
+ *                                             │ dma-buf fd
+ *   app: libdisplay_consumer ◄────────────────┘
+ *              │ dequeueBuffer / queueBuffer
+ *              ▼
+ *          SurfaceView 自己的 BufferQueue ──► SurfaceFlinger
+ *
+ * 呈现使用 SurfaceView 的 ANativeWindow BufferQueue，而不是另建一个
+ * SurfaceControl。后者会继承父 Surface 的 rotation/crop，出现竖屏几何、
+ * 横屏内容被横向拉伸、Dock/顶栏残影等问题。BufferQueue 路径同时提供
+ * acquire/release fence 和正确的槽位所有权。
+ *
+ * 本文件只做显示；输入走 anland 协议自带虚拟输入通道。
+ * GPL-3.0（上游 Anland 组件），见 app/src/main/cpp/anland/LICENSE。
+ */
+
+#define LOG_TAG "HuskWD"
+
+#include <jni.h>
+#include <android/log.h>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
+#include <android/hardware_buffer.h>
+#include <errno.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "anw_hidden.h"
+#include "common/protocol.h"
+#include "libdisplay_consumer/display_consumer.h"
+#include "libdisplay_daemon/display_daemon.h"
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+#define MAX_COLLECT_BUFS 8
+#define PIXEL_FORMAT_ABGR8888 1u
+/* BufferQueue is allocated as RGBX so SurfaceFlinger ignores alpha. The byte
+ * layout is identical to ABGR8888; telling Clutter ABGR keeps its RGBA render
+ * target valid, while the alpha channel is not composited. */
+
+struct session {
+    volatile int running;
+    volatile int connected;
+    volatile int present_running;
+    volatile unsigned long frames;
+    volatile unsigned long stale_drops;
+
+    ANativeWindow *window;
+    daemon_ctx *daemon;
+    display_ctx *consumer;
+
+    ANativeWindowBuffer *anbs[MAX_COLLECT_BUFS];
+    int raw_fds[MAX_COLLECT_BUFS];
+    int fds[MAX_COLLECT_BUFS];
+    struct buf_info infos[MAX_COLLECT_BUFS];
+    int buf_count;
+    struct anw_api anw;
+
+    uint32_t width, height, refresh;
+    char socket_path[512];
+
+    pthread_t daemon_thread;
+    pthread_t present_thread;
+    int daemon_thread_up;
+    int present_thread_up;
+};
+
+static struct session g;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void *daemon_main(void *arg)
+{
+    daemon_run((daemon_ctx *) arg);
+    return NULL;
+}
+
+static void cleanup_dmabufs(struct session *s)
+{
+    for (int i = 0; i < s->buf_count; i++) {
+        if (s->fds[i] >= 0) {
+            close(s->fds[i]);
+            s->fds[i] = -1;
+        }
+        s->anbs[i] = NULL;
+        s->raw_fds[i] = -1;
+    }
+    s->buf_count = 0;
+}
+
+static int collect_dmabufs(struct session *s, ANativeWindow *win)
+{
+    int target = s->buf_count;
+    int found = 0;
+
+    LOGI("collecting %d dma-bufs via SurfaceView dequeue/queue", target);
+    for (int attempt = 0; attempt < target * 4 && found < target; attempt++) {
+        ANativeWindowBuffer *anb = NULL;
+        int fence = -1;
+        if (s->anw.dequeueBuffer(win, &anb, &fence) != 0 || !anb) {
+            LOGE("dequeueBuffer failed on attempt %d", attempt);
+            if (fence >= 0)
+                close(fence);
+            break;
+        }
+        if (fence >= 0)
+            close(fence); /* enumeration only */
+
+        if (!anb->handle || anb->handle->numFds < 1) {
+            LOGE("dequeued buffer has no dma-buf handle on attempt %d", attempt);
+            s->anw.cancelBuffer(win, anb, -1);
+            continue;
+        }
+
+        int raw_fd = anb->handle->data[0];
+        int width = anb->width;
+        int height = anb->height;
+        int stride = anb->stride;
+
+        /* ANativeWindowBuffer wrappers are recycled by BLASTBufferQueue, while
+         * the underlying dma-buf fd identifies the actual slot. Pointer identity
+         * here caused only one slot to be delivered to the guest and black
+         * frames for every other dequeued wrapper. */
+        bool duplicate = false;
+        for (int i = 0; i < found; i++) {
+            if (s->raw_fds[i] == raw_fd) {
+                duplicate = true;
+                break;
+            }
+        }
+
+        /* Return it to the queue so dequeue rotates to the next slot. */
+        s->anw.queueBuffer(win, anb, -1);
+        if (duplicate)
+            continue;
+
+        int dup_fd = dup(raw_fd);
+        if (dup_fd < 0) {
+            LOGE("dup dma-buf failed: %s", strerror(errno));
+            continue;
+        }
+
+        s->anbs[found] = anb;
+        s->raw_fds[found] = raw_fd;
+        s->fds[found] = dup_fd;
+        s->infos[found].stride = (uint32_t)stride * 4u;
+        s->infos[found].width = (uint32_t)width;
+        s->infos[found].height = (uint32_t)height;
+        s->infos[found].format = PIXEL_FORMAT_ABGR8888;
+        s->infos[found].modifier = 0;
+        s->infos[found].offset = 0;
+        LOGI("  buf[%d] anb=%p raw_fd=%d dup=%d %dx%d stride=%d px=%d B anb_format=%d",
+             found, (void *)anb, raw_fd, dup_fd, width, height, stride, stride * 4,
+             anb->format);
+        found++;
+    }
+
+    if (found < target) {
+        LOGE("only collected %d/%d dma-bufs", found, target);
+        s->buf_count = found;
+        cleanup_dmabufs(s);
+        return -1;
+    }
+    s->buf_count = found;
+    LOGI("collected %d SurfaceView dma-bufs", found);
+    return 0;
+}
+
+static void *present_main(void *arg)
+{
+    struct session *s = arg;
+    pthread_setname_np(pthread_self(), "HuskWDPresent");
+    ANativeWindow *win = NULL;
+
+    pthread_mutex_lock(&g_lock);
+    if (s->window) {
+        win = s->window;
+        ANativeWindow_acquire(win);
+    }
+    pthread_mutex_unlock(&g_lock);
+    if (!win) {
+        LOGE("present 启动时没有 Surface");
+        return NULL;
+    }
+
+    /* The Surface size is authoritative. This is also what removes the startup
+     * portrait/landscape race: the producer is not told a size until the real
+     * SurfaceView BufferQueue exists. */
+    int screen_w = ANativeWindow_getWidth(win);
+    int screen_h = ANativeWindow_getHeight(win);
+    if (screen_w <= 0 || screen_h <= 0) {
+        LOGE("Surface 尺寸非法 %dx%d", screen_w, screen_h);
+        ANativeWindow_release(win);
+        return NULL;
+    }
+    LOGI("Surface 已稳定为 %dx%d（监听请求 %ux%u）", screen_w, screen_h, s->width, s->height);
+    s->width = (uint32_t)screen_w;
+    s->height = (uint32_t)screen_h;
+
+    /* dequeueBuffer requires an API connection. */
+    anw_api_disconnect(win, ANW_API_CPU);
+    if (anw_api_connect(win, ANW_API_CPU) != 0) {
+        LOGE("api_connect(CPU) failed");
+        ANativeWindow_release(win);
+        return NULL;
+    }
+    ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
+                                     AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
+
+    int min_undequeued = 0;
+    if (s->anw.query(win, ANATIVEWINDOW_QUERY_MIN_UNDEQUEUED_BUFFERS,
+                    &min_undequeued) != 0) {
+        LOGE("query min_undequeued failed");
+        min_undequeued = 1;
+    }
+    /* BLASTBufferQueue owns the real slot count; setBufferCount(1) only returns
+     * another wrapper/fd from its existing pool. Keep at least the dequeued
+     * minimum plus two, and map every slot by its underlying dma-buf fd. */
+    int total = min_undequeued + 2;
+    if (total > MAX_COLLECT_BUFS)
+        total = MAX_COLLECT_BUFS;
+    if (total < 1)
+        total = 1;
+    LOGI("SurfaceView ring target=%d (min_undequeued=%d)", total, min_undequeued);
+    if (s->anw.setBufferCount(win, (size_t)total) != 0)
+        LOGW("ANativeWindow_setBufferCount(%d) failed; continuing", total);
+    s->buf_count = total;
+    if (collect_dmabufs(s, win) != 0) {
+        ANativeWindow_release(win);
+        return NULL;
+    }
+
+    display_ctx *ctx = NULL;
+    for (int i = 0; i < 240 && s->running && s->present_running; i++) {
+        if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
+            break;
+        ctx = NULL;
+        usleep(250 * 1000);
+    }
+    if (!ctx) {
+        LOGE("连不上 WD daemon: %s", s->socket_path);
+        cleanup_dmabufs(s);
+        ANativeWindow_release(win);
+        return NULL;
+    }
+    pthread_mutex_lock(&g_lock);
+    s->consumer = ctx;
+    s->connected = 1;
+    pthread_mutex_unlock(&g_lock);
+    LOGI("consumer 已连接 %s (%dx%d@%u)", s->socket_path, s->width, s->height, s->refresh);
+
+    if (set_screen_info(ctx, s->width, s->height, PIXEL_FORMAT_ABGR8888,
+                        s->refresh * 1000u) != 0) {
+        LOGE("set_screen_info 失败");
+        goto out;
+    }
+    if (push_dmabufs(ctx, s->fds, s->infos, s->buf_count) != 0) {
+        LOGE("push_dmabufs 失败");
+        goto out;
+    }
+    LOGI("已交付 %d 个 dmabuf 给 producer", s->buf_count);
+
+    while (s->running && s->present_running) {
+        ANativeWindowBuffer *anb = NULL;
+        int acquire_fence = -1;
+        int dret = s->anw.dequeueBuffer(win, &anb, &acquire_fence);
+        if (dret != 0 || !anb) {
+            usleep(16 * 1000);
+            continue;
+        }
+
+        /* Match the same blocking semantics as ANativeWindow_lock: the producer
+         * must not write until SurfaceFlinger has released the slot. */
+        if (acquire_fence >= 0) {
+            struct pollfd pfd = { .fd = acquire_fence, .events = POLLIN };
+            (void) poll(&pfd, 1, 1000);
+            close(acquire_fence);
+        }
+
+        int dequeued_fd = (anb->handle && anb->handle->numFds > 0)
+                              ? anb->handle->data[0] : -1;
+        int idx = -1;
+        for (int i = 0; i < s->buf_count; i++) {
+            if (s->raw_fds[i] == dequeued_fd) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            LOGE("dequeued an unknown SurfaceView slot");
+            s->anw.cancelBuffer(win, anb, -1);
+            usleep(16 * 1000);
+            continue;
+        }
+
+        int sret = -1;
+        int selected = 0;
+        while (s->running && s->present_running && !selected) {
+            sret = select_dmabuf(ctx, idx);
+            if (sret != 0) {
+                break;
+            }
+            /* The consumer starts in fallback until the guest producer connects
+             * and the daemon returns FDS_READY. select_dmabuf() drives that
+             * transition; only a non-fallback return means the slot was actually
+             * published through shm + buf_ready. */
+            selected = !display_is_fallback(ctx);
+            if (!selected)
+                usleep(100 * 1000);
+        }
+        if (!selected) {
+            s->anw.cancelBuffer(win, anb, -1);
+            if (!s->running || !s->present_running)
+                break;
+            usleep(16 * 1000);
+            continue;
+        }
+
+        int got_frame = 0;
+        int got_slot = -1;
+        int render_fence = -1;
+        int transport_lost = 0;
+        while (s->running && s->present_running && !got_frame) {
+            render_fence = refresh_done_ex2(ctx, &got_frame, &got_slot);
+            if (got_frame)
+                break;
+            if (display_is_fallback(ctx)) {
+                transport_lost = 1;
+                break;
+            }
+            /* Guest GNOME can take much longer than the producer's first render
+             * deadline. Keep the selected slot pending and wait for that producer
+             * instead of returning the buffer and killing the present thread. */
+        }
+        if (!got_frame) {
+            /* Session shutdown or a real producer/transport failure. Never publish
+             * an unrendered buffer (that is the black-frame flash). */
+            if (render_fence >= 0)
+                close(render_fence);
+            s->anw.cancelBuffer(win, anb, -1);
+            if (transport_lost)
+                LOGE("WD producer/render channel disconnected before first frame");
+            break;
+        }
+
+        /* HUSK-WD: the frame-done message names the slot the producer actually
+         * rendered into. If it is not the slot we just selected, this slot still
+         * holds an older frame; presenting it is what produced the stale
+         * dock/panel block and the alternating flash. Drop it and re-select. */
+        if (got_slot >= 0 && got_slot != idx) {
+            if (render_fence >= 0)
+                close(render_fence);
+            s->anw.cancelBuffer(win, anb, -1);
+            s->stale_drops++;
+            if (s->stale_drops == 1 || (s->stale_drops % 120) == 0)
+                LOGW("dropped stale slot %d (rendered slot %d) drops=%u",
+                     idx, got_slot, s->stale_drops);
+            usleep(1000);
+            continue;
+        }
+
+        s->frames++;
+        if (s->frames == 1) {
+            LOGI("首帧已到达 fence=%d，SurfaceView queueBuffer 上屏", render_fence);
+        }
+        int qret = s->anw.queueBuffer(win, anb, render_fence);
+        if (qret != 0) {
+            LOGE("queueBuffer failed slot=%d ret=%d", idx, qret);
+            if (render_fence >= 0)
+                close(render_fence);
+        }
+    }
+
+out:
+    pthread_mutex_lock(&g_lock);
+    if (s->consumer == ctx)
+        s->consumer = NULL;
+    s->connected = 0;
+    pthread_mutex_unlock(&g_lock);
+    disconnect(ctx);
+    cleanup_dmabufs(s);
+    ANativeWindow_release(win);
+    return NULL;
+}
+
+static void stop_present_thread(void)
+{
+    pthread_mutex_lock(&g_lock);
+    g.present_running = 0;
+    pthread_mutex_unlock(&g_lock);
+
+    /* The producer keeps a 5 s refresh timeout; join also covers dequeueBuffer.
+     * The present thread owns display_ctx and disconnects it on exit. Never free
+     * the same ctx here: doing so races the thread that is still polling it. */
+    if (g.present_thread_up) {
+        pthread_join(g.present_thread, NULL);
+        g.present_thread_up = 0;
+    }
+    pthread_mutex_lock(&g_lock);
+    cleanup_dmabufs(&g);
+    g.connected = 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+static int start_present_thread_locked(void)
+{
+    if (g.present_thread_up)
+        return 0;
+    g.present_running = 1;
+    int err = pthread_create(&g.present_thread, NULL, present_main, &g);
+    if (err != 0) {
+        g.present_running = 0;
+        LOGE("呈现线程启动失败: %s", strerror(err));
+        return -1;
+    }
+    g.present_thread_up = 1;
+    return 0;
+}
+
+static void session_teardown(void)
+{
+    g.running = 0;
+    stop_present_thread();
+    if (g.daemon) {
+        daemon_stop(g.daemon);
+        if (g.daemon_thread_up) {
+            pthread_join(g.daemon_thread, NULL);
+            g.daemon_thread_up = 0;
+        }
+        daemon_destroy(g.daemon);
+        g.daemon = NULL;
+    }
+    pthread_mutex_lock(&g_lock);
+    if (g.window) {
+        ANativeWindow_release(g.window);
+        g.window = NULL;
+    }
+    cleanup_dmabufs(&g);
+    pthread_mutex_unlock(&g_lock);
+    unlink(g.socket_path);
+}
+
+static void copy_socket_path(JNIEnv *env, jstring sock_path)
+{
+    const char *path = (*env)->GetStringUTFChars(env, sock_path, NULL);
+    if (path) {
+        snprintf(g.socket_path, sizeof(g.socket_path), "%s", path);
+        (*env)->ReleaseStringUTFChars(env, sock_path, path);
+    }
+}
+
+/* Stage 1: create only the broker and daemon thread. No Surface-dependent buffer
+ * exists yet, so guest can connect before the UI has finished rotating/attaching. */
+static jboolean start_listening(JNIEnv *env, jstring sock_path, jint width,
+                                jint height, jint refresh)
+{
+    pthread_mutex_lock(&g_lock);
+    if (g.running) {
+        pthread_mutex_unlock(&g_lock);
+        return JNI_TRUE;
+    }
+    memset(&g, 0, sizeof(g));
+    for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
+        g.fds[i] = -1;
+        g.raw_fds[i] = -1;
+    }
+    g.width = width > 0 ? (uint32_t)width : 0;
+    g.height = height > 0 ? (uint32_t)height : 0;
+    g.refresh = refresh > 0 ? (uint32_t)refresh : 60;
+    pthread_mutex_unlock(&g_lock);
+
+    if (!sock_path) {
+        LOGE("nativeListen 参数为空");
+        return JNI_FALSE;
+    }
+    copy_socket_path(env, sock_path);
+    if (!g.socket_path[0]) {
+        LOGE("nativeListen socket 路径为空");
+        return JNI_FALSE;
+    }
+
+    if (anw_api_load(&g.anw) != 0) {
+        LOGE("ANativeWindow BufferQueue hidden API 缺失");
+        return JNI_FALSE;
+    }
+
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s", g.socket_path);
+    char *slash = strrchr(dir, '/');
+    if (slash) {
+        *slash = '\0';
+        mkdir(dir, 0775);
+    }
+
+    if (daemon_create(&g.daemon, g.socket_path) != 0) {
+        LOGE("daemon_create 失败: %s", g.socket_path);
+        g.daemon = NULL;
+        return JNI_FALSE;
+    }
+    g.running = 1;
+    if (pthread_create(&g.daemon_thread, NULL, daemon_main, g.daemon) != 0) {
+        LOGE("daemon 线程创建失败");
+        g.running = 0;
+        daemon_destroy(g.daemon);
+        g.daemon = NULL;
+        return JNI_FALSE;
+    }
+    g.daemon_thread_up = 1;
+    LOGI("WD 监听已就绪 socket=%s 请求尺寸=%ux%u@%u（实际尺寸以 Surface 为准）",
+         g.socket_path, g.width, g.height, g.refresh);
+    return JNI_TRUE;
+}
+
+static jboolean attach_surface(JNIEnv *env, jobject surface)
+{
+    if (!surface) {
+        LOGE("attach 参数为空");
+        return JNI_FALSE;
+    }
+    ANativeWindow *candidate = ANativeWindow_fromSurface(env, surface);
+    if (!candidate) {
+        LOGE("ANativeWindow_fromSurface 返回空");
+        return JNI_FALSE;
+    }
+    int w = ANativeWindow_getWidth(candidate);
+    int h = ANativeWindow_getHeight(candidate);
+    if (w <= 0 || h <= 0) {
+        LOGE("Surface 尺寸非法 %dx%d", w, h);
+        ANativeWindow_release(candidate);
+        return JNI_FALSE;
+    }
+
+    pthread_mutex_lock(&g_lock);
+    if (!g.running) {
+        pthread_mutex_unlock(&g_lock);
+        ANativeWindow_release(candidate);
+        return JNI_FALSE;
+    }
+
+    if (g.window == candidate) {
+        ANativeWindow_release(candidate);
+        if (g.width == (uint32_t)w && g.height == (uint32_t)h) {
+            LOGI("WD Surface 未变化 %dx%d", w, h);
+            pthread_mutex_unlock(&g_lock);
+            return JNI_TRUE;
+        }
+        pthread_mutex_unlock(&g_lock);
+        stop_present_thread();
+        pthread_mutex_lock(&g_lock);
+        g.width = (uint32_t)w;
+        g.height = (uint32_t)h;
+        if (start_present_thread_locked() != 0) {
+            pthread_mutex_unlock(&g_lock);
+            return JNI_FALSE;
+        }
+        pthread_mutex_unlock(&g_lock);
+        LOGI("WD Surface 尺寸更新并重建 BufferQueue 环 %dx%d", w, h);
+        return JNI_TRUE;
+    }
+
+    if (g.window) {
+        pthread_mutex_unlock(&g_lock);
+        stop_present_thread();
+        pthread_mutex_lock(&g_lock);
+        if (g.window) {
+            ANativeWindow_release(g.window);
+            g.window = NULL;
+        }
+    }
+    g.window = candidate;
+    g.width = (uint32_t)w;
+    g.height = (uint32_t)h;
+    if (start_present_thread_locked() != 0) {
+        ANativeWindow_release(g.window);
+        g.window = NULL;
+        pthread_mutex_unlock(&g_lock);
+        return JNI_FALSE;
+    }
+    pthread_mutex_unlock(&g_lock);
+    LOGI("WD 已挂上 SurfaceView %dx%d（BufferQueue 方向由系统管理）", w, h);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeListen(JNIEnv *env, jclass clazz,
+                                                      jstring sock_path, jint width,
+                                                      jint height, jint refresh)
+{
+    (void)clazz;
+    return start_listening(env, sock_path, width, height, refresh);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeAttach(JNIEnv *env, jclass clazz,
+                                                      jobject surface)
+{
+    (void)clazz;
+    return attach_surface(env, surface);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeDetach(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    stop_present_thread();
+    pthread_mutex_lock(&g_lock);
+    if (g.window) {
+        ANativeWindow_release(g.window);
+        g.window = NULL;
+    }
+    pthread_mutex_unlock(&g_lock);
+    LOGI("WD 已摘下 SurfaceView（daemon 继续监听）");
+    return JNI_TRUE;
+}
+
+/* Kept for the X11-compatible JNI surface. BufferQueue owns crop/transform now. */
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSetViewport(JNIEnv *env, jclass clazz,
+                                                           jint left, jint top,
+                                                           jint right, jint bottom)
+{
+    (void)env;
+    (void)clazz;
+    LOGI("WD 视口请求 [%d,%d][%d,%d]（BufferQueue 铺满 Surface）", left, top, right, bottom);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeStart(JNIEnv *env, jclass clazz,
+                                                     jobject surface, jstring sock_path,
+                                                     jint width, jint height, jint refresh)
+{
+    (void)clazz;
+    if (!start_listening(env, sock_path, width, height, refresh))
+        return JNI_FALSE;
+    return attach_surface(env, surface);
+}
+
+JNIEXPORT void JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeStop(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    /* 只在置标志时持锁：session_teardown() 要 join 呈现线程，而呈现线程
+     * 每帧都会拿 g_lock，持锁 join = 死锁。 */
+    pthread_mutex_lock(&g_lock);
+    g.running = 0;
+    pthread_mutex_unlock(&g_lock);
+    session_teardown();
+    LOGI("WD 显示链已停止");
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeIsRunning(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    return g.running ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeIsConnected(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    return g.connected ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeFrameCount(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    return (jlong)g.frames;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    return g.buf_count;
+}
+
+/* ---------------- 输入 ----------------
+ *
+ * guest 里既没有 /dev/uinput 也没有 /dev/input/*，应用域不可能造字符设备，
+ * 所以 Wayland 桌面不能走 libinput。anland 协议自带输入通道：
+ *   app(consumer) push_input_event() → daemon → producer → mutter 的
+ *   MetaVirtualInputDevice（pointer / keyboard / touchscreen）。
+ * 坐标按 **缓冲像素** 传，mutter 侧 map_input_coordinates() 再换成设备坐标。
+ * 按键值用 Linux input 码（BTN_LEFT=0x110=272）。
+ */
+static int push_ev(struct InputEvent *ev)
+{
+    static int logged;
+    display_ctx *ctx = g.consumer;
+    if (!ctx || !g.running) {
+        if (logged++ < 5)
+            LOGE("输入被丢弃：consumer=%p running=%d", (void *)ctx, g.running);
+        return -1;
+    }
+    int rc = push_input_event(ctx, ev);
+    if (logged++ < 5 || logged % 120 == 0)
+        LOGI("输入 type=%u rc=%d", ev->type, rc);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativePointerMotion(JNIEnv *env, jclass clazz,
+                                                             jfloat x, jfloat y,
+                                                             jfloat dx, jfloat dy)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_POINTER_MOTION;
+    ev.pointer_motion.x = x;
+    ev.pointer_motion.y = y;
+    ev.pointer_motion.dx = dx;
+    ev.pointer_motion.dy = dy;
+    return push_ev(&ev);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativePointerButton(JNIEnv *env, jclass clazz,
+                                                             jint button, jboolean pressed)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_POINTER_BUTTON;
+    ev.pointer_button.button = (uint32_t)button;
+    ev.pointer_button.pressed = pressed ? 1 : 0;
+    return push_ev(&ev);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativePointerAxis(JNIEnv *env, jclass clazz,
+                                                           jint axis, jfloat value,
+                                                           jint discrete)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_POINTER_AXIS;
+    ev.pointer_axis.axis = (uint32_t)axis;
+    ev.pointer_axis.value = value;
+    /* discrete ≠ 0 时 mutter 还会发 notify_discrete_scroll，
+     * Xwayland / GTK 才按“格”滚（否则只有 Clutter 侧连续滚动生效）。 */
+    ev.pointer_axis.discrete = (int32_t)discrete;
+    return push_ev(&ev);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeTouch(JNIEnv *env, jclass clazz,
+                                                     jint action, jfloat x, jfloat y,
+                                                     jint pointer_id)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_TOUCH;
+    ev.touch.action = action;
+    ev.touch.x = x;
+    ev.touch.y = y;
+    ev.touch.pointer_id = pointer_id;
+    return push_ev(&ev);
+}
+
+/* anland 的触摸是**批**语义：一批点用 TOUCH_FRAME 收尾。
+ * 只发 TOUCH 不发 FRAME，mutter 会一直等这个批（日志
+ * "Anland input dropped an incomplete touch frame"），随后 139。 */
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeTouchFrame(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_TOUCH_FRAME;
+    return push_ev(&ev);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeKey(JNIEnv *env, jclass clazz,
+                                                   jint action, jint keycode)
+{
+    (void)env;
+    (void)clazz;
+    struct InputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = INPUT_TYPE_KEY;
+    ev.key.action = action;
+    ev.key.keycode = keycode;
+    return push_ev(&ev);
+}

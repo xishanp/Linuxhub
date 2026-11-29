@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.linuxhub.myth.husk/com.java.myapplication.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.linuxhub.myth.husk/com.java.myapplication.MainActivity
+TotalTime: 858
+WaitTime: 876
+Complete

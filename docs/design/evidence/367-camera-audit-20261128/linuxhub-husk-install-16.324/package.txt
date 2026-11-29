@@ -1,0 +1,236 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        3e02604 com.linuxhub.myth.husk/com.java.myapplication.MainActivity filter d1d97ed
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Receiver Resolver Table:
+  Non-Data Actions:
+      androidx.profileinstaller.action.SAVE_PROFILE:
+        73b9e70 com.linuxhub.myth.husk/androidx.profileinstaller.ProfileInstallReceiver filter 9356d0f
+          Action: "androidx.profileinstaller.action.SAVE_PROFILE"
+      com.termux.x11.CHANGE_PREFERENCE:
+        8321622 com.linuxhub.myth.husk/com.termux.x11.LoriePreferences$Receiver filter 5df8b3
+          Action: "com.termux.x11.CHANGE_PREFERENCE"
+      androidx.profileinstaller.action.INSTALL_PROFILE:
+        73b9e70 com.linuxhub.myth.husk/androidx.profileinstaller.ProfileInstallReceiver filter 948c5e9
+          Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
+      androidx.profileinstaller.action.SKIP_FILE:
+        73b9e70 com.linuxhub.myth.husk/androidx.profileinstaller.ProfileInstallReceiver filter b7f726e
+          Action: "androidx.profileinstaller.action.SKIP_FILE"
+      androidx.profileinstaller.action.BENCHMARK_OPERATION:
+        73b9e70 com.linuxhub.myth.husk/androidx.profileinstaller.ProfileInstallReceiver filter b94319c
+          Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+
+Service Resolver Table:
+  Non-Data Actions:
+      android.accessibilityservice.AccessibilityService:
+        fded7a5 com.linuxhub.myth.husk/com.termux.x11.utils.KeyInterceptor filter 634477a permission android.permission.BIND_ACCESSIBILITY_SERVICE
+          Action: "android.accessibilityservice.AccessibilityService"
+
+Domain verification status:
+
+Permissions:
+  Permission [com.linuxhub.myth.husk.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (d8edbfb):
+    sourcePackage=com.linuxhub.myth.husk
+    uid=10265 gids=[] type=0 prot=signature
+    perm=PermissionInfo{bfc5418 com.linuxhub.myth.husk.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+
+Registered ContentProviders:
+  com.linuxhub.myth.husk/androidx.startup.InitializationProvider:
+    Provider{e9f4e71 com.linuxhub.myth.husk/androidx.startup.InitializationProvider}
+
+ContentProvider Authorities:
+  [com.linuxhub.myth.husk.androidx-startup]:
+    Provider{e9f4e71 com.linuxhub.myth.husk/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{210456 com.linuxhub.myth.husk}
+
+Key Set Manager:
+  [com.linuxhub.myth.husk]
+      Signing KeySets: 105
+
+Packages:
+  Package [com.linuxhub.myth.husk] (de53cd7):
+    userId=10265
+    pkg=Package{86e99c4 com.linuxhub.myth.husk}
+    codePath=/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==
+    resourcePath=/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==
+    legacyNativeLibraryDir=/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/lib
+    extractNativeLibs=true
+    primaryCpuAbi=arm64-v8a
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=201 minSdk=28 targetSdk=28
+    minExtensionVersions=[]
+    versionName=Myth-Prometheus
+    usesNonSdkApi=false
+    splits=[base]
+    apkSigningVersion=2
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION PRIVATE_FLAG_REQUEST_LEGACY_EXTERNAL_STORAGE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    queriesPackages=[com.termux]
+    dataDir=/data/user/0/com.linuxhub.myth.husk
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    usesLibraries:
+      android.test.base
+    usesOptionalLibraries:
+      androidx.window.extensions
+      androidx.window.sidecar
+    usesLibraryFiles:
+      /system/framework/android.test.base.jar
+      /system_ext/framework/androidx.window.extensions.jar
+      /system_ext/framework/androidx.window.sidecar.jar
+    timeStamp=2026-11-28 06:20:58
+    lastUpdateTime=2026-11-28 06:20:59
+    installerPackageName=pc
+    packageSource=0
+    signatures=PackageSignatures{a3dd0cb version:2, signatures:[425e5799], past signatures:[]}
+    installPermissionsFixed=true
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    declared permissions:
+      com.linuxhub.myth.husk.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature, INSTALLED
+    requested permissions:
+      android.permission.CAMERA
+      android.permission.RECORD_AUDIO
+      android.permission.ACCESS_COARSE_LOCATION
+      android.permission.ACCESS_FINE_LOCATION
+      android.permission.INTERNET
+      android.permission.ACCESS_NETWORK_STATE
+      android.permission.POST_NOTIFICATIONS
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+      android.permission.FOREGROUND_SERVICE
+      android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+      android.permission.MANAGE_EXTERNAL_STORAGE
+      android.permission.WRITE_SECURE_SETTINGS
+      com.linuxhub.myth.husk.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+      android.permission.ACCESS_BACKGROUND_LOCATION
+    install permissions:
+      android.permission.MANAGE_EXTERNAL_STORAGE: granted=false
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true
+      android.permission.INTERNET: granted=true
+      com.linuxhub.myth.husk.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.WRITE_SECURE_SETTINGS: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+    User 0: ceDataInode=283577 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 ofs=0 pdm=false instant=false virtual=false
+      installReason=0
+      firstInstallTime=2026-11-24 00:37:27
+      uninstallReason=0
+      overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+        /data/resource-cache/com.android.systemui-neutral-sKTJ.frro
+        /data/resource-cache/com.android.systemui-accent-oD6B.frro
+      legacy overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+      lastDisabledCaller: pc
+      gids=[3003]
+      runtime permissions:
+        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.ACCESS_FINE_LOCATION: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.ACCESS_COARSE_LOCATION: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.CAMERA: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.ACCESS_BACKGROUND_LOCATION: granted=true, flags=[ REVOKE_WHEN_REQUESTED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+    User 999: ceDataInode=0 installed=false hidden=false suspended=false distractionFlags=0 stopped=true notLaunched=true enabled=0 ofs=0 pdm=false instant=false virtual=false
+      installReason=0
+      firstInstallTime=2026-11-24 00:37:27
+      uninstallReason=0
+      gids=[3003]
+      runtime permissions:
+        android.permission.POST_NOTIFICATIONS: granted=true
+        android.permission.ACCESS_FINE_LOCATION: granted=true
+        android.permission.ACCESS_COARSE_LOCATION: granted=true
+        android.permission.CAMERA: granted=true
+        android.permission.RECORD_AUDIO: granted=true
+        android.permission.ACCESS_BACKGROUND_LOCATION: granted=true, flags=[ REVOKE_WHEN_REQUESTED|RESTRICTION_INSTALLER_EXEMPT]
+
+Queries:
+  system apps queryable: false
+  queries via forceQueryable:
+  queries via package name:
+  queries via component:
+    com.heytap.market:
+      com.linuxhub.myth.husk
+    com.heytap.speechassist:
+      com.linuxhub.myth.husk
+    com.oplus.ocar:
+      com.linuxhub.myth.husk
+    com.oplus.screenshot:
+      com.linuxhub.myth.husk
+    com.nearme.instant.platform:
+      com.linuxhub.myth.husk
+    com.heytap.browser:
+      com.linuxhub.myth.husk
+    com.oplus.pay:
+      com.linuxhub.myth.husk
+    com.heytap.tas:
+      com.linuxhub.myth.husk
+    com.coloros.directui:
+      com.linuxhub.myth.husk
+    com.heytap.cloud:
+      com.linuxhub.myth.husk
+    com.heytap.htms:
+      com.linuxhub.myth.husk
+    com.heytap.pictorial:
+      com.linuxhub.myth.husk
+    com.android.settings.intelligence:
+      com.linuxhub.myth.husk
+    com.android.systemui:
+      com.linuxhub.myth.husk
+    com.coloros.ocrscanner:
+      com.linuxhub.myth.husk
+    com.coloros.assistantscreen:
+      com.linuxhub.myth.husk
+    com.finshell.wallet:
+      com.linuxhub.myth.husk
+    com.coloros.note:
+      com.linuxhub.myth.husk
+    com.heytap.themestore:
+      com.linuxhub.myth.husk
+    com.realme.linkcn:
+      com.linuxhub.myth.husk
+    com.xunmeng.pinduoduo:
+      com.linuxhub.myth.husk
+    com.autonavi.minimap:
+      com.linuxhub.myth.husk
+    com.UCMobile:
+      com.linuxhub.myth.husk
+    com.jingdong.app.mall:
+      com.linuxhub.myth.husk
+    com.redteamobile.roaming:
+      com.linuxhub.myth.husk
+    com.tencent.mm:
+      com.linuxhub.myth.husk
+  queryable via interaction:
+    User 0:
+      [com.android.server.telecom,com.android.dynsystem,com.oplus.onetrace,com.android.providers.settings,com.android.keychain,com.oplus.wifibackuprestore,com.android.settings,com.wapi.wapicertmanager,com.oplus.sauhelper,com.android.location.fused,com.heytap.mcs,com.oplus.engineermode,com.oplus.subsys,com.android.networkstack.tethering.inprocess,com.oplus.nas,oplus,com.oplus.notificationmanager,com.android.networkstack.inprocess,com.oplus.obrain,com.oppo.ovoicemanager,com.oplus.safecenter,android,com.oplus.vdc,com.oplus.powermonitor,com.oplus.logkit,com.mediatek,com.oplus.postmanservice,com.oplus.securitypermission,com.oplus.healthservice,com.mediatek.atci.service,com.oplus.engineercamera,com.oplus.appplatform,com.tencent.soter.soterserver,com.oplus.engineernetwork,com.mediatek.location.lppe.main,com.oplus.sau,com.oplus.qualityprotect,com.oplus.audio.effectcenter,com.oplus.wirelesssettings,com.oplus.crashbox,com.android.wallpaperbackup,com.oplus.athena,com.oplus.trafficmonitor,com.oplus.exsystemservice,com.oplus.atlas,com.oplus.olc,com.mediatek.voicecommand,com.android.localtransport,com.android.inputdevices,com.oplus.customize.coreapp,com.oplus.battery,com.oplus.lfeh]:
+        com.linuxhub.myth.husk
+      com.sohu.inputmethod.sogouoem:
+        com.linuxhub.myth.husk
+    User 999:
+  queryable via uses-library:
+
+Dexopt state:
+  [com.linuxhub.myth.husk]
+    path: /data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.apk
+      arm64: [status=run-from-apk] [reason=unknown]
+  BgDexopt state:
+    enabled:true
+    mDexOptThread:null
+    mDexOptCancellingThread:null
+    mFinishedPostBootUpdate:false
+    mLastExecutionStatus:0
+    mLastExecutionStartTimeMs:0
+    mLastExecutionDurationIncludingSleepMs:0
+    mLastExecutionStartUptimeMs:0
+    mLastExecutionDurationMs:0
+    now:11676507
+    mLastCancelledPackages:
+    mFailedPackageNamesPrimary:
+    mFailedPackageNamesSecondary:
+
+Compiler stats:
+  [com.linuxhub.myth.husk]
+     base.apk - 4800

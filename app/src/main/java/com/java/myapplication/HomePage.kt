@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StatFs
 import android.text.format.Formatter
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,16 +35,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,13 +54,20 @@ import ai.lotus.liquidglass.LiquidGlassSurface
 import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.ContainerConfig
+import com.doro.terminal.shell.linux.HuskBridgeController
+import com.doro.terminal.shell.linux.HuskEndpointState
+import com.doro.terminal.shell.linux.HuskEndpointStatus
+import com.doro.terminal.shell.linux.HuskRuntimeSnapshot
+import com.doro.terminal.shell.linux.HuskRuntimeStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val HomeReady = Color(0xFF2E9D57)
+private val HomeReady = Color(0xFF258A4A)
 private val HomeWarning = Color(0xFFB25000)
-private val HomeHairline = AppleHairline.copy(alpha = 0.58f)
+private val HomeMuted = Color(0xFF8A8A8F)
+private val HomeHairline = AppleHairline.copy(alpha = 0.62f)
 
 @Immutable
 private data class HomeLiveState(
@@ -76,6 +77,7 @@ private data class HomeLiveState(
     val totalStorage: Long = 0L,
     val desktop: LinuxHubDesktopSession.Status? = null,
     val network: HomeNetworkState = HomeNetworkState(),
+    val husk: HuskRuntimeSnapshot? = null,
 )
 
 @Immutable
@@ -97,48 +99,43 @@ internal fun HomePage(
     onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var live by remember { mutableStateOf(HomeLiveState()) }
+
+    suspend fun refresh() {
+        live = withContext(Dispatchers.IO) { readHomeLiveState(context) }
+    }
+
     LaunchedEffect(context) {
         while (true) {
-            live = withContext(Dispatchers.IO) { readHomeLiveState(context) }
+            refresh()
             delay(4_000)
         }
     }
 
-    val distro = config?.distribution?.replaceFirstChar { it.uppercase() } ?: "Ubuntu"
+    val runtime = live.husk
+    val initialized = config?.initialized == true
+    val desktopRunning = live.desktop?.let {
+        it.running || it.captureReady || it.firstFrameReady
+    } == true
+    val memoryFraction = live.memoryUsedFraction()
+    val storageFraction = live.storageUsedFraction()
     val version = config?.version ?: "24.04"
     val gpu = config?.gpuProfile?.label ?: "自动检测"
-    val initialized = config?.initialized == true
     val abi = Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: "ARM64"
     val deviceName = listOf(Build.MANUFACTURER, Build.MODEL)
         .filter { it.isNotBlank() }
         .joinToString(" ")
         .replaceFirstChar { it.uppercase() }
-    val memoryFraction = live.memoryUsedFraction()
-    val storageFraction = live.storageUsedFraction()
-    val desktopRunning = live.desktop?.let {
-        it.running || it.captureReady || it.firstFrameReady
-    } == true
-    val desktopState = when {
-        desktopRunning -> "运行中"
-        live.desktop?.lastError != null -> "需要检查"
-        else -> "待启动"
+    val activeEndpoints = runtime?.endpoints.orEmpty().count {
+        it.state == HuskEndpointState.ACTIVE
     }
-    val desktopDetail = when {
-        desktopRunning && live.desktop != null -> {
-            val uptime = live.desktop!!.uptimeSeconds.formatUptime()
-            "${live.desktop!!.width} × ${live.desktop!!.height}" +
-                if (uptime.isNotBlank()) " · 已运行 $uptime" else " · X11 已连接"
-        }
-        live.desktop?.lastError != null -> live.desktop!!.lastError.orEmpty()
-        else -> "从右下角显示器按钮启动"
-    }
-    val networkReady = live.network.connected && live.network.validated
     val healthText = when {
-        !initialized -> "需要初始化"
-        live.desktop?.lastError != null -> "有项目需要检查"
-        networkReady -> "运行正常"
-        else -> "系统在线"
+        !initialized -> "等待初始化"
+        live.desktop?.lastError != null -> "桌面需要检查"
+        desktopRunning -> "工作区运行中"
+        runtime?.runtimeDeployed == true -> "Runtime 就绪"
+        else -> "等待 Runtime"
     }
     val healthColor = when {
         !initialized || live.desktop?.lastError != null -> HomeWarning
@@ -148,7 +145,7 @@ internal fun HomePage(
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
         val wide = maxWidth >= 720.dp
         val contentWidth = when {
-            wide -> minOf(maxWidth, 980.dp)
+            wide -> minOf(maxWidth, 940.dp)
             maxWidth >= 600.dp -> minOf(maxWidth, 640.dp)
             else -> maxWidth
         }
@@ -162,7 +159,7 @@ internal fun HomePage(
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,
-                top = 20.dp,
+                top = 18.dp,
                 bottom = 164.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -171,146 +168,91 @@ internal fun HomePage(
                 HomeHeader(
                     status = healthText,
                     statusColor = healthColor,
+                    onOpenAbout = onOpenAbout,
                 )
             }
-
-            if (wide) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(Modifier.weight(1.15f)) {
-                            HomeEnvironmentCard(
-                                distro = distro,
-                                version = version,
-                                username = username,
-                                ready = initialized,
-                                onClick = onOpenAbout,
-                            )
-                        }
-                        Box(Modifier.weight(0.85f)) {
-                            HomeServicesCard(
-                                terminalCount = terminalCount,
-                                desktopState = desktopState,
-                                desktopDetail = desktopDetail,
-                                desktopWarning = live.desktop?.lastError != null,
-                                onOpenTerminal = onOpenTerminal,
-                                onOpenDesktop = onOpenDesktop,
-                            )
-                        }
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1.15f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            HomeSectionTitle("状态概览")
-                            HomeMetricsRow(
-                                live = live,
-                                memoryFraction = memoryFraction,
-                                storageFraction = storageFraction,
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(0.85f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            HomeSectionTitle("连接")
-                            HomeConnectionsRow(
-                                live = live,
-                                onOpenUsb = onOpenUsb,
-                                onOpenLan = onOpenLan,
-                            )
-                        }
-                    }
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeSectionTitle("系统信息")
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
-                                HomeSystemInfoCard(
-                                    deviceName = deviceName,
-                                    distro = distro,
-                                    version = version,
-                                    gpu = gpu,
-                                    abi = abi,
-                                    username = username,
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                item {
-                    HomeEnvironmentCard(
-                        distro = distro,
-                        version = version,
-                        username = username,
-                        ready = initialized,
-                        onClick = onOpenAbout,
-                    )
-                }
-                item {
-                    Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("状态概览")
-                }
-                item {
-                    HomeMetricsRow(
-                        live = live,
-                        memoryFraction = memoryFraction,
-                        storageFraction = storageFraction,
-                    )
-                }
-                item {
-                    HomeServicesCard(
-                        terminalCount = terminalCount,
-                        desktopState = desktopState,
-                        desktopDetail = desktopDetail,
-                        desktopWarning = live.desktop?.lastError != null,
-                        onOpenTerminal = onOpenTerminal,
-                        onOpenDesktop = onOpenDesktop,
-                    )
-                }
-                item {
-                    Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("连接")
-                }
-                item {
-                    HomeConnectionsRow(
-                        live = live,
-                        onOpenUsb = onOpenUsb,
-                        onOpenLan = onOpenLan,
-                    )
-                }
-                item {
-                    Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("系统信息")
-                }
-                item {
-                    HomeSystemInfoCard(
-                        deviceName = deviceName,
-                        distro = distro,
-                        version = version,
-                        gpu = gpu,
-                        abi = abi,
-                        username = username,
-                    )
-                }
+            item {
+                HomeHeroCard(
+                    username = username,
+                    version = version,
+                    initialized = initialized,
+                    desktopRunning = desktopRunning,
+                    runtime = runtime,
+                    activeEndpoints = activeEndpoints,
+                )
             }
-
+            item {
+                HomePrimaryActions(
+                    desktopRunning = desktopRunning,
+                    terminalCount = terminalCount,
+                    onOpenDesktop = onOpenDesktop,
+                    onOpenTerminal = onOpenTerminal,
+                )
+            }
+            item {
+                HomeRuntimeCard(
+                    runtime = runtime,
+                    desktop = live.desktop,
+                    gpu = gpu,
+                    onManageBridge = {
+                        scope.launch(Dispatchers.IO) {
+                            if (runtime?.bridgeRunning == true) {
+                                HuskBridgeController.restart(context)
+                            } else {
+                                HuskBridgeController.ensureStarted(context)
+                            }
+                            delay(350)
+                            refresh()
+                        }
+                    },
+                )
+            }
+            item {
+                HomeSectionHeading(
+                    title = "硬件接口",
+                    detail = if (activeEndpoints > 0) "$activeEndpoints 条链路正在工作" else "按真实 socket / IIO 视图判定",
+                )
+            }
+            item {
+                HomeEndpointGrid(runtime?.endpoints.orEmpty())
+            }
+            item {
+                HomeSectionHeading(title = "本机资源", detail = "实时")
+            }
+            item {
+                HomeMetricsRow(
+                    live = live,
+                    memoryFraction = memoryFraction,
+                    storageFraction = storageFraction,
+                )
+            }
+            item {
+                HomeSectionHeading(title = "连接", detail = "USB 与局域网")
+            }
+            item {
+                HomeConnectionsRow(
+                    live = live,
+                    onOpenUsb = onOpenUsb,
+                    onOpenLan = onOpenLan,
+                )
+            }
+            item {
+                HomeSectionHeading(title = "运行环境", detail = "设备与版本")
+            }
+            item {
+                HomeSystemInfoCard(
+                    deviceName = deviceName,
+                    version = version,
+                    gpu = gpu,
+                    abi = abi,
+                    username = username,
+                    runtime = runtime,
+                )
+            }
             item {
                 Text(
-                    text = "LinuxHub · Ubuntu ${config?.version ?: "24.04"} LTS · 本地容器",
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    text = "Husk Runtime · Ubuntu $version LTS · Android 本机用户态",
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     color = AppleSecondary.copy(alpha = 0.72f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -321,38 +263,454 @@ internal fun HomePage(
 }
 
 @Composable
-private fun HomeServicesCard(
+private fun HomeHeader(
+    status: String,
+    statusColor: Color,
+    onOpenAbout: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "Husk",
+                color = AppleInk,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1.0).sp,
+            )
+            Text(
+                text = "Android 上的原生 Linux 工作区",
+                color = AppleSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        LinuxHubPressable(onClick = onOpenAbout, pressedScale = 0.95f) {
+            Row(
+                modifier = Modifier
+                    .background(AppleSurface.copy(alpha = 0.72f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(Modifier.size(7.dp).background(statusColor, CircleShape))
+                Text(status, color = AppleInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeroCard(
+    username: String,
+    version: String,
+    initialized: Boolean,
+    desktopRunning: Boolean,
+    runtime: HuskRuntimeSnapshot?,
+    activeEndpoints: Int,
+) {
+    LinuxHubPressable {
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(30.dp),
+            strength = 0.60f,
+            rimAlpha = 0.58f,
+            elevation = 9.dp,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .background(AppleSurface.copy(alpha = 0.78f), RoundedCornerShape(19.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.home_linuxhub_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(76.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(15.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (initialized) "Linux 已经在这里运行" else "准备你的 Linux 工作区",
+                            color = AppleInk,
+                            fontSize = 21.sp,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.35).sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (desktopRunning) {
+                                "GNOME 桌面正在本机会话中运行"
+                            } else {
+                                "glibc · GNOME 46 · PanVK / Zink"
+                            },
+                            color = AppleSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HomeChip("Ubuntu $version", AppleInk)
+                    HomeChip("Husk", if (runtime?.runtimeDeployed == true) HomeReady else HomeWarning)
+                    HomeChip(
+                        "$activeEndpoints 个硬件端点",
+                        if (activeEndpoints > 0) HomeReady else HomeMuted,
+                        Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(13.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = username,
+                        color = AppleInk,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "  ·  Android 同 UID 硬件桥  ·  无 ptrace",
+                        color = AppleSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeChip(text: String, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .background(color.copy(alpha = 0.10f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(5.dp).background(color, CircleShape))
+        Text(
+            text = text,
+            color = if (color == AppleInk) AppleInk else color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomePrimaryActions(
+    desktopRunning: Boolean,
     terminalCount: Int,
-    desktopState: String,
-    desktopDetail: String,
-    desktopWarning: Boolean,
-    onOpenTerminal: () -> Unit,
     onOpenDesktop: () -> Unit,
+    onOpenTerminal: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HomePrimaryAction(
+            eyebrow = if (desktopRunning) "继续使用" else "主入口",
+            title = "进入桌面",
+            detail = if (desktopRunning) "GNOME 正在运行" else "GNOME 46 · Wayland（WD）",
+            symbol = "D",
+            emphasized = true,
+            modifier = Modifier.weight(1.2f),
+            onClick = onOpenDesktop,
+        )
+        HomePrimaryAction(
+            eyebrow = "命令行",
+            title = "终端",
+            detail = if (terminalCount > 0) "$terminalCount 个会话在线" else "打开 Linux Shell",
+            symbol = ">_",
+            emphasized = false,
+            modifier = Modifier.weight(0.8f),
+            onClick = onOpenTerminal,
+        )
+    }
+}
+
+@Composable
+private fun HomePrimaryAction(
+    eyebrow: String,
+    title: String,
+    detail: String,
+    symbol: String,
+    emphasized: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    LinuxHubPressable(onClick = onClick, modifier = modifier.height(132.dp)) {
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(25.dp),
+            strength = if (emphasized) 0.64f else 0.54f,
+            rimAlpha = if (emphasized) 0.60f else 0.50f,
+            elevation = if (emphasized) 8.dp else 6.dp,
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(
+                                if (emphasized) AppleInk else AppleSurface.copy(alpha = 0.76f),
+                                RoundedCornerShape(11.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = symbol,
+                            color = if (emphasized) Color.White else AppleInk,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = if (symbol == ">_") 11.sp else 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        text = eyebrow,
+                        color = AppleSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(title, color = AppleInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    detail,
+                    color = AppleSecondary,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRuntimeCard(
+    runtime: HuskRuntimeSnapshot?,
+    desktop: LinuxHubDesktopSession.Status?,
+    gpu: String,
+    onManageBridge: () -> Unit,
 ) {
     LiquidGlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         strength = 0.56f,
-        rimAlpha = 0.54f,
+        rimAlpha = 0.52f,
         elevation = 7.dp,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
-            HomeServiceRow(
-                title = "终端会话",
-                value = "$terminalCount 个",
-                detail = if (terminalCount > 0) "后台保持连接" else "尚未创建终端会话",
-                icon = { HomeTerminalGlyph(it) },
-                onClick = onOpenTerminal,
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Runtime 状态", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "状态来自文件、socket 与进程，不是静态文案",
+                        color = AppleSecondary,
+                        fontSize = 10.sp,
+                    )
+                }
+                LinuxHubPressable(onClick = onManageBridge, pressedScale = 0.94f) {
+                    Text(
+                        text = if (runtime?.bridgeRunning == true) "重启硬件桥" else "启动硬件桥",
+                        modifier = Modifier
+                            .background(AppleSurface.copy(alpha = 0.74f), CircleShape)
+                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                        color = AppleInk,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            HomeRuntimeRow(
+                label = "Linux 用户态",
+                value = if (runtime?.runtimeDeployed == true) "已部署" else "未就绪",
+                detail = runtime?.loaderSha256Prefix?.let { "libld · $it" } ?: "等待 loader 身份",
+                ready = runtime?.runtimeDeployed == true,
             )
             HomeDivider()
-            HomeServiceRow(
-                title = "Ubuntu 桌面",
-                value = desktopState,
-                detail = desktopDetail,
-                icon = { HomeDisplayGlyph(it) },
-                warning = desktopWarning,
-                onClick = onOpenDesktop,
+            HomeRuntimeRow(
+                label = "桌面会话",
+                value = when {
+                    desktop?.running == true || desktop?.captureReady == true -> "运行中"
+                    desktop?.lastError != null -> "需要检查"
+                    else -> "待启动"
+                },
+                detail = desktop?.let { "${it.width} × ${it.height} · ${it.x11State}" } ?: "GNOME 46 · Wayland（WD）",
+                ready = desktop?.running == true || desktop?.captureReady == true,
             )
+            HomeDivider()
+            HomeRuntimeRow(
+                label = "媒体服务",
+                value = if (runtime?.mediaRunning == true) "已连接" else "未启动",
+                detail = "PipeWire + WirePlumber",
+                ready = runtime?.mediaRunning == true,
+            )
+            HomeDivider()
+            HomeRuntimeRow(
+                label = "图形路线",
+                value = gpu,
+                detail = "Mali 真机走 PanVK → Zink；失败显式回退",
+                ready = true,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeRuntimeRow(
+    label: String,
+    value: String,
+    detail: String,
+    ready: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(if (ready) HomeReady else HomeWarning, CircleShape),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+            Text(label, color = AppleInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                detail,
+                color = AppleSecondary,
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = value,
+            color = if (ready) AppleInk else HomeWarning,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeSectionHeading(title: String, detail: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(title, color = AppleInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        Text(detail, color = AppleSecondary, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun HomeEndpointGrid(endpoints: List<HuskEndpointStatus>) {
+    if (endpoints.isEmpty()) {
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            strength = 0.50f,
+            rimAlpha = 0.48f,
+            elevation = 5.dp,
+        ) {
+            Text(
+                "正在读取硬件接口状态",
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                color = AppleSecondary,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+
+    endpoints.chunked(2).forEachIndexed { index, rowItems ->
+        if (index > 0) Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            rowItems.forEach { endpoint ->
+                HomeEndpointCard(endpoint, Modifier.weight(1f))
+            }
+            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun HomeEndpointCard(endpoint: HuskEndpointStatus, modifier: Modifier = Modifier) {
+    val color = endpointColor(endpoint.state)
+    LinuxHubPressable(modifier = modifier.height(108.dp)) {
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(22.dp),
+            strength = 0.52f,
+            rimAlpha = 0.48f,
+            elevation = 5.dp,
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(color.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            endpointSymbol(endpoint.id),
+                            color = color,
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        endpoint.title,
+                        modifier = Modifier.weight(1f),
+                        color = AppleInk,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Box(Modifier.size(6.dp).background(color, CircleShape))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    endpointStateLabel(endpoint.state),
+                    color = color,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    endpoint.detail,
+                    color = AppleSecondary,
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -369,21 +727,79 @@ private fun HomeMetricsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeMetricCard(
-            label = "可用内存",
+            label = "内存",
             value = live.availableMemory.asFileSize(context, "读取中"),
             detail = "共 ${live.totalMemory.asFileSize(context, "读取中")}",
             fraction = memoryFraction,
-            icon = { HomeMemoryGlyph(it) },
             modifier = Modifier.weight(1f),
         )
         HomeMetricCard(
-            label = "可用存储",
+            label = "存储",
             value = live.availableStorage.asFileSize(context, "读取中"),
             detail = "共 ${live.totalStorage.asFileSize(context, "读取中")}",
             fraction = storageFraction,
-            icon = { HomeStorageGlyph(it) },
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun HomeMetricCard(
+    label: String,
+    value: String,
+    detail: String,
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    LiquidGlassSurface(
+        modifier = modifier.height(110.dp),
+        shape = RoundedCornerShape(22.dp),
+        strength = 0.52f,
+        rimAlpha = 0.48f,
+        elevation = 5.dp,
+    ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = AppleSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%",
+                    color = AppleSecondary,
+                    fontSize = 9.sp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                value,
+                color = AppleInk,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(HomeHairline, CircleShape),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                        .height(3.dp)
+                        .background(AppleInk, CircleShape),
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                detail,
+                color = AppleSecondary,
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -398,345 +814,21 @@ private fun HomeConnectionsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeConnectionCard(
-            label = "USB 连接",
+            label = "USB",
             value = "端口转发",
             detail = "电脑浏览器 · HTTPS",
-            warning = false,
-            icon = { HomeUsbGlyph(it) },
+            ready = true,
             modifier = Modifier.weight(1f),
             onClick = onOpenUsb,
         )
         HomeConnectionCard(
             label = "局域网",
-            value = "浏览器访问",
+            value = live.network.transport,
             detail = if (live.network.connected) "同一 Wi‑Fi · HTTPS" else "请先连接 Wi‑Fi",
-            warning = !live.network.connected,
-            icon = { HomeNetworkGlyph(it) },
+            ready = live.network.connected,
             modifier = Modifier.weight(1f),
             onClick = onOpenLan,
         )
-    }
-}
-
-@Composable
-private fun HomeSystemInfoCard(
-    deviceName: String,
-    distro: String,
-    version: String,
-    gpu: String,
-    abi: String,
-    username: String,
-) {
-    LinuxHubPressable {
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)) {
-                HomeInfoRow("设备", deviceName.ifBlank { "Android" })
-                HomeInfoRow("Ubuntu", "$distro $version LTS")
-                HomeInfoRow("GPU 线路", gpu)
-                HomeInfoRow("Android", "Android ${Build.VERSION.RELEASE}")
-                HomeInfoRow("架构", abi)
-                HomeInfoRow("用户", username, last = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeHeader(
-    status: String,
-    statusColor: Color,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "LinuxHub",
-                color = AppleInk,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
-            )
-            Text(
-                text = "Linux 容器控制台",
-                color = AppleSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        LinuxHubPressable(pressedScale = 0.95f) {
-            Row(
-                modifier = Modifier
-                    .background(AppleSurface.copy(alpha = 0.70f), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Box(Modifier.size(7.dp).background(statusColor, CircleShape))
-                Text(status, color = AppleInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeEnvironmentCard(
-    distro: String,
-    version: String,
-    username: String,
-    ready: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(28.dp)
-    LinuxHubPressable(onClick = onClick) {
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            strength = 0.58f,
-            rimAlpha = 0.56f,
-            elevation = 8.dp,
-        ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .background(AppleSurface.copy(alpha = 0.76f), RoundedCornerShape(17.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.home_linuxhub_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(68.dp),
-                    )
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(
-                        text = "当前环境",
-                        color = AppleSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp,
-                    )
-                    Text(
-                        text = "$distro $version LTS",
-                        color = AppleInk,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = if (ready) "已初始化" else "待初始化",
-                    color = if (ready) HomeReady else HomeWarning,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            HomeDivider()
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "$username@ubuntu",
-                    modifier = Modifier.weight(1f),
-                    color = AppleInk,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                HomeTag("Husk")
-                Spacer(Modifier.size(6.dp))
-                HomeTag("GNOME")
-            }
-        }
-        }
-    }
-}
-
-@Composable
-private fun HomeTag(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier
-            .background(AppleSurface.copy(alpha = 0.72f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        color = AppleSecondary,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.2.sp,
-    )
-}
-
-@Composable
-private fun HomeMetricCard(
-    label: String,
-    value: String,
-    detail: String,
-    fraction: Float,
-    icon: @Composable (Color) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LinuxHubPressable(modifier = modifier.height(156.dp)) {
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(24.dp),
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
-        ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(AppleSurface.copy(alpha = 0.74f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    icon(AppleInk)
-                }
-                Text(
-                    text = label,
-                    modifier = Modifier.padding(start = 8.dp),
-                    color = AppleSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = value,
-                        color = AppleInk,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "可用",
-                        color = AppleSecondary,
-                        fontSize = 10.sp,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = detail,
-                        color = AppleSecondary,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                HomeProgressRing(fraction)
-            }
-        }
-        }
-    }
-}
-
-@Composable
-private fun HomeProgressRing(fraction: Float) {
-    val percentage = (fraction.coerceIn(0f, 1f) * 100).toInt()
-    Box(
-        modifier = Modifier
-            .size(56.dp)
-            .semantics { contentDescription = "已使用 $percentage%" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 5.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = AppleHairline.copy(alpha = 0.68f),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = AppleInk,
-                startAngle = -90f,
-                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
-        Text(
-            text = "$percentage%",
-            color = AppleInk,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
-private fun HomeServiceRow(
-    title: String,
-    value: String,
-    detail: String,
-    icon: @Composable (Color) -> Unit,
-    warning: Boolean = false,
-    onClick: () -> Unit,
-) {
-    LinuxHubPressable(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(72.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .background(AppleSurface.copy(alpha = 0.72f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            icon(if (warning) HomeWarning else AppleInk)
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, color = AppleInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = detail,
-                color = if (warning) HomeWarning else AppleSecondary,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-            Text(
-                text = value,
-                color = if (warning) HomeWarning else AppleInk,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
     }
 }
 
@@ -745,280 +837,116 @@ private fun HomeConnectionCard(
     label: String,
     value: String,
     detail: String,
-    warning: Boolean,
-    icon: @Composable (Color) -> Unit,
+    ready: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    LinuxHubPressable(
-        onClick = onClick,
-        modifier = modifier.height(116.dp),
-    ) {
+    LinuxHubPressable(onClick = onClick, modifier = modifier.height(104.dp)) {
         LiquidGlassSurface(
             modifier = Modifier.fillMaxSize(),
-            shape = shape,
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
+            shape = RoundedCornerShape(22.dp),
+            strength = 0.52f,
+            rimAlpha = 0.48f,
+            elevation = 5.dp,
         ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(AppleSurface.copy(alpha = 0.74f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    icon(if (warning) HomeWarning else AppleInk)
+            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = AppleSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(6.dp).background(if (ready) HomeReady else HomeWarning, CircleShape))
                 }
+                Spacer(Modifier.weight(1f))
+                Text(value, color = AppleInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = label,
-                    modifier = Modifier.padding(start = 8.dp),
+                    detail,
                     color = AppleSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = value,
-                color = if (warning) HomeWarning else AppleInk,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = detail,
-                color = if (warning) HomeWarning else AppleSecondary,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
         }
     }
 }
 
 @Composable
-private fun HomeSectionTitle(title: String, detail: String? = null) {
-    Row(
+private fun HomeSystemInfoCard(
+    deviceName: String,
+    version: String,
+    gpu: String,
+    abi: String,
+    username: String,
+    runtime: HuskRuntimeSnapshot?,
+) {
+    LiquidGlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = RoundedCornerShape(24.dp),
+        strength = 0.52f,
+        rimAlpha = 0.50f,
+        elevation = 6.dp,
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            color = AppleInk,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
-        )
-        if (detail != null) {
-            Text(detail, color = AppleSecondary, fontSize = 11.sp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)) {
+            HomeInfoRow("设备", deviceName.ifBlank { "Android" })
+            HomeInfoRow("系统", "Ubuntu $version LTS")
+            HomeInfoRow("图形", gpu)
+            HomeInfoRow("Android", "Android ${Build.VERSION.RELEASE} · $abi")
+            HomeInfoRow("用户", username)
+            HomeInfoRow("Loader", runtime?.loaderSha256Prefix ?: "未验证", last = true)
         }
     }
-}
-
-@Composable
-private fun HomeDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(HomeHairline))
 }
 
 @Composable
 private fun HomeInfoRow(label: String, value: String, last: Boolean = false) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(43.dp),
+        modifier = Modifier.fillMaxWidth().height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = AppleSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(label, modifier = Modifier.width(78.dp), color = AppleSecondary, fontSize = 10.sp)
         Text(
-            text = value,
+            value,
+            modifier = Modifier.weight(1f),
             color = AppleInk,
-            fontSize = 13.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
         )
     }
     if (!last) HomeDivider()
 }
 
 @Composable
-private fun HomeMemoryGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val stroke = 1.4.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.18f, size.height * 0.18f),
-            size = Size(size.width * 0.64f, size.height * 0.64f),
-            cornerRadius = CornerRadius(2.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        listOf(0.34f, 0.50f, 0.66f).forEach { x ->
-            drawLine(color, Offset(size.width * x, 0f), Offset(size.width * x, size.height * 0.18f), stroke)
-            drawLine(color, Offset(size.width * x, size.height * 0.82f), Offset(size.width * x, size.height), stroke)
-        }
-        listOf(0.34f, 0.50f, 0.66f).forEach { y ->
-            drawLine(color, Offset(0f, size.height * y), Offset(size.width * 0.18f, size.height * y), stroke)
-            drawLine(color, Offset(size.width * 0.82f, size.height * y), Offset(size.width, size.height * y), stroke)
-        }
-    }
+private fun HomeDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(HomeHairline.copy(alpha = 0.56f)))
 }
 
-@Composable
-private fun HomeStorageGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val stroke = 1.4.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.18f, size.height * 0.15f),
-            size = Size(size.width * 0.64f, size.height * 0.70f),
-            cornerRadius = CornerRadius(size.width * 0.16f),
-            style = Stroke(stroke),
-        )
-        listOf(0.36f, 0.56f).forEach { y ->
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.28f, size.height * y),
-                end = Offset(size.width * 0.72f, size.height * y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
+private fun endpointColor(state: HuskEndpointState): Color = when (state) {
+    HuskEndpointState.ACTIVE -> HomeReady
+    HuskEndpointState.READY -> Color(0xFF2563A8)
+    HuskEndpointState.LIMITED -> HomeWarning
+    HuskEndpointState.OFFLINE -> HomeMuted
+    HuskEndpointState.NOT_ENABLED -> AppleSecondary
 }
 
-@Composable
-private fun HomeTerminalGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
-            size = Size(size.width * 0.84f, size.height * 0.72f),
-            cornerRadius = CornerRadius(3.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        val path = Path().apply {
-            moveTo(size.width * 0.24f, size.height * 0.35f)
-            lineTo(size.width * 0.39f, size.height * 0.49f)
-            lineTo(size.width * 0.24f, size.height * 0.63f)
-            moveTo(size.width * 0.48f, size.height * 0.65f)
-            lineTo(size.width * 0.73f, size.height * 0.65f)
-        }
-        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
-    }
+private fun endpointStateLabel(state: HuskEndpointState): String = when (state) {
+    HuskEndpointState.ACTIVE -> "正在工作"
+    HuskEndpointState.READY -> "接口就绪"
+    HuskEndpointState.LIMITED -> "受限 / 未启用"
+    HuskEndpointState.OFFLINE -> "未连接"
+    HuskEndpointState.NOT_ENABLED -> "测试桥未加载"
 }
 
-@Composable
-private fun HomeDisplayGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.10f, size.height * 0.16f),
-            size = Size(size.width * 0.80f, size.height * 0.58f),
-            cornerRadius = CornerRadius(2.5.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.50f, size.height * 0.74f),
-            Offset(size.width * 0.50f, size.height * 0.86f),
-            stroke,
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.34f, size.height * 0.86f),
-            Offset(size.width * 0.66f, size.height * 0.86f),
-            stroke,
-            StrokeCap.Round,
-        )
-    }
-}
-
-@Composable
-private fun HomeSettingsGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val ys = listOf(0.24f, 0.50f, 0.76f)
-        val knobs = listOf(0.36f, 0.66f, 0.44f)
-        ys.zip(knobs).forEach { (y, x) ->
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.12f, size.height * y),
-                end = Offset(size.width * 0.88f, size.height * y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = color,
-                radius = 2.2.dp.toPx(),
-                center = Offset(size.width * x, size.height * y),
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeNetworkGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val left = Offset(size.width * 0.24f, size.height * 0.27f)
-        val right = Offset(size.width * 0.76f, size.height * 0.27f)
-        val bottom = Offset(size.width * 0.50f, size.height * 0.76f)
-        drawLine(color, left, bottom, stroke, StrokeCap.Round)
-        drawLine(color, right, bottom, stroke, StrokeCap.Round)
-        drawLine(color, left, right, stroke, StrokeCap.Round)
-        listOf(left, right, bottom).forEach { center ->
-            drawCircle(color, radius = 2.25.dp.toPx(), center = center)
-        }
-    }
-}
-
-@Composable
-private fun HomeUsbGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val stemTop = Offset(size.width * 0.50f, size.height * 0.14f)
-        val stemBottom = Offset(size.width * 0.50f, size.height * 0.82f)
-        drawLine(
-            color,
-            stemTop,
-            stemBottom,
-            stroke,
-            StrokeCap.Round,
-        )
-        val arrow = Path().apply {
-            moveTo(size.width * 0.42f, size.height * 0.24f)
-            lineTo(size.width * 0.58f, size.height * 0.24f)
-            lineTo(size.width * 0.50f, size.height * 0.10f)
-            close()
-        }
-        drawPath(arrow, color)
-        val branches = Path().apply {
-            moveTo(size.width * 0.50f, size.height * 0.60f)
-            lineTo(size.width * 0.26f, size.height * 0.43f)
-            lineTo(size.width * 0.26f, size.height * 0.28f)
-            moveTo(size.width * 0.50f, size.height * 0.46f)
-            lineTo(size.width * 0.74f, size.height * 0.30f)
-            lineTo(size.width * 0.74f, size.height * 0.21f)
-        }
-        drawPath(branches, color, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawCircle(color, radius = 2.15.dp.toPx(), center = Offset(size.width * 0.26f, size.height * 0.26f))
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.69f, size.height * 0.14f),
-            size = Size(size.width * 0.10f, size.height * 0.14f),
-            cornerRadius = CornerRadius(0.8.dp.toPx()),
-        )
-        drawCircle(color, radius = 2.25.dp.toPx(), center = stemBottom)
-    }
+private fun endpointSymbol(id: String): String = when (id) {
+    "camera" -> "CAM"
+    "audio-in" -> "MIC"
+    "audio-out" -> "AUD"
+    "sensors" -> "IIO"
+    "location" -> "GPS"
+    "encoder" -> "ENC"
+    "video" -> "VID"
+    else -> "HW"
 }
 
 private fun readHomeLiveState(context: Context): HomeLiveState {
@@ -1042,13 +970,15 @@ private fun readHomeLiveState(context: Context): HomeLiveState {
             else -> "已连接"
         },
     )
+    val desktop = runCatching { LinuxHubDesktopSession.status(context) }.getOrNull()
     return HomeLiveState(
         availableMemory = memoryInfo.availMem,
         totalMemory = memoryInfo.totalMem,
         availableStorage = storageStat?.availableBytes ?: 0L,
         totalStorage = storageStat?.totalBytes ?: 0L,
-        desktop = runCatching { LinuxHubDesktopSession.status(context) }.getOrNull(),
+        desktop = desktop,
         network = network,
+        husk = runCatching { HuskRuntimeStatus.read(context, desktop) }.getOrNull(),
     )
 }
 
@@ -1068,11 +998,3 @@ private fun HomeLiveState.storageUsedFraction(): Float {
 
 private fun Long.asFileSize(context: Context, fallback: String = "未知"): String =
     if (this > 0L) Formatter.formatFileSize(context, this) else fallback
-
-private fun Long.formatUptime(): String = when {
-    this <= 0L -> ""
-    this < 60L -> "${this} 秒"
-    this < 3_600L -> "${this / 60L} 分钟"
-    this < 86_400L -> "${this / 3_600L} 小时"
-    else -> "${this / 86_400L} 天"
-}

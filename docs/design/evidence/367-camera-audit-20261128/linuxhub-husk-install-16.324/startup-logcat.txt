@@ -1,0 +1,1469 @@
+--------- beginning of main
+11-28 06:21:05.092   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11665326333182]
+11-28 06:21:05.099 14838 15200 E IDHelper: 1078:com.oplus.stdid
+11-28 06:21:05.100   918  8215 E PerformanceService: storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+11-28 06:21:05.102  4963  5308 I OpenID  : isSupporOAIDControlled supporOAIDControlled:true Framework:true
+11-28 06:21:05.102  4963  5308 I OpenID  : com.heytap.market:3142:ret:T
+11-28 06:21:05.103  4963 14928 I EnvChk  : -10007
+--------- beginning of system
+11-28 06:21:05.106  1690  2638 D StdIDManager: stdid call:com.heytap.market,10082,OUID,10081
+11-28 06:21:05.107  4963  5308 I OpenID  : isSupporOAIDControlled supporOAIDControlled:true Framework:true
+11-28 06:21:05.107  4963  5308 I OpenID  : 20011
+11-28 06:21:05.107  4963  5308 I OpenID  : com.heytap.market:3141:ret:T
+11-28 06:21:05.107  4963 14928 I EnvChk  : -10007
+11-28 06:21:05.110  4963  5308 I OpenID  : isSupporOAIDControlled supporOAIDControlled:true Framework:true
+11-28 06:21:05.111  4963  5308 I OpenID  : com.heytap.market:3142:ret:T
+11-28 06:21:05.111  4963 14928 I EnvChk  : -10007
+11-28 06:21:05.160  1690  2638 D CompatibilityChangeReporter: Compat change id reported: 161252188; UID 10265; state: DISABLED
+11-28 06:21:05.161  1690  2638 E system_server: No package ID 7f found for ID 0x7f11012f.
+11-28 06:21:05.161  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1694, tid:2407
+11-28 06:21:05.161  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1694, dur:0, num:18, tid:2407
+11-28 06:21:05.161   906  1010 I libPowerHal: [perfLockRel] hdl:1694, idx:0
+11-28 06:21:05.162   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:05.162   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:05.162  1690  2407 I mtkpower_client: ret_hdl:1695
+11-28 06:21:05.163   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: 2000000 -1 2200000 -1 2284000 -1
+11-28 06:21:05.163   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:05.163  1690  2638 D OplusOsPackageManager: removePkgFromNotLaunchedList com.linuxhub.myth.husk
+11-28 06:21:05.163  1690  2638 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.linuxhub.myth.husk/com.java.myapplication.MainActivity mCallingUid=2000} from uid 2000
+11-28 06:21:05.166  1690  2638 D CompatibilityChangeReporter: Compat change id reported: 194480991; UID 10265; state: ENABLED
+11-28 06:21:05.168  1690  2638 I OplusScreenSecurityMask: onStackAdded task = Task{542e600 #1241 type=standard ?? U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=0} record = null displayId = 0
+11-28 06:21:05.168  1690  2638 I OplusScreenSecurityMask: onStackAdded task = Task{542e600 #1241 type=standard A=10265:com.linuxhub.myth.husk U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=0} record = null displayId = 0
+11-28 06:21:05.170  1690  2638 D TaskFragmentExtImpl: add ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241} to mActivityRecordSum = Counter{ com.linuxhub.myth.husk/com.java.myapplication.MainActivity(1) }
+11-28 06:21:05.171   906   942 I mtkpower@impl: [setMode] type:5, enabled:1
+11-28 06:21:05.171  1690  2638 D ActivityTaskManager: getStartingWindowType: newTask=true, taskSwitch=true, processRunning=false, allowTaskSnapshot=true, activityCreated=false, snapshot=null, record:ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}
+11-28 06:21:05.171  1690  2638 D ActivityRecordExtImpl: handleStartingWindowForCompactWindow origin type:2, adjustType : 2
+11-28 06:21:05.171  1690  2638 D CompatibilityChangeReporter: Compat change id reported: 205907456; UID 10265; state: DISABLED
+11-28 06:21:05.171  1690  2638 D OplusZoomStarter: findSourceZoomTask: the caller is not a zoom window application and does not have a zoom windowMode startup parameter
+11-28 06:21:05.171  1690  2638 D OplusZoomWindowRUSConfigManager: isSupportZoomModeWithPolicyLocked: target = com.linuxhub.myth.husk/com.java.myapplication.MainActivity
+11-28 06:21:05.171  1690  2638 D OplusZoomWindowRUSConfigManager: targetPkg = com.linuxhub.myth.husk
+11-28 06:21:05.172  1690  2638 I PowerHalWrapper: <amsBoostResume> last:com.linuxhub.husk, next:com.linuxhub.myth.husk 
+11-28 06:21:05.173  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1695, tid:2407
+11-28 06:21:05.173  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1695, dur:0, num:20, tid:2407
+11-28 06:21:05.173   906  1010 I libPowerHal: [perfLockRel] hdl:1695, idx:0
+11-28 06:21:05.173   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: -1 -1 -1 -1 -1 -1
+11-28 06:21:05.173   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:05.173   906  1010 I libPowerHal: [PD] system_server update cmd:1410000 param:0
+11-28 06:21:05.173   906  1010 I libPowerHal: [PD] system_server update cmd:1c3c000, param:1
+11-28 06:21:05.173   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:05.174  1690  2407 I mtkpower_client: ret_hdl:1696
+11-28 06:21:05.174   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: 2000000 -1 2354000 -1 2463000 -1
+11-28 06:21:05.174   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:05.174  1018  1093 D SurfaceFlinger: kickIdle 5145, 5116, 34, 0
+11-28 06:21:05.174   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:05.175  1690  2638 D OplusAlwaysAliveManager: process not running, cold launch: ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}, processName: com.linuxhub.myth.husk
+11-28 06:21:05.175  1690  2638 D OplusUIFirst_FB: com.linuxhub.myth.husk activity event: []
+11-28 06:21:05.175  1690  2638 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.176 13008 13008 I Husk    : cb: onPause
+11-28 06:21:05.176 13008 13008 D ScrollOptim [SceneManager]: updateCurrentActivity: mCurrentActivityName=null, isOptEnable=true, isAnimAheadEnable=true, isFrameInsertEnable=true, InsertNum=1, isEnabledForScrollChanged=false
+11-28 06:21:05.177  1690  3828 V SensorManager: call sensorServiceCommonInterface name: setScreenShotDisable
+11-28 06:21:05.177  1690  3828 D SensorService: SensorService sensorServiceCommonInterface = setScreenShotDisable
+11-28 06:21:05.177  1690  3828 D SensorServiceExtImpl: sensorServiceCommonInterface funcName = setScreenShotDisable, flag = 0, status = 0
+11-28 06:21:05.177  1690  3828 I OplusHansManager : front pkg: com.linuxhub.myth.husk, uid: 10265, prev pkg: com.linuxhub.husk, prev uid: 10270
+11-28 06:21:05.177  1690  3828 V SensorManager: call sensorServiceCommonInterface name: setScreenShotDisable
+11-28 06:21:05.177  1690  3828 D SensorService: SensorService sensorServiceCommonInterface = setScreenShotDisable
+11-28 06:21:05.177  1690  3828 D SensorServiceExtImpl: sensorServiceCommonInterface funcName = setScreenShotDisable, flag = 0, status = 0
+11-28 06:21:05.177  1690  2656 I OplusHansManager : notifyAppGoForeground, uid=10265
+11-28 06:21:05.177  1690  2656 I OplusHansManager : notifyAppGoBackground, uid=10270
+11-28 06:21:05.177  1690  2468 I OplusHansManager : uid=10270, pkg=com.linuxhub.husk enter SM
+11-28 06:21:05.177  1690  2468 I OplusHansManager : uid=10270, pkg=com.linuxhub.husk R enter(), D stay=326
+11-28 06:21:05.177  1690  2234 I Osense-DecisionMaker: notifySceneToAthenaPolicy: SCENE_APP_SWITCH, bundle: Bundle[{prevPkgName=com.linuxhub.husk, curUid=10265, curPkgName=com.linuxhub.myth.husk, prevUid=10270}]
+11-28 06:21:05.177  1690  3828 V SensorManager: call sensorServiceCommonInterface name: setScreenShotDisable
+11-28 06:21:05.177  1690  3828 D SensorService: SensorService sensorServiceCommonInterface = setScreenShotDisable
+11-28 06:21:05.177  1690  2234 I Osense-DecisionMaker: scene: SCENE_APP_SWITCH, excutingPolicy: freezer
+11-28 06:21:05.177  1690  3828 D SensorServiceExtImpl: sensorServiceCommonInterface funcName = setScreenShotDisable, flag = 0, status = 0
+11-28 06:21:05.177  1690  2234 D Osense-DecisionMaker: invoke freezer policy,type: fast
+11-28 06:21:05.177  1690  2482 I OplusResourcePreloadManager: resume pkg: com.linuxhub.myth.husk, uid:10265, prev pkg: com.linuxhub.husk, prev uid: 10270
+11-28 06:21:05.179  1690  3828 I PowerHalWrapper: amsBoostNotify pid:13008,activity:android.app.NativeActivity, package:com.linuxhub.husk, mProcessCreatePackcom.linuxhub.husk 
+11-28 06:21:05.179  1690  3828 I PowerHalWrapper: state: 0 
+11-28 06:21:05.179  1690  3828 I mtkpower_client: [Legacy][PowerHal_Wrap_notifyAppState] com.linuxhub.husk/android.app.NativeActivity pid=13008 state:0
+11-28 06:21:05.179  1690  3828 I game_scn: collectForegroundAppList packName=com.linuxhub.husk, actName=android.app.NativeActivity, pid=13008, uid=10270, state:PAUSED
+11-28 06:21:05.179  1690  3828 I PowerHalWrapper: amsBoostNotify AMS_BOOST_PROCESS_CREATE_BOOST:true 
+11-28 06:21:05.179  1690  1829 I PowerHalWrapper: amsBoostProcessCreate package:com.linuxhub.myth.husk 
+11-28 06:21:05.180  1690  1829 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10265; state: DISABLED
+11-28 06:21:05.180  1690  1829 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10265; state: DISABLED
+11-28 06:21:05.180  1690  1829 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10265; state: DISABLED
+11-28 06:21:05.180  1690  1829 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10265; state: DISABLED
+11-28 06:21:05.181  1690  1850 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10265; state: DISABLED
+11-28 06:21:05.182  1690  2222 D OplusBpfNetworkStats: succ update config 1,10270,0 over
+11-28 06:21:05.184  1690  2656 I OplusHansManager : FastFreeze enter, freeze uids: [10241, 10293, 99910293]
+11-28 06:21:05.184  1690  2656 I OplusHansManager : enter FastFreezer, frontApp: 10265, frozen uids: [10241, 10293, 99910293], important uids: {10246=transbinder, 10270=prev}, reason: osense
+11-28 06:21:05.185 13740 13740 I libc    : SetHeapTaggingLevel: tag level set to 0
+11-28 06:21:05.187  1690  1850 I ActivityManager: Start proc 13740:com.linuxhub.myth.husk/u0a265 for next-top-activity {com.linuxhub.myth.husk/com.java.myapplication.MainActivity}
+11-28 06:21:05.188  1690  1850 D OplusUIFirst_FB: com.linuxhub.myth.husk proc start: 10265 13740 false com.linuxhub.myth.husk
+11-28 06:21:05.188  1690  1850 D OplusUIFirst_FB: com.linuxhub.myth.husk start process: []
+11-28 06:21:05.188  1690  1850 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.189  2354  2443 D ZoomController: onTaskMovedToFront, task id:1241
+11-28 06:21:05.189 13740 13740 I uxhub.myth.husk: Late-enabling -Xcheck:jni
+11-28 06:21:05.191  1690  1829 D OplusUIFirst_FB: com.linuxhub.husk toForeOps: []
+11-28 06:21:05.191  1690  1829 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.193  1690  3828 I GameManagerServiceExt: re: 4, Bundle[mParcelledData.dataSize=6012] .
+11-28 06:21:05.193  1690  3828 W GameCloudConfig: no tag found lastUpdateTime
+11-28 06:21:05.193  1690  3828 W GameCloudConfig: no tag found lastUpdateTime
+11-28 06:21:05.194  1690  2656 I OplusHansManager : onUidActive() update stay time, uid=10265, pkgName=com.linuxhub.myth.husk, U stay=5
+11-28 06:21:05.195  1690  1827 D SensorService: onUidStateChanged uid = 10265, state = UID_STATE_IDLE
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.196  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.198  1690  3828 I FocusResolver: updateFocusedWindow,  on display 0, reason: NO_WINDOW, result:   FocusedWindows: <none>
+11-28 06:21:05.199 13008 13008 D VRI[NativeActivity]: onFocusEvent false
+11-28 06:21:05.199 13008 13008 D VRI[NativeActivity]: send msg MSG_WINDOW_FOCUS_CHANGED with caller android.view.ViewRootImplExtImpl.markAndDumpWindowFocusChangeMsg:1005 android.view.ViewRootImpl.windowFocusChanged:9843 android.view.ViewRootImpl$WindowInputEventReceiver.onFocusEvent:9556 android.os.MessageQueue.nativePollOnce:-2 android.os.MessageQueue.next:349 android.os.Looper.loopOnce:186 android.os.Looper.loop:351 android.app.ActivityThread.main:8423 java.lang.reflect.Method.invoke:-2 com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run:584 com.android.internal.os.ZygoteInit.main:1013 <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> 
+11-28 06:21:05.199 13008 13008 D VRI[NativeActivity]: handleWindowFocusChanged mWindowFocusChanged true mUpcomingWindowFocus false mAdded true
+11-28 06:21:05.199 13008 13008 I Husk    : cb: onWindowFocusChanged focused=0
+11-28 06:21:05.212 13740 13740 E uxhub.myth.husk: Unknown bits set in runtime_flags: 0x40000000
+11-28 06:21:05.216  5025  5044 I adbd    : jdwp connection from 13740
+11-28 06:21:05.222 13740 13740 W ziparchive: Unable to open '/system/framework/mediatek-framework.dm': No such file or directory
+11-28 06:21:05.222 13740 13740 W ziparchive: Unable to open '/system/framework/mediatek-framework.dm': No such file or directory
+11-28 06:21:05.225 13740 13740 I OneTrace: Mark active for pid=13740? true
+11-28 06:21:05.225 13740 13740 D cutils-dev: otrace_set_tracing_enabled? true
+11-28 06:21:05.229  1690  3828 D OplusUIFirst_FB: com.linuxhub.myth.husk toForeOps: []
+11-28 06:21:05.229  1690  3828 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.230 13740 15315 D cutils-dev: properties changed in otrace_seq_number_changed!
+11-28 06:21:05.231  1690  3828 D RGBNormalizeServer: OplusRGBNormalize feature enabled ? true
+11-28 06:21:05.234  1690  3828 D OplusDexOptimizeManager: Do not in AppLaunchOptList!
+11-28 06:21:05.236   932   932 D vendor.oplus.hardware.charger@1.0-service: getChargerControl:
+11-28 06:21:05.237  1690  3828 I OplusAppSwitchManagerService: appswitch hasProcess ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}
+11-28 06:21:05.237  1690  3828 I OplusJoystickManager: handleApplicationSwitch deprecated!
+11-28 06:21:05.237  1690  3828 I OplusAppSwitchManagerService: appswitch hasProcess ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}
+11-28 06:21:05.237  1690  2701 D OplusAppSwitchListener: Detect com.linuxhub.husk switch to background
+11-28 06:21:05.237  1690  2701 D OplusEapManager: mTargetExitName :com.linuxhub.husk
+11-28 06:21:05.237  1690  3828 D OplusUIFirst_FB: com.linuxhub.myth.husk activity event: []
+11-28 06:21:05.237  1690  2701 V DCSEX-AppSwitchManager: OnAppSwitchObserver: onAppExit, resuming = com.linuxhub.myth.husk, target = com.linuxhub.husk, is ResumingFirstStart =  true, is ResumingMultiApp =  false, extensionInfo =  Bundle[{taskId=1241, uid=10265}]
+11-28 06:21:05.237  1690  3828 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.237  1690  3828 D OplusUIFirst_FB: handleParaSwitch com.linuxhub.myth.husk null null 1
+11-28 06:21:05.238  1690  2701 D VRR [OPlusFrontAppManager]: OnAppSwitchObserver: onAppExit , info.targetName = com.linuxhub.husk
+11-28 06:21:05.238  1690  2701 D VRR [OPlusFrontAppManager]: packageName: null
+11-28 06:21:05.238  1690  3828 I PowerHalWrapper: amsBoostNotify pid:13740,activity:com.java.myapplication.MainActivity, package:com.linuxhub.myth.husk, mProcessCreatePackcom.linuxhub.myth.husk 
+11-28 06:21:05.238  1690  3828 I PowerHalWrapper: state: 1 
+11-28 06:21:05.238  1690  3828 I mtkpower_client: [Legacy][PowerHal_Wrap_notifyAppState] com.linuxhub.myth.husk/com.java.myapplication.MainActivity pid=13740 state:1
+11-28 06:21:05.238  1690  3828 I game_scn: collectForegroundAppList packName=com.linuxhub.myth.husk, actName=com.java.myapplication.MainActivity, pid=13740, uid=10265, state:RESUMED
+11-28 06:21:05.238  1690  3828 I PowerHalWrapper: amsBoostNotify AMS_BOOST_PROCESS_CREATE_BOOST:true 
+11-28 06:21:05.238  1690  3828 D ActivityTaskManager: onWindowFocusChanged Task{542e600 #1241 type=standard A=10265:com.linuxhub.myth.husk U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1} would transfer to compact
+11-28 06:21:05.238  1690  3828 I InputDispatcher: setFocusedApplication displayId=0 ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}
+11-28 06:21:05.238  1690  3828 V WindowManager: Changing focus from Window{42c1a0c u0 com.linuxhub.husk/android.app.NativeActivity} to null,diplayid=0
+11-28 06:21:05.239  1690  2701 D OplusAppSwitchListener: Detect com.linuxhub.myth.husk switch to foreground
+11-28 06:21:05.239  1690  3828 D Theia.NoFocusWindow: FocusWindowErrorScene CheckFreezeScreen
+11-28 06:21:05.239  1690  2701 D OplusEapManager: mTargetEnterName :com.linuxhub.myth.husk
+11-28 06:21:05.239  1690  2701 D OplusLatencyOptimizerManager: enter pkg: com.linuxhub.myth.husk isPrevBlackAppTop: false mIsBlackAppTop: false
+11-28 06:21:05.239  1690  2701 V DCSEX-AppSwitchManager: OnAppSwitchObserver: onAppEnter, launchedFrom =  com.android.shell, target =  com.linuxhub.myth.husk, is firstStart =  true, is multiApp =  false, extensionInfo =  Bundle[{taskId=1241, pid=13740, uid=10265, versionCode=201}]
+11-28 06:21:05.239  1690  2701 D VRR [OPlusFrontAppManager]: OnAppSwitchObserver: onAppEnter , info.targetName = com.linuxhub.myth.husk
+11-28 06:21:05.239  1690  2701 D VRR [OPlusFrontAppManager]: packageName: com.linuxhub.myth.husk
+11-28 06:21:05.239  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1696, tid:2407
+11-28 06:21:05.240  1690  7416 D DCSEX-AppLaunchEventRecorder: onAppSwitch from = com.linuxhub.husk to = com.linuxhub.myth.husk
+11-28 06:21:05.240  1690  7416 D DCSEX-AppLaunchEventRecorder: recordExitApp = com.linuxhub.husk
+11-28 06:21:05.240  1690  7416 E OplusTrack-ApkInfoUtil: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.Object android.os.Bundle.get(java.lang.String)' on a null object reference
+11-28 06:21:05.240  1690  7416 W System.err: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.Object android.os.Bundle.get(java.lang.String)' on a null object reference
+11-28 06:21:05.240  1690  7416 W System.err: 	at y6.a.a(ApkInfoUtil.java:6)
+11-28 06:21:05.240  1690  7416 W System.err: 	at r6.b.<init>(TrackEvent.java:10)
+11-28 06:21:05.240  1690  7416 W System.err: 	at r6.a.<init>(CommonBean.java:1)
+11-28 06:21:05.240  1690  7416 W System.err: 	at p6.f.b(OplusTrack.java:1)
+11-28 06:21:05.240  1690  7416 W System.err: 	at v6.b$c.d(AppLaunchEventRecorder.java:9)
+11-28 06:21:05.240  1690  7416 W System.err: 	at v6.b$c.a(AppLaunchEventRecorder.java:7)
+11-28 06:21:05.240  1690  7416 W System.err: 	at v6.a.c(Unknown Source:2)
+11-28 06:21:05.240  1690  7416 W System.err: 	at s6.c.accept(Unknown Source:1)
+11-28 06:21:05.240  1690  7416 W System.err: 	at java.util.concurrent.CopyOnWriteArrayList.forEach(CopyOnWriteArrayList.java:811)
+11-28 06:21:05.240  1690  1890 D VRR [OPlusRefreshRateService]: handleFrontAppChange pkgName: com.linuxhub.myth.husk
+11-28 06:21:05.240  1690  1890 D VRR [OPlusExternalRefreshRateManager]: setFrontPackageName pkgName: com.linuxhub.myth.husk CurPkgName: com.linuxhub.husk
+11-28 06:21:05.243 13740 13740 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10265; state: DISABLED
+11-28 06:21:05.243 13740 13740 I oplus.android.OplusFrameworkFactoryImpl: get feature:IOplusAutoResolutionFeature
+11-28 06:21:05.243 13740 13740 I oplus.android.OplusFrameworkFactoryImpl: getOplusAutoResolutionFeature
+11-28 06:21:05.244   906  1010 I libPowerHal: [perfNotifyAppState] foreground:com.linuxhub.myth.husk, pid:13740, uid:10265
+11-28 06:21:05.244   906  1010 E UxUtility: notifyAppState error = NULL
+11-28 06:21:05.244   906  1010 I TouchUtility: notifyAppState error = NULL
+11-28 06:21:05.246   906   941 I mtkpower@impl: [notifyAppState] pc:1, com.linuxhub.husk => com.linuxhub.myth.husk
+11-28 06:21:05.246  1690  1830 I TaskOrganizerController: onTaskInfoChanged taskid 1240 config { mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(120, 0 - 2400, 1039) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90}
+11-28 06:21:05.247  1690  1829 D OplusKeepAliveManager: TOP_APP is ProcessRecord{54b64f5 13740:com.linuxhub.myth.husk/u0a265} uid is 10265
+11-28 06:21:05.248  1690  7416 W System.err: 	at s6.b.run(Unknown Source:1)
+11-28 06:21:05.248  1690  7416 W System.err: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+11-28 06:21:05.248  1690  7416 W System.err: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+11-28 06:21:05.248  1690  7416 W System.err: 	at java.lang.Thread.run(Thread.java:1012)
+11-28 06:21:05.248  1690  7416 W OplusTrack-TrackEvent: appId is empty
+11-28 06:21:05.248  1690  1827 D SensorService: onUidStateChanged uid = 10265, state = UID_STATE_ACTIVE
+11-28 06:21:05.250  2354  2443 D ShellTaskOrganizerExt: isOnCanvas size:0
+11-28 06:21:05.250  2354  2443 D ShellTaskOrganizerExt: isOnThreeFlexibleCanvas size:0
+11-28 06:21:05.250  2354  2443 D ShellTaskOrganizerExt: visibleFlexibleTaskInfos delete:1240
+11-28 06:21:05.242  2571  2720 I Athena  : AthenaDynamicReceiver: pre_app:com.linuxhub.husk, next_app:com.linuxhub.myth.husk(10265|13740)
+11-28 06:21:05.251  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1696, dur:0, num:20, tid:2407
+11-28 06:21:05.251  3962  5119 W Battery : ThermalControlUtils: mForegroundPkg=com.linuxhub.myth.husk
+11-28 06:21:05.251  1690  4617 D VRR [OPlusRefreshRateService]:  setFrameRateTargetControl [ 0.0 , com.linuxhub.husk , false , com.oplus.battery ]
+11-28 06:21:05.251  1690  4617 D VRR [OPlusExternalRefreshRateManager]:  [FRTC] FrameRate : 0 com.linuxhub.husk false com.oplus.battery 0 1000
+11-28 06:21:05.251   906   941 I mtkpower@impl: [check_work_req] i:0, msg:1 hdl:1696, wait
+11-28 06:21:05.252  1690  1829 D OplusUIFirst_FB: com.linuxhub.myth.husk toForeOps: []
+11-28 06:21:05.252  1690  1829 D OplusUIFirst_FB: List of ThreadOp: size=0 []
+11-28 06:21:05.252  1690  2045 E Athena  : MemoryGuardAction: handleAppChange
+11-28 06:21:05.252  3593  3623 D OplusAtlas.OplusAtlasEventDispatch: setEvent:atlas_event_on_foreground_activities_changed info:pid:13740,uid:10265,hasForegroundActivities:1
+11-28 06:21:05.252   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11665486174403]
+11-28 06:21:05.252  4638  4678 V DeepThinker: ProcessManager: onForegroundActivitiesChanged pid:13740, uid:10265, foregroundActivities:true
+11-28 06:21:05.252  3593  3731 D OplusAtlas.OplusAudioScene: callback success event:atlas_event_on_foreground_activities_changed eventInfo:pid:13740,uid:10265,hasForegroundActivities:1
+11-28 06:21:05.253  3593  3947 D OplusAtlas.OplusMessageHandler: handleMessage: Msg { when=-1ms what=2 obj=com.oplus.atlas.OplusAtlasEvent@5da093b target=com.oplus.atlas.OplusMessageHandler$MyHandler }
+11-28 06:21:05.253  1690  1890 D VRR [OPlusSurfaceFlingerController]:  add frtc FrameRate : 0 com.linuxhub.husk false com.oplus.battery
+11-28 06:21:05.253  1018  1093 I VRR [FRTC]: setFrameRateTarget with [0, com.linuxhub.husk, 0, com.oplus.battery, 1, 0, 1000]
+11-28 06:21:05.253  1018  1093 W VRR [FRTC]: invalid param { fps 0, proc_name com.linuxhub.husk, strict_mode 0, description com.oplus.battery, proc_id 0, rate_status 0, backend Surface, version 1, pid 0, uid 1000, enable at 2026-11-28 06:21:05, disable waiting } for current status.
+11-28 06:21:05.253  1018  1093 W VRR [FRTC]: CurrentTarget size 0:
+11-28 06:21:05.254  2571  2752 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.startService:1885 android.content.ContextWrapper.startService:827 r1.c.c:8 r1.c.a:4 r2.b.f:4 
+11-28 06:21:05.254   906  1010 I libPowerHal: [perfLockRel] hdl:1696, idx:0
+11-28 06:21:05.254   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: -1 -1 -1 -1 -1 -1
+11-28 06:21:05.254   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:05.254   906  1010 I libPowerHal: [PD] system_server update cmd:2020000 param:1
+11-28 06:21:05.254   906  1010 I libPowerHal: [PD] system_server update cmd:1410000 param:0
+11-28 06:21:05.254   906  1010 I libPowerHal: [PD] system_server update cmd:1c3c000, param:1
+11-28 06:21:05.254   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:05.254  3962  5119 W Battery : ThermalControllHandler: tempLevel=9,userMode=2,gameUserMode=-1,appType=-1,envTempType=0,appStates=[],appSwitchSafetyMode=false
+11-28 06:21:05.255  1690  2407 I mtkpower_client: ret_hdl:1697
+11-28 06:21:05.255   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: 2000000 -1 2200000 -1 2284000 -1
+11-28 06:21:05.255   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:05.256 13740 13740 I OplusFeatureCache: Milliseconds spent on init(): 13
+11-28 06:21:05.257 13740 13740 D CompactWindowAppManager: initCompactApplicationInfo CompactMode: , NormalMode: 
+11-28 06:21:05.258  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.258  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.258  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.258  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.258  3962  5119 W Battery : ThermalControllHandler: tempGear=9,configItemName=common_config
+11-28 06:21:05.264  1690  3223 D OplusBatteryServiceFeature: setSmartCoolDown: coolDown = 3, normalCoolDown = 3, pkgName = com.linuxhub.myth.husk
+11-28 06:21:05.265 13740 13740 W libc    : Access denied finding property "ro.odm.prev.product.name"
+11-28 06:21:05.265   932   932 D vendor.oplus.hardware.charger@1.0-service: set cooldown:3,  normalCoolDown:3
+11-28 06:21:05.266 13740 13740 D LoadedApk: mApplicationInfo overrideDisplayId:null
+11-28 06:21:05.267 13740 13740 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.test.base.jar
+11-28 06:21:05.267  4638  4704 I DeepThinker: IntentManager: onIntentProduced 1
+11-28 06:21:05.267  4638  4704 I DeepThinker: IntentManager: dispatchIntents 1
+11-28 06:21:05.268  4638 27997 I DeepThinker: EventFountainDispatcher: dispatchSpecificIntents 1
+11-28 06:21:05.268  4638 27997 I DeepThinker: EventFountainDispatcher: dispatchSpecificIntents com.pantanal.action.APPS_LIST
+11-28 06:21:05.268  3962  5233 W Battery : ThermalControllHandler: MSG_THERMAL_CONTROL_CATEGORY_CHANGED
+11-28 06:21:05.273 13740 13740 W ziparchive: Unable to open '/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.dm': No such file or directory
+11-28 06:21:05.273 13740 13740 W ziparchive: Unable to open '/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.dm': No such file or directory
+11-28 06:21:05.308  2623  2792 I MMKV    : <MMKV_IO.cpp:498::writeActualSize> [mmkv.default] increase sequence to 5354, crc 701873002, actualSize 769
+11-28 06:21:05.338  2623  2792 I MMKV    : <MMKV_IO.cpp:498::writeActualSize> [mmkv.default] increase sequence to 5355, crc 701873002, actualSize 769
+11-28 06:21:05.341  5670  8603 D SceneSDK.1.0.4-SNAPSHOT.5670.DeepThinkerAppSwitchAbility: onAppSwitchEvent: AppSwitchEvent(timeStamp=0, eventType=2, targetName=com.linuxhub.husk, firstStart=false, multiApp=false, windowMode=0, resumingPackageName=com.linuxhub.myth.husk, resumingActivityName=com.java.myapplication.MainActivity, isResumingMultiApp=false, isResumingFirstStart=true)
+11-28 06:21:05.341  5670  8603 I AppRecommend_AppRecommendAdapter: receive app recommend from AppSwitchEvent(eventId=2, switchInfo=AppSwitchInfo(targetName=com.linuxhub.husk, firstStart=false, multiApp=false, windowMode=0, resumingPackageName=com.linuxhub.myth.husk, resumingActivityName=com.java.myapplication.MainActivity, isResumingFirstStart=true, isResumingMultiApp=false)) [base|com.oplus.metis|2.0.20-aa39d14]
+11-28 06:21:05.344  5670  8603 D SceneSDK.1.0.4-SNAPSHOT.5670.DeepThinkerAppSwitchAbility: onAppSwitchEvent: AppSwitchEvent(timeStamp=0, eventType=1, targetName=com.linuxhub.myth.husk, firstStart=true, multiApp=false, windowMode=1, resumingPackageName=, resumingActivityName=, isResumingMultiApp=false, isResumingFirstStart=false)
+11-28 06:21:05.344  5670  8603 I AppRecommend_AppRecommendAdapter: receive app recommend from AppSwitchEvent(eventId=1, switchInfo=AppSwitchInfo(targetName=com.linuxhub.myth.husk, firstStart=true, multiApp=false, windowMode=1, resumingPackageName=, resumingActivityName=, isResumingFirstStart=false, isResumingMultiApp=false))
+11-28 06:21:05.344  5670  8603 D AppRecommend_AppRecommendAdapter: notify app active com.linuxhub.myth.husk and info [AppInfo[pkg=com.linuxhub.myth.husk, appType=0,iconSource=system, recallType=app_active_event, deepLink=0,utrackClickUrl=0, utrackExposeUrl=0,icon=0, apiSource=null, typeCode=null, mode=0, advFinalScore=null,  routePage=0]]
+11-28 06:21:05.357  2623  2792 I MMKV    : <MMKV_IO.cpp:498::writeActualSize> [mmkv.default] increase sequence to 5356, crc 701873002, actualSize 769
+11-28 06:21:05.426 13740 13740 I Quality : Odex status:io-error-no-oat filter:run-from-apk reason:unknown location:/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.apk cost:153
+11-28 06:21:05.432   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11665665943407]
+11-28 06:21:05.438 13740 13740 V GraphicsEnvironment: ANGLE Developer option for 'com.linuxhub.myth.husk' set to: 'default'
+11-28 06:21:05.438 13740 13740 V GraphicsEnvironment: ANGLE GameManagerService for com.linuxhub.myth.husk: false
+11-28 06:21:05.438 13740 13740 V GraphicsEnvironment: App is not on the allowlist for updatable production driver.
+11-28 06:21:05.440 13740 13740 W uxhub.myth.husk: start reset regions. 3072 4096
+11-28 06:21:05.441 13740 13740 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-28 06:21:05.442 13740 13740 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-28 06:21:05.464 13740 13740 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:05.464 13740 13740 D ExtensionsLoader: Opened libSchedAssistExtImpl.so
+11-28 06:21:05.464 13740 13740 E SchedAssist: ofbOpen failed with error=No such file or directory
+11-28 06:21:05.464 13740 13740 E SchedAssist: sysOpen failed with error=No such file or directory
+11-28 06:21:05.464 13740 13740 E SchedAssist: sharedImFd failed with error=No such file or directory
+11-28 06:21:05.466 13740 13740 D OplusGraphicsEvent: OplusGraphicsEventListener create now!
+11-28 06:21:05.466 13740 13740 D OplusGraphicsEvent: addEventListener success!
+11-28 06:21:05.468  1690  4620 E ScrollOptim [OplusPerfService]: isScrollOptimEnable: mSoptBean = ScrollOptimBean, mOptEnable=true, mPreAnimStrategy=1, mPreAnimBlacklist=[com.baidu.tieba, com.sankuai.meituan, com.sina.weibo, com.taobao.idlefish, me.ele, com.microsoft.emmx, com.shopify.arrive, com.xingin.xhs, com.taobao.taobao, cn.damai, com.kyk.world, com.taobao.etao, com.UCMobile], mPreAnimWhitelist=[], mInsertNum=1, mFrameInsertList={com.shopify.arrive={}, com.sina.weibo={com.sina.weibo.VisitorMainTabActivity=3}, com.tencent.mm={com.tencent.mm.ui.AlbumUI=3, com.tencent.mm.plugin.sns.ui.SnsTimeLineUI=3, com.tencent.mm.plugin.sns.ui.improve.ImproveSnsTimelineUI=3}, com.taobao.idlefish={}, com.kyk.world={}}, mSCEnableList={com.ss.android.ugc.aweme=[com.ss.android.ugc.aweme.splash.SplashActivity], com.sankuai.meituan=[com.meituan.android.pt.homepage.activity.MainActivity], com.dragon.read=[com.dragon.read.pages.main.MainFragmentActivity], com.sina.weibo=[com.sina.weibo.VisitorMainTabActivity], com.xunmeng.pinduoduo=[com.xunmeng.pinduoduo.activity.NewPageActivity], com.tencent.qqmusic=[com.tencent.qqmusic.activity.AppStarterActivity], com.tencent.mobileqq=[com.qzone.feed.ui.activity.QZoneFriendFeedActivity], com.tencent.qqlive=[com.tencent.qqlive.ona.activity.SplashHomeActivity], com.ct.client=[com.ct.client.activity.MainActivity]}
+11-28 06:21:05.468  1690  4620 E ScrollOptim [OplusPerfService]: isScrollOptimEnable: pkgName = com.linuxhub.myth.husk, output = Bundle[{pre_anim_enable=true, frame_insert_list=null, frame_insert_default_num=1, scroll_changed_enable_list=null}]
+11-28 06:21:05.468 13740 13740 D ScrollOptim [ConfigManager]: initOptConfig: pkg= com.linuxhub.myth.husk, mOptEnable= true, mAnimAheadEnable= true, mInsertDefaultNum= 1, mFrameInsertEnableList= {}, mSCEnableList= []
+11-28 06:21:05.471 13740 13740 D OplusActivityManager: get AMS extension: android.os.BinderProxy@6afd1f4
+11-28 06:21:05.473  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1697, tid:2407
+11-28 06:21:05.473 13740 13740 I ConfigurationController: handleConfigurationChanged: true, config: {1.0 ??mcc??mnc [zh_CN] ldltr sw423dp w894dp h365dp 408dpi nrml long hdr land finger -keyb/h/h -nav/h winConfig={ mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(120, 0 - 2400, 1039) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.213 fontWeightAdjustment=0mThemeChanged= 0, mThemeChangedFlags= 0, mFlipFont= 0, mAccessibleChanged= -1, mUxIconConfig= 3468921665126662176, mMaterialColor= 0, mUserId= 0, mFontUserId= 0, mFontVariationSettings= 226, mFoldingAngle = -1.0, mIconPackName= , mDarkModeBackgroundMaxL= 0.0, mDarkModeDialogBgMaxL= 27.0, mDarkModeForegroundMinL= 100.0, mOplusConfigType= 1, mOplusChangedConfigs= 0, OpSans= 0, mBurmeseFontFlag= 2, mFlag= 0, mPuttDisplayFlag= -1} 
+11-28 06:21:05.473 13740 13740 I ConfigurationController: , curconfig: {1.0 ??mcc??mnc [zh_CN] ldltr sw423dp w894dp h365dp 408dpi nrml long hdr land finger -keyb/h/h -nav/h winConfig={ mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(120, 0 - 2400, 1039) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.213 fontWeightAdjustment=0mThemeChanged= 0, mThemeChangedFlags= 0, mFlipFont= 0, mAccessibleChanged= -1, mUxIconConfig= 3468921665126662176, mMaterialColor= 0, mUserId= 0, mFontUserId= 0, mFontVariationSettings= 226, mFoldingAngle = -1.0, mIconPackName= , mDarkModeBackgroundMaxL= 0.0, mDarkModeDialogBgMaxL= 27.0, mDarkModeForegroundMinL= 100.0, mOplusConfigType= 1, mOplusChangedConfigs= 0, OpSans= 0, mBurmeseFontFlag= 2, mFlag= 0, mPuttDisplayFlag= -1} 
+11-28 06:21:05.473 13740 13740 I ConfigurationController: android.app.ActivityThread.handleLaunchActivity:3999 android.app.servertransaction.LaunchActivityItem.execute:111 android.app.servertransaction.TransactionExecutor.executeCallbacks:135 android.app.servertransaction.TransactionExecutor.execute:95 android.app.ActivityThread$H.handleMessage:2470 android.os.Handler.dispatchMessage:106 android.os.Looper.loopOnce:240 android.os.Looper.loop:351 android.app.ActivityThread.main:8423 java.lang.reflect.Method.invoke:-2 
+11-28 06:21:05.473  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1697, dur:0, num:20, tid:2407
+11-28 06:21:05.473   906  1010 I libPowerHal: [perfLockRel] hdl:1697, idx:0
+11-28 06:21:05.473   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: -1 -1 -1 -1 -1 -1
+11-28 06:21:05.473   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:05.473   906  1010 I libPowerHal: [PD] system_server update cmd:2020000 param:1
+11-28 06:21:05.473   906  1010 I libPowerHal: [PD] system_server update cmd:1410000 param:0
+11-28 06:21:05.473   906  1010 I libPowerHal: [PD] system_server update cmd:1c3c000, param:1
+11-28 06:21:05.473   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:05.473  1690  2407 I mtkpower_client: ret_hdl:1698
+11-28 06:21:05.474   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: 2000000 -1 2200000 -1 2284000 -1
+11-28 06:21:05.474   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:05.476  1690  4620 D OplusActivityManagerServiceEnhance: setGlThreads detect 13740 15326
+11-28 06:21:05.478 13740 15328 E uxhub.myth.husk: Loaded layer handle (5507788296934976451) for layer /my_product/lib64/libcolorx-loader.so
+11-28 06:21:05.478 13740 15328 E uxhub.myth.husk: Looking for entrypoint ColorX_Check
+11-28 06:21:05.478 13740 15328 E uxhub.myth.husk: Found ColorX_Check for /my_product/lib64/libcolorx-loader.so
+11-28 06:21:05.478 13740 15328 E uxhub.myth.husk: Check failed
+11-28 06:21:05.479 13740 15328 D libMEOW : meow new tls: 0x7433d2d0c0
+11-28 06:21:05.479 13740 15328 D libMEOW : meow reload base cfg path: na
+11-28 06:21:05.479 13740 15328 D libMEOW : meow reload overlay cfg path: na
+11-28 06:21:05.479 13740 15328 W QT      : qt_process_init() called
+11-28 06:21:05.479 13740 15328 E QT      : [QT]file does not exist
+11-28 06:21:05.479 13740 15328 W QT      : Support!!
+11-28 06:21:05.480 13740 15328 E QT      : [QT]file does not exist
+11-28 06:21:05.480 13740 15328 D libMEOW : applied 1 plugins for [com.linuxhub.myth.husk]:
+11-28 06:21:05.480 13740 15328 D libMEOW :   plugin 1: [libMEOW_gift.so]: 0xb400007425d26740
+11-28 06:21:05.480 13740 15328 D libMEOW : rebuild call chain: 0x7433d3c080
+11-28 06:21:05.480 13740 15328 D libMEOW : meow delete tls: 0x7433d2d0c0
+11-28 06:21:05.502 13740 13740 I oplus.android.OplusFrameworkFactoryImpl: Unknow feature:IOplusTextViewRTLUtilForUG
+11-28 06:21:05.508 13740 13740 D OplusWindowManager: get WMS extension: android.os.BinderProxy@ee5a024
+11-28 06:21:05.509  1690  4620 W OplusNavigationBarUtil: color navigation bar util isn't init.
+11-28 06:21:05.565 13740 13740 I PowerHalWrapper: PowerHalWrapper.getInstance 
+11-28 06:21:05.565 13740 15331 I PowerHalWrapper: PowerHalWrapper.getInstance 
+11-28 06:21:05.566 13740 13740 I MSYNC3-VariableRefreshRate: Variable refreshrate is disabled
+11-28 06:21:05.567 13740 13740 D OplusInputMethodUtil: init sDebug to false, init sDebugIme to false, init sAlwaysOn to false
+11-28 06:21:05.567 13740 13740 D OplusInputMethodUtil: updateDebugToClass InputMethodManager.DEBUG = false
+11-28 06:21:05.567 13740 13740 D OplusInputMethodUtil: updateDebugToClass ImeFocusController.DEBUG = false
+11-28 06:21:05.567 13740 13740 D OplusInputMethodUtil: updateDebugToClass BaseInputConnection.DEBUG = false
+11-28 06:21:05.567 13740 13740 D OplusInputMethodUtil: updateDebugToClass ImeFocusController.sDebugIme = false
+11-28 06:21:05.570 13740 13740 I SurfaceFactory: [static] sSurfaceFactory = com.mediatek.view.impl.SurfaceFactoryImpl@f3ac387
+11-28 06:21:05.571 13740 13740 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:05.571 13740 13740 D ExtensionsLoader: Opened libguiextimpl.so
+11-28 06:21:05.571  1018  1093 I SurfaceFlinger: [SF client] NEW(0xb400007e7b02c8c0) for (13740:com.linuxhub.myth.husk)
+11-28 06:21:05.576 13740 13740 D WindowManager: Add to mViews: DecorView@47a819b[MainActivity],pkg= com.linuxhub.myth.husk
+11-28 06:21:05.577 13740 15326 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:05.577 13740 15326 D ExtensionsLoader: Opened libhwuiextimpl.so
+11-28 06:21:05.577 13740 13740 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:05.577 13740 13740 D ExtensionsLoader: Opened libSchedAssistExtImpl.so
+11-28 06:21:05.582  1690  4617 D OplusFullScreenDisplayManager: adjustWindowParamsLw com.linuxhub.myth.husk, no change cutoutMode: 0
+11-28 06:21:05.583  1018  1093 I SurfaceFlinger: [SF client] NEW(0xb400007e7b02c980) for (1690:system_server)
+11-28 06:21:05.585  1690  4617 I WindowManager: addWindow: New client android.os.BinderProxy@8fe8e89 : window=Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity}
+11-28 06:21:05.588  1690  4617 D CoreBackPreview: Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c908abc, mPriority=0}
+11-28 06:21:05.588 13740 13740 D ViewRootImplExtImpl: onDisplayChanged -1 for VRI android.view.ViewRootImpl@e8d18ac
+11-28 06:21:05.589 13740 13740 D libMEOW : meow new tls: 0x73cb990180
+11-28 06:21:05.589 13740 13740 D libMEOW : applied 1 plugins for [com.linuxhub.myth.husk]:
+11-28 06:21:05.589 13740 13740 D libMEOW :   plugin 1: [libMEOW_gift.so]: 0xb400007425d26740
+11-28 06:21:05.589 13740 13740 D libMEOW : rebuild call chain: 0x73cd2ad000
+11-28 06:21:05.589 13740 13740 D InputEventReceiver: Input log is disabled
+11-28 06:21:05.590 13740 13740 D ScrollOptim [SceneManager]: updateCurrentActivity: mCurrentActivityName=com.java.myapplication.MainActivity, isOptEnable=true, isAnimAheadEnable=true, isFrameInsertEnable=true, InsertNum=1, isEnabledForScrollChanged=false
+11-28 06:21:05.592 13740 13740 I Quality : Skipped: false 1 cost 29.92223 refreshRate 16618742 bit true processName com.linuxhub.myth.husk
+11-28 06:21:05.592   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11665825942234]
+11-28 06:21:05.593 13740 13740 E OplusBracketLog: [OplusViewMirrorManager] updateHostViewRootIfNeeded, not support android.view.ViewRootImpl@e8d18ac
+11-28 06:21:05.624 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247097): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.624 15334 15334 W linuxhub-runtim: type=1400 audit(0.0:247098): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.628  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:05.629  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:05.629  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:05.624 15334 15334 W linuxhub-runtim: type=1400 audit(0.0:247099): avc: granted { execute_no_trans } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.624 15334 15334 W libld.so: type=1400 audit(0.0:247100): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.624 15334 15334 W libld.so: type=1400 audit(0.0:247101): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.624 15334 15334 W libld.so: type=1400 audit(0.0:247102): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/usr/bin/env" dev="tmemory-0" ino=1099099 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.624 15334 15334 W libld.so: type=1400 audit(0.0:247103): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/usr/lib/aarch64-linux-gnu/libc.so.6" dev="tmemory-0" ino=954211 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.632  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:05.632  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:05.632  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:05.628 15334 15334 W env     : type=1400 audit(0.0:247104): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:05.640  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:05.640  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:05.640  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:05.685  1690  2468 I OplusHansManager : uid=10293, pkg=com.tencent.mm M FastFreeze is on, delay the transition to F until FastFreezerExit
+11-28 06:21:05.752   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11665985947089]
+11-28 06:21:05.775 13740 13740 D CompatibilityChangeReporter: Compat change id reported: 193247900; UID 10265; state: DISABLED
+11-28 06:21:05.841  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1698, tid:2407
+11-28 06:21:05.842   906  1010 I libPowerHal: [perfLockRel] hdl:1698, idx:0
+11-28 06:21:05.842  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1698, dur:0, num:20, tid:2407
+11-28 06:21:05.842   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: -1 -1 -1 -1 -1 -1
+11-28 06:21:05.842   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:05.842   906  1010 I libPowerHal: [PD] system_server update cmd:2020000 param:1
+11-28 06:21:05.842   906  1010 I libPowerHal: [PD] system_server update cmd:1410000 param:0
+11-28 06:21:05.842   906  1010 I libPowerHal: [PD] system_server update cmd:1c3c000, param:1
+11-28 06:21:05.842   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:05.843  1690  2407 I mtkpower_client: ret_hdl:1699
+11-28 06:21:05.843   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: 2000000 -1 2354000 -1 2463000 -1
+11-28 06:21:05.843   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:05.888  1245  1414 D ULogGuard: Monitoring: 15 threads, 0 requests, 0 time-bombs; 2 guards. ResetFlags = 0x7
+11-28 06:21:05.912   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11666145944646]
+11-28 06:21:05.913  1298 18985 D AALLightSensor: oldLux=0 [SA:0 LA:0] newLux=0 (oriLux: 0)
+11-28 06:21:05.920  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:05.924  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.924  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.924  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.924  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.924  1690  4620 D OplusFullScreenDisplayManager: adjustWindowParamsLw com.linuxhub.myth.husk, no change cutoutMode: 0
+11-28 06:21:05.924  1690  4620 V WindowManager: Relayout Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity}: viewVisibility=0, oldvis=4, req=2280x1080
+11-28 06:21:05.924  1690  4620 I WindowManager: Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} state from NO_SURFACE to DRAW_PENDING; reason: resetDrawState
+11-28 06:21:05.925  1018  1093 I BufferQueueDebug: [com.linuxhub.myth.husk/com.java.myapplication.MainActivity#1874](this:0xb400007e44aa99e8,id:-1,api:0,p:-1,c:-1) BufferQueue core=(1018:/system/bin/surfaceflinger)
+11-28 06:21:05.927  1018  1093 D SurfaceFlinger: kickIdle 752, 297, 35, 0
+11-28 06:21:05.927   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:05.929  1690  4620 V WindowManager: Changing focus from null to Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity},diplayid=0
+11-28 06:21:05.932  1690  4620 D Theia.NoFocusWindow: FocusWindowErrorScene cancelCheckFreezeScreen
+11-28 06:21:05.934 13740 13740 D BufferQueueConsumer: [](id:35ac00000000,api:0,p:-1,c:13740) connect: controlledByApp=false
+11-28 06:21:05.935 13740 13740 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:05.935 13740 13740 D ExtensionsLoader: Opened libSchedAssistExtImpl.so
+11-28 06:21:05.937 13740 13740 D ViewRootImplExtImpl: setUndequeuedBufferCount: 4
+11-28 06:21:05.938 13740 15326 D libMEOW : meow new tls: 0x73cd31fcc0
+11-28 06:21:05.938 13740 15326 D libMEOW : applied 1 plugins for [com.linuxhub.myth.husk]:
+11-28 06:21:05.938 13740 15326 D libMEOW :   plugin 1: [libMEOW_gift.so]: 0xb400007425d26740
+11-28 06:21:05.938 13740 15326 D libMEOW : rebuild call chain: 0x73cd3386c0
+11-28 06:21:05.947 13740 13740 D VRI[MainActivity]: registerCallbacksForSync syncBuffer=false
+11-28 06:21:05.954 13740 15326 D skia    : GrGLMakeAssembledInterface verStr OpenGL ES 3.2 v1.r32p1-01eac0.efd03ef21f136842c0935bd4f493fe81
+11-28 06:21:05.954 13740 15326 D skia    : GrGLMakeAssembledGLESInterface verStr OpenGL ES 3.2 v1.r32p1-01eac0.efd03ef21f136842c0935bd4f493fe81
+11-28 06:21:05.954 13740 15326 D skia    : extensions init verString=OpenGL ES 3.2 v1.r32p1-01eac0.efd03ef21f136842c0935bd4f493fe81
+11-28 06:21:05.956  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.956  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.957  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.957  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.961  1018  1094 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 0: Unsupported (8)
+11-28 06:21:05.963  1018  1018 D Layer   : reparent to null sequence=1861, seq[1], name=Surface(name=50c6e7e StatusBar)/@0x64cb6cb - animation-leash of insets_animation#1861
+11-28 06:21:05.963  1018  1018 D Layer   : reparent to null sequence=1862, seq[2], name=Surface(name=9a7bb75 NavigationBar0)/@0x1bf2dc1 - animation-leash of insets_animation#1862
+11-28 06:21:05.967  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:05.972   628   628 I servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+11-28 06:21:05.972  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.972  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.972  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.973  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:05.976 13740 15326 D hw-ProcessState: Binder ioctl to enable oneway spam detection failed: Invalid argument
+11-28 06:21:05.984 13740 15326 I mali    : [DebugProp] GPU Debug-Mechanism Disable !
+11-28 06:21:05.994 13740 15326 D BLASTBufferQueue: [VRI[MainActivity]#0](f:0,a:1) acquireNextBufferLocked size=2280x1080 mFrameNumber=1 applyTransaction=true mTimestamp=11666227958233(auto) mPendingTransactions.size=0 graphicBufferId=59012850647041 transform=7
+11-28 06:21:05.994 13740 15326 D VRI[MainActivity]: Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true syncBuffer=false
+11-28 06:21:05.996 13740 15326 W Parcel  : Expecting binder but got null!
+11-28 06:21:05.996 13740 13740 D VRI[MainActivity]: draw finished.
+11-28 06:21:05.996 13740 13740 D ViewRootImplExtImpl: setMaxDequeuedBufferCount: 2
+11-28 06:21:05.996  1018  1018 I ClientCache: add: Cache owner=0xb400007e4499f360
+11-28 06:21:05.996  1018  1018 D BufferStateLayer: com.linuxhub.myth.husk/com.java.myapplication.MainActivity#1874 setBuffer frameId=1, bufferId=59012850647041 fenceId=389, w= 1080, h=2280
+11-28 06:21:05.996  1018  1018 D OplusLayer: (1874,com.linuxhub.myth.husk/com.java.myapplication.MainActivity#1874,com.linuxhub.myth.husk) setBuffer
+11-28 06:21:05.998  1690  4617 D VRR [OPlusExternalRefreshRateManager]: isPkgTfcEnable: pkgName = com.linuxhub.myth.husk, enable = false
+11-28 06:21:05.998  1690  4617 D VRR [OPlusExternalRefreshRateManager]: getTfcMinFramerate: pkgName = com.linuxhub.myth.husk, min framerate = 0
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [FRTCConfigManager]: initFrameRateConfig: 
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [FRTCConfigManager]: 	levels: [120, 60, 40, 30]
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [FRTCConfigManager]: 	thresholds: [400, 80, 30]
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [FRTCConfigManager]: 	scrollbar fade frame rate: 0
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [FRTCConfigManager]: FRTCConfigManager: FRTC_CAPABILITY = 120, package name = com.linuxhub.myth.husk, PACKAGE_ENABLE = false
+11-28 06:21:05.998 13740 13740 I DynamicFramerate [DynamicFrameRateController]: init info: mPackageName = com.linuxhub.myth.husk, mIsEnabled = false
+11-28 06:21:05.999  1690  4617 I WindowManager: Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} state from DRAW_PENDING to COMMIT_DRAW_PENDING; reason: finishDrawingLocked
+11-28 06:21:05.999  1690  4617 D WindowManager: finishDrawingLocked forceApplyNow=false,2,Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity}
+11-28 06:21:06.000 13740 13740 W uxhub.myth.husk: Accessing hidden method Landroid/os/SystemProperties;->addChangeCallback(Ljava/lang/Runnable;)V (unsupported, reflection, allowed)
+11-28 06:21:06.001  1690  1830 I WindowManager: Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} state from COMMIT_DRAW_PENDING to READY_TO_SHOW; reason: commitFinishDrawingLocked
+11-28 06:21:06.003  1690  1830 D InputEventReceiver: Input log is disabled
+11-28 06:21:06.003 13740 13740 I Quality : Skipped: false 20 cost 340.07468 refreshRate 16619934 bit true processName com.linuxhub.myth.husk
+11-28 06:21:06.005  1690  1830 D InputEventReceiver: Input log is disabled
+11-28 06:21:06.006  1690  1830 D InputEventReceiver: Input log is disabled
+11-28 06:21:06.008  1690  1830 D InputEventReceiver: Input log is disabled
+11-28 06:21:06.015  1690  1830 I SurfaceAnimationRunner: startAnimation requiresEdgeExtension=false, animationLeash=Surface(name=Surface(name=Task=1241)/@0xece92c0 - animation-leash of app_transition)/@0xf2b2bf9, runningAnim=com.android.server.wm.SurfaceAnimationRunner$RunningAnimation@85dc73e, mPreProcessingAnimations={}
+11-28 06:21:06.015 13740 13740 D VRI[MainActivity]: registerCallbacksForSync syncBuffer=false
+11-28 06:21:06.015 13740 15326 D VRI[MainActivity]: Received frameCommittedCallback lastAttemptedDrawFrameNum=2 didProduceBuffer=false syncBuffer=false
+11-28 06:21:06.016 13740 13740 D VRI[MainActivity]: draw finished.
+11-28 06:21:06.017  1690  1830 I SurfaceAnimationRunner: startAnimation requiresEdgeExtension=false, animationLeash=Surface(name=Surface(name=Task=1240)/@0x3736a92 - animation-leash of app_transition)/@0xd6a1aec, runningAnim=com.android.server.wm.SurfaceAnimationRunner$RunningAnimation@8e98eb5, mPreProcessingAnimations={}
+11-28 06:21:06.018  1690  1830 I WindowManager: Window{ac69e8e u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} state from READY_TO_SHOW to HAS_DRAWN; reason: performShowLocked
+11-28 06:21:06.028  1690  1826 W ziparchive: Unable to open '/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.dm': No such file or directory
+11-28 06:21:06.031  1690  1831 D SurfaceAnimationRunner: onAnimationStart:Surface(name=Surface(name=Task=1241)/@0xece92c0 - animation-leash of app_transition)/@0xf2b2bf9
+11-28 06:21:06.031  1690  1826 I Quality : LaunchTime2.0: com.linuxhub.myth.husk/com.java.myapplication.MainActivity 1 856 com.android.shell -1 70 17655 2 233738240 0 0
+11-28 06:21:06.031  1690  1831 D SurfaceAnimationRunner: onAnimationStart:Surface(name=Surface(name=Task=1240)/@0x3736a92 - animation-leash of app_transition)/@0xd6a1aec
+11-28 06:21:06.032  1690  1826 I ActivityTaskManager: Displayed com.linuxhub.myth.husk/com.java.myapplication.MainActivity: +858ms
+11-28 06:21:06.032  1690  1830 I TaskOrganizerController: onTaskInfoChanged taskid 1240 config { mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(120, 0 - 2400, 1039) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90}
+11-28 06:21:06.032  1690  1830 D TaskOrganizerController: TaskOrganizerCallbacks.onTaskAppeared
+11-28 06:21:06.032  2354  2443 D ShellTaskOrganizerExt: isOnCanvas size:0
+11-28 06:21:06.033  2354  2443 D ShellTaskOrganizerExt: isOnThreeFlexibleCanvas size:0
+11-28 06:21:06.033  2354  2443 D ShellTaskOrganizerExt: visibleFlexibleTaskInfos delete:1240
+11-28 06:21:06.033  2354  2443 V ShellTaskOrganizer: Task appeared taskId=1241
+11-28 06:21:06.033  1690  1829 D TaskChangeNotificationControllerExtImpl: Skip pass Snapshot to listener:android.app.ITaskStackListener$Stub$Proxy@4dbd251
+11-28 06:21:06.033  2354  2443 D ShellTaskOrganizerExt: isOnCanvas size:0
+11-28 06:21:06.033  2354  2443 D ShellTaskOrganizerExt: isOnThreeFlexibleCanvas size:0
+11-28 06:21:06.033  2354  2443 D ShellTaskOrganizerExt: visibleFlexibleTaskInfos delete:1241
+11-28 06:21:06.036   906   942 I mtkpower@impl: [setMode] type:5, enabled:0
+11-28 06:21:06.036  1690  4620 I PowerHalWrapper: amsBoostStop AMS_BOOST_PACK_SWITCH:true, AMS_BOOST_ACT_SWITCH:false, AMS_BOOST_PROCESS_CREATE:true 
+11-28 06:21:06.041  5670  8603 D SceneSDK.1.0.4-SNAPSHOT.5670.DeepThinkerAppSwitchAbility: onAppSwitchEvent: AppSwitchEvent(timeStamp=0, eventType=2, targetName=com.linuxhub.husk, firstStart=false, multiApp=false, windowMode=0, resumingPackageName=com.linuxhub.myth.husk, resumingActivityName=com.java.myapplication.MainActivity, isResumingMultiApp=false, isResumingFirstStart=true)
+11-28 06:21:06.041  5670  8603 I metis_v2_AppSwitchDataCollector: AppExitEvent =  com.linuxhub.husk, NextAppName = com.linuxhub.myth.husk
+11-28 06:21:06.041  5670  8603 D metis_v2_AppSwitchDataCollector: Delete Top Application: com.linuxhub.husk
+11-28 06:21:06.042  5670  8603 D metis_v2_EntityMap: className:Application
+11-28 06:21:06.043  5670  6469 E metis_v2_JenaHandlerManager: local thread match
+11-28 06:21:06.043  5670  6469 E metis_v2_JenaHandlerManager: local thread match
+11-28 06:21:06.044  5670  6469 D metis_v2_JenaAdapter: deleteObjectTypeProperty: object http://com.oplus.pantanal/metis/core-ontology#TopApplication has statement size:0
+11-28 06:21:06.044  5670  8603 D metis_v2_JenaAdapter: deleteObjectTypeProperty: delete object http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.044  5670  8603 D metis_v2_JenaAdapter: deleteIndividual fact:http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.044  5670  8603 D metis_v2_JenaAdapter: removeCache value:http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.044  5670  8603 D metis_v2_JenaAdapter: createIndividual id:TopApplication,className:Application
+11-28 06:21:06.044  5670  8603 D metis_v2_ContextAwarePersistent: operationAppEnterExitRecord add cache:AppEnterExitRecord(currentTime=1795818066044, packageName=com.linuxhub.husk, resumingPackageName=com.linuxhub.myth.husk, enterOrExit=2)
+11-28 06:21:06.045  5670  8603 D metis_v2_JenaAdapter: removeCache value:http://com.oplus.pantanal/metis/core-ontology#Application[_pkgName=com.linuxhub.myth.husk_pid=-1]
+11-28 06:21:06.045  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.045  5670  8603 D metis_v2_JenaAdapter: putCache key:, value:http://com.oplus.pantanal/metis/core-ontology#Application[_pkgName=com.linuxhub.myth.husk_pid=-1]
+11-28 06:21:06.045  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.045  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#Application[_pkgName=com.linuxhub.myth.husk_pid=-1], dataPropertyName:,o:com.linuxhub.husk
+11-28 06:21:06.046  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.046  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#Application[_pkgName=com.linuxhub.myth.husk_pid=-1], dataPropertyName:,o:1795818066044
+11-28 06:21:06.047  1690  3223 I FocusResolver: updateFocusedWindow, ac69e8e com.linuxhub.myth.husk/com.java.myapplication.MainActivity on display 0, reason: Window became focusable. Previous reason: NOT_VISIBLE, result:   FocusedWindows:
+11-28 06:21:06.047  1690  3223 I FocusResolver:     displayId=0, name='ac69e8e com.linuxhub.myth.husk/com.java.myapplication.MainActivity'
+11-28 06:21:06.047 13740 13740 D VRI[MainActivity]: onFocusEvent true
+11-28 06:21:06.048 13740 13740 D VRI[MainActivity]: send msg MSG_WINDOW_FOCUS_CHANGED with caller android.view.ViewRootImplExtImpl.markAndDumpWindowFocusChangeMsg:1005 android.view.ViewRootImpl.windowFocusChanged:9843 android.view.ViewRootImpl$WindowInputEventReceiver.onFocusEvent:9556 android.os.MessageQueue.nativePollOnce:-2 android.os.MessageQueue.next:349 android.os.Looper.loopOnce:186 android.os.Looper.loop:351 android.app.ActivityThread.main:8423 java.lang.reflect.Method.invoke:-2 com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run:584 com.android.internal.os.ZygoteInit.main:1013 <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> <bottom of call stack> 
+11-28 06:21:06.048 13740 13740 D VRI[MainActivity]: handleWindowFocusChanged mWindowFocusChanged true mUpcomingWindowFocus true mAdded true
+11-28 06:21:06.048  5670  8603 D SceneSDK.1.0.4-SNAPSHOT.5670.DeepThinkerAppSwitchAbility: onAppSwitchEvent: AppSwitchEvent(timeStamp=0, eventType=1, targetName=com.linuxhub.myth.husk, firstStart=true, multiApp=false, windowMode=1, resumingPackageName=, resumingActivityName=, isResumingMultiApp=false, isResumingFirstStart=false)
+11-28 06:21:06.048  5670  8603 I metis_v2_AppSwitchDataCollector: AppEnterEvent =  com.linuxhub.myth.husk, windowMode = 1,firstStart = true
+11-28 06:21:06.048  5670  8603 D metis_v2_DataCallback: notifyCallBack
+11-28 06:21:06.048  5670  8603 D metis_v2_IntentAdapter: panta-sugg-packageName :com.linuxhub.myth.husk
+11-28 06:21:06.049  5670  8603 W metis_v2_AppSwitchDataCollector: fenceKey = com.oplus.metis:TOP_APPLICATION, getExits = [], getEnters = [] packageName = com.linuxhub.myth.husk
+11-28 06:21:06.049  5670  8603 I metis_v2_AppSwitchDataCollector:  set isNotifiedTVCast
+11-28 06:21:06.049  5670  6409 D metis_v2_FactCollectorFacade: panta-sugg-HighMemoryState 1001
+11-28 06:21:06.049  5670  6409 D metis_v2_FactCollectorFacade: panta-sugg-DefaultState 1001
+11-28 06:21:06.051  1690  3223 D CompatibilityChangeReporter: Compat change id reported: 214016041; UID 10265; state: DISABLED
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  1690  3223 D InputMethodManagerService: isSecurity: attribute.packageName = com.linuxhub.myth.husk mCurMethodId = com.sohu.inputmethod.sogouoem/.SogouIME isSecurity = false ( enable = true needShow = false inBlackList = false isExist = true )
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 9394,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.051  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 10426,target_uid = 99910293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.053  6721  6721 D InputEventReceiver: Input log is disabled
+11-28 06:21:06.055  5670  8603 D metis_v2_JenaAdapter: removeCache value:http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.055  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.055  5670  8603 D metis_v2_JenaAdapter: putCache key:, value:http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.055  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.055  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#TopApplication, dataPropertyName:,o:-1
+11-28 06:21:06.056  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.056  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#TopApplication, dataPropertyName:,o:com.linuxhub.myth.husk
+11-28 06:21:06.056  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.056  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#TopApplication, dataPropertyName:,o:1795818066049
+11-28 06:21:06.056  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.056  5670  8603 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#TopApplication, dataPropertyName:,o:false
+11-28 06:21:06.057  5670  8603 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:06.057  5670  8603 D metis_v2_JenaAdapter: putCache key:, value:http://com.oplus.pantanal/metis/core-ontology#TopApplication
+11-28 06:21:06.057  5670  8603 E metis_v2_FactManager: There is no subModel: com.oplus.linker
+11-28 06:21:06.057  5670  8603 I metis_v2_AppSwitchDataCollector: Skip call fire
+11-28 06:21:06.057  5670  8603 D DataCollector_AppLaunchRecordCollector: collect
+11-28 06:21:06.057  5670  8603 D metis_v2_ContextAwarePersistent: operationAppEnterExitRecord add cache:AppEnterExitRecord(currentTime=1795818066057, packageName=com.linuxhub.myth.husk, resumingPackageName=, enterOrExit=0)
+11-28 06:21:06.072   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11666305952108]
+11-28 06:21:06.079  1018  1018 D Layer   : reparent to null sequence=1868, seq[3], name=Surface(name=412aa89 InputMethod)/@0x93cc19a - animation-leash of insets_animation#1868
+11-28 06:21:06.166  1690  1876 D OplusSmartBrightnessController: handleMessage MSG_LUX_CHANGED, mLux:0.0 luxQueue=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+11-28 06:21:06.188   866   866 I zygote  : Delayed USAP Pool refill. New USAPs: 1
+11-28 06:21:06.196   866   866 D Zygote  : Forked child process 15361
+11-28 06:21:06.199 13008 13008 D OplusScrollToTopManager: com.linuxhub.husk/android.app.NativeActivity,This DecorView@7dda2d5[NativeActivity] change focus to false
+11-28 06:21:06.232   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11666465958483]
+11-28 06:21:06.239  1690  1874 D CameraDelegate: handleMessage MSG_MODE_RECOVERY_BRIGHTNESS
+11-28 06:21:06.304  2354  2354 W View    : requestLayout() improperly called by android.widget.ProgressBar{9bf7107 V.ED..... ......ID 0,0-61,31 #7f0b0974 app:id/stat_battery_view viewInfo = } during layout: running second layout pass
+11-28 06:21:06.398   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11666625956103]
+11-28 06:21:06.401  1690  2656 I OplusHansManager : FastFreeze exit, unfreeze uids: [10241, 10293, 99910293]
+11-28 06:21:06.402  1690  2656 I OplusHansManager : exit FastFreezer, unfreeze uids: [99910293, 10293, 10241] thaw: [], reason: exitFF
+11-28 06:21:06.402  1690  2656 I OplusHansManager : notify state machine event=FF_EXIT to uids=[10265, 10241, 10246, 10270, 10293, 99910293]
+11-28 06:21:06.402  1690  2468 I OplusHansManager : FF exit, uid=10293, pkg=com.tencent.mm M transition to F
+11-28 06:21:06.402  1690  2468 I OplusHansManager : uid=10293, pkg=com.tencent.mm can transition from M to F
+11-28 06:21:06.402  1690  2468 I OplusHansManager : uid=10293, pkg=com.tencent.mm F enter(), M stay=10
+11-28 06:21:06.403  7626  7635 D IHansComunication: HansComunication::addUid-- 10293, persistent--0
+11-28 06:21:06.403  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = PKG, targetUid = 10293, pkgCmd = ADD_ONE_UID
+11-28 06:21:06.405  1690  2468 I OplusHansManager : freeze uid: 10293 com.tencent.mm pids: [8705, 6561, 9852] IsolatedUid: [99000] scene: LcdOn
+11-28 06:21:06.406  7626  7635 D IHansComunication: HansComunication::addUid-- 10293, persistent--0
+11-28 06:21:06.406  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = PKG, targetUid = 10293, pkgCmd = ADD_ONE_UID
+11-28 06:21:06.406  1690  2472 I OplusHansManager : p_BC uid=10293 pkg=com.tencent.mm
+11-28 06:21:06.406  1690  2472 I OplusHansManager : p_job: 10293
+11-28 06:21:06.406  1690  2472 I OplusBinderProxy: proxyBinder uid: 10293 pkg: com.tencent.mm proxy: true calling: OFreezer
+11-28 06:21:06.406  1690  2472 I OplusHansManager : p_alarm 10293
+11-28 06:21:06.408 14887 15370 D ProfileInstaller: Skipping profile installation for com.nearme.gamecenter
+11-28 06:21:06.536  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:06.536  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.537  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.552   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,140.000000,,0.000000,0.000000,11666785940378]
+11-28 06:21:06.577  2477  7426 D AppStateRecord: handleMessage: EVENT_FOREGROUND_APP_CHANGE
+11-28 06:21:06.577  2477  7426 D AppStateRecord: isFgAppInStuckList
+11-28 06:21:06.577  2477  7426 D AppStateRecord: getFgAppInStuckList: fgApp com.linuxhub.husk
+11-28 06:21:06.577  2477  7426 D AppStateRecord: getFgAppInStuckList: fgApp com.linuxhub.myth.husk
+11-28 06:21:06.577  2477  7426 D AppStateRecord: handleMessage: not fg stuck app, updateQoeEvent false
+11-28 06:21:06.625  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.625  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.628  1690  1831 D SurfaceAnimationRunner: onAnimationEnd:Surface(name=Surface(name=Task=1241)/@0xece92c0 - animation-leash of app_transition)/@0xf2b2bf9
+11-28 06:21:06.628  1690  1831 D SurfaceAnimationRunner: onAnimationEnd:Surface(name=Surface(name=Task=1240)/@0x3736a92 - animation-leash of app_transition)/@0xd6a1aec
+11-28 06:21:06.628  1690  1830 I OplusAppSwitchManagerService:  handleAppVisible , r = ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}
+11-28 06:21:06.629 13008 14273 D VRI[NativeActivity]: dispatchAppVisibility visible:false
+11-28 06:21:06.635  1690  1829 I PowerHalWrapper: amsBoostNotify pid:13008,activity:android.app.NativeActivity, package:com.linuxhub.husk, mProcessCreatePackcom.linuxhub.myth.husk 
+11-28 06:21:06.635  1690  1829 I PowerHalWrapper: state: 0 
+11-28 06:21:06.635  1690  1829 I mtkpower_client: [Legacy][PowerHal_Wrap_notifyAppState] com.linuxhub.husk/android.app.NativeActivity pid=13008 state:0
+11-28 06:21:06.635  1690  1829 I game_scn: collectForegroundAppList packName=com.linuxhub.husk, actName=android.app.NativeActivity, pid=13008, uid=10270, state:PAUSED
+11-28 06:21:06.635  1690  1829 I PowerHalWrapper: amsBoostNotify AMS_BOOST_PROCESS_CREATE_BOOST:true 
+11-28 06:21:06.636  1690  1829 I VRR [OPlusRefreshRateManager]: hasADFRFeature return false
+11-28 06:21:06.636  1690  1829 I DisplayManagerService: Comparing display specs: baseModeId=1 allowGroupSwitching=false primaryRefreshRateRange=[0 120] appRequestRefreshRateRange=[0 120] vrrPolicy=POLICY_DEFAULT, existing: baseModeId=1 allowGroupSwitching=false primaryRefreshRateRange=[0 60] appRequestRefreshRateRange=[0 60] vrrPolicy=POLICY_DEFAULT
+11-28 06:21:06.636  1690  1829 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+11-28 06:21:06.637  1690  1829 D OplusUIFirst_FB: com.linuxhub.husk moveToBack 13008
+11-28 06:21:06.638  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:06.641  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.641  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.641  1690  1829 D DisplayManagerService: MSG_REQUEST_TRAVERSAL pendingCompleted=false
+11-28 06:21:06.642  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.642  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.644  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.644  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.644  1018  1018 D Layer   : reparent to null sequence=1878, seq[76], name=Surface(name=Task=1241)/@0xece92c0 - animation-leash of app_transition#1878
+11-28 06:21:06.644  1018  1018 D Layer   : reparent to null sequence=1879, seq[66], name=Surface(name=Task=1240)/@0x3736a92 - animation-leash of app_transition#1879
+11-28 06:21:06.645  1690  1830 D DisplayManagerService: performTraversalInternal pendingTraversal
+11-28 06:21:06.645  1690  1830 D DisplayDevice: setLayerStackLocked id=local:0 token=android.os.BinderProxy@b8e83b0 stack=0->0
+11-28 06:21:06.646  1018  1093 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecs, from process 1690, 0, 0, 0.000000 120.000008, 0.000000 120.000008
+11-28 06:21:06.646  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecsInternal: {defaultModeId=0, allowGroupSwitching=false, primaryRange=[0.00 Hz, 120.00 Hz], appRequestRange=[0.00 Hz, 120.00 Hz]}
+11-28 06:21:06.646  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecsInternal: 1 (120.00 Hz)
+11-28 06:21:06.646  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredActiveMode: 120 event: 1 displayId: 0 
+11-28 06:21:06.647 13008 13008 I SurfaceView: 249929764 surfaceDestroyed
+11-28 06:21:06.647 13008 13008 D BLASTBufferQueue: [SurfaceView[com.linuxhub.husk/android.app.NativeActivity]#1](f:0,a:0) destructor()
+11-28 06:21:06.647 13008 13008 D BufferQueueConsumer: [SurfaceView[com.linuxhub.husk/android.app.NativeActivity]#1(BLAST Consumer)1](id:32d000000001,api:0,p:-1,c:13008) disconnect
+11-28 06:21:06.649  1690  4620 V WindowManager: Relayout Window{42c1a0c u0 com.linuxhub.husk/android.app.NativeActivity}: viewVisibility=8, oldvis=0, req=2280x1080
+11-28 06:21:06.652 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247119): avc: granted { execute } for name="sudo" dev="tmemory-0" ino=1176191 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:06.657 13008 13008 I Husk    : cb: onNativeWindowDestroyed win=0xb400007425def010
+11-28 06:21:06.657 13008 13008 D BLASTBufferQueue: [VRI[NativeActivity]#0](f:0,a:2) destructor()
+11-28 06:21:06.657 13008 13008 D BufferQueueConsumer: [VRI[NativeActivity]#0(BLAST Consumer)0](id:32d000000000,api:0,p:-1,c:13008) disconnect
+11-28 06:21:06.661  1018  1018 D Layer   : reparent to null sequence=1865, seq[2], name=SurfaceView[com.linuxhub.husk/android.app.NativeActivity](BLAST)#1865
+11-28 06:21:06.661  1018  1018 D Layer   : reparent to null sequence=1866, seq[2], name=Background for SurfaceView[com.linuxhub.husk/android.app.NativeActivity]#1866
+11-28 06:21:06.661  1018  1018 D Layer   : reparent to null sequence=1864, seq[7], name=SurfaceView[com.linuxhub.husk/android.app.NativeActivity]#1864
+11-28 06:21:06.661  1018  1018 I BufferQueueDebug: [SurfaceView[com.linuxhub.husk/android.app.NativeActivity](BLAST)#1865](this:0xb400007e4492f9e8,id:-1,api:0,p:-1,c:1018) onDestructor()
+11-28 06:21:06.662   888   888 I hwcomposer: [HWC] (0) displaySetActiveConfig config:1  
+11-28 06:21:06.660 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247120): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:06.664 15372 15372 W linuxhub-runtim: type=1400 audit(0.0:247121): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:06.664 15372 15372 W linuxhub-runtim: type=1400 audit(0.0:247122): avc: granted { execute_no_trans } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:06.664 15372 15372 W libld.so: type=1400 audit(0.0:247123): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:06.664 13008 13008 D VRI[NativeActivity]: setWindowStopped stopped:true
+11-28 06:21:06.665  1223  1223 D MMListService: getListValueByUid module:image-processing, uid:1000
+11-28 06:21:06.665  1690  2258 V JpegEncoderExtImpl: Resolution: 2400 x 1080,support: 0;
+11-28 06:21:06.665 13008 13008 I Husk    : cb: onStop (session exited, fds=130)
+11-28 06:21:06.666  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.666  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.666  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.666 13008 13008 I Husk    : cb: onSaveInstanceState
+11-28 06:21:06.668  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.668  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.668  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.676  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.676  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.676  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.677  1018  1018 I mtkpower_client: perf_lock_acq, hdl:44, dur:0, num:2, tid:1018
+11-28 06:21:06.677  1690  1830 W Choreographer: Frame time is 0.057847 ms in the future!  Check that graphics HAL is generating vsync timestamps using the correct timebase.
+11-28 06:21:06.678  1018  1018 I mtkpower_client: ret_hdl:44
+11-28 06:21:06.678  1018  1018 D SurfaceFlinger: frame_rate = 120, set halftime to 8ms
+11-28 06:21:06.678   906  1010 I libPowerHal: [PU] scn:6, update
+11-28 06:21:06.678  1018  1291 D VRR [OTI-HW]: isStateReady 1
+11-28 06:21:06.678  1018  1291 D VRR [OTI-HW]: rate range: min {id=0, hwcId=0, resolution=1080x2400, refreshRate=60.00 Hz, dpi=409.43x409.13, group=0} cur {id=1, hwcId=1, resolution=1080x2400, refreshRate=120.00 Hz, dpi=409.43x409.13, group=0} max {id=1, hwcId=1, resolution=1080x2400, refreshRate=120.00 Hz, dpi=409.43x409.13, group=0}
+11-28 06:21:06.678  1018  1291 I SurfaceFlinger: VRR [SurfaceFlinger] requestDisplayMode:60, modeId:0
+11-28 06:21:06.678  1018  1291 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredActiveMode: 60 event: 1 displayId: 0 
+11-28 06:21:06.678   906  1010 I libPowerHal: [unsetGPUFreq] current min:40, max:0; scn_gpu_min:-1, scn_gpu_max:-1; scn_gpu_min(HL):-1, scn_gpu_max(HL):-1
+11-28 06:21:06.678   906  1010 I libPowerHal: [setGPUFreq] Soft min/max = (40, 0); Hard min/max = (40, 0)
+11-28 06:21:06.678   906  1010 I libPowerHal: [setGPUFreq] final min/max = (40, 0)
+11-28 06:21:06.678   906  1010 I libPowerHal: surfaceflinger: set gpu opp level: 40
+11-28 06:21:06.678  1690  1829 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"内置屏幕": uniqueId="local:0", 1080 x 2400, modeId 2, defaultModeId 1, supportedModes [{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[120.00001]}, {id=2, width=1080, height=2400, fps=120.00001, alternativeRefreshRates=[60.0]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 480, 409.432 x 409.127 dpi, appVsyncOff 1099999, presDeadline 13300000, cutout DisplayCutout{insets=Rect(0, 120 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 150, 120), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={3.0} cutoutSpec={M -540,0 L -540,107 L -390,107 L -390,0 Z} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, touch INTERNAL, rotation 0, type INTERNAL, address {port=0}, deviceProductInfo null, state ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 1193.3451, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, installOrientation 0}
+11-28 06:21:06.678   906  1010 I libPowerHal: surfaceflinger: set gpu opp level max: 0
+11-28 06:21:06.679   906  1010 E libPowerHal: Could not open '/proc/sys/kernel/sched_pelt_multiplier'
+11-28 06:21:06.679   906  1010 E libPowerHal: error : 2, No such file or directory
+11-28 06:21:06.679   906  1010 I libPowerHal: [PU] surfaceflinger update cmd:1430100 param:8
+11-28 06:21:06.679  1690  1829 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+11-28 06:21:06.679  1690  1829 I DisplayManagerServiceExtImpl: handle logical display changed logicalDisplay=id=0,phase=1,stack=0,content=true,displayInfo{stack=0,type=1,id=0,uId=local:0,state=ON,pkg=null}
+11-28 06:21:06.679  1690  1829 D DisplayPowerController[0]: screen state changed reported, id = 0, state = 2
+11-28 06:21:06.680  1690  1829 D DisplayManagerService: Delivering display event: displayId=0, event=2
+11-28 06:21:06.680  1690  1829 I OplusBinderProxy: pb uid: 10293 pid: 8705 desc: android.hardware.display.IDisplayManagerCallback/1
+11-28 06:21:06.681  2354  3367 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e146040
+11-28 06:21:06.681  2354  3348 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@a984438
+11-28 06:21:06.681  2354  2443 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@f91cc81
+11-28 06:21:06.681  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1690,caller_uid = 1000,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.display.IDisplayManagerCallback/1
+11-28 06:21:06.681  2354  3348 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@6ae3e8b
+11-28 06:21:06.682  1690  1829 D DisplayManagerService: MSG_REQUEST_TRAVERSAL pendingCompleted=false
+11-28 06:21:06.682  1690  1690 I WallpaperManagerServiceExt: removeDisplayData. displayId = 0
+11-28 06:21:06.683  2354  2443 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e4ed326
+11-28 06:21:06.683  4229  4229 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@3bd362
+11-28 06:21:06.683  2580  2580 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@ff29793
+11-28 06:21:06.683  2463  2463 D OMG_Observer: mScreenWidthDisplay = 2400, mScreenHeightDisplay = 1080, mRotation = 1, mOrient = 2 , mMiniSizeLimit = 561, mNormalSizeLimit =1530
+11-28 06:21:06.683  2354  3367 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@88f46ed
+11-28 06:21:06.683  2354  3367 D ScreenDecorations: updateOrientation mRotation:1 newRotation:1 mRtl:false newRtl:false newLayoutDirection:0 mLayoutDirection0 newMod:{id=2, width=1080, height=2400, fps=120.00001, alternativeRefreshRates=[60.0]} mDisplayMode:{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[120.00001]} mPendingConfigChange:false
+11-28 06:21:06.683  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@4e11b3e
+11-28 06:21:06.684  4106  4106 D ScreenStatusProducer: Display change, stackTrace = [dalvik.system.VMStack.getThreadStackTrace(Native Method), java.lang.Thread.getStackTrace(Thread.java:1841), com.oplus.dataprovider.producer.ScreenStatusProducer$2.onDisplayChanged(Unknown Source:8), android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate.handleMessage(DisplayManagerGlobal.java:1055), android.os.Handler.dispatchMessage(Handler.java:106), android.os.Looper.loopOnce(Looper.java:240), android.os.Looper.loop(Looper.java:351), android.app.ActivityThread.main(ActivityThread.java:8423), java.lang.reflect.Method.invoke(Native Method), com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:584), com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1013)], times in 5 seconds = 1
+11-28 06:21:06.684  1690  1827 D OplusVFXScreenEffectFeature: notifySFCompatWindowStateChange entered false
+11-28 06:21:06.684  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@3536413
+11-28 06:21:06.684  1018  1093 D [PREVIEW]: SF obtain preview_adapter: 0
+11-28 06:21:06.684  1018  1093 D [PREVIEW]: TabletPreviewAdapter::parallel world 0
+11-28 06:21:06.684  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@62e6f
+11-28 06:21:06.684  6721  6721 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@16aad0a
+11-28 06:21:06.685  1690  1830 D DisplayManagerService: performTraversalInternal pendingTraversal
+11-28 06:21:06.685  1690  1830 D DisplayDevice: setLayerStackLocked id=local:0 token=android.os.BinderProxy@b8e83b0 stack=0->0
+11-28 06:21:06.687  4106 10163 D ScreenStatusProducer: Display change, stackTrace = [dalvik.system.VMStack.getThreadStackTrace(Native Method), java.lang.Thread.getStackTrace(Thread.java:1841), com.oplus.dataprovider.producer.ScreenStatusProducer$2.onDisplayChanged(Unknown Source:8), android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate.handleMessage(DisplayManagerGlobal.java:1055), android.os.Handler.dispatchMessage(Handler.java:106), android.os.Looper.loopOnce(Looper.java:240), android.os.Looper.loop(Looper.java:351), android.os.HandlerThread.run(HandlerThread.java:67)], times in 5 seconds = 1
+11-28 06:21:06.692 13740 13740 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e8d18ac
+11-28 06:21:06.692  1690  1690 D OAppNetControlService: Screen INTERNAL on
+11-28 06:21:06.694   888   888 I hwcomposer: [HWC] (0) displaySetActiveConfig config:0  
+11-28 06:21:06.695  1690  2654 I WindowManager: Window{42c1a0c u0 com.linuxhub.husk/android.app.NativeActivity} state from HAS_DRAWN to NO_SURFACE; reason: destroySurface
+11-28 06:21:06.695  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.695  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.695  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.695 13008 13008 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@6e29751
+11-28 06:21:06.695  1223  1223 D MMListService: getListValueByUid module:image-processing, uid:1000
+11-28 06:21:06.696  1690  2258 V JpegEncoderExtImpl: Resolution: 1200 x 540,support: 0;
+11-28 06:21:06.697  4638  4704 V DeepThinker: ProcessManager: onForegroundActivitiesChanged pid:13008, uid:10270, foregroundActivities:false
+11-28 06:21:06.697  3593 22701 D OplusAtlas.OplusAtlasEventDispatch: setEvent:atlas_event_on_foreground_activities_changed info:pid:13008,uid:10270,hasForegroundActivities:0
+11-28 06:21:06.697  3593  3731 D OplusAtlas.OplusAudioScene: callback success event:atlas_event_on_foreground_activities_changed eventInfo:pid:13008,uid:10270,hasForegroundActivities:0
+11-28 06:21:06.697  3593  3947 D OplusAtlas.OplusMessageHandler: handleMessage: Msg { when=0 what=2 obj=com.oplus.atlas.OplusAtlasEvent@b481858 target=com.oplus.atlas.OplusMessageHandler$MyHandler }
+11-28 06:21:06.698  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.698  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:06.702  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.702  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.702  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.711  1018  1018 W SurfaceFlinger: backpressure when mode change
+11-28 06:21:06.711  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.711  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.711  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.712   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11666945922806]
+11-28 06:21:06.719  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.719  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.719  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.727  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.727  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.727  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.727  1018  1018 W SurfaceFlinger: backpressure when mode change
+11-28 06:21:06.728  1690  1890 D VRR [OPlusRefreshRateService]: handleConfigIdChange physicalDisplayId: 0 configId: 1
+11-28 06:21:06.739  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.739  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.739  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.744  1018  1018 I mtkpower_client: perf_lock_acq, hdl:44, dur:0, num:2, tid:1018
+11-28 06:21:06.745  1018  1018 I mtkpower_client: ret_hdl:44
+11-28 06:21:06.745  1018  1018 D SurfaceFlinger: frame_rate = 59, set halftime to 32ms
+11-28 06:21:06.745   906  1010 I libPowerHal: [PU] scn:6, update
+11-28 06:21:06.745   906  1010 I libPowerHal: [unsetGPUFreq] current min:40, max:0; scn_gpu_min:-1, scn_gpu_max:-1; scn_gpu_min(HL):-1, scn_gpu_max(HL):-1
+11-28 06:21:06.745   906  1010 I libPowerHal: [setGPUFreq] Soft min/max = (40, 0); Hard min/max = (40, 0)
+11-28 06:21:06.745   906  1010 I libPowerHal: [setGPUFreq] final min/max = (40, 0)
+11-28 06:21:06.745   906  1010 I libPowerHal: surfaceflinger: set gpu opp level: 40
+11-28 06:21:06.745   906  1010 I libPowerHal: surfaceflinger: set gpu opp level max: 0
+11-28 06:21:06.745  1018  1018 D Layer   : reparent to null sequence=1860, seq[10], name=com.linuxhub.husk/android.app.NativeActivity#1860
+11-28 06:21:06.745   906  1010 E libPowerHal: Could not open '/proc/sys/kernel/sched_pelt_multiplier'
+11-28 06:21:06.745   906  1010 E libPowerHal: error : 2, No such file or directory
+11-28 06:21:06.745   906  1010 I libPowerHal: [PU] surfaceflinger update cmd:1430100 param:32
+11-28 06:21:06.746  1690  1829 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"内置屏幕": uniqueId="local:0", 1080 x 2400, modeId 1, defaultModeId 1, supportedModes [{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[120.00001]}, {id=2, width=1080, height=2400, fps=120.00001, alternativeRefreshRates=[60.0]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 480, 409.432 x 409.127 dpi, appVsyncOff 1133334, presDeadline 16600000, cutout DisplayCutout{insets=Rect(0, 120 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 150, 120), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={3.0} cutoutSpec={M -540,0 L -540,107 L -390,107 L -390,0 Z} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, touch INTERNAL, rotation 0, type INTERNAL, address {port=0}, deviceProductInfo null, state ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 1193.3451, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, installOrientation 0}
+11-28 06:21:06.746  1018  1018 I BufferQueueDebug: [com.linuxhub.husk/android.app.NativeActivity#1860](this:0xb400007e44a869e8,id:-1,api:0,p:-1,c:1018) onDestructor()
+11-28 06:21:06.746  1690  1829 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+11-28 06:21:06.746  1690  1829 I DisplayManagerServiceExtImpl: handle logical display changed logicalDisplay=id=0,phase=1,stack=0,content=true,displayInfo{stack=0,type=1,id=0,uId=local:0,state=ON,pkg=null}
+11-28 06:21:06.747  1690  1829 D DisplayPowerController[0]: screen state changed reported, id = 0, state = 2
+11-28 06:21:06.747  1018  1291 D VRR [OTI-HW]: isStateReady 1
+11-28 06:21:06.747  1690  1829 D DisplayManagerService: Delivering display event: displayId=0, event=2
+11-28 06:21:06.747  1018  1291 D VRR [OTI-HW]: rate range: min {id=0, hwcId=0, resolution=1080x2400, refreshRate=60.00 Hz, dpi=409.43x409.13, group=0} cur {id=0, hwcId=0, resolution=1080x2400, refreshRate=60.00 Hz, dpi=409.43x409.13, group=0} max {id=1, hwcId=1, resolution=1080x2400, refreshRate=120.00 Hz, dpi=409.43x409.13, group=0}
+11-28 06:21:06.747  1018  1291 D VRR [OTI-HW]: keep rate.
+11-28 06:21:06.747  1690  1690 I WallpaperManagerServiceExt: removeDisplayData. displayId = 0
+11-28 06:21:06.747  1690  1690 D OAppNetControlService: Screen INTERNAL on
+11-28 06:21:06.748  2354  3348 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@a984438
+11-28 06:21:06.748  2354  3348 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@6ae3e8b
+11-28 06:21:06.748  1690  1829 D DisplayManagerService: MSG_REQUEST_TRAVERSAL pendingCompleted=false
+11-28 06:21:06.748  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1690,caller_uid = 1000,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.display.IDisplayManagerCallback/1
+11-28 06:21:06.749  2354  2443 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@f91cc81
+11-28 06:21:06.749  2354  3367 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e146040
+11-28 06:21:06.749 13740 13740 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e8d18ac
+11-28 06:21:06.750  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.750  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.750  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.750  2463  2463 D OMG_Observer: mScreenWidthDisplay = 2400, mScreenHeightDisplay = 1080, mRotation = 1, mOrient = 2 , mMiniSizeLimit = 561, mNormalSizeLimit =1530
+11-28 06:21:06.750  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.750  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.750  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.750  2580  2580 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@ff29793
+11-28 06:21:06.751  2354  2443 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@e4ed326
+11-28 06:21:06.751  4229  4229 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@3bd362
+11-28 06:21:06.751  2354  3367 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@88f46ed
+11-28 06:21:06.751  1690  1827 D OplusVFXScreenEffectFeature: notifySFCompatWindowStateChange entered false
+11-28 06:21:06.752  2354  3367 D ScreenDecorations: updateOrientation mRotation:1 newRotation:1 mRtl:false newRtl:false newLayoutDirection:0 mLayoutDirection0 newMod:{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[120.00001]} mDisplayMode:{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[120.00001]} mPendingConfigChange:false
+11-28 06:21:06.752  1018  1093 D [PREVIEW]: SF obtain preview_adapter: 0
+11-28 06:21:06.752  1018  1093 D [PREVIEW]: TabletPreviewAdapter::parallel world 0
+11-28 06:21:06.753  1690  1830 D DisplayManagerService: performTraversalInternal pendingTraversal
+11-28 06:21:06.753  1690  1830 D DisplayDevice: setLayerStackLocked id=local:0 token=android.os.BinderProxy@b8e83b0 stack=0->0
+11-28 06:21:06.754  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@4e11b3e
+11-28 06:21:06.755  6721  6721 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@16aad0a
+11-28 06:21:06.755  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@3536413
+11-28 06:21:06.755  2354  2354 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@62e6f
+11-28 06:21:06.757 13008 13008 D ViewRootImplExtImpl: onDisplayChanged 0 for VRI android.view.ViewRootImpl@6e29751
+11-28 06:21:06.761  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.761  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.761  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.762  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:06.762  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:06.762  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:06.795  1690  1890 D VRR [OPlusRefreshRateService]: handleConfigIdChange physicalDisplayId: 0 configId: 0
+11-28 06:21:06.872   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667105932993]
+11-28 06:21:06.959   865  1487 E netd    : dispachCmd:oplusGetRtt
+11-28 06:21:06.959   865  1487 E netd    : handleGetRttCmd: netId = 100, uid = 10265
+11-28 06:21:06.960   865  1487 E netd    : dispachCmd cmd:oplusGetRtt  result:0
+11-28 06:21:06.960  1690  2104 D OplusWifiConnect2: clientModeManager == null, getOplusSta2ConnectionInfo null
+11-28 06:21:07.038  1690  2067 I mtkpower_client: perf_lock_acq, hdl:1692, dur:3000, num:2, tid:2067
+11-28 06:21:07.038  1690  2067 I mtkpower_client: ret_hdl:1700
+11-28 06:21:07.038  1690  2067 I mtkpower_client: perf_lock_rel, hdl:1700, tid:2067
+11-28 06:21:07.038   906  1010 I SbeHandle: end_default_hold_time HindID : 21
+11-28 06:21:07.038   906  1010 I libPowerHal: [disableScenarioByHintId] Disable HindID : 21
+11-28 06:21:07.038   906  1010 I libPowerHal: [perfLockRel] hdl:1700, idx:1
+11-28 06:21:07.038   906  1010 I SbeHandle: end_default_hold_time HindID : 21
+11-28 06:21:07.038   906  1010 I libPowerHal: [disableScenarioByHintId] Disable HindID : 21
+11-28 06:21:07.038   906  1010 I libPowerHal: [PD] system_server update ONESHOT cmd:3410300 param:21
+11-28 06:21:07.048 13740 13740 D OplusScrollToTopManager: com.linuxhub.myth.husk/com.java.myapplication.MainActivity,This DecorView@47a819b[MainActivity] change focus to true
+11-28 06:21:07.052   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667285943781]
+11-28 06:21:07.105 14838 15387 D ProfileInstaller: Skipping profile installation for com.heytap.market
+11-28 06:21:07.162  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 6561,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:07.162  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1149,caller_uid = 1047,target_pid = 8705,target_uid = 10293,pkg_cmd = -1,rpc = android.hardware.ICameraServiceListener/5
+11-28 06:21:07.177  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1699, tid:2407
+11-28 06:21:07.178  1690  2234 D Osense-DecisionMaker: notifyDelayedSceneToPolicy
+11-28 06:21:07.178  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.178  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1699, dur:0, num:8, tid:2407
+11-28 06:21:07.178   906  1010 I libPowerHal: [perfLockRel] hdl:1699, idx:0
+11-28 06:21:07.178  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.178   906  1010 I libPowerHal: system_server: cpu_ctrl set cpu freq: -1 -1 -1 -1 -1 -1
+11-28 06:21:07.178  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.178   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:07.178   906  1010 I libPowerHal: [PD] system_server update cmd:2020000 param:1
+11-28 06:21:07.178  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.178   906  1010 I libPowerHal: [PD] system_server update cmd:1410000 param:0
+11-28 06:21:07.179   906  1010 I libPowerHal: [PD] system_server update cmd:1c3c000, param:1
+11-28 06:21:07.179   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:07.179  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.179  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.179  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.179  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.179  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3556
+11-28 06:21:07.179  1690  2407 I mtkpower_client: ret_hdl:1701
+11-28 06:21:07.179   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2354000 -1 2463000
+11-28 06:21:07.212   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667445924627]
+11-28 06:21:07.372   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667605935406]
+11-28 06:21:07.380  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:07.382  2577  3599 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:07.383  2577  3382 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:07.384  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:07.406  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = FROZEN_TRANS, targetUid = 10293, pkgCmd = PKG_CMD_MAX
+11-28 06:21:07.407  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 2,port = 86870,caller_pid = -1,caller_uid = -1,target_pid = -1,target_uid = 10293,pkg_cmd = -1,rpc = FROZEN_TRANS_THREAD/-1
+11-28 06:21:07.411  1690  2471 I OplusHansManager : unfreeze uid: 10293 com.tencent.mm pids: [8705, 6561, 9852] reason: TransBinder scene: LcdOn
+11-28 06:21:07.412  1690  2468 I OplusHansManager : uid=10293, pkg=com.tencent.mm, transition from F to Middle, reason=TransBinder
+11-28 06:21:07.412  1690  2468 I OplusHansManager : uid=10293, pkg=com.tencent.mm F exit(), F stay=1, reason=TransBinder
+11-28 06:21:07.412  1690  2472 I OplusHansManager : up_BC uid=10293 pkg=com.tencent.mm
+11-28 06:21:07.412  1690  2472 I OplusHansManager : up_job: 10293
+11-28 06:21:07.412  1690  2472 I OplusBinderProxy: un_pb uid: 10293 pid: 8705 rst: true , Desc: android.hardware.display.IDisplayManagerCallback/1
+11-28 06:21:07.413  1690  2472 I OplusBinderProxy: proxyBinder uid: 10293 pkg: com.tencent.mm proxy: false calling: OFreezer
+11-28 06:21:07.449 13740 13740 I Quality : Skipped: true 14 cost 247.16853 refreshRate 16666667 bit true processName com.linuxhub.myth.husk
+11-28 06:21:07.484  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 4,port = 86870,caller_pid = -1,caller_uid = -1,target_pid = -1,target_uid = 10293,pkg_cmd = -1,rpc = PKG/-1
+11-28 06:21:07.492 14838 15045 W cdo_md5 : refresh app: md5 and sign: compute: Md5DbItem{pkgName='com.linuxhub.myth.husk', md5='fae9e0d4a568e23564034de2f7dd16d9', status='201_1795818059193_1795818058000', signList=[9e0757424fd34887840f60286d9d6eb1]} ,cost: 6037
+11-28 06:21:07.494 14838 15045 W market_check_upgrade: startCheckUpgrade: part app: [com.linuxhub.myth.husk] ,isCtaPass: true
+11-28 06:21:07.501   865  1487 E TetherController: property_get sys.radio.data.modem_share_flag return 0, 1!
+11-28 06:21:07.503  1690  3230 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10082; state: DISABLED
+11-28 06:21:07.506  1690  2102 E OplusNPMS: dailyAlertCommand NOTIFICATION_LIMIT
+11-28 06:21:07.507  1690  2102 D OplusNPMS: getDailyTotalBytes
+11-28 06:21:07.507  1690  2102 D OplusNPMS: queryBytesFromCache -1
+11-28 06:21:07.507  1690  2102 D OplusNPMS: addTrafficQueryToCache 0
+11-28 06:21:07.508  1690  2102 D OplusNPMS: queryBytesFromCache -1
+11-28 06:21:07.508  1690  2102 D OplusNPMS: addTrafficQueryToCache 0
+11-28 06:21:07.509 14838 14949 W market_check_upgrade: type: 3 , checkUpgrade : old no ignore: 12
+11-28 06:21:07.509  1690  2102 V OplusNPMS: getWarningNotification numWarningNotificaion10
+11-28 06:21:07.509  1690  2102 V OplusNPMS: getWarningNotification numWarningNotificaion10
+11-28 06:21:07.509  1690  2102 V OplusNPMS: getLimitNotificationState subID=1
+11-28 06:21:07.509  1690  2102 V OplusNPMS: getLimitNotificationState mSubidToIccId != null
+11-28 06:21:07.531  1690  1710 D IntervalStats: Unable to parse usage stats packages: [358, 359, 360, 361, 362]
+11-28 06:21:07.532   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667765952921]
+11-28 06:21:07.544  1690  1710 D IntervalStats: Unable to parse usage stats packages: [362, 364, 365, 366, 370, 371]
+11-28 06:21:07.553  1690  1710 D IntervalStats: Unable to parse usage stats packages: [370, 371, 372]
+11-28 06:21:07.555  1690  1710 D IntervalStats: Unable to parse usage stats packages: [370, 371]
+11-28 06:21:07.557  1690  1710 D IntervalStats: Unable to parse usage stats packages: [370, 371]
+11-28 06:21:07.559  1690  1710 D IntervalStats: Unable to parse usage stats packages: [371, 391]
+11-28 06:21:07.559  1690  1710 D IntervalStats: Unable to parse event packages: [391]
+11-28 06:21:07.565  1690  1710 D IntervalStats: Unable to parse usage stats packages: [391]
+11-28 06:21:07.566  1690  1710 D UsageStatsService: User[0] type=0 b=1788042067518 e=1795818067518 cb=1795780901114 ce=1795818066695 disk=1749 all=2081
+11-28 06:21:07.571 14887 15242 I DRS_LOG_EnvRecoveryDetector[DRS-Scheduler-1]: evaluate: FIRE channels=[FULL_CHECK]
+11-28 06:21:07.571 14887 15242 I DRS_LOG_UploadGateFacade[DRS-Scheduler-1]: env recovered, profiles=[FULL_CHECK], reason=stable, listenerCount=1
+11-28 06:21:07.571 14887 15242 I DRS_LOG_UploadSchedulingCoordinator[DRS-Scheduler-1]: env recovered, profiles=[FULL_CHECK], reason=stable
+11-28 06:21:07.572 14887 15242 W DRS_LOG_GateStateManager[DRS-Scheduler-1]: tryConsumeCompensationBudget[Pseudo]: BUDGET EXHAUSTED! compensationRemain=0. Compensation blocked until next cycle trigger or ingest trigger (resetCompensationBudget).
+11-28 06:21:07.572 14887 15242 W DRS_LOG_UploadSchedulingCoordinator[DRS-Scheduler-1]: compensation for Pseudo skipped: budget exhausted
+11-28 06:21:07.572 14887 15242 W DRS_LOG_GateStateManager[DRS-Scheduler-1]: tryConsumeCompensationBudget[NonRealtime]: BUDGET EXHAUSTED! compensationRemain=0. Compensation blocked until next cycle trigger or ingest trigger (resetCompensationBudget).
+11-28 06:21:07.572 14887 15242 W DRS_LOG_UploadSchedulingCoordinator[DRS-Scheduler-1]: compensation for NonRealtime skipped: budget exhausted
+11-28 06:21:07.592 14838 14949 W UpgradeCommonABHelp: queryUsageCostTime:75
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.595  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.596  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.596  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.596  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.596  1690  1707 W System  : A resource failed to call release. 
+11-28 06:21:07.668 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247202): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:07.672 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247203): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:07.678  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:07.678  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:07.678  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:07.672 15391 15391 W linuxhub-runtim: type=1400 audit(0.0:247204): avc: granted { execute } for name="libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:07.676 15391 15391 W linuxhub-runtim: type=1400 audit(0.0:247205): avc: granted { execute_no_trans } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:07.676 15391 15391 W libld.so: type=1400 audit(0.0:247206): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so" dev="tmemory-0" ino=437960 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:07.681  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:07.681  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:07.681  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:07.689  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:07.689  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/husk/libld.so
+11-28 06:21:07.690  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:07.692   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11667925946747]
+11-28 06:21:07.760  2531  2531 D OplusTelephonyController: onSignalStrengthChanged: SignalStrength=SignalStrength:{mCdma=CellSignalStrengthCdma: cdmaDbm=2147483647 cdmaEcio=2147483647 evdoDbm=2147483647 evdoEcio=2147483647 evdoSnr=2147483647 level=0,mGsm=CellSignalStrengthGsm: rssi=2147483647 ber=2147483647 mTa=2147483647 mLevel=0,mWcdma=CellSignalStrengthWcdma: ss=2147483647 ber=2147483647 rscp=2147483647 ecno=2147483647 level=0,mTdscdma=CellSignalStrengthTdscdma: rssi=2147483647 ber=2147483647 rscp=2147483647 level=0,mLte=CellSignalStrengthLte: rssi=-99 rsrp=-113 rsrq=-15 rssnr=3 cqiTableIndex=2147483647 cqi=0 ta=0 level=2 parametersUseForLevel=0,mNr=CellSignalStrengthNr:{ csiRsrp = 2147483647 csiRsrq = 2147483647 csiCqiTableIndex = 2147483647 csiCqiReport = [] ssRsrp = 2147483647 ssRsrq = 2147483647 ssSinr = 2147483647 level = 0 parametersUseForLevel = 0 },primary=CellSignalStrengthLte}, phoneId=0, mMtkLevel=0, mMtkRsrpOnly=false, mMtkLteRsrpThreshold=null, mMtkLteRssnrThreshold=null
+11-28 06:21:07.852   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668085957324]
+11-28 06:21:08.012   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668246513853]
+11-28 06:21:08.172   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668405517537]
+11-28 06:21:08.173  1690  1876 D OplusSmartBrightnessController: handleMessage MSG_LUX_CHANGED, mLux:0.0 luxQueue=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+11-28 06:21:08.179  1018  1093 D SurfaceFlinger: kickIdle 2252, 1377, 35, 0
+11-28 06:21:08.179 13740 13740 I Quality : ActivityThread: doFrame delay 693 com.linuxhub.myth.husk 13740
+11-28 06:21:08.179   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:08.180 13740 13740 I Choreographer: Skipped 40 frames!  The application may be doing too much work on its main thread.
+11-28 06:21:08.180 13740 13740 I Quality : Skipped: false 40 cost 678.2991 refreshRate 16666667 bit true processName com.linuxhub.myth.husk
+11-28 06:21:08.183  1690  2222 D OplusBpfNetworkStats: succ update config 1,10270,1 over
+11-28 06:21:08.188 13740 15335 I OpenGLRenderer: Davey! duration=1062ms; Flags=0, FrameTimelineVsyncId=4560520, IntendedVsync=11667353125215, Vsync=11667353125215, InputEventId=0, HandleInputStart=11667353647156, AnimationStart=11667353650156, PerformTraversalsStart=11667446633617, DrawStart=11667626296079, FrameDeadline=11667370125215, FrameInterval=11667353616386, FrameStartTime=16666667, SyncQueued=11667657541540, SyncStart=11667657621002, IssueDrawCommandsStart=11667658425617, SwapBuffers=11668410905848, FrameCompleted=11668416110233, DequeueBufferDuration=1206462, QueueBufferDuration=216307, GpuCompleted=11668416110233, SwapBuffersCompleted=11668413049310, DisplayPresentTime=0, CommandSubmissionCompleted=11668410905848, 
+11-28 06:21:08.333   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668565967109]
+11-28 06:21:08.403 14838 14949 W market_check_upgrade: type: 3 , createRequest: installed count: 1 ,white count: 1 ,request md5 count: 1 ,no md5 count: 0 ,cost: 894
+11-28 06:21:08.404 14838 14949 W market_check_upgrade: obits: [1, 5] , from: config
+11-28 06:21:08.408 14838 14949 W market_check_upgrade: req pkgs: {com.linuxhub.myth.husk: 201_fae9e0d4a568e23564034de2f7dd16d9}, 
+11-28 06:21:08.422 14838 14949 W ONET_NetMonitor: CallStart seq: 28030 retry: 0 method: POST url: https://api-cn.store.heytapmobi.com/update/global/v1/check port: 443 originDn: api-cn.store.heytapmobi.com clientIp: 223.74.149.91 httpDnsIp: 221.179.216.210
+11-28 06:21:08.423 14838 14949 D TrafficStats: tagSocket(160) with statsTag=0xffffffff, statsUid=-1
+11-28 06:21:08.512   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668746076619]
+11-28 06:21:08.514  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:08.541 14838 14949 W ONET_NetMonitor: ConnSucc seq: 28030 retry: 0 result: 1 costtime: 119 detail:
+11-28 06:21:08.541 14838 14949 W ONET_NetMonitor:  	(28030)DNS[1|0|221.179.216.210|1]
+11-28 06:21:08.541 14838 14949 W ONET_NetMonitor:  	(28030)SOCKET[1|62|221.179.216.210:443|null]
+11-28 06:21:08.541 14838 14949 W ONET_NetMonitor:  	(28030)PROXY[DIRECT]
+11-28 06:21:08.541 14838 14949 W ONET_NetMonitor:  	(28030)TLS[1|54|TLSv1.2|49199|null]
+11-28 06:21:08.542 14838 14949 W ONET_NetMonitor: ConnAcquired seq: 28030 retry: 0 address: 221.179.216.210:443proxy[DIRECT] hashcode: 10156504 proto: h2 costtime: 120
+11-28 06:21:08.546 14838 14949 W ONET_NetMonitor: SendReq seq: 28030 retry: 0 code: 1 contentLength: 259 msg: null
+11-28 06:21:08.645 14838 14949 W ONET_NetMonitor: RecvResp seq: 28030 retry: 0 code: 1 httpCode: 200 contentLength: 479 costtime: 100 msg: null
+11-28 06:21:08.651 14838 14949 W market_check_upgrade: type: 3 ,request: cost: 242
+11-28 06:21:08.651 14838 14949 W market_check_upgrade: type: 3 , response: size: 0
+11-28 06:21:08.656 14838 14949 W market_check_upgrade: type: 3 ,saveUpgradeInfo: 0 ,insert: 0 ,update: 0 ,filter: 0 ,invalid: 0 ,delList: 0 ,patchType: {} ,cost: 0
+11-28 06:21:08.657 14838 14949 W market_check_upgrade: type: 3 ,checkUpgrade: cost: 1149
+11-28 06:21:08.692   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11668925949238]
+11-28 06:21:08.782   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB, ret_value = 3
+11-28 06:21:08.783   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB is usb charging.
+11-28 06:21:08.796   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB, ret_value = 3
+11-28 06:21:08.796   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB is usb charging.
+11-28 06:21:08.852   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669085952297]
+11-28 06:21:08.894  1245  1414 D ULogGuard: Monitoring: 15 threads, 0 requests, 0 time-bombs; 2 guards. ResetFlags = 0x7
+11-28 06:21:09.012   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669245965050]
+11-28 06:21:09.038 13008 13008 D ActivityThread: do gfx trim 40 success
+11-28 06:21:09.173   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669405954008]
+11-28 06:21:09.272  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games can transition from M to F
+11-28 06:21:09.272  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games F enter(), M stay=8
+11-28 06:21:09.281  1690  2468 I OplusHansManager : freeze uid: 10246 com.oplus.games pids: [20132] scene: LcdOn
+11-28 06:21:09.282   865  1487 E netd    : dispachCmd:destroyAllSocketForUid
+11-28 06:21:09.282   865  1487 E netd    : destroyAllSocketForUid:10246
+11-28 06:21:09.282  1690  2472 I OplusHansManager : p_BC uid=10246 pkg=com.oplus.games
+11-28 06:21:09.283  1690  2472 I OplusBinderProxy: proxyBinder uid: 10246 pkg: com.oplus.games proxy: true calling: OFreezer
+11-28 06:21:09.283  1690  2472 I OplusHansManager : p_alarm 10246
+11-28 06:21:09.285   865  1487 E netd    : dispachCmd cmd:destroyAllSocketForUid  result:success
+11-28 06:21:09.286  1690  2281 D OAppNetControlService: Hans update:[10246=true][0|0] blackList:[10246]
+11-28 06:21:09.332   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669565964070]
+11-28 06:21:09.383  2577  3382 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:09.387  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:09.389  2577  3599 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:09.392  2577  3382 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:09.469   865  1487 E TetherController: property_get sys.radio.data.modem_share_flag return 0, 1!
+11-28 06:21:09.492   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669725933416]
+11-28 06:21:09.652   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11669885932089]
+11-28 06:21:09.746  1690  1876 D OplusFeatureHDREnhanceBrightness: checkIsPlayingHDR isPlayingHDR=0 rotation=1 whiteApp=false battery=18
+11-28 06:21:09.812   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670045928676]
+11-28 06:21:09.972   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670205942252]
+11-28 06:21:09.973  1298 18985 D AALLightSensor: oldLux=0 [SA:0 LA:0] newLux=0 (oriLux: 0)
+11-28 06:21:09.985   865  1487 E netd    : dispachCmd:oplusGetRtt
+11-28 06:21:09.986   865  1487 E netd    : handleGetRttCmd: netId = 100, uid = 10265
+11-28 06:21:09.989   865  1487 E netd    : dispachCmd cmd:oplusGetRtt  result:0
+11-28 06:21:09.991  1690  2104 D OplusWifiConnect2: clientModeManager == null, getOplusSta2ConnectionInfo null
+11-28 06:21:10.102   918  8215 E PerformanceService: storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+11-28 06:21:10.106  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:10.152   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670385939037]
+11-28 06:21:10.171  1690  2222 E OplusNetworkStatsNative: bpfGetAppPurStatsTotal return 0
+11-28 06:21:10.238   932   932 D vendor.oplus.hardware.charger@1.0-service: getChargerControl:
+11-28 06:21:10.242  3962  5028 D AppSwitchObserverHelper: packageName: com.linuxhub.husk,com.linuxhub.husk
+11-28 06:21:10.269  2571 15321 W ziparchive: Unable to open '/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.dm': No such file or directory
+11-28 06:21:10.269  2571 15321 W ziparchive: Unable to open '/data/app/~~u9tKz4CG54iUgch_E22UfQ==/com.linuxhub.myth.husk-MliPg9B0vziHnX5_1tdvow==/base.dm': No such file or directory
+11-28 06:21:10.278  1690  2234 I Osense-DecisionMaker: notifySceneToAthenaPolicy: SCENE_AI_PREDICT, bundle: Bundle[{aiPackages=[com.linuxhub.myth.husk, com.linuxhub.husk, com.android.settings, com.heytap.browser]}]
+11-28 06:21:10.278  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3439
+11-28 06:21:10.283  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = FROZEN_TRANS, targetUid = 10246, pkgCmd = PKG_CMD_MAX
+11-28 06:21:10.299  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, cpuLoad: 38
+11-28 06:21:10.300  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, thermal: 44
+11-28 06:21:10.332   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670565952027]
+11-28 06:21:10.334  1690  1876 D OplusSmartBrightnessController: handleMessage MSG_LUX_CHANGED, mLux:0.0 luxQueue=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+11-28 06:21:10.492   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670725936903]
+11-28 06:21:10.652   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11670885938849]
+11-28 06:21:10.812   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671045931062]
+11-28 06:21:10.872  1246  1246 I thermal_repeater: [recvMdThermalInfo] ret=24, strLen=127,  3, 42, -50, 0, 32767, 0
+11-28 06:21:10.973   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671206403975]
+11-28 06:21:10.983 14887 14887 W KillAppUtils: kill app runnable isSupportKill:true
+11-28 06:21:10.983 14887 14887 W AppUtil : kill process for reason: kill app from background
+11-28 06:21:10.983 14887 14887 I Process : Sending signal. PID: 14887 SIG: 9
+11-28 06:21:11.064   866   866 I Zygote  : Process 14887 exited due to signal 9 (Killed)
+11-28 06:21:11.064  1690  4620 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10241/14887, [NetworkRequest [ REQUEST id=510, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ]], android.os.BinderProxy@21b9ea5)
+11-28 06:21:11.064  1690  3828 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10241/14887, [NetworkRequest [ LISTEN id=502, [ Capabilities: NOT_RESTRICTED&TRUSTED&NOT_VPN&FOREGROUND&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ]], android.os.BinderProxy@8b7027a)
+11-28 06:21:11.065  1690  4622 D DisplayManagerService: Display listener for pid 14887 died.
+11-28 06:21:11.065  1690  3118 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10241/14887, [NetworkRequest [ REQUEST id=507, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ]], android.os.BinderProxy@39d7e88)
+11-28 06:21:11.065  1690  1710 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10241/14887, [NetworkRequest [ REQUEST id=500, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ]], android.os.BinderProxy@d096a2b)
+11-28 06:21:11.065  1690  2166 D ConnectivityService: releasing NetworkRequest [ REQUEST id=510, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ] (release request)
+11-28 06:21:11.066  1690  2278 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10241/14887, [NetworkRequest [ LISTEN id=498, [ Transports: WIFI Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&FOREGROUND&NOT_VCN_MANAGED RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ]], android.os.BinderProxy@bcc8021)
+11-28 06:21:11.066  1690  2166 D ConnectivityService: releasing NetworkRequest [ REQUEST id=507, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ] (release request)
+11-28 06:21:11.067  1690  2166 D ConnectivityService: releasing NetworkRequest [ REQUEST id=500, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10241 RequestorUid: 10241 RequestorPkg: com.nearme.gamecenter UnderlyingNetworks: Null] ] (release request)
+11-28 06:21:11.069  1690  2684 W Process : Unable to open /proc/14887/status
+11-28 06:21:11.069  1690  2684 I ActivityManager: Process com.nearme.gamecenter (pid 14887) has died: svc SVC 
+11-28 06:21:11.069  1690  1851 I libprocessgroup: Successfully killed process cgroup uid 10241 pid 14887 in 0ms
+11-28 06:21:11.077  7626  7627 E IHansComunication: HANS printMessageBody: RCV message: type = 0,port = 86870,caller_pid = 1690,caller_uid = 1000,target_pid = 20132,target_uid = 10246,pkg_cmd = -1,rpc = android.app.IApplicationThread/12
+11-28 06:21:11.083  1690  2471 I OplusHansManager : unfreeze uid: 10246 com.oplus.games pids: [20132] reason: AsyncBinder scene: LcdOn
+11-28 06:21:11.083  1690  2281 D OAppNetControlService: Hans update:[10246=false][0|0] blackList:[]
+11-28 06:21:11.084  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games, transition from F to Middle, reason=AsyncBinder
+11-28 06:21:11.084  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games F exit(), F stay=1, reason=AsyncBinder
+11-28 06:21:11.092  1690  2684 D OplusUIFirst_FB: com.nearme.gamecenter remove pid: 14887
+11-28 06:21:11.092  1690  2656 I OplusHansManager : onUidGone(), 10241 com.nearme.gamecenter exit SM
+11-28 06:21:11.093  1690  2468 I OplusHansManager : uid=10241, pkg=com.nearme.gamecenter R exit SM
+11-28 06:21:11.093  1690  2468 I OplusHansManager : uid=10241, pkg=com.nearme.gamecenter R exit(), R stay=10
+11-28 06:21:11.095  1690  2684 I mtkpower_client: [Legacy][PowerHal_Wrap_notifyAppState] com.nearme.gamecenter/com.nearme.gamecenter pid=14887 state:3
+11-28 06:21:11.095  1690  2684 I game_scn: collectForegroundAppList packName=com.nearme.gamecenter, actName=com.nearme.gamecenter, pid=14887, uid=10241, state:DEAD
+11-28 06:21:11.096   906  1010 D RilUtility: notify_rild_crash_pid_set certPid:-1, crash:14887, scn:0x0
+11-28 06:21:11.100  4638  4704 V DeepThinker: ProcessManager: onProcessDied pid:14887, uid:10241
+11-28 06:21:11.108  5670  6409 I metis_v2_AppDiedObserver: shortcutAppDiedCallback, fenceKey = app_died_shortcut
+11-28 06:21:11.108  5670  6409 D metis_v2_AppDiedObserver: panta-sugg-ShortCut, packageName:oppo.uid.gc:10241 pid:14887
+11-28 06:21:11.108  5670  6409 D ContextAware_UMSService.SendUMSAppDiedMsg: sendAppDiedMessage packageName = oppo.uid.gc:10241, pid = 14887
+11-28 06:21:11.108  5670  6409 D ContextAware_UMSService.SendUMSAppDiedMsg: preInitAsBindService
+11-28 06:21:11.109  1690  2472 I OplusHansManager : up_BC uid=10246 pkg=com.oplus.games
+11-28 06:21:11.109  1690  2472 I OplusBinderProxy: proxyBinder uid: 10246 pkg: com.oplus.games proxy: false calling: OFreezer
+11-28 06:21:11.117  3766 13176 W OplusExSystemServiceHelper: checkOplusExSystemService intent getComponent is null
+11-28 06:21:11.123  5670  5670 D ContextAware_UMSService.SendUMSAppDiedMsg: onServiceConnected
+11-28 06:21:11.124  5670  6409 D ContextAware_UMSService.SendUMSAppDiedMsg: sendMessageToUms msg = 4001, bundle = Bundle[{package=oppo.uid.gc:10241, pid=14887, code=1}]
+11-28 06:21:11.124  5670  6409 D ContextAware_UMSService.SendUMSAppDiedMsg: releaseResource mHandler = Handler (com.oplus.sdp.se.a$b) {8c17b6e}
+11-28 06:21:11.124  3766  3766 I UMS.DecisionService: panta-sugg(13001190): handleMessage msg. msg.what = 4001
+11-28 06:21:11.125  3766  3766 I UMS.DecisionService: panta-sugg(13001190): handleMessage intent msg sequenceID= null
+11-28 06:21:11.125  3766  3766 I UMS.ExceptionDispatcher: panta-sugg(13001190): Receive exception code: 1
+11-28 06:21:11.125  3766  3766 I UMS.DecisionService: checkNeedUnbind = true, hasFeature = true, headsetStatus = false, hasHeadsetService = false
+11-28 06:21:11.125   694 14955 I keystore2: keystore2::watchdog: Watchdog thread idle -> terminating. Have a great day.
+11-28 06:21:11.125  5670 15400 D ContextAware_UMSService.SendUMSAppDiedMsg: UMSHandler handleMessage 2
+11-28 06:21:11.125  5670 15400 D ContextAware_UMSService.SendUMSAppDiedMsg: deInitAsUnbindService
+11-28 06:21:11.130  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:11.132   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671365947127]
+11-28 06:21:11.184  1690  2222 D OplusBpfNetworkStats: succ update config 1,10270,2 over
+11-28 06:21:11.275  1690  1854 W libprocessgroup: Failed to open /dev/blkio/background/cgroup.procs: No such file or directory
+11-28 06:21:11.292   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671525868397]
+11-28 06:21:11.392  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:11.394  2577  3599 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:11.397  2577  3382 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:11.401  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:11.451   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671685486762]
+11-28 06:21:11.503 13740 15401 D ProfileInstaller: Installing profile for com.linuxhub.myth.husk
+11-28 06:21:11.521  1018  1093 D SurfaceFlinger: kickIdle 3342, 3024, 35, 0
+11-28 06:21:11.521   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:11.538  1018  1018 I OplusPerfCount: The num of client composition of Primary display in last 61851 ms is: 34
+11-28 06:21:11.538  1018  1018 I OplusPerfCount: The num of blur fliter in last 61851 ms is: 62
+11-28 06:21:11.538  1018  1018 I Quality : SFJankCountInfo: 92;0;0-0-0-0-0-0-0-0-0-0;1-0-0-0-0-0-0-0-0-0;2-0-0-0-0-0-0-0-0-0;3-0-0-0-0-0-0-0-0-0;4-0-0-0-0-0-0-0-0-0;5-0-0-0-0-0-0-0-0-0;6-0-0-0-0-0-0-0-0-0;7-0-0-0-0-0-0-0-0-0;8-0-0-0-0-0-0-0-0-0;9-0-0-0-0-0-0-0-0-0;
+11-28 06:21:11.538  1018  1018 I OplusPerfCount: The layer number in last 61851ms is: 5 layer, 72 time, 6 layer, 29 time, 
+11-28 06:21:11.581  2477  7426 D AppStateRecord: handleMessage: EVENT_FOREGROUND_APP_CHANGE
+11-28 06:21:11.581  2477  7426 D AppStateRecord: isFgAppInStuckList
+11-28 06:21:11.581  2477  7426 D AppStateRecord: getFgAppInStuckList: fgApp com.linuxhub.myth.husk
+11-28 06:21:11.582  2477  7426 D AppStateRecord: handleMessage: not fg stuck app, updateQoeEvent false
+11-28 06:21:11.612   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11671845961560]
+11-28 06:21:11.685 24444   863 I CardConfig.CardConfigRepository: subscribePackageChange4Ocs, check ocs [base|com.coloros.assistantscreen:umsPlugin|2.0.49-17dd512]
+11-28 06:21:11.710 24444   863 I CardConfig.AuthManagerImpl: authenticate, mAuthSwitch: false, debugSwitch: true [base|com.coloros.assistantscreen:umsPlugin|2.0.49-17dd512]
+11-28 06:21:11.754  4106  4714 D ScreenStatusProducer: Display change, stackTrace = [dalvik.system.VMStack.getThreadStackTrace(Native Method), java.lang.Thread.getStackTrace(Thread.java:1841), com.oplus.dataprovider.producer.ScreenStatusProducer$2.onDisplayChanged(Unknown Source:8), android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate.handleMessage(DisplayManagerGlobal.java:1055), android.os.Handler.dispatchMessage(Handler.java:106), android.os.Looper.loopOnce(Looper.java:240), android.os.Looper.loop(Looper.java:351), android.app.ActivityThread.main(ActivityThread.java:8423), java.lang.reflect.Method.invoke(Native Method), com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:584), com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1013)], times in 5 seconds = 1
+11-28 06:21:11.755  4106 10250 D ScreenStatusProducer: Display change, stackTrace = [dalvik.system.VMStack.getThreadStackTrace(Native Method), java.lang.Thread.getStackTrace(Thread.java:1841), com.oplus.dataprovider.producer.ScreenStatusProducer$2.onDisplayChanged(Unknown Source:8), android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate.handleMessage(DisplayManagerGlobal.java:1055), android.os.Handler.dispatchMessage(Handler.java:106), android.os.Looper.loopOnce(Looper.java:240), android.os.Looper.loop(Looper.java:351), android.os.HandlerThread.run(HandlerThread.java:67)], times in 5 seconds = 1
+11-28 06:21:11.792   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672025946479]
+11-28 06:21:11.895  1245  1414 D ULogGuard: Monitoring: 15 threads, 0 requests, 0 time-bombs; 2 guards. ResetFlags = 0x7
+11-28 06:21:11.952   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672185958787]
+11-28 06:21:12.112   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672345956974]
+11-28 06:21:12.184  1690  2468 I OplusHansManager : uid=10270, pkg=com.linuxhub.husk can transition from R to M
+11-28 06:21:12.184  1690  2468 I OplusHansManager : uid=10270, pkg=com.linuxhub.husk M enter(), R stay=7
+11-28 06:21:12.185  1690  2472 I OplusHansManager : p_job: 10270
+11-28 06:21:12.185  1690  2472 I OplusHansManager : p_service: 10270
+11-28 06:21:12.185  1690  2472 I OplusHansManager : try idling uid 10270 package com.linuxhub.husk from OFreezer.
+11-28 06:21:12.187  1690  1827 D SensorService: onUidStateChanged uid = 10270, state = UID_STATE_IDLE
+11-28 06:21:12.187  1690  1827 D SensorService: 	>>> curr_period=80000000 min_period=80000000 curr_timeout=0 min_timeout=0
+11-28 06:21:12.187  1690  1827 D SensorService: 	>>> curr_period=100000000 min_period=9223372036854775807 curr_timeout=0 min_timeout=0
+11-28 06:21:12.188  1690  1827 D SensorService: 	>>> actuating h/w activate handle=2 enabled=0
+11-28 06:21:12.188   894   894 I sensors-hal-OriginChannel: activate: [2,0]
+11-28 06:21:12.191  1690  1827 D SensorService: 	>>> curr_period=100000000 min_period=9223372036854775807 curr_timeout=0 min_timeout=0
+11-28 06:21:12.191  1690  1827 D SensorService: 	>>> actuating h/w activate handle=4 enabled=0
+11-28 06:21:12.191   894   894 I sensors-hal-SensorContext: what = 0 
+11-28 06:21:12.191   894   894 I sensors-hal-OriginChannel: activate: [4,0]
+11-28 06:21:12.192  1690  1827 D SensorService: 	>>> curr_period=100000000 min_period=250000000 curr_timeout=0 min_timeout=0
+11-28 06:21:12.192  1690  1827 D SensorService: 	>>> actuating h/w BATCH 0x00000008 250000000 0
+11-28 06:21:12.192   894   894 I sensors-hal-OriginChannel: batch: [8,250000000,0]
+11-28 06:21:12.195  1690  1827 D SensorService: 	>>> curr_period=200000000 min_period=200000000 curr_timeout=0 min_timeout=0
+11-28 06:21:12.272   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672505923656]
+11-28 06:21:12.328  1690  2468 I OplusHansManager : uid=99910293, pkg=com.tencent.mm can transition from M to F
+11-28 06:21:12.328  1690  2468 I OplusHansManager : uid=99910293, pkg=com.tencent.mm F enter(), M stay=10
+11-28 06:21:12.328  7626  7635 D IHansComunication: HansComunication::addUid-- 99910293, persistent--0
+11-28 06:21:12.329  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = PKG, targetUid = 99910293, pkgCmd = ADD_ONE_UID
+11-28 06:21:12.360  1690  2468 I OplusHansManager : freeze uid: 99910293 com.tencent.mm pids: [9394, 10426] scene: LcdOn
+11-28 06:21:12.362  1690  2472 I OplusHansManager : p_BC uid=99910293 pkg=com.tencent.mm
+11-28 06:21:12.362  7626  7635 D IHansComunication: HansComunication::addUid-- 99910293, persistent--0
+11-28 06:21:12.362  1690  2472 I OplusHansManager : p_job: 99910293
+11-28 06:21:12.362  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = PKG, targetUid = 99910293, pkgCmd = ADD_ONE_UID
+11-28 06:21:12.362  1690  2472 I OplusBinderProxy: proxyBinder uid: 99910293 pkg: com.tencent.mm proxy: true calling: OFreezer
+11-28 06:21:12.362  1690  2472 I OplusHansManager : p_alarm 99910293
+11-28 06:21:12.365  1690  1876 D OplusSmartBrightnessController: handleMessage MSG_LUX_CHANGED, mLux:0.0 luxQueue=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+11-28 06:21:12.394  2577  3599 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:12.397  2577  3382 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:12.400  2577  3600 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIG
+11-28 06:21:12.403  2577  3599 D AtCmdParser: parserAtcmdUrc can not find parser for +EPHYCONFIGN
+11-28 06:21:12.432   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672665946485]
+11-28 06:21:12.591  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games can transition from M to F
+11-28 06:21:12.591  1690  2468 I OplusHansManager : uid=10246, pkg=com.oplus.games F enter(), M stay=1
+11-28 06:21:12.593   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672825931970]
+11-28 06:21:12.600  1690  2468 I OplusHansManager : freeze uid: 10246 com.oplus.games pids: [20132] scene: LcdOn
+11-28 06:21:12.601  1690  2472 I OplusHansManager : p_BC uid=10246 pkg=com.oplus.games
+11-28 06:21:12.601  1690  2472 I OplusBinderProxy: proxyBinder uid: 10246 pkg: com.oplus.games proxy: true calling: OFreezer
+11-28 06:21:12.601  1690  2472 I OplusHansManager : p_alarm 10246
+11-28 06:21:12.601   865  1487 E netd    : dispachCmd:destroyAllSocketForUid
+11-28 06:21:12.601   865  1487 E netd    : destroyAllSocketForUid:10246
+11-28 06:21:12.605   865  1487 E netd    : dispachCmd cmd:destroyAllSocketForUid  result:success
+11-28 06:21:12.605  1690  2281 D OAppNetControlService: Hans update:[10246=true][0|0] blackList:[10246]
+11-28 06:21:12.752   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11672985943653]
+11-28 06:21:12.769  1018  1699 D OplusHecate: pixels[2340,54]=0xfffcfbfb
+11-28 06:21:12.901  3634  3649 E horae   : 0: back:42946,frame:42620,front:45157, 10, +(6663), 1 ,41700,51820,51820
+11-28 06:21:12.901  3634  3648 E horae   : Entering notifyCallback, binder clients size 6
+11-28 06:21:12.902  2531  3905 D HoraeHelper: mIThermalStatusListener info is:10
+11-28 06:21:12.902  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.903  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.904  1690  1710 D HoraeHelper: mIThermalStatusListener info is:10
+11-28 06:21:12.904  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.905  1690  4617 D HoraeHelper: mIThermalStatusListener info is:10
+11-28 06:21:12.905  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.906  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.907  1690  4617 D HoraeHelper: mIThermalStatusListener info is:10
+11-28 06:21:12.908  3634  3648 E horae   : Notify thermal status: 10
+11-28 06:21:12.911  3962  5233 W Battery : ThermalControlUtils: setHighTempSafetyState same.
+11-28 06:21:12.911  3962  5233 W Battery : ThermalControllHandler: MSG_THERMAL_CONTROL_TEMPGEAR_CHANGED,tempLevel=10,mTemp=45
+11-28 06:21:12.912  1690  2264 W Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
+11-28 06:21:12.912  1690  2264 W Binder  : java.lang.Throwable
+11-28 06:21:12.912  1690  2264 W Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:611)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at android.content.ContentProviderProxy.insert(ContentProviderNative.java:555)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at android.content.ContentResolver.insert(ContentResolver.java:2225)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at android.content.ContentResolver.insert(ContentResolver.java:2181)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at com.oplus.util.OplusStatisticsImpl.sendDataToDCS(OplusStatisticsImpl.java:281)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at com.oplus.util.OplusStatisticsImpl.flushInternal(OplusStatisticsImpl.java:250)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at com.oplus.util.OplusStatisticsImpl.lambda$setDelayFlushJobIfNeed$4$com-oplus-util-OplusStatisticsImpl(OplusStatisticsImpl.java:208)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at com.oplus.util.OplusStatisticsImpl$$ExternalSyntheticLambda0.run(Unknown Source:4)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:463)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:307)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+11-28 06:21:12.912  1690  2264 W Binder  : 	at java.lang.Thread.run(Thread.java:1012)
+11-28 06:21:12.912   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673145936961]
+11-28 06:21:12.916  1690  2656 I OplusHansManager : update ThermalMode:true, level:10#45
+11-28 06:21:12.918  5670 15403 I metis_v2_MetisReceiver: receive action:oplus.intent.action.THERMAL_LEVEL_CHANGE
+11-28 06:21:12.918  5670 15403 I metis_v2_MetisReceiver: thermal level: 10 | current temperature: 45
+11-28 06:21:12.919  5670 15403 D metis_v2_Utils: getPrivacyPos pos not contains ,
+11-28 06:21:12.919  5670 15403 D metis_v2_JenaAdapter: addDataTypeObject s:http://com.oplus.pantanal/metis/core-ontology#HostDevice, dataPropertyName:,o:45
+11-28 06:21:12.919 14838 15122 W download_condition: Phone thermal tempture:45.0
+11-28 06:21:12.919 14838 15122 W [THOR_APP]-auto_download: Condition change condition:ThermalTemperatureCondition#status:Phone tempture:45.0
+11-28 06:21:12.920 14838 15244 W download_condition: Phone thermal tempture:45.0
+11-28 06:21:12.920 14838 15244 W [THOR_APP]-auto_download: Condition change condition:ThermalTemperatureCondition#status:Phone tempture:45.0
+11-28 06:21:12.921 14838 15244 W [THOR_APP]-ThorPlugin: already init
+11-28 06:21:12.921 14838 15244 W [THOR_APP]-ThorPlugin: already preLoadPlugin
+11-28 06:21:12.921 14838 15244 W [THOR_APP]-ThorPlugin: use local download
+11-28 06:21:12.922 14838 15244 W [THOR_APP]-DownloadClient: start init engine
+11-28 06:21:12.923  3962  5233 W Battery : ThermalControllHandler: tempLevel=10,userMode=2,gameUserMode=-1,appType=-1,envTempType=0,appStates=[],appSwitchSafetyMode=false
+11-28 06:21:12.923 14838 15122 W market_app_scan: [biz] cancel auto scan
+11-28 06:21:12.924 14838 15244 W [THOR_APP]-[THOR_P]-DownloadPoolExecutor: setWorkExecutor # null
+11-28 06:21:12.924 14838 15244 W [THOR_APP]-ThorPlugin: use local install
+11-28 06:21:12.925  3962  5233 W Battery : ThermalControllHandler: tempGear=10,configItemName=common_config
+11-28 06:21:12.925  3962  5233 W Battery : ThermalControllerCenter: startCollingMethods,thermalPolicy=Policy info
+11-28 06:21:12.925  3962  5233 W Battery : {
+11-28 06:21:12.925  3962  5233 W Battery :  categoryName: common_config
+11-28 06:21:12.925  3962  5233 W Battery :  configItemName: gear_config 
+11-28 06:21:12.925  3962  5233 W Battery :  gearVal:10, cpuVal:6, gpuVal:-1, restrictVal:0, brightnessVal:0, chargeVal:3, modemVal:0, disFlashVal:0, stopCameraVideoVal:0, cameraBrightnessVal:200, disCameraVal:0, disWifiHotSpotVal:0, disTorchVal:0, disFrameInsertVal:0, fpsVal:60, refreshRateVal:1, cpuPowerVal:0, disVideoSRVal:0, wifiVal:0, disHBMHBVal:0, disOSIEVal:0, thermalSerious:0, speedChargeAdd:0 
+11-28 06:21:12.925  3962  5233 W Battery : } 
+11-28 06:21:12.925 14838 15244 W [THOR_APP]-ApkInstallThermalManager: ThermalManager thermalInfo:[ThermalInfo{start=38.0, end=3.4028235E38, delayInstallTime=3000}]
+11-28 06:21:12.925  1690  4622 D RefreshRate: setHighTemperatureStatus: status=1,rate=2: votes=PRIORITY_HIGH_TEMPERATURE -> Vote{mRefreshRate=60.0, mMinRefreshRate=60.0};
+11-28 06:21:12.925  3962  5233 W Battery : ThermalControlUtils:  set modem=0
+11-28 06:21:12.925  3962  5233 W Battery : ThermalControlUtils: not set the same modem=0
+11-28 06:21:12.927 14838 15244 W m.heytap.market: Accessing hidden field Landroid/provider/Settings$Global;->DEFAULT_INSTALL_LOCATION:Ljava/lang/String; (max-target-o, reflection, denied)
+11-28 06:21:12.927 14838 15244 W m.heytap.market: Accessing hidden field Landroid/provider/Settings$Global;->DEFAULT_INSTALL_LOCATION:Ljava/lang/String; (max-target-o, reflection, denied)
+11-28 06:21:12.928  1690  1829 I VRR [OPlusRefreshRateManager]: hasADFRFeature return false
+11-28 06:21:12.928  1690  1829 I DisplayManagerService: Comparing display specs: baseModeId=1 allowGroupSwitching=false primaryRefreshRateRange=[0 60] appRequestRefreshRateRange=[0 60] vrrPolicy=POLICY_DEFAULT, existing: baseModeId=1 allowGroupSwitching=false primaryRefreshRateRange=[0 120] appRequestRefreshRateRange=[0 120] vrrPolicy=POLICY_DEFAULT
+11-28 06:21:12.928  1690  1829 D DisplayManagerServiceExtImpl: scheduleTraversalLocked intraversal=false
+11-28 06:21:12.928  1690  1829 D DisplayManagerService: MSG_REQUEST_TRAVERSAL pendingCompleted=false
+11-28 06:21:12.928  1018  1093 D SurfaceFlinger: kickIdle 1407, 1362, 35, 0
+11-28 06:21:12.928   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:12.929  1690  4622 D OplusBatteryServiceFeature: setSmartCoolDown: coolDown = 3, normalCoolDown = 3, pkgName = com.linuxhub.myth.husk
+11-28 06:21:12.929 14838 15244 W [THOR_APP]-download_install: setEnableCleanupOldSession :false
+11-28 06:21:12.929 14838 15244 W [THOR_APP]-download_install: setEnableAbandonOnInsufficientStorage :false
+11-28 06:21:12.929   932   932 D vendor.oplus.hardware.charger@1.0-service: set cooldown:3,  normalCoolDown:3
+11-28 06:21:12.929 14838 15244 W [THOR_APP]-SessionResumeManager: initialized, saveIntervalMs=500
+11-28 06:21:12.929 14838 15244 W [THOR_APP]-download_install: initSessionResume done, enableWriteResume=false
+11-28 06:21:12.930  1690  1830 D DisplayManagerService: performTraversalInternal pendingTraversal
+11-28 06:21:12.930  1690  1830 D DisplayDevice: setLayerStackLocked id=local:0 token=android.os.BinderProxy@b8e83b0 stack=0->0
+11-28 06:21:12.931  1018  1094 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecs, from process 1690, 0, 0, 0.000000 60.000000, 0.000000 60.000000
+11-28 06:21:12.931  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecsInternal: {defaultModeId=0, allowGroupSwitching=false, primaryRange=[0.00 Hz, 60.00 Hz], appRequestRange=[0.00 Hz, 60.00 Hz]}
+11-28 06:21:12.931  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredDisplayModeSpecsInternal: 0 (60.00 Hz)
+11-28 06:21:12.931  1018  1018 D SurfaceFlinger: VRR [SurfaceFlinger] setDesiredActiveMode: 60 event: 1 displayId: 0 
+11-28 06:21:12.933 14838 15244 W [THOR_APP]-ThorPlugin: use local patch
+11-28 06:21:12.934  1690  1690 D TorchManagerService: onChange url: content://settings/system/oplus.camera.torch, settingsName: oplus.camera.torch
+11-28 06:21:12.934  1690  1690 D TorchManagerService: onChange, oplus.camera.torch: 0
+11-28 06:21:12.934  1690  2232 D TorchManagerService: handleSettingsCameraTorch
+11-28 06:21:12.934  1690  2232 D TorchManagerService: bTorchMode: false, showing: false, mCountTime: 30, torchStatus: 0, mbIsHighTemperatureProtect: false
+11-28 06:21:12.935  3962  5233 W Battery : ThermalControlUtils: not set the same wifi=0
+11-28 06:21:12.935  1690  1710 D VRR [OPlusRefreshRateService]:  setFrameRateTargetControl [ 60.0 , com.linuxhub.myth.husk , false , com.oplus.battery ]
+11-28 06:21:12.935  1690  1710 D VRR [OPlusExternalRefreshRateManager]:  [FRTC] FrameRate : 60 com.linuxhub.myth.husk false com.oplus.battery 0 1000
+11-28 06:21:12.935  1690  1890 D VRR [OPlusSurfaceFlingerController]:  add frtc FrameRate : 60 com.linuxhub.myth.husk false com.oplus.battery
+11-28 06:21:12.936  1018  1094 I VRR [FRTC]: setFrameRateTarget with [60, com.linuxhub.myth.husk, 0, com.oplus.battery, 1, 0, 1000]
+11-28 06:21:12.936  1018  1291 I VRR [FRTC]: setRate true { fps 60, proc_name com.linuxhub.myth.husk, strict_mode 0, description com.oplus.battery, proc_id 13740, rate_status 1, backend Surface, version 1, pid 0, uid 1000, enable at 2026-11-28 06:21:12, disable waiting }
+11-28 06:21:12.936 13740 15335 D OplusGraphicsEvent: FRTC rate change to 60 
+11-28 06:21:12.936 13740 15335 I GuiUtils: VRR [FRTC] s client update frtcRate from 0 to 60
+11-28 06:21:12.936  1690  2407 I mtkpower_client: perf_lock_rel, hdl:1701, tid:2407
+11-28 06:21:12.936  1690  2407 I mtkpower_client: perf_lock_acq, hdl:1701, dur:0, num:8, tid:2407
+11-28 06:21:12.936   906  1010 I libPowerHal: [perfLockRel] hdl:1701, idx:0
+11-28 06:21:12.936   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 -1 -1 2600000
+11-28 06:21:12.936   906  1010 I libPowerHal: [PD] system_server update cmd:2004100 param:2
+11-28 06:21:12.937 14838 15244 W [THOR_APP]-ThorPlugin: use local compress
+11-28 06:21:12.937 14838 15244 W [THOR_APP]-ThorPlugin: use local incfs
+11-28 06:21:12.937  1690  2407 I mtkpower_client: ret_hdl:1702
+11-28 06:21:12.937   906  1010 I libPowerHal: system_server: hard user limit set cpu freq: -1 -1 -1 2200000 -1 2284000
+11-28 06:21:12.940 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.940 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.940  3962  5233 W Battery : ThermalControllHandler: ZoomWindowsInfo=[],PipWindowsInfo=[],AppFloatingWindowsInfo=[]
+11-28 06:21:12.940 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.941 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.941 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.941 14838 15244 W download_condition:  download failed  cause by ThermalTemperatureCondition#Excepted value:40,Real value:45.0
+11-28 06:21:12.941  3962  5041 W Battery : ThermalHandler: handleSecondStepOut: reset hightemp protection
+11-28 06:21:12.943  3962  5041 W Battery : ThermalHandler: handleSecondStepOut: reset thermal high
+11-28 06:21:12.943 14838 15189 W mk_bg_task_registry: idle changed: idle=false, snapshot=[down_check_hash]
+11-28 06:21:12.943 14838 15244 W [THOR_APP]-ThorPlugin: already init
+11-28 06:21:12.943 14838 15244 W [THOR_APP]-ThorPlugin: already preLoadPlugin
+11-28 06:21:12.943 14838 15244 W [THOR_APP]-ThorPlugin: use local download
+11-28 06:21:12.944 14838 15244 W [THOR_APP]-DownloadClient: start init engine
+11-28 06:21:12.944   932   932 D vendor.oplus.hardware.charger@1.0-service: read no content! size:-1
+11-28 06:21:12.944 14838 15244 W [THOR_APP]-[THOR_P]-DownloadPoolExecutor: setWorkExecutor # null
+11-28 06:21:12.944  3962  5041 W Battery : ThermalHandler: setChargerCycle:user_enable, return:-2147483645
+11-28 06:21:12.944 14838 15244 W [THOR_APP]-ThorPlugin: use local install
+11-28 06:21:12.945 14838 15244 W [THOR_APP]-ApkInstallThermalManager: ThermalManager thermalInfo:[ThermalInfo{start=38.0, end=3.4028235E38, delayInstallTime=3000}]
+11-28 06:21:12.947 14838 15244 W m.heytap.market: Accessing hidden field Landroid/provider/Settings$Global;->DEFAULT_INSTALL_LOCATION:Ljava/lang/String; (max-target-o, reflection, denied)
+11-28 06:21:12.947 14838 15244 W m.heytap.market: Accessing hidden field Landroid/provider/Settings$Global;->DEFAULT_INSTALL_LOCATION:Ljava/lang/String; (max-target-o, reflection, denied)
+11-28 06:21:12.948 14838 15244 W [THOR_APP]-download_install: setEnableCleanupOldSession :false
+11-28 06:21:12.948 14838 15244 W [THOR_APP]-download_install: setEnableAbandonOnInsufficientStorage :false
+11-28 06:21:12.949 14838 15244 W [THOR_APP]-SessionResumeManager: initialized, saveIntervalMs=500
+11-28 06:21:12.949 14838 15244 W [THOR_APP]-download_install: initSessionResume done, enableWriteResume=false
+11-28 06:21:12.952 14838 15244 W [THOR_APP]-ThorPlugin: use local patch
+11-28 06:21:12.954 14838 15244 W [THOR_APP]-ThorPlugin: use local compress
+11-28 06:21:12.955 14838 15244 W [THOR_APP]-ThorPlugin: use local incfs
+11-28 06:21:12.981  1690  1890 D VRR [OPlusRefreshRateService]: handleConfigIdChange physicalDisplayId: 0 configId: 0
+11-28 06:21:12.992   865  1487 E netd    : dispachCmd:oplusGetRtt
+11-28 06:21:12.993   865  1487 E netd    : handleGetRttCmd: netId = 100, uid = 10265
+11-28 06:21:12.994   865  1487 E netd    : dispachCmd cmd:oplusGetRtt  result:0
+11-28 06:21:12.996  1690  2104 D OplusWifiConnect2: clientModeManager == null, getOplusSta2ConnectionInfo null
+11-28 06:21:13.072   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673305950418]
+11-28 06:21:13.232   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673465963647]
+11-28 06:21:13.362  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = FROZEN_TRANS, targetUid = 99910293, pkgCmd = PKG_CMD_MAX
+11-28 06:21:13.412   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673645943435]
+11-28 06:21:13.572   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673805948070]
+11-28 06:21:13.601  7626  7635 D IHansComunication: HANS sendMessageToKernel: threadId = 493667466416, netLinkSetup = 1, type = FROZEN_TRANS, targetUid = 10246, pkgCmd = PKG_CMD_MAX
+11-28 06:21:13.648   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB, ret_value = 3
+11-28 06:21:13.648   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB is usb charging.
+11-28 06:21:13.660   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB, ret_value = 3
+11-28 06:21:13.661   932   932 D vendor.oplus.hardware.charger@1.0-service: getPsyUsbType type: USB is usb charging.
+11-28 06:21:13.732   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11673965955363]
+11-28 06:21:13.892   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674125953306]
+11-28 06:21:14.052   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674285931667]
+11-28 06:21:14.054  1298 18985 D AALLightSensor: oldLux=0 [SA:0 LA:0] newLux=0 (oriLux: 0)
+11-28 06:21:14.188  1690  2222 D OplusBpfNetworkStats: succ update config 1,10270,3 over
+11-28 06:21:14.212   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674445924907]
+11-28 06:21:14.372   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674605927734]
+11-28 06:21:14.374  1690  1876 D OplusSmartBrightnessController: handleMessage MSG_LUX_CHANGED, mLux:0.0 luxQueue=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+11-28 06:21:14.481   865  1487 E TetherController: property_get sys.radio.data.modem_share_flag return 0, 1!
+11-28 06:21:14.532   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674765936907]
+11-28 06:21:14.692   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11674925945868]
+11-28 06:21:14.692 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247223): avc: denied { read } for scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:r:runas_app:s0:c9,c257,c512,c768 tclass=file permissive=0 app=com.linuxhub.myth.husk
+11-28 06:21:14.692 13740 13740 W linuxhub-runtim: type=1400 audit(0.0:247224): avc: denied { read } for scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:r:runas_app:s0:c9,c257,c512,c768 tclass=file permissive=0 app=com.linuxhub.myth.husk
+11-28 06:21:14.753  1461  1461 E OPLUS_KEVENT_RECORD: oplus_kevent Receive message from kernel, event_type=3
+11-28 06:21:14.753  1461  1461 E OPLUS_KEVENT_RECORD: OPLUS_KEVENT payload:10265,path@@/data/user/0/com.linuxhub.myth.husk/files/linux/runtime/husk-bridges
+11-28 06:21:14.753  1461  1461 I OPLUS_KEVENT_RECORD: oplus_put_exec_kevent_to_list
+11-28 06:21:14.748 15413 15413 W linuxhub-runtim: type=1400 audit(0.0:247225): avc: granted { execute } for name="husk-bridges" dev="tmemory-0" ino=398392 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:14.748 15413 15413 W linuxhub-runtim: type=1400 audit(0.0:247226): avc: granted { execute_no_trans } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/runtime/husk-bridges" dev="tmemory-0" ino=398392 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:14.748 15413 15413 W husk-bridges: type=1400 audit(0.0:247227): avc: granted { execute } for path="/data/user/0/com.linuxhub.myth.husk/files/linux/runtime/husk-bridges" dev="tmemory-0" ino=398392 scontext=u:r:untrusted_app_27:s0:c9,c257,c512,c768 tcontext=u:object_r:app_data_file:s0:c9,c257,c512,c768 tclass=file app=com.linuxhub.myth.husk
+11-28 06:21:14.754 13740 15329 I HuskBridge: bridge helper started
+11-28 06:21:14.852   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675086301599]
+11-28 06:21:14.875  2571  3260 I Athena  : CommonAction: 21,3479,457,4460,5632,21,210,0,1878,2665,1909,623
+11-28 06:21:14.895  1245  1414 D ULogGuard: Monitoring: 15 threads, 0 requests, 0 time-bombs; 2 guards. ResetFlags = 0x7
+11-28 06:21:14.929 15413 15413 E husk-bridges: createInstance(64bit) : createExtendedFactory
+11-28 06:21:14.935 15413 15413 E husk-bridges: createInstance(64bit) : createExtendedFactory
+11-28 06:21:14.935 15413 15413 E husk-bridges: Opened libinputextensionsimpl.so
+11-28 06:21:14.935 15413 15413 E husk-bridges: Opened libinputextensionsimpl.so
+11-28 06:21:14.936 15413 15413 D ExtensionsLoader: createInstance(64bit) : createExtendedFactory
+11-28 06:21:14.937 15413 15413 D ExtensionsLoader: Opened libguiextimpl.so
+11-28 06:21:14.937 15413 15413 E husk-bridges: createInstance(64bit) : createExtendedFactory
+11-28 06:21:14.938 15413 15413 E husk-bridges: createInstance(64bit) : createExtendedFactory
+11-28 06:21:14.938 15413 15413 E husk-bridges: Opened libsensorextimpl.so
+11-28 06:21:14.938 15413 15413 E husk-bridges: Opened libsensorextimpl.so
+11-28 06:21:14.962 15413 15413 D AVStageUtils: Opened liboplusavenhancements.so
+11-28 06:21:14.962 15413 15413 D AVStageUtils: createInstance(64bit): createVendorAVUtils success!
+11-28 06:21:14.962 15413 15413 D OplusUtils: OplusUtils [89]: 
+11-28 06:21:14.963 15413 15413 D AVMediaServiceFactory: Opened liboplusavenhancements.so
+11-28 06:21:14.963 15413 15413 D AVMediaServiceFactory: createInstance(64bit): createExtendedMediaServiceFactory success!
+11-28 06:21:14.963 15413 15413 D AVNuFactory: Opened liboplusavenhancements.so
+11-28 06:21:14.964 15413 15413 D AVNuFactory: createInstance(64bit): createExtendedNuFactory success!
+11-28 06:21:14.964 15413 15413 D AVStageFactory: Opened liboplusavenhancements.so
+11-28 06:21:14.964 15413 15413 D AVStageFactory: createInstance(64bit): createVendorAVFactory success!
+11-28 06:21:14.964 15413 15413 D AVStageUtils: createInstance(64bit): createVendorAVUtils success!
+11-28 06:21:14.964 15413 15413 D OplusUtils: OplusUtils [89]: 
+11-28 06:21:14.964 15413 15413 D AVStageFactory: createInstance(64bit): createVendorAVFactory success!
+11-28 06:21:14.964 15413 15413 D AVStageUtils: createInstance(64bit): createVendorAVUtils success!
+11-28 06:21:14.964 15413 15413 D OplusUtils: OplusUtils [89]: 
+11-28 06:21:14.964 15413 15413 D AVMediaServiceFactory: createInstance(64bit): createExtendedMediaServiceFactory success!
+11-28 06:21:14.964 15413 15413 D AVNuFactory: createInstance(64bit): createExtendedNuFactory success!
+11-28 06:21:14.964 15413 15413 D AVStageFactory: Opened liboplusavenhancements.so
+11-28 06:21:14.964 15413 15413 D AVStageFactory: createInstance(64bit): createVendorAVFactory success!
+11-28 06:21:14.964 15413 15413 D AVStageUtils: createInstance(64bit): createVendorAVUtils success!
+11-28 06:21:14.964 15413 15413 D OplusUtils: OplusUtils [89]: 
+11-28 06:21:14.969 15413 15413 I Husk    : camera|binder|thread_pool_started
+11-28 06:21:14.970 15413 15420 I Husk    : camera|ROOTFS|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs
+11-28 06:21:14.971 15413 15422 I Husk    : location|SNAPSHOT|fix=true provider=network
+11-28 06:21:14.971 15413 15423 I Husk    : location|LISTEN|gpsd unix /run/husk/gps.sock
+11-28 06:21:14.971 15413 15424 I Husk    : encoder|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/run/husk/encoder.sock
+11-28 06:21:14.972 15413 15416 I Husk    : audio|bridge|API|libaaudio.so
+11-28 06:21:14.972 15413 15416 I Husk    : audio|bridge|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/audio-bridge.sock
+11-28 06:21:14.972 15413 15416 I Husk    : audio|bridge|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/run/husk/audio-out.sock
+11-28 06:21:14.974 15413 15421 I Husk    : sensors|TREE|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs
+11-28 06:21:14.975 15413 15425 I Husk    : video|bridge|API|libmediandk.so
+11-28 06:21:14.976 15413 15417 I Husk    : audio|capture|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/run/husk/audio-in.sock
+11-28 06:21:14.976 15413 15420 I Husk    : camera|looper|0xb4000073892f4f00
+11-28 06:21:14.976 15413 15420 I Husk    : camera|manager|pointer-return-abi
+11-28 06:21:14.976 15413 15420 I Husk    : camera|manager|0xb4000073892fafc0|raw=0xb4000073892fafc0
+11-28 06:21:14.976 15413 15425 I Husk    : video|bridge|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/run/husk/video.sock
+11-28 06:21:14.978  1690  4617 D SensorServiceExtImpl: isAllowOplusAMD opPackageName = com.linuxhub.myth.husk
+11-28 06:21:14.979  1690  4617 D SensorService: createSensorEventConnection, mCurrentOperatingMode = 0, requestedMode = 0
+11-28 06:21:14.980  1690  4617 W SensorService: SensorEventConnection sensor handle=1, package = unknown_package_pid_15413 enable
+11-28 06:21:14.980  1690  4617 E SensorService: Required app unknown_package_pid_15413, uid 10265, pid 15413
+11-28 06:21:14.980  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.980  1690  4617 D SensorServiceUtils: setSamplingPeriodNs sensorType = 1, samplingPeriodNs = 80000000
+11-28 06:21:14.980  1690  4617 D SensorServiceExtImpl: setSamplingPeriodNs SamplingPeriodNs =80000000
+11-28 06:21:14.980  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.980  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000001, flags=0, period_ns=80000000 timeout=0
+11-28 06:21:14.980  1690  4617 D SensorService: 	>>> curr_period=80000000 min_period=80000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.980  1690  4617 D SensorService: Calling batch handle==1 flags=0rate=80000000 timeout== 0
+11-28 06:21:14.981  1690  4617 D SensorService: 	>>> actuating h/w flush 1
+11-28 06:21:14.981   894   894 I sensors-hal-OriginChannel: flush: [1]
+11-28 06:21:14.982  1690  4617 D SensorService: Calling activate on 1
+11-28 06:21:14.982  1690  4617 D SensorService: SensorDevice::activate: ident=0xb4000073b151a780, handle=0x00000001, enabled=1, count=4
+11-28 06:21:14.982  1690  4617 D SensorService: enable index=1
+11-28 06:21:14.982  1690  4617 D SensorService: info.numActiveClients() = 3, info.isActive = 1
+11-28 06:21:14.982  1690  4617 D SensorService: activateHardware = 0
+11-28 06:21:14.982  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000001, flags=0, period_ns=100000000 timeout=0
+11-28 06:21:14.982  1690  4617 D SensorService: 	>>> curr_period=80000000 min_period=80000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.982 15413 15421 I Husk    : sensors|READY|type=1 name=accel_3d actual="lsm6dsm ACCELEROMETER"
+11-28 06:21:14.982  1690  4617 W SensorService: SensorEventConnection sensor handle=2, package = unknown_package_pid_15413 enable
+11-28 06:21:14.982  1690  4617 E SensorService: Required app unknown_package_pid_15413, uid 10265, pid 15413
+11-28 06:21:14.982   894  1043 I sensors-hal-HfLooper: [1] flush complete
+11-28 06:21:14.983  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.983  1690  4617 D SensorServiceUtils: setSamplingPeriodNs sensorType = 2, samplingPeriodNs = 200000000
+11-28 06:21:14.983  1690  4617 D SensorServiceExtImpl: setSamplingPeriodNs SamplingPeriodNs =200000000
+11-28 06:21:14.983  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.983  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000002, flags=0, period_ns=200000000 timeout=0
+11-28 06:21:14.983  1690  4617 D SensorService: 	>>> curr_period=9223372036854775807 min_period=200000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.983  1690  4617 D SensorService: 	>>> actuating h/w BATCH 0x00000002 200000000 0
+11-28 06:21:14.983   894   894 I sensors-hal-OriginChannel: batch: [2,200000000,0]
+11-28 06:21:14.983  1690  4617 D SensorService: Calling batch handle==2 flags=0rate=200000000 timeout== 0
+11-28 06:21:14.983  1690  4617 D SensorService: 	>>> actuating h/w flush 2
+11-28 06:21:14.983   894   894 E sensors-hal-SensorManager: 	flush >>>ERROR: handle: 2 not enabled
+11-28 06:21:14.983 15413 15420 I Husk    : camera|list|id=0|facing=BACK|orientation=90|yuv=1920x1080,1872x864,1440x1080,1280x960,1600x720,1560x720|n=16
+11-28 06:21:14.983  1690  4617 D SensorService: Calling activate on 2
+11-28 06:21:14.983  1690  4617 D SensorService: SensorDevice::activate: ident=0xb4000073b151a780, handle=0x00000002, enabled=1, count=2
+11-28 06:21:14.983  1690  4617 D SensorService: enable index=0
+11-28 06:21:14.983  1690  4617 D SensorService: info.numActiveClients() = 1, info.isActive = 0
+11-28 06:21:14.983  1690  4617 D SensorService: activateHardware = 1
+11-28 06:21:14.983  1690  4617 D SensorService: 	>>> actuating h/w activate handle=2 enabled=1
+11-28 06:21:14.983   894   894 I sensors-hal-OriginChannel: activate: [2,1]
+11-28 06:21:14.985 15413 15420 I Husk    : camera|list|id=1|facing=FRONT|orientation=270|yuv=1920x1080,1872x864,1440x1080,1280x960,1600x720,1560x720|n=16
+11-28 06:21:14.985 15413 15420 I Husk    : camera|list|count=2
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  4622 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000002, flags=0, period_ns=100000000 timeout=0
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  4622 D SensorService: 	>>> curr_period=200000000 min_period=100000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  4622 D SensorService: 	>>> actuating h/w BATCH 0x00000002 100000000 0
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: First flush event for sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987  1690  2029 D SensorService: flush complete event sensor==1 
+11-28 06:21:14.987   894   894 I sensors-hal-OriginChannel: batch: [2,100000000,0]
+11-28 06:21:14.988 15413 15421 I Husk    : sensors|READY|type=2 name=magn_3d actual="mmc5603 MAGNETOMETER"
+11-28 06:21:14.989  1690  4622 W SensorService: SensorEventConnection sensor handle=4, package = unknown_package_pid_15413 enable
+11-28 06:21:14.989  1690  4622 E SensorService: Required app unknown_package_pid_15413, uid 10265, pid 15413
+11-28 06:21:14.989  1690  4622 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.989  1690  4622 D SensorServiceUtils: setSamplingPeriodNs sensorType = 4, samplingPeriodNs = 80000000
+11-28 06:21:14.989  1690  4622 D SensorServiceExtImpl: setSamplingPeriodNs SamplingPeriodNs =80000000
+11-28 06:21:14.989  1690  4622 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.989  1690  4622 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000004, flags=0, period_ns=80000000 timeout=0
+11-28 06:21:14.989  1690  4622 D SensorService: 	>>> curr_period=9223372036854775807 min_period=80000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.989  1690  4622 D SensorService: 	>>> actuating h/w BATCH 0x00000004 80000000 0
+11-28 06:21:14.990   894   894 I sensors-hal-SensorContext: what = 0 
+11-28 06:21:14.990   894   894 I sensors-hal-OriginChannel: batch: [4,80000000,0]
+11-28 06:21:14.990  1690  4622 D SensorService: Calling batch handle==4 flags=0rate=80000000 timeout== 0
+11-28 06:21:14.990  1690  4622 D SensorService: 	>>> actuating h/w flush 4
+11-28 06:21:14.990   894   894 E sensors-hal-SensorManager: 	flush >>>ERROR: handle: 4 not enabled
+11-28 06:21:14.990  1690  4622 D SensorService: Calling activate on 4
+11-28 06:21:14.990  1690  4622 D SensorService: SensorDevice::activate: ident=0xb4000073b151a780, handle=0x00000004, enabled=1, count=2
+11-28 06:21:14.990  1690  4622 D SensorService: enable index=0
+11-28 06:21:14.990  1690  4622 D SensorService: info.numActiveClients() = 1, info.isActive = 0
+11-28 06:21:14.990  1690  4622 D SensorService: activateHardware = 1
+11-28 06:21:14.990  1690  4622 D SensorService: 	>>> actuating h/w activate handle=4 enabled=1
+11-28 06:21:14.990   894   894 I sensors-hal-SensorContext: what = 0 
+11-28 06:21:14.990   894   894 I sensors-hal-OriginChannel: activate: [4,1]
+11-28 06:21:14.992  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000004, flags=0, period_ns=100000000 timeout=0
+11-28 06:21:14.992  1690  4617 D SensorService: 	>>> curr_period=80000000 min_period=100000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.992  1690  4617 D SensorService: 	>>> actuating h/w BATCH 0x00000004 100000000 0
+11-28 06:21:14.992   894   894 E sensors-hal-SensorManager: Correct handle(4) maxdelay: 80000000 old: 100000000
+11-28 06:21:14.992 15413 15421 I Husk    : sensors|READY|type=4 name=gyro_3d actual="lsm6dsm GYROSCOPE"
+11-28 06:21:14.992 15413 15420 I Husk    : camera|v4l2|tree|devices=2
+11-28 06:21:14.993  1690  4622 W SensorService: SensorEventConnection sensor handle=1001, package = unknown_package_pid_15413 enable
+11-28 06:21:14.993  1690  4622 E SensorService: Required app unknown_package_pid_15413, uid 10265, pid 15413
+11-28 06:21:14.993  1690  4622 D SensorServiceUtils: adjustOplusFusionLightArgs opPackageName = com.linuxhub.myth.husk, samplingPeriodNs = 200000000 ns, type = 5.
+11-28 06:21:14.993  1690  4622 D SensorServiceUtils: adjustOplusFusionLightArgs normal period here.
+11-28 06:21:14.993  1690  4622 D SensorService: enable sensor send lastEvent 1001
+11-28 06:21:14.993 15413 15420 I Husk    : camera|LISTEN|/data/user/0/com.linuxhub.myth.husk/files/linux/distributions/ubuntu-24.04/rootfs/run/husk/camera.sock
+11-28 06:21:14.993  1690  4622 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.993  1690  4622 D SensorServiceUtils: setSamplingPeriodNs sensorType = 5, samplingPeriodNs = 200000000
+11-28 06:21:14.993  1690  4622 D SensorServiceExtImpl: setSamplingPeriodNs SamplingPeriodNs =200000000
+11-28 06:21:14.993  1690  4622 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.993  1690  4622 D FusionLightExtImpl: setDelay ns = 200000000
+11-28 06:21:14.993  1690  4622 D SensorFusionExtImpl: isOplusSensorNeedBatch
+11-28 06:21:14.993  1690  4622 D SensorServiceUtils: isOplusSensorNeedBatch batch Fusion Light.
+11-28 06:21:14.993  1690  4622 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x0000005b, flags=0, period_ns=200000000 timeout=0
+11-28 06:21:14.993  1690  4622 D SensorService: 	>>> curr_period=200000000 min_period=200000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.993  1690  4622 D SensorService: Calling batch handle==1001 flags=0rate=200000000 timeout== 0
+11-28 06:21:14.993  1690  4622 D FusionLightExtImpl: recordConnection mConnectionCount = 5, isEnable = true, mIsRecordingConnection = true
+11-28 06:21:14.993  1690  4622 D SensorService: Calling activate on 1001
+11-28 06:21:14.993  1690  4622 D FusionLightExtImpl: activate activeClients size = 5, ident = 0xb4000073b151a780
+11-28 06:21:14.993  1690  4622 D FusionLightExtImpl: FusionLight, mUseMedianFilterQueue =0
+11-28 06:21:14.993  1690  4622 D SensorService: SensorFusion::activate(mode=6, ident=0xb4000073b151a780, enabled=1)
+11-28 06:21:14.993  1690  4622 D SensorFusionExtImpl: isOplusSensorNeedActivate
+11-28 06:21:14.993  1690  4622 D SensorServiceUtils: isOplusSensorNeedActivate activate FusionLight enable = 1
+11-28 06:21:14.993  1690  4622 D SensorService: SensorDevice::activate: ident=0xb4000073b151a780, handle=0x0000005b, enabled=1, count=5
+11-28 06:21:14.993  1690  4622 D SensorService: enable index=3
+11-28 06:21:14.993  1690  4622 D SensorService: info.numActiveClients() = 4, info.isActive = 1
+11-28 06:21:14.993  1690  4622 D SensorService: activateHardware = 0
+11-28 06:21:14.994  1690  4617 D FusionLightExtImpl: setDelay ns = 200000000
+11-28 06:21:14.994  1690  4617 D SensorFusionExtImpl: isOplusSensorNeedBatch
+11-28 06:21:14.994  1690  4617 D SensorServiceUtils: isOplusSensorNeedBatch batch Fusion Light.
+11-28 06:21:14.994  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x0000005b, flags=0, period_ns=200000000 timeout=0
+11-28 06:21:14.994  1690  4617 D SensorService: 	>>> curr_period=200000000 min_period=200000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.994 15413 15421 I Husk    : sensors|READY|type=5 name=als actual="OPLUS Fusion Light Sensor"
+11-28 06:21:14.994  1690  4617 W SensorService: SensorEventConnection sensor handle=8, package = unknown_package_pid_15413 enable
+11-28 06:21:14.994  1690  4617 E SensorService: Required app unknown_package_pid_15413, uid 10265, pid 15413
+11-28 06:21:14.994  1690  4617 D SensorService: enable sensor send lastEvent 8
+11-28 06:21:14.996  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.996  1690  4617 D SensorServiceUtils: setSamplingPeriodNs sensorType = 8, samplingPeriodNs = 200000000
+11-28 06:21:14.996  1690  4617 D SensorServiceExtImpl: setSamplingPeriodNs SamplingPeriodNs =200000000
+11-28 06:21:14.996  1690  4617 D SensorServiceExtImpl: SensorServiceExtImpl oplusGeminiProximitySensor = 0
+11-28 06:21:14.996  1690  4617 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000008, flags=0, period_ns=200000000 timeout=0
+11-28 06:21:14.996  1690  4617 D SensorService: 	>>> curr_period=250000000 min_period=200000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.996  1690  4617 D SensorService: 	>>> actuating h/w BATCH 0x00000008 200000000 0
+11-28 06:21:14.997   894   894 I sensors-hal-OriginChannel: batch: [8,200000000,0]
+11-28 06:21:14.997  1690  4617 D SensorService: Calling batch handle==8 flags=0rate=200000000 timeout== 0
+11-28 06:21:14.997  1690  4617 D SensorService: Calling activate on 8
+11-28 06:21:14.997  1690  4617 D SensorService: SensorDevice::activate: ident=0xb4000073b151a780, handle=0x00000008, enabled=1, count=3
+11-28 06:21:14.997  1690  4617 D SensorService: enable index=1
+11-28 06:21:14.997  1690  4617 D SensorService: info.numActiveClients() = 2, info.isActive = 1
+11-28 06:21:14.997  1690  4617 D SensorService: activateHardware = 0
+11-28 06:21:14.997  1690  4617 D SensorService: 0xb4000073b151a780 addFd fd=767
+11-28 06:21:14.998  1690  4622 D SensorService: SensorDevice::batch: ident=0xb4000073b151a780, handle=0x00000008, flags=0, period_ns=100000000 timeout=0
+11-28 06:21:14.998  1690  4622 D SensorService: 	>>> curr_period=200000000 min_period=100000000 curr_timeout=0 min_timeout=0
+11-28 06:21:14.998  1690  4622 D SensorService: 	>>> actuating h/w BATCH 0x00000008 100000000 0
+11-28 06:21:14.998   894   894 I sensors-hal-OriginChannel: batch: [8,100000000,0]
+11-28 06:21:14.999 15413 15421 I Husk    : sensors|READY|type=8 name=proximity actual="tcs3701 PROXIMITY"
+11-28 06:21:14.999 15413 15421 I Husk    : sensors|RUN|enabled=5
+11-28 06:21:15.012   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675245948181]
+11-28 06:21:15.101   918  8215 E PerformanceService: storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+11-28 06:21:15.193   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675426193653]
+11-28 06:21:15.240   932   932 D vendor.oplus.hardware.charger@1.0-service: getChargerControl:
+11-28 06:21:15.300  1690  2234 D Osense-DecisionMaker: retry notifySceneToPolicy
+11-28 06:21:15.301  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, availmemMb: 3477
+11-28 06:21:15.323  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, cpuLoad: 23
+11-28 06:21:15.324  1690  2234 D Osense-DecisionMaker: getCurrentSysStats, thermal: 45
+11-28 06:21:15.352   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675585950682]
+11-28 06:21:15.512   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675745955811]
+11-28 06:21:15.544 13740 13740 I Quality : Skipped: false 1 cost 27.298548 refreshRate 16666667 bit true processName com.linuxhub.myth.husk
+11-28 06:21:15.557  1018  1094 D SurfaceFlinger: kickIdle 2628, 2587, 35, 0
+11-28 06:21:15.558   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  
+11-28 06:21:15.672   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11675905961066]
+11-28 06:21:15.682 13740 15310 I uxhub.myth.husk: NativeAlloc concurrent copying GC freed 110393(7361KB) AllocSpace objects, 50(1160KB) LOS objects, 52% free, 5617KB/11MB, paused 139us,32us total 140.607ms
+11-28 06:21:15.832   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11676065960969]
+11-28 06:21:15.874  2571  3260 I Athena  : CommonAction: 0,3501,466,4460,5632,21,200,0,1867,2668,1911,625
+11-28 06:21:15.934  1690  1876 D OplusFeatureHDREnhanceBrightness: checkIsPlayingHDR isPlayingHDR=0 rotation=1 whiteApp=false battery=18
+11-28 06:21:15.992   894  1043 I sensors-hal-OriginChannel: wise light debug, data[0].type is 65627,data[0].sensor is 91:[0.000000,,160.000000,,0.000000,0.000000,11676225940724]
+11-28 06:21:16.006  1690  2137 D CompatibilityChangeReporter: Compat change id reported: 197654537; UID 10265; state: DISABLED
+11-28 06:21:16.007   865  1487 E netd    : dispachCmd:oplusGetRtt
+11-28 06:21:16.008   865  1487 E netd    : handleGetRttCmd: netId = 100, uid = 10265
+11-28 06:21:16.011   865  1487 E netd    : dispachCmd cmd:oplusGetRtt  result:0
+11-28 06:21:16.013  1690  2104 D OplusWifiConnect2: clientModeManager == null, getOplusSta2ConnectionInfo null
+11-28 06:21:16.035  1018  1094 D SurfaceFlinger: kickIdle 477, 435, 35, 0
+11-28 06:21:16.035   888   888 E hwcomposer: [DRMDEV] DRM_IOCTL_MTK_KICK_IDLE failed, drm_id_crtc: 64, error: -1  

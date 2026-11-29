@@ -8,16 +8,16 @@ import java.io.File
 
 class GnomeDesktopCompatibilityTest {
     @Test
-    fun usesOfficialUbuntuGnome46X11Compositor() {
+    fun usesAnlandWaylandCompositor() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
         assertFalse(script.contains("/usr/bin/dbus-run-session"))
-        assertTrue(script.contains("XDG_SESSION_TYPE=x11"))
+        assertTrue(script.contains("XDG_SESSION_TYPE=wayland"))
         assertTrue(script.contains("XDG_CURRENT_DESKTOP=ubuntu:GNOME"))
         assertTrue(script.contains("G_RESOURCE_OVERLAYS='/org/gnome/shell=/usr/local/share/linuxhub/gnome-shell-overlay/org/gnome/shell'"))
-        assertTrue(script.contains("GDK_BACKEND=x11 CLUTTER_BACKEND=x11"))
+        assertTrue(script.contains("GDK_BACKEND=wayland CLUTTER_BACKEND=wayland"))
         assertFalse(script.contains("--devkit"))
-        assertFalse(script.contains("--wayland"))
+        assertTrue(script.contains("HUSK_WD_SOCKET=/run/husk/display.sock"))
     }
 
     @Test
@@ -40,7 +40,7 @@ class GnomeDesktopCompatibilityTest {
         assertTrue(session.contains("s|@SESSION_BUS_ABSTRACT@|\$doro_session_bus_abstract|g"))
         assertTrue(session.contains("linuxhub-session-bus.conf.in"))
         assertTrue(session.contains("dbus-send --bus=\"\$DBUS_SESSION_BUS_ADDRESS\""))
-        assertTrue(session.contains("exec /usr/bin/gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min"))
+        assertTrue(session.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
         assertTrue(session.contains("linuxhub-session-start.lock"))
         assertTrue(session.contains("session=reuse"))
         assertTrue(session.contains("session_bus=reuse"))
@@ -60,9 +60,9 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun runsGnomeShellInTheForeground() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("exec /usr/bin/gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
         assertFalse(script.contains("doro_shell_pid"))
-        assertFalse(script.contains("gnome-shell --x11 --replace &"))
+        assertFalse(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min &"))
     }
 
     @Test
@@ -74,7 +74,7 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun runsDirectlyInAPrivateSessionBus() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("exec /usr/bin/gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
         assertTrue(script.contains("dbus-daemon"))
         assertTrue(script.contains("--config-file"))
         assertTrue(script.contains("session_bus=ready"))
@@ -131,6 +131,22 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun panvkMakesTheWholeDesktopSessionUseMaliHardware() {
+        val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.PANVK)
+        assertTrue(script.contains("DORO_GPU_RUNTIME=1"))
+        assertTrue(script.contains("doro_gpu_mode=panvk"))
+        assertTrue(script.contains("doro_gpu_capability=panvk"))
+        assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"))
+        assertTrue(script.contains("GALLIUM_DRIVER=zink"))
+        assertTrue(script.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"))
+        assertTrue(script.contains("PANVK_DXVK_COMPAT=0"))
+        assertTrue(script.contains("MESA_GLES_VERSION_OVERRIDE=3.2"))
+        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
+        assertFalse(script.contains("GALLIUM_DRIVER=llvmpipe"))
+        assertFalse(script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
+    }
+
+    @Test
     fun hardwareCapabilityDoesNotOverrideMutterComposition() {
         listOf(
             GpuRenderMode.KGSL to "kgsl",
@@ -143,7 +159,7 @@ class GnomeDesktopCompatibilityTest {
             assertTrue(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
             assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=$capability"))
             assertFalse(script.contains("VK_ICD_FILENAMES=/usr/share/vulkan"))
-            assertTrue(script.contains("gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min"))
+            assertTrue(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
         }
     }
 

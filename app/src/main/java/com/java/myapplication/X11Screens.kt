@@ -52,6 +52,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
+import com.doro.terminal.shell.x11.X11State
 import com.termux.x11.LorieView
 import com.termux.x11.input.EmbeddedInputController
 import kotlinx.coroutines.CancellationException
@@ -81,9 +82,13 @@ fun TerminalSettingsPage() {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
         ) {
             SettingSection("GPU 加速")
-            SwitchSetting("应用 GPU 加速（默认开启；GNOME 合成仍使用安全软件路径）", "gpuAcceleration", true, prefs)
+            SwitchSetting("应用 GPU 加速（默认开启；桌面合成走 zink → Vulkan 宿主编译链路）", "gpuAcceleration", true, prefs)
 
-            SettingSection("X11 显示输出")
+            SettingSection("显示输出（WD 直连）")
+            // 这里以前写的是 "X11 显示输出"：X11 已经从启动链里整个移除了，
+            // 设置页继续挂旧名字会让人以为还能切回去。
+            NoteSetting("显示后端", "WD · Wayland 直连")
+            NoteSetting("合成器", "GNOME Shell 46 · mutter 46.2 · Wayland")
             ChoiceSetting("分辨率模式", "displayResolutionMode", listOf("原生" to "native", "缩放" to "scaled", "精确" to "exact", "自定义" to "custom"), prefs)
             if (availability.showDisplayScale) {
                 SliderSetting("显示缩放", "displayScale", 30f, 300f, 100f, prefs)
@@ -94,7 +99,8 @@ fun TerminalSettingsPage() {
             if (availability.showCustomResolution) {
                 TextSetting("自定义分辨率", "displayResolutionCustom", "1280x800", prefs)
             }
-            ChoiceSetting("过滤模式", "displayFilteringMode", listOf("最近邻" to "nearest", "双线性" to "bilinear"), prefs)
+            // WD 不暴露「过滤模式」：像素由 SurfaceFlinger 合成，宿主侧没有滤波开关
+            // （对应 anland/X11 的 displayFilteringMode，在 WD 下无消费者）。
             if (availability.showDisplaySizingControls) {
                 SwitchSetting("自动调整分辨率", "adjustResolution", false, prefs)
                 SwitchSetting("拉伸显示", "displayStretch", false, prefs)
@@ -112,8 +118,8 @@ fun TerminalSettingsPage() {
                 SwitchSetting("缩放触摸板", "scaleTouchpad", true, prefs)
             }
             SwitchSetting("手写笔作为鼠标", "stylusIsMouse", false, prefs)
-            SwitchSetting("捕获鼠标指针", "pointerCapture", false, prefs)
-            ChoiceSetting("捕获指针变换", "transformCapturedPointer", listOf("无" to "no", "顺时针" to "c", "逆时针" to "cc", "倒置" to "ud", "自动" to "at"), prefs)
+            // WD 未实现 pointer capture / 变换（无相对指针模式），故不暴露这两项，
+            // 避免用户选了没有任何效果（与上游 X11 的差异点，记录见 husk-wd 账本）。
             SliderSetting("指针速度", "capturedPointerSpeedFactor", 1f, 300f, 100f, prefs)
             SwitchSetting("轻触移动", "tapToMove", false, prefs)
             SwitchSetting("忽略游戏手柄", "ignoreGamepadEvents", false, prefs)
@@ -228,6 +234,17 @@ private fun ChoiceSetting(
 }
 
 @Composable
+private fun NoteSetting(title: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(title, color = XText, fontSize = 15.sp)
+        Text(value, color = XAccent, fontSize = 15.sp)
+    }
+}
+
+@Composable
 private fun TextSetting(
     title: String,
     key: String,
@@ -302,7 +319,8 @@ private fun awaitDesktopProcess(process: Process): Pair<Int, String> {
 @Composable
 fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val runtime = remember { X11RuntimeManager.get(context).runtime as LorieX11Runtime }
+    val transport = remember { X11RuntimeManager.get(context).transport }
+    val runtime = remember { X11RuntimeManager.get(context).runtime }
     val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
     migrateLegacyAspectOverride(prefs)
     if (!prefs.getBoolean("doroPhoneKeyboardOnlyV1", false)) {
@@ -324,6 +342,32 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     val activity = context as? MainActivity
     var lorieView by remember { mutableStateOf<LorieView?>(null) }
     var inputController by remember { mutableStateOf<EmbeddedInputController?>(null) }
+    // LorieView 自带的 SurfaceHolder.Callback 会在 surfaceChanged 时连接 X11/EGL
+    // renderer。WD 必须抢在第一次 Surface 创建前安装 lifecycle listener，否则
+    // BufferQueue 已被 API_EGL 占用，native 再 ANW_API_CONNECT(CPU) 必然失败。
+    val wdSurfaceLifecycle = remember {
+        java.util.concurrent.atomic.AtomicReference<((android.view.Surface?, Int, Int) -> Unit)?>(null)
+    }
+    // 设置里的指针/键盘选项必须**实时生效**：改完就去 reload 上游手势管线，
+    // 否则改了 touchMode / tapToMove / 指针速度要退出重进桌面才起作用（等于没映射）。
+    DisposableEffect(prefs) {
+        val liveKeys = setOf(
+            "touchMode", "tapToMove", "scaleTouchpad", "pointerCapture",
+            "transformCapturedPointer", "capturedPointerSpeedFactor", "stylusIsMouse",
+            "preferScancodes", "hardwareKbdScancodesWorkaround", "enforceCharBasedInput",
+            "dexMetaKeyCapture", "pauseKeyInterceptingWithEsc", "displayFilteringMode",
+        )
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key != null && key in liveKeys) {
+                activity?.runOnUiThread {
+                    runCatching { inputController?.reloadPreferences() }
+                    runCatching { lorieView?.applyPreferences() }
+                }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val initialDesktopStatus = remember { LinuxHubDesktopSession.status(context) }
     var desktopRunning by remember { mutableStateOf(initialDesktopStatus.running) }
     var desktopStarting by remember { mutableStateOf(false) }
@@ -464,10 +508,11 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
             }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             desktopLaunchGuard.set(false)
-            runtime.markInputControllerReady(false)
+            transport.markInputControllerReady(false)
             inputController?.close()
             inputController = null
-            lorieView?.let(runtime::unbindView)
+            wdSurfaceLifecycle.set(null)
+            lorieView?.let { view -> (runtime as? LorieX11Runtime)?.unbindView(view) }
             lorieView = null
         }
     }
@@ -509,9 +554,9 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("正在启动 X11…", color = Color.White, fontSize = 17.sp)
+                Text("正在启动 GNOME 桌面…", color = Color.White, fontSize = 17.sp)
             }
-            !desktopFrameReady -> Column(
+            !desktopFrameReady && transport.backend != com.doro.terminal.shell.wd.WdRuntime.BACKEND -> Column(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -526,18 +571,151 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 factory = { ctx ->
                     LorieView(ctx).also { view ->
                         lorieView = view
+                        if (runtime is com.doro.terminal.shell.wd.WdRuntime) {
+                            // 必须在 view 装进窗口之前替换 LorieView 的默认回调。
+                            // 不能继续用 holder.addCallback：默认回调仍会先执行并连接
+                            // X11 renderer，WD 的 CPU BufferQueue 连接就会返回失败。
+                            view.setSurfaceLifecycleListener(object : LorieView.SurfaceLifecycleListener {
+                                override fun onSurfaceAvailable(surface: android.view.Surface, width: Int, height: Int) {
+                                    wdSurfaceLifecycle.get()?.invoke(surface, width, height)
+                                }
+                                override fun onSurfaceDestroyed() {
+                                    wdSurfaceLifecycle.get()?.invoke(null, 0, 0)
+                                }
+                            })
+                        }
                         desktopScope.launch {
                             runCatching {
                                 val hostActivity = requireNotNull(activity) { "X11输入需要Activity宿主" }
-                                inputController = EmbeddedInputController(hostActivity, view)
-                                runtime.bindView(view, hostActivity)
-                                withContext(Dispatchers.IO) { runtime.connectBoundView() }
-                                runtime.markInputControllerReady(true)
+                                when (val backend = runtime) {
+                                    is LorieX11Runtime -> {
+                                        inputController = EmbeddedInputController(hostActivity, view)
+                                        backend.bindView(view, hostActivity)
+                                        withContext(Dispatchers.IO) { backend.connectBoundView() }
+                                    }
+                                    // WD：SurfaceView 的 Surface 直接交给原生呈现链，
+                                    // guest 渲染进宿主提供的 dma-buf，不经 X server。
+                                    //
+                                    // 必须等 SurfaceHolder 回调：factory 里刚 new 出来的
+                                    // LorieView 还没有 Surface，`holder.surface` 是不合法的，
+                                    // 直接 attach 会立刻失败 → 整屏黑。
+                                    else -> run {
+                                        val dpi = ctx.resources.displayMetrics.densityDpi
+                                        // 同一个 Surface 会被 surfaceChanged 反复回调，
+                                        // 每次都重建 SurfaceControl 等于每帧撕一次画面 → 闪屏。
+                                        var attachedSurface: android.view.Surface? = null
+                                        var attachedW = 0
+                                        var attachedH = 0
+                                        var attachedPortrait: Boolean? = null
+                                        val restarting = java.util.concurrent.atomic.AtomicBoolean(false)
+                                        fun attachNow() {
+                                            val holder = view.holder
+                                            android.util.Log.i(
+                                                "LinuxHubWDAttach",
+                                                "attachNow valid=${holder.surface.isValid} view=${view.width}x${view.height} attached=${view.isAttachedToWindow}",
+                                            )
+                                            if (!holder.surface.isValid) {
+                                                // SurfaceView 在首次 layout / 权限弹窗恢复后，
+                                                // surfaceCreated 可能早于我们注册回调。轮询到
+                                                // Surface 真正有效为止，避免画面永远不 attach。
+                                                if (view.isAttachedToWindow) {
+                                                    view.postDelayed({ attachNow() }, 50)
+                                                }
+                                                return
+                                            }
+                                            // 同一个 Surface 只是**尺寸变了**（转屏、全屏、
+                                            // 系统栏）也必须再走一次：原生侧会更新目标矩形
+                                            // 把缓冲拉伸铺满；跳过就等于竖屏只出上半屏。
+                                            val portrait = view.width < view.height
+                                            val flipped = attachedPortrait != null && attachedPortrait != portrait
+                                            if (flipped && !restarting.get()) {
+                                                // 桌面缓冲尺寸在会话启动那一刻就固定了（协议里
+                                                // screen_info 只认第一次，producer 直接 return）。
+                                                // X11 是 RandR 热改尺寸，WD 做不到，所以转屏 = 重开会话。
+                                                restarting.set(true)
+                                                attachedPortrait = portrait
+                                                transport.detachSurface()
+                                                attachedSurface = null
+                                                desktopScope.launch(Dispatchers.IO) {
+                                                    runCatching {
+                                                        com.doro.terminal.shell.desktop.LinuxHubDesktopSession.stop(ctx)
+                                                        com.doro.terminal.shell.desktop.LinuxHubDesktopSession.start(ctx)
+                                                    }
+                                                    restarting.set(false)
+                                                    withContext(Dispatchers.Main) { attachNow() }
+                                                }
+                                                return
+                                            }
+                                            val same = attachedSurface === holder.surface &&
+                                                attachedW == view.width && attachedH == view.height
+                                            if (same) return
+                                            val attached = transport.attachSurface(holder.surface, view.width, view.height, dpi)
+                                            android.util.Log.i("LinuxHubWDAttach", "attachSurface returned=${transport.state.name}")
+                                            if (transport.state == X11State.RUNNING_ATTACHED) {
+                                                attachedSurface = holder.surface
+                                                attachedW = view.width
+                                                attachedH = view.height
+                                                attachedPortrait = portrait
+                                            } else {
+                                                // 失败不能把 Surface 记成已附加，否则后续
+                                                // surfaceChanged/layout 回调会被 same 分支吞掉。
+                                                attachedSurface = null
+                                                attachedW = 0
+                                                attachedH = 0
+                                                if (view.isAttachedToWindow) {
+                                                    view.postDelayed({ attachNow() }, 100)
+                                                }
+                                            }
+                                            lorieView = view
+                                        }
+                                        (runtime as? com.doro.terminal.shell.wd.WdRuntime)?.let { wd ->
+                                            // 照上游 MainActivity.java:196-205 —— touch / hover /
+                                            // generic motion 三个口都进 handleTouchEvent，否则鼠标
+                                            // 的 HOVER_MOVE 收不到（表现为"必须按住左键才能动"）。
+                                            val input = com.doro.terminal.shell.wd.WdTouchInput(wd, view, prefs)
+                                            view.setOnTouchListener { v, e ->
+                                                if (e.action == android.view.MotionEvent.ACTION_DOWN)
+                                                    v.requestUnbufferedDispatch(e)
+                                                input.handleEvent(v, e)
+                                            }
+                                            view.setOnHoverListener { v, e -> input.handleEvent(v, e) }
+                                            view.setOnGenericMotionListener { v, e -> input.handleEvent(v, e) }
+                                        }
+                                        // 只设一次：对已存在的 Surface 调 setFormat 会触发
+                                        // Surface 重建 → surfaceCreated → 又 setFormat，无限循环。
+                                        runCatching { view.setZOrderOnTop(false) }
+                                        runCatching { view.setBackgroundColor(android.graphics.Color.TRANSPARENT) }
+                                        // WD 不在这里改 holder format；LorieView 的上游
+                                        // surfaceCreated 已设 BGRA_8888，native 随后用
+                                        // R8G8B8A8_UNORM 统一 BufferQueue 几何。
+                                        // 转屏 / 分屏 / 系统栏变化只改变 View 尺寸，
+                                        // SurfaceHolder 的回调不一定再来一次；补一个布局监听，
+                                        // 让视口跟着新尺寸走（等价 X11 的 viewport 更新）。
+                                        runCatching {
+                                            view.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                                                if (r - l != or - ol || b - t != ob - ot) attachNow()
+                                            }
+                                        }
+                                        wdSurfaceLifecycle.set { surface, _, _ ->
+                                            if (surface == null || !surface.isValid) {
+                                                attachedSurface = null
+                                                attachedW = 0
+                                                attachedH = 0
+                                                transport.detachSurface()
+                                            } else {
+                                                attachNow()
+                                            }
+                                        }
+                                        // 覆盖 listener 安装前刚发生的 surfaceChanged。
+                                        attachNow()
+                                    }
+                                }
+                                transport.markInputControllerReady(true)
                                 inputController?.reloadPreferences()
                                 view.requestFocus()
                             }.onFailure {
-                                runtime.markInputControllerReady(false)
-                                error = it.message ?: "X11 画面绑定失败"
+                                transport.markInputControllerReady(false)
+                                error = it.message ?: "桌面画面绑定失败"
                             }
                         }
                     }

@@ -28,7 +28,9 @@ import java.util.concurrent.atomic.AtomicReference
 class LorieX11Runtime(
     context: Context,
     private val displayNumber: Int = 0
-) : X11Runtime {
+) : X11Runtime, com.doro.terminal.shell.display.DesktopTransport {
+
+    override val backend: String = BACKEND
     data class RuntimeStatus(
         val state: String,
         val serviceBound: Boolean,
@@ -48,6 +50,7 @@ class LorieX11Runtime(
     }
 
     companion object {
+        const val BACKEND = "x11"
         private const val TAG = "LinuxHubX11"
         private const val STATUS_ENDPOINT_CREATED = 1
         private const val STATUS_SERVER_CONNECTED = 2
@@ -197,7 +200,7 @@ class LorieX11Runtime(
      * Waits until the X11 root frame contains a painted desktop, not merely a
      * connected Surface. A black Surface can otherwise look like a hung app.
      */
-    fun awaitFirstDesktopFrame(timeoutMs: Long = 45_000L): RuntimeStatus {
+    override fun awaitFirstDesktopFrame(timeoutMs: Long): Any {
         val startedAt = System.nanoTime()
         val deadline = startedAt + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         var lastMetrics = DesktopFrameReadiness.Metrics(0, 0, 0.0)
@@ -259,7 +262,7 @@ class LorieX11Runtime(
         )
     }
 
-    fun isDesktopFrameReady(): Boolean = desktopFrameReady
+    override fun isDesktopFrameReady(): Boolean = desktopFrameReady
 
     private fun ensureVisibleSurfaceAttached(): Boolean {
         val target = view ?: return false
@@ -314,7 +317,7 @@ class LorieX11Runtime(
         )
     }
 
-    fun markInputControllerReady(ready: Boolean) {
+    override fun markInputControllerReady(ready: Boolean) {
         inputControllerReady = ready
         DesktopDiagnostics.append(
             appContext,
@@ -348,7 +351,7 @@ class LorieX11Runtime(
      * Keeps the X server's renderer transport connected without an Activity or
      * Surface. This is the headless transport used by the local desktop session.
      */
-    fun connectHeadless(width: Int = 1280, height: Int = 1024) {
+    override fun connectHeadless(width: Int, height: Int) {
         Log.i(TAG, "connectHeadless requested=${width}x$height current=${state.name} visible=${view != null}")
         if (state == X11State.STOPPED || state == X11State.FAILED) start()
         if (!LorieView.connected()) {
@@ -384,7 +387,7 @@ class LorieX11Runtime(
     }
 
     @Synchronized
-    fun attachedSize(): Pair<Int, Int>? =
+    override fun attachedSize(): Pair<Int, Int>? =
         if (state == X11State.RUNNING_ATTACHED && attachedWidth > 0 && attachedHeight > 0) {
             attachedWidth to attachedHeight
         } else {
@@ -395,7 +398,7 @@ class LorieX11Runtime(
      * Routes the Xlorie EGL renderer directly into a MediaCodec input Surface.
      * This is the remote-stream path: no screen capture and no CPU pixel copy.
      */
-    fun attachRemoteSurface(surface: Surface, width: Int, height: Int) {
+    override fun attachRemoteSurface(surface: Surface, width: Int, height: Int) {
         require(width in 320..3840 && height in 240..2160) { "远程编码尺寸超出范围" }
         runOnMainThreadSync("远程编码 Surface 绑定超时") {
             check(state == X11State.RUNNING_HEADLESS || state == X11State.RUNNING_ATTACHED) {
@@ -418,7 +421,7 @@ class LorieX11Runtime(
         }
     }
 
-    fun detachRemoteSurface() {
+    override fun detachRemoteSurface() {
         Handler(Looper.getMainLooper()).post {
             if (remoteSurface == null) return@post
             runCatching {
@@ -432,7 +435,7 @@ class LorieX11Runtime(
         }
     }
 
-    fun sendHeadlessWindowSize(requestedWidth: Int, requestedHeight: Int) {
+    override fun sendHeadlessWindowSize(requestedWidth: Int, requestedHeight: Int) {
         val (width, height) = DesktopSizePolicy.fit(requestedWidth, requestedHeight)
         Handler(Looper.getMainLooper()).post {
             if (attachedSurface?.isValid == true) {
@@ -457,7 +460,7 @@ class LorieX11Runtime(
      * root buffer. MediaCodec must not attach a Surface for the new size while
      * the X server still reports the previous root geometry.
      */
-    fun ensureHeadlessSize(width: Int, height: Int) {
+    override fun ensureHeadlessSize(width: Int, height: Int) {
         require(width in 320..RemoteVideoProfilePolicy.MAX_WIDTH &&
             height in 240..RemoteVideoProfilePolicy.MAX_HEIGHT) { "远端桌面尺寸超出范围" }
         if (state == X11State.RUNNING_ATTACHED) return

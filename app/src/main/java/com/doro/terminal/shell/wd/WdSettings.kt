@@ -1,0 +1,80 @@
+package com.doro.terminal.shell.wd
+
+import android.content.SharedPreferences
+
+/**
+ * 设置键名与默认值：**1:1 抄自 X11（Termux:X11 Lorie）**。
+ *
+ * 权威来源（生成的 Prefs 类，键名/默认值逐条对应）：
+ *   `termux_x11_source/lorie/build/generated/java/com/termux/x11/Prefs.java`
+ *   以及 `LoriePreferences.java` 里的可见性/可用性规则。
+ *
+ * 这里不做"我自己的命名"：键名、默认值、取值集合全部与上游一致，
+ * 这样设置页换后端时不需要改任何键，也不会出现「同一个开关两种含义」。
+ */
+object WdSettings {
+
+    // ---- 显示输出 ----
+    const val DISPLAY_RESOLUTION_MODE = "displayResolutionMode" // native / scaled / exact / custom
+    const val DISPLAY_SCALE = "displayScale"                   // Int, 默认 100
+    const val DISPLAY_RESOLUTION_EXACT = "displayResolutionExact" // 默认 "1280x800"
+    const val DISPLAY_RESOLUTION_CUSTOM = "displayResolutionCustom" // 默认 "1280x800"
+    const val DISPLAY_FILTERING_MODE = "displayFilteringMode"  // nearest / bilinear
+    const val ADJUST_RESOLUTION = "adjustResolution"           // 默认 false
+    const val DISPLAY_STRETCH = "displayStretch"               // 默认 false（居中留黑边）
+    const val RESEED = "Reseed"                                // 默认 true
+    const val PIP = "PIP"                                      // 默认 false
+    const val FULLSCREEN = "fullscreen"                        // 上游默认 false
+    const val FORCE_ORIENTATION = "forceOrientation"           // auto / landscape / portrait，默认 auto
+    const val HIDE_CUTOUT = "hideCutout"                       // 上游默认 false
+    const val KEEP_SCREEN_ON = "keepScreenOn"                  // 默认 true
+
+    // ---- 指针输入 ----
+    const val TOUCH_MODE = "touchMode"                         // 1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 2
+    const val SCALE_TOUCHPAD = "scaleTouchpad"                 // 默认 true
+    const val STYLUS_IS_MOUSE = "stylusIsMouse"                // 默认 false
+    const val POINTER_CAPTURE = "pointerCapture"               // 默认 false
+    const val TRANSFORM_CAPTURED_POINTER = "transformCapturedPointer" // no/c/cc/ud/at，默认 no
+    const val CAPTURED_POINTER_SPEED_FACTOR = "capturedPointerSpeedFactor" // 默认 100
+    const val TAP_TO_MOVE = "tapToMove"                        // 默认 false
+    const val IGNORE_GAMEPAD_EVENTS = "ignoreGamepadEvents"    // 默认 false
+
+    // ---- 键盘输入 ----
+    const val PREFER_SCANCODES = "preferScancodes"
+    const val HARDWARE_KBD_SCANCODES_WORKAROUND = "hardwareKbdScancodesWorkaround"
+    const val DEX_META_KEY_CAPTURE = "dexMetaKeyCapture"
+    const val PAUSE_KEY_INTERCEPTING_WITH_ESC = "pauseKeyInterceptingWithEsc"
+    const val ENFORCE_CHAR_BASED_INPUT = "enforceCharBasedInput"
+
+    // ---- 其他行为 ----
+    const val CLIPBOARD_ENABLE = "clipboardEnable"             // 默认 true
+    const val SWIPE_UP_ACTION = "swipeUpAction"                // 默认 "no action"
+    const val SWIPE_DOWN_ACTION = "swipeDownAction"            // 默认 "no action"
+
+    fun displayResolutionMode(prefs: SharedPreferences): String =
+        prefs.getString(DISPLAY_RESOLUTION_MODE, "native") ?: "native"
+
+    fun displayScale(prefs: SharedPreferences): Int =
+        prefs.getInt(DISPLAY_SCALE, 100)
+
+    fun displayResolutionExact(prefs: SharedPreferences): String =
+        prefs.getString(DISPLAY_RESOLUTION_EXACT, "1280x800") ?: "1280x800"
+
+    fun displayResolutionCustom(prefs: SharedPreferences): String =
+        prefs.getString(DISPLAY_RESOLUTION_CUSTOM, "1280x800") ?: "1280x800"
+
+    fun adjustResolution(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(ADJUST_RESOLUTION, false)
+
+    fun displayStretch(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(DISPLAY_STRETCH, false)
+
+    fun touchMode(prefs: SharedPreferences): String =
+        prefs.getString(TOUCH_MODE, "2") ?: "2"
+
+    fun scaleTouchpad(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(SCALE_TOUCHPAD, true)
+
+    fun pointerSpeedFactor(prefs: SharedPreferences): Int =
+        prefs.getInt(CAPTURED_POINTER_SPEED_FACTOR, 100)
+}

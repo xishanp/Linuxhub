@@ -3,7 +3,7 @@ package com.doro.terminal.shell.desktop
 import android.content.Context
 import android.os.SystemClock
 import com.doro.terminal.shell.linux.LinuxContainerManager
-import com.doro.terminal.shell.x11.LorieX11Runtime
+import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -101,7 +101,7 @@ class RemoteDesktopServer private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     private val manager = LinuxContainerManager(appContext)
-    private val runtime = X11RuntimeManager.get(appContext).runtime as LorieX11Runtime
+    private val runtime: DesktopTransport = X11RuntimeManager.get(appContext).transport
     private val lock = Any()
     private val inputLock = Any()
     private val clientWriteLock = Any()

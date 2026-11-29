@@ -1,7 +1,7 @@
 #!/bin/sh
 # Opt one application process tree into the selected hardware backend.
-# Qualcomm uses Zink/Turnip; MediaTek uses virpipe/VirGL. The GNOME session
-# itself stays on llvmpipe so a failed vendor path cannot black-screen Mutter.
+# Mali uses Zink/PanVK and inherits the same global runtime as GNOME Shell.
+# Qualcomm uses Zink/Turnip. VirGL remains the final MediaTek fallback.
 #
 # GNOME Shell needs a private LD_LIBRARY_PATH to load Mutter/GJS from the
 # multiarch directory. That path must not leak into application processes:
@@ -13,13 +13,14 @@ unset LD_LIBRARY_PATH
 gpu_available=false
 gpu_mode=$(cat /etc/doro-gpu-mode 2>/dev/null)
 if [ "$(cat /etc/doro-gpu-enabled 2>/dev/null)" = "1" ] &&
-   { [ "$gpu_mode" = "zink" ] || [ "$gpu_mode" = "kgsl" ] || [ "$gpu_mode" = "virgl" ]; }; then
+   { [ "$gpu_mode" = "panvk" ] || [ "$gpu_mode" = "zink" ] ||
+     [ "$gpu_mode" = "kgsl" ] || [ "$gpu_mode" = "virgl" ]; }; then
     gpu_available=true
 fi
 
 requested=${DORO_GPU_RENDERER:-auto}
 case "$requested" in
-    zink|kgsl|virgl|software) ;;
+    panvk|zink|kgsl|virgl|software) ;;
     *) requested=auto ;;
 esac
 [ "$gpu_available" = "true" ] || requested=software
@@ -34,9 +35,13 @@ cache_file=$cache_dir/gpu-app-renderer
 if [ "$requested" = "auto" ]; then
     cached=$(cat "$cache_file" 2>/dev/null)
     case "$cached" in
-        zink|kgsl|virgl) requested=$cached ;;
+        panvk|zink|kgsl|virgl) requested=$cached ;;
         *) requested="" ;;
     esac
+fi
+
+if [ -z "$requested" ] && [ "$gpu_mode" = "panvk" ]; then
+    requested=panvk
 fi
 
 if [ -z "$requested" ] && [ "$gpu_mode" = "virgl" ]; then
@@ -82,6 +87,15 @@ if [ "$requested" != "software" ]; then
 fi
 
 case "$requested" in
+    panvk)
+        export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink
+        export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json
+        export VK_DRIVER_FILES=$VK_ICD_FILENAMES
+        export PANVK_DXVK_COMPAT=0
+        export MESA_GLES_VERSION_OVERRIDE=3.2
+        export MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M
+        unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE GSK_RENDERER
+        ;;
     zink)
         export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink
         export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
@@ -115,6 +129,7 @@ case "$requested" in
         unset MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES VK_DRIVER_FILES
         unset MESA_VK_WSI_PRESENT_MODE FD_KGSL_ENABLE_DMABUF VTEST_SOCKET
         unset LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE GSK_RENDERER
+        unset PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE
         export GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1
         ;;
 esac

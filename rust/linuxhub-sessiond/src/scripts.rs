@@ -15,6 +15,8 @@ pub enum GpuMode {
     Software,
     Zink,
     Kgsl,
+    Panvk,
+    Virgl,
 }
 
 impl GpuMode {
@@ -22,6 +24,8 @@ impl GpuMode {
         match value.trim() {
             "zink" => Self::Zink,
             "kgsl" => Self::Kgsl,
+            "panvk" => Self::Panvk,
+            "virgl" => Self::Virgl,
             _ => Self::Software,
         }
     }
@@ -31,6 +35,8 @@ impl GpuMode {
             Self::Software => "software",
             Self::Zink => "zink",
             Self::Kgsl => "kgsl",
+            Self::Panvk => "panvk",
+            Self::Virgl => "virgl",
         }
     }
 }
@@ -267,6 +273,21 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
          pkill -9 -u {user} -x fcitx5 2>/dev/null || true; \
          rm -f \"$XDG_RUNTIME_DIR/pulse/native\" \"$XDG_RUNTIME_DIR/pulse/pid\"; \
          sleep 1; \
+         if [ -x /usr/local/bin/husk-media-session ]; then \
+          if XDG_RUNTIME_DIR=\"$XDG_RUNTIME_DIR\" /usr/local/bin/husk-media-session start >>/tmp/doro-media-session.log 2>&1; then \
+           printf 'stage=media-ready pipewire=%s wireplumber=%s\n' \
+            \"$(pgrep -x pipewire 2>/dev/null | tr '\n' ',' || true)\" \
+            \"$(pgrep -x wireplumber 2>/dev/null | tr '\n' ',' || true)\" \
+            >>/tmp/doro-startup-stage.log 2>/dev/null || true; \
+          else \
+           printf 'stage=media-degraded reason=helper_start_failed\n' \
+            >>/tmp/doro-startup-stage.log 2>/dev/null || true; \
+           printf 'media_session=start_failed\n' >>/tmp/doro-media-session.log; \
+          fi; \
+         else \
+          printf 'stage=media-unavailable reason=helper_missing\n' \
+           >>/tmp/doro-startup-stage.log 2>/dev/null || true; \
+         fi; \
          if command -v fcitx5 >/dev/null 2>&1; then \
           fcitx5 -d --disable dbus >/tmp/doro-fcitx5.log 2>&1 || true; fi; \
          if [ -x /usr/libexec/gsd-color ]; then \
@@ -294,7 +315,8 @@ pub fn stop_script(username: &str) -> String {
     let user = shell_quote(username);
     let runtime = shell_quote(&format!("/tmp/runtime-{username}"));
     format!(
-        "pkill -TERM -u {user} -x gnome-shell 2>/dev/null || true; \
+        "XDG_RUNTIME_DIR={runtime} /usr/local/bin/husk-media-session stop 2>/dev/null || true; \
+         pkill -TERM -u {user} -x gnome-shell 2>/dev/null || true; \
          pkill -TERM -u {user} -x gnome-session 2>/dev/null || true; \
          pkill -TERM -u {user} -x Xwayland 2>/dev/null || true; \
          pkill -TERM -u {user} -x wireplumber 2>/dev/null || true; \
@@ -318,17 +340,54 @@ pub fn stop_script(username: &str) -> String {
          if [ -f {runtime}/linuxhub-session-bus.pid ]; then \
          kill -TERM \"$(cat {runtime}/linuxhub-session-bus.pid)\" 2>/dev/null || true; fi; \
          rm -f {runtime}/linuxhub-clipboard.pid {runtime}/linuxhub-session-bus \
-         {runtime}/linuxhub-session-bus.conf {runtime}/linuxhub-session-bus.pid"
+         {runtime}/linuxhub-session-bus.conf {runtime}/linuxhub-session-bus.pid \
+         {runtime}/husk-media-pipewire.pid {runtime}/husk-media-wireplumber.pid \
+         {runtime}/pipewire-0 {runtime}/pipewire-0.lock \
+         {runtime}/pipewire-0-manager {runtime}/pipewire-0-manager.lock"
     )
 }
 
 fn gpu_environment(mode: GpuMode) -> String {
-    // Mutter remains on llvmpipe: Zink can render client windows into their
-    // pixmaps but fail to sample those textures in the Shell actor tree. The
-    // selected mode is retained as a capability marker for doro-gpu-run.
+    if mode == GpuMode::Panvk {
+        return String::from(
+            "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
+             ZINK_DESCRIPTORS TU_DEBUG; \
+             export DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk \
+             MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink \
+             VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json \
+             VK_DRIVER_FILES=/usr/share/vulkan/icd.d/husk_panvk_guest.json \
+             PANVK_DXVK_COMPAT=0 MESA_GLES_VERSION_OVERRIDE=3.2 \
+             MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M; \
+             export GJS_DISABLE_JIT=1; ",
+        );
+    }
+
+    // Qualcomm (kgsl): the Shell runs on zink driving the Turnip we build for
+    // kgsl. Validated on this device 2026-11-28 (Adreno 825, PLE110).
+    //
+    // The ICD path and its kgsl knobs live in etc/husk/gpu-env, which the loader
+    // injects into every guest process, so this block only has to stop the legacy
+    // software defaults from winning and select zink for GL. It must not set
+    // VK_ICD_FILENAMES itself: that filename changes with the Mesa build and the
+    // loader already resolved it once (see install-husk.sh 2b-3).
+    if mode == GpuMode::Kgsl {
+        return String::from(
+            "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
+             ZINK_DESCRIPTORS TU_DEBUG; \
+             export DORO_GPU_RUNTIME=1 doro_gpu_mode=zink doro_gpu_capability=kgsl \
+             MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink \
+             GSK_RENDERER=cairo MESA_SHADER_CACHE_MAX_SIZE=512M; \
+             export GJS_DISABLE_JIT=1; ",
+        );
+    }
+
+    // MediaTek zink / VirGL stay application-scoped until their Mutter path is
+    // validated. Keep the Shell on llvmpipe but preserve the capability id for
+    // doro-gpu-run. DO NOT change this to the hardware path without a device.
     format!(
         "unset VK_ICD_FILENAMES VK_DRIVER_FILES MESA_VK_WSI_PRESENT_MODE \
-         FD_KGSL_ENABLE_DMABUF LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE ZINK_DESCRIPTORS TU_DEBUG; \
+         FD_KGSL_ENABLE_DMABUF LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE ZINK_DESCRIPTORS TU_DEBUG \
+         PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE; \
          export doro_gpu_mode=software doro_gpu_capability={} \
          MESA_LOADER_DRIVER_OVERRIDE=swrast GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1; export GJS_DISABLE_JIT=1; ",
         mode.id()
@@ -384,10 +443,16 @@ mod tests {
         assert!(!software.contains("weston"));
         assert!(!software.contains("plank"));
 
+        // Qualcomm runs the Shell on the hardware path (zink -> Turnip/kgsl).
+        // The ICD itself comes from etc/husk/gpu-env through the loader, so the
+        // script must not hardcode it.
         let kgsl = session_script(":1", "tester", GpuMode::Kgsl);
-        assert!(kgsl.contains("doro_gpu_mode=software doro_gpu_capability=kgsl"));
-        assert!(kgsl.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
-        assert!(!kgsl.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl"));
+        assert!(kgsl.contains("doro_gpu_mode=zink doro_gpu_capability=kgsl"));
+        assert!(kgsl.contains("MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink"));
+        assert!(kgsl.contains("GSK_RENDERER=cairo"));
+        assert!(!kgsl.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
+        assert!(!kgsl.contains("GALLIUM_DRIVER=llvmpipe"));
+        assert!(!kgsl.contains("LIBGL_ALWAYS_SOFTWARE=1"));
         assert!(!kgsl.contains("VK_ICD_FILENAMES="));
 
         let zink = session_script(":1", "tester", GpuMode::Zink);
@@ -396,6 +461,16 @@ mod tests {
         assert!(zink.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"));
         assert!(!zink.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"));
         assert!(!zink.contains("VK_ICD_FILENAMES="));
+
+        let panvk = session_script(":1", "tester", GpuMode::Panvk);
+        assert!(panvk.contains("DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk"));
+        assert!(panvk.contains("MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink"));
+        assert!(panvk.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"));
+        assert!(panvk.contains("PANVK_DXVK_COMPAT=0"));
+        assert!(panvk.contains("MESA_GLES_VERSION_OVERRIDE=3.2"));
+        assert!(!panvk.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
+        assert!(!panvk.contains("GALLIUM_DRIVER=llvmpipe"));
+        assert!(!panvk.contains("LIBGL_ALWAYS_SOFTWARE=1"));
     }
 
     #[test]
@@ -442,6 +517,21 @@ mod tests {
     }
 
     #[test]
+    fn session_starts_standard_media_before_shell() {
+        let script = session_script(":0", "doro", GpuMode::Software);
+        assert!(script.contains("/usr/local/bin/husk-media-session start"));
+        assert!(!script.contains("pipewire -c /etc/pipewire/pipewire.conf"));
+        assert!(!script.contains("wireplumber >/tmp/husk-wireplumber.log"));
+        assert!(script.contains("stage=media-degraded"));
+        assert!(script.contains("stage=media-ready"));
+        let media = script.find("stage=media-ready").expect("media stage");
+        let shell = script
+            .find("exec /usr/bin/gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min")
+            .expect("shell exec");
+        assert!(media < shell);
+    }
+
+    #[test]
     fn system_services_do_not_advertise_logind_without_a_dbus_owner() {
         let script = system_services_script();
         assert!(script.contains("org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1"));
@@ -478,6 +568,8 @@ mod tests {
         assert!(script.contains("-x pulseaudio"));
         assert!(script.contains("-x gsd-media-keys"));
         assert!(script.contains("-x fcitx5"));
+        assert!(script.contains("/usr/local/bin/husk-media-session stop"));
+        assert!(script.contains("/pipewire-0.lock"));
         assert!(script.contains("rm -f '/tmp/runtime-doro'/linuxhub-clipboard.pid"));
         assert!(script.contains("'/tmp/runtime-doro'/linuxhub-session-bus.pid"));
     }

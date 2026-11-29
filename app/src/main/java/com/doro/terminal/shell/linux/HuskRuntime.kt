@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.linux
 
+import android.util.Log
+
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
@@ -33,14 +35,41 @@ import java.security.MessageDigest
 class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
 
     companion object {
+        private const val TAG = "HuskRuntime"
         const val LOADER_ASSET = "husk/arm64-v8a/libld.so"
         const val USERMGR_ASSET = "husk/arm64-v8a/husk-usermgr"
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-spawn-link-23"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-38-wd-nosched-20261129"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "32d4d3f9501a2c717cf2246a2df1a898f1361b49e0576614461d70fc94774b56"
+        /**
+         * 我们自己构建的 mutter 46.2（带 WD/Anland 后端）产物。
+         *
+         * 为什么必须随 assets 一起发：离线包里只有 Ubuntu 的 mutter **deb**，
+         * 初始化装完就是原版 46.2 —— 没有 WD 后端，`gnome-shell --wayland` 连不上
+         * display.sock，桌面根本起不来。上次的教训就是「改动只在设备上」，
+         * 初始化一跑就回退。这里把它变成 init 的一部分。
+         *
+         * 注意：私有库只能落在 mutter-14/ 子目录（Ubuntu 包清单就是这么写的）。
+         * 早先构建脚本顺手也拷到了 /usr/lib/aarch64-linux-gnu/，同一 soname 两份，
+         * gjs 经 typelib dlopen 时加载到第二份 → "cannot register existing type
+         * 'ClutterActor'" → Shell 退出码 1。
+         */
+        private val mutterWdLibs = listOf(
+            Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
+                "16fcc932675dc0a6e38599182c08f468a98caef6747883e387f57e7a2502c2a3"),
+            Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
+                "220f7169e5d194d53f3dd675be84b5708a57760d3947bf2904ca07f35c4b8fbb"),
+            Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
+                "7bd248dc00c2b10c526937a67f73eb3cf66e0f5ea80cab31135813bf1670fcfb"),
+            Triple("libmutter-cogl-pango-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
+                "44caa39df2323cfef9bd11b252dbccfd9a547252ca33eaaeaa58ba1c70103a54"),
+            Triple("libmutter-mtk-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
+                "2d1aa09242531c85802a38ce07e3809d66e6e0fcbf0bcf70c69ba6093326583d"),
+        )
+
         private val shadowTools =
             listOf("useradd", "groupadd", "usermod", "userdel", "groupdel", "chpasswd", "passwd", "chfn", "chsh")
         private val shadowToolDirs = listOf("usr/sbin", "usr/bin")
@@ -115,18 +144,52 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 copyAsset(USERMGR_ASSET, tool)
                 tool.setExecutable(true, false)
             }
-            // The guest libc must carry two build-time fixes that cannot be
-            // done by GOT interposition: clone3 returns ENOSYS so glibc takes
-            // its legacy clone path, and libc-internal path calls go through
-            // HUSK-SLOT-1 entries. Only replace the known Ubuntu 24.04 base or
-            // our own previously shipped file; never clobber an unknown distro.
+            // The guest libc must be *ours*, never the distro's.
+            //
+            // The stock Ubuntu glibc issues two syscalls this device's
+            // untrusted_app seccomp policy answers with SIGSYS:
+            // set_robust_list(99) and clone3(435). The shim turns such a trap
+            // into ENOSYS, glibc's fork() then returns it, and every fork in
+            // the guest dies - the desktop never starts and the only symptom is
+            // "/bin/sh: 1: Cannot fork" (measured 2026-11-28 on PLE110). Our
+            // build drops both call sites, which is why the tree must carry it.
+            //
+            // So: compare against the shipped copy and install it whenever the
+            // tree differs. The old code only acted when the tree hash was one
+            // of two hardcoded values and otherwise kept the stock libc
+            // silently, which is exactly how a freshly unpacked Ubuntu base
+            // ended up with a runtime that could not fork.
             val libcHash = sha256(libc)
-            if (libcHash == null || libcHash == LIBC_BASE_SHA256 || libcHash == LIBC_PATCHED_SHA256) {
-                if (libcHash != LIBC_PATCHED_SHA256) {
-                    copyAsset(LIBC_ASSET, libc)
-                    libc.setExecutable(true, false)
+            Log.i(TAG, "ensureInstalled refresh=$refresh tree=${libcHash?.take(12)} " +
+                "want=${LIBC_PATCHED_SHA256.take(12)} release=${glibcRelease(libc)}")
+            if (libcHash != LIBC_PATCHED_SHA256) {
+                // Our patch is built against glibc 2.39. Applying it to another
+                // libc produces a guest that segfaults (install-husk.sh: "a tree
+                // with the new libc and the old loader segfaults (exit 139)"),
+                // so refuse loudly instead of guessing.
+                val release = glibcRelease(libc)
+                check(libcHash == null || release == "2.39") {
+                    "guest libc is not glibc 2.39 (release=$release, sha=${libcHash?.take(12)}); " +
+                        "refusing to install the Husk libc over an unknown libc"
                 }
+                libc.parentFile?.mkdirs()
+                copyAsset(LIBC_ASSET, libc)
+                libc.setExecutable(true, false)
+                val installed = sha256(libc)
+                check(installed == LIBC_PATCHED_SHA256) {
+                    "Husk libc install failed: ${installed?.take(12)} != ${LIBC_PATCHED_SHA256.take(12)}"
+                }
+                // Keep the copy that install-husk.sh expects next to the loader.
+                runCatching { copyAsset(LIBC_ASSET, File(baseDir, "husk/libc.so.6")) }
+                Log.i(TAG, "ensureInstalled libc installed=${installed?.take(12)}")
             }
+            // Everything the loader injects into every guest process, GPU
+            // included, is derived from etc/husk/gpu-env. It was previously
+            // written only by install-husk.sh, which the app never runs, so a
+            // UI-initialised tree had no gpu-env at all and the whole session
+            // fell back to software rendering.
+            Log.i(TAG, "ensureInstalled gpu-env family=${writeGpuEnv()}")
+            installMutterWd(copyAsset, refresh)
             // /usr/sbin/ldconfig must never reach the distro's ldconfig.real:
             // it is *static*, so no GOT interposition can reach it, and this
             // device's untrusted_app seccomp policy answers its startup syscalls
@@ -158,6 +221,181 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 marker.writeText("$ASSET_REVISION\n")
             }
         }
+    }
+
+    /**
+     * `release version 2.39` from the libc banner, or null when the file is
+     * absent or is not a glibc. The banner is plain ASCII inside `.rodata`; one
+     * full read is cheaper than parsing ELF section headers, and this only runs
+     * when the tree's libc is not already the one we ship.
+     */
+    private fun glibcRelease(file: File): String? {
+        if (!file.isFile) return null
+        val text = runCatching { String(file.readBytes(), Charsets.ISO_8859_1) }.getOrNull() ?: return null
+        val at = text.indexOf("release version ")
+        if (at < 0) return null
+        // The banner reads "release version 2.39." - the sentence's own full
+        // stop is not part of the version.
+        val release = text.substring(at + "release version ".length)
+            .takeWhile { it.isDigit() || it == '.' }
+            .trimEnd('.')
+        return release.ifBlank { null }
+    }
+
+    /**
+     * Write `etc/husk/gpu-env`: the file the loader turns into environment
+     * variables for *every* guest process — login shells, `env -i`, forked
+     * children, GNOME Shell itself.
+     *
+     * It mirrors the GPU half of Husk's `install-husk.sh` (2b-3) because the app
+     * is the only installer a UI-initialised tree ever sees: that script is not
+     * run on the App path, so a freshly initialised tree had no `gpu-env` at all
+     * and every session silently fell back to llvmpipe (measured 2026-11-28:
+     * `stage=exec-shell ... gpu=software`).
+     *
+     * The first line records the GPU family. The loader only injects an ICD that
+     * matches the family, so a rootfs moved to another GPU does not get a
+     * foreign driver.
+     */
+    fun writeGpuEnv(): String {
+        val gpuModel = readGpuModel()
+        val icdDir = File(rootfsDir, "usr/share/vulkan/icd.d")
+        val libDir = File(rootfsDir, "usr/lib/aarch64-linux-gnu")
+        fun icd(name: String) = File(icdDir, name).takeIf { it.isFile }?.let { "/usr/share/vulkan/icd.d/$name" }
+
+        val panfrost = listOf("libvulkan_panfrost_husk.so", "libvulkan_panfrost.so")
+            .firstOrNull { File(libDir, it).isFile }
+        // The Turnip we build for kgsl lands as libvulkan_freedreno.so; the
+        // distro's own freedreno driver enumerates no device on kgsl, so its
+        // manifest is only a last resort before giving up.
+        val freedreno = listOf("libvulkan_freedreno_husk.so", "libvulkan_freedreno.so")
+            .firstOrNull { File(libDir, it).isFile }
+
+        val family: String
+        val lines = mutableListOf<String>()
+        when {
+            panfrost != null -> {
+                family = "mali-kbase"
+                val selected = icd("husk_panvk_guest.json")
+                check(selected != null) {
+                    "$panfrost is present but usr/share/vulkan/icd.d/husk_panvk_guest.json is not; " +
+                        "the session would silently fall back to llvmpipe"
+                }
+                lines += "VK_ICD_FILENAMES=$selected"
+                lines += "VK_DRIVER_FILES=$selected"
+                // 2.0's session script exports swrast; evidence 187/191 proved
+                // whole-screen zink works on Husk, so override both defaults.
+                lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
+                lines += "!GALLIUM_DRIVER=zink"
+                lines += "-LIBGL_ALWAYS_SOFTWARE"
+                lines += "MESA_GLES_VERSION_OVERRIDE=3.2"
+                // PanVK's build enables DXVK compat + geometryShader; zink's
+                // quad emulation crashes the Bifrost backend.
+                lines += "PANVK_DXVK_COMPAT=0"
+                lines += "GSK_RENDERER=cairo"
+            }
+            freedreno != null -> {
+                family = "adreno-kgsl"
+                val selected = listOf("husk_turnip_guest.json", "freedreno_icd.aarch64.json", "freedreno_icd.json")
+                    .firstNotNullOfOrNull { icd(it) }
+                check(selected != null) {
+                    "$freedreno is present but no freedreno/turnip ICD manifest exists in usr/share/vulkan/icd.d; " +
+                        "the session would silently fall back to llvmpipe"
+                }
+                lines += "VK_ICD_FILENAMES=$selected"
+                lines += "VK_DRIVER_FILES=$selected"
+                lines += "TURNIP_KMD=kgsl"
+                lines += "FD_FORCE_KGSL=1"
+                lines += "MESA_VK_WSI_PRESENT_MODE=mailbox"
+                lines += "vblank_mode=0"
+                lines += "-LIBGL_ALWAYS_SOFTWARE"
+                // Native freedreno paints blocky wallpaper on Adreno 825
+                // (evidence 370/371); zink -> Turnip is the supported path and
+                // native stays a fallback only when we ship no Turnip at all.
+                lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
+                lines += "!GALLIUM_DRIVER=zink"
+                lines += "GSK_RENDERER=cairo"
+                // Adreno/zink 下 Cogl 的纹理图集会把「1px 高的平铺条」按 64px 补齐，
+                // REPEAT 平铺时把补齐区也铺出来 —— 表现为程序坞/顶栏背景隔一条空白
+                // （真机实测：关掉图集后该条带消失）。窗口背景、阴影都走这条路，
+                // 关掉图集只是多占显存，不改变正确性。
+                lines += "COGL_DEBUG=disable-atlas"
+            }
+            else -> {
+                family = "software"
+                lines += "LIBGL_ALWAYS_SOFTWARE=1"
+                lines += "GALLIUM_DRIVER=llvmpipe"
+            }
+        }
+
+        /* 实验舱：etc/husk/gpu-env.extra 里每行原样追加，用于不改 APK 就能 A/B
+         * 渲染开关（COGL_DEBUG / CLUTTER_PAINT / MESA_* 等）。空行与 # 注释忽略。 */
+        val extraEnv = File(rootfsDir, "etc/husk/gpu-env.extra")
+            .takeIf { it.isFile }
+            ?.readLines()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.startsWith("#") }
+            ?: emptyList()
+
+        // 每芯片补丁：只有命中型号才追加；人工 A/B 的 gpu-env.extra 放在最后，仍可覆盖。
+        val chipLines = chipPatchLines(gpuModel)
+        // 同名只留最后一条：`!K=V` 覆盖、后写的赢，和 loader 的取用顺序一致。
+        // 不去重会出现两行 `!TU_DEBUG=sysmem`（chip 补丁 + 手工 extra 各一条）。
+        fun envName(line: String): String =
+            line.trim().trimStart('!', '-').substringBefore('=')
+        val allLines = buildList {
+            add("@GPU_FAMILY=$family")
+            addAll(lines)
+            addAll(chipLines)
+            addAll(extraEnv)
+        }
+        val text = allLines.asReversed().distinctBy(::envName).asReversed()
+            .joinToString(separator = "\n", postfix = "\n")
+        val target = File(rootfsDir, "etc/husk/gpu-env")
+        target.parentFile?.mkdirs()
+        val current = runCatching { if (target.isFile) target.readText() else null }.getOrNull()
+        if (current != text) {
+            target.writeText(text)
+            target.setReadable(true, false)
+            target.setWritable(true, false)
+        }
+        return family
+    }
+
+    /**
+     * 当前设备的 GPU 型号。Android 侧 `/sys/class/kgsl/kgsl-3d0/gpu_model`
+     * 在真机上形如 `Adreno825`（guest/proot 里看不到 /sys，所以必须在这边读并落盘）。
+     */
+    private fun readGpuModel(): String =
+        runCatching { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim() }
+            .getOrDefault("")
+            .ifBlank {
+                runCatching { File(rootfsDir, "etc/husk/gpu-model").readText().trim() }.getOrDefault("")
+            }
+
+    /** `Adreno825` / `Adreno (TM) 825` / `adreno-825` 都归到 `adreno825`。 */
+    private fun normalizeGpuModel(model: String): String =
+        model.lowercase().filter { it.isLetterOrDigit() }.replace("tm", "")
+
+    /**
+     * 每芯片补丁表 —— **唯一**入口，新增芯片只在这里加一条，不要写成散落的 if，
+     * 也不要写进 `gpu-env.extra`（那个文件对所有设备生效）。
+     * 与 runtime/crates/gpu-env 的 `CHIP_PATCHES` 保持一致。
+     */
+    private fun chipPatchLines(gpuModel: String): List<String> {
+        val model = normalizeGpuModel(gpuModel)
+        if (model.isBlank()) return emptyList()
+        val out = mutableListOf<String>()
+        // H67：825 的 gmem/sysmem 参数上游与 mesa-tu8 都没在实机验过，横屏 2362x1080
+        // 下最左 ~65px 会出现整屏高的半透明脏柱 + 圆角黑块，把 dock 整列挡住；
+        // 关掉 GMEM 平铺（sysmem）后症状完全消失。代价是失去 GMEM 加速，故只对 825 生效。
+        if (model.contains("adreno825")) out += "!TU_DEBUG=sysmem"
+        // 落盘型号，方便 guest 侧脚本/诊断查（runtime 的 gpu-env crate 也读这个文件）
+        runCatching {
+            File(rootfsDir, "etc/husk/gpu-model").apply { parentFile?.mkdirs() }
+                .writeText(gpuModel.trim() + "\n")
+        }
+        return out
     }
 
     /**
@@ -272,8 +510,143 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }.getOrNull()
 
+    /**
+     * 部署 WD 版 mutter：每次启动校验 sha256，缺/旧就重装。
+     * 这样「重新初始化」也不会把桌面退回到没有 WD 后端的原版 mutter。
+     */
+    private fun installMutterWd(copyAsset: (String, File) -> Unit, refresh: Boolean) {
+        var installed = 0
+        mutterWdLibs.forEach { (name, dir, want) ->
+            val dest = File(rootfsDir, "$dir/$name")
+            val current = if (dest.isFile) sha256(dest) else null
+            if (refresh || current != want) {
+                dest.parentFile?.mkdirs()
+                copyAsset("husk/mutter-wd/$name", dest)
+                dest.setReadable(true, false)
+                dest.setExecutable(true, false)
+                val got = sha256(dest)
+                check(got == want) {
+                    "WD mutter 安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                }
+                installed++
+            }
+        }
+        if (installed > 0) Log.i(TAG, "ensureInstalled mutter-wd installed=$installed")
+    }
+
+    /**
+     * 把「这次调通的东西」固化进 rootfs 本身，而不只是留在我的工作区。
+     *
+     * 上次的教训：改动只存在于设备上（或只在源码里但我手动改过设备），初始化一跑
+     * 就被旧 runtime 覆盖回去。这里做成 **幂等** 的：每次启动都执行，重复执行无副作用。
+     */
+    private fun freezeRuntimeState() {
+        var fixed = 0
+
+        // 1) mutter 的私有库只能待在 mutter-14/ 子目录里。
+        //    之前构建脚本把它们顺手也拷进了 /usr/lib/aarch64-linux-gnu/，
+        //    同一 soname 出现两份 → gjs 通过 typelib dlopen 时加载到第二份 →
+        //    "cannot register existing type 'ClutterActor'" → Shell 退出码 1。
+        val globalLib = File(rootfsDir, "usr/lib/aarch64-linux-gnu")
+        listOf("libmutter-clutter-14", "libmutter-cogl-14", "libmutter-cogl-pango-14", "libmutter-mtk-14")
+            .forEach { base ->
+                globalLib.listFiles { f -> f.name.startsWith(base) }?.forEach { stray ->
+                    if (runCatching { stray.delete() }.getOrDefault(false)) fixed++
+                }
+            }
+
+        // 2) x11 那份旧 ICD/驱动残留：只允许 canonical 的 husk 命名，防止
+        //    同一驱动被两份 ICD 各加载一次。
+        val icdDir = File(rootfsDir, "usr/share/vulkan/icd.d")
+        val canonical = File(icdDir, "husk_freedreno_guest.json")
+        if (!canonical.isFile) {
+            val source = File(icdDir, "freedreno_icd.aarch64.json")
+            if (source.isFile) {
+                runCatching {
+                    source.copyTo(canonical, overwrite = true)
+                    fixed++
+                }
+            }
+        }
+
+        // 3) 留一份可自证的冻结清单，出问题先看这个。
+        val manifest = File(rootfsDir, "etc/husk/runtime-freeze.txt")
+        runCatching {
+            manifest.parentFile?.mkdirs()
+            manifest.writeText(
+                buildString {
+                    appendLine("# husk runtime freeze")
+                    appendLine("assets=$ASSET_REVISION")
+                    appendLine("wp=wd")                     // 桌面传输：Wayland 直连
+                    appendLine("ring=1")                    // 单缓冲：两块缓冲交替会把未渲染的黑帧推上屏（闪屏）
+                    appendLine("x11_unix_mode=01777")
+                    appendLine("mutter_private_libs=mutter-14-only")
+                    appendLine("shell_flags=--wayland --no-x11")
+                    appendLine("pointer=anland-input-channel")
+                    appendLine("input_map=x11-lorie-parity")   // 手势语义照搬 Termux:X11 上游
+                    appendLine("input_tap=left")
+                    appendLine("input_long_press=right")       // 长按不动 = 右键
+                    appendLine("input_two_finger_tap=right")
+                    appendLine("input_three_finger_tap=middle")
+                    appendLine("input_two_finger_drag=wheel")
+                    appendLine("strays_removed_this_run=$fixed")
+                }
+            )
+        }
+        // 4) 输入映射也冻结成一份可读清单：手势语义来自 Termux:X11 上游
+        //    （lorie/src/main/java/com/termux/x11/input/TouchInputHandler.java），
+        //    不是自己编的。设置页改的是 touchMode 与指针速度，语义本身不随设置变。
+        //    写盘是为了出问题能自证「设备上跑的是哪套映射」，也是固化的一部分。
+        val inputMap = File(rootfsDir, "etc/husk/input-map.txt")
+        runCatching {
+            inputMap.parentFile?.mkdirs()
+            inputMap.writeText(
+                buildString {
+                    appendLine("# husk input map (X11 上游语义)")
+                    appendLine("source=termux-x11 lorie/TouchInputHandler.java")
+                    appendLine("tap.1=left")
+                    appendLine("tap.2=right")
+                    appendLine("tap.3=middle")
+                    appendLine("long_press.1.release=right")
+                    appendLine("long_press.1.move=drag(left held)")
+                    appendLine("drag.2=wheel")
+                    appendLine("double_tap=second click returns to first point")
+                    appendLine("pointer=anland virtual input (no /dev/input in guest)")
+                    appendLine("touchpad_speed_key=capturedPointerSpeedFactor")
+                    appendLine("scroll_units_per_px=0.5 (10 units = one notch)")
+                    appendLine("")
+                    appendLine("touch.direct=x11 InputEventSender.sendTouchEvent (逐行对齐)")
+                    appendLine("touch.direct.frame=TOUCH_FRAME per MotionEvent (anland 批量收尾)")
+                    appendLine("touch.direct.up=TouchUpdate(final) then TouchEnd")
+                    appendLine("touch.direct.move.stuck_cleanup=TouchEnd(0,0) for vanished ids")
+                    appendLine("touch.direct.no_extra_down=1 (MOVE 不给未见过的 id 补 TouchBegin)")
+                }
+            )
+        }
+
+        if (fixed > 0) Log.i(TAG, "freezeRuntimeState cleaned=$fixed")
+    }
+
     fun prepare() {
         guestDirs.forEach { File(rootfsDir, it).mkdirs() }
+        // Xwayland 要求 /tmp/.X11-unix 对自己可写（sticky、世界可写）。
+        // mkdirs 只建目录不给权限，mutter 就会以
+        // `Failed to start X Wayland: Directory "/tmp/.X11-unix" is not writable`
+        // 直接退出 139。这里显式放开。
+        File(rootfsDir, "tmp").let {
+            it.setReadable(true, false); it.setWritable(true, false); it.setExecutable(true, false)
+        }
+        File(rootfsDir, "tmp/.X11-unix").let {
+            it.mkdirs()
+            it.setReadable(true, false); it.setWritable(true, false); it.setExecutable(true, false)
+        }
+        // File.setWritable() 设不了 **sticky 位**，而 Xwayland 明确要求
+        // /tmp/.X11-unix 带 sticky（现场报错：missing the sticky bit → 退出 133）。
+        // 只能直接 chmod 01777。
+        // 01777 = 1023 = 0x3FF（sticky + 0777）
+        runCatching { android.system.Os.chmod(File(rootfsDir, "tmp").absolutePath, 1023) }
+        runCatching { android.system.Os.chmod(File(rootfsDir, "tmp/.X11-unix").absolutePath, 1023) }
+        freezeRuntimeState()
         // One trap log per session, not one per install: the shim appends, so a
         // long-lived rootfs otherwise keeps every session's lines and looks like
         // noise even when a single session only wrote a handful. The on-disk

@@ -72,9 +72,52 @@ internal object GnomeDesktopCompatibility {
             "if [ -x /usr/lib/polkit-1/polkitd ] && ! pgrep -x polkitd >/dev/null 2>&1; then " +
             "/usr/lib/polkit-1/polkitd --no-debug >/tmp/doro-polkitd.log 2>&1 & fi"
 
-    fun sessionScript(display: String, username: String, gpuMode: GpuRenderMode): String =
-        RustSessionControl.sessionScript(display, username, gpuMode)
-            ?: legacySessionScript(display, username, gpuMode)
+    /**
+     * 生成桌面会话脚本。**唯一路径是 WD（Wayland 直连）**：X11 已从启动链里移除，
+     * 不再提供回退。
+     */
+    fun sessionScript(display: String, username: String, gpuMode: GpuRenderMode): String {
+        // `ZINK` is this app's id for "Adreno + kgsl": DeviceGpuProbe only ever
+        // returns it when the host is Qualcomm and /dev/kgsl-3d0 exists, while
+        // MediaTek hardware is PANVK/VIRGL. The session planner keeps its own
+        // `zink` entry for the not-yet-validated MediaTek path, so hand it the
+        // Qualcomm renderer explicitly - otherwise an Adreno device matches the
+        // MediaTek branch and the Shell is pinned to llvmpipe (measured: the log
+        // said "Created surfaceless renderer without GPU" on PLE110).
+        // Mali/PanVK/VirGL/software are passed through untouched.
+        val sessionMode = if (gpuMode == GpuRenderMode.ZINK) GpuRenderMode.KGSL else gpuMode
+        val base = RustSessionControl.sessionScript(display, username, sessionMode)
+            ?: legacySessionScript(display, username, sessionMode)
+        return waylandDirect(base)
+    }
+
+    /**
+     * 把 X11 会话脚本改写成 WD（Wayland 直连）会话：
+     * gnome-shell 以 **Wayland 合成器**身份启动，通过 `HUSK_WD_SOCKET` 连到应用进程内的
+     * 中转 daemon；没有 X server、没有 DISPLAY、没有 X 协议往返。
+     *
+     * 找不到 X11 启动点时直接抛错 —— 绝不允许「脚本没改成功却假装换了后端」。
+     *
+     * `--no-x11`：mutter 46 在没有 systemd user session 的环境里
+     * （`sd_pid_get_user_unit()` 失败）会把 X11 display policy 判成 MANDATORY，
+     * 于是强制拉起 Xwayland；Xwayland 一崩，整个 Shell 跟着 "X Wayland crashed;
+     * exiting"。这台设备目前跑的就是「没有 systemd 用户会话」的现场，
+     * 所以先显式关掉 Xwayland 让 Wayland 桌面本身跑通。
+     * Xwayland（给 GTK3 / Java 老程序用）是下一道门，等 fd 传递那条修好再开。
+     */
+    private fun waylandDirect(script: String): String {
+        val target = "exec /usr/bin/gnome-shell --x11 --replace --mode=$SHELL_MODE"
+        check(script.contains(target)) { "WD 会话脚本里找不到 X11 启动点，拒绝启动" }
+        return script
+            .replace(
+                target,
+                "unset DISPLAY; " +
+                    "export HUSK_WD_SOCKET=${com.doro.terminal.shell.wd.WdBridge.GUEST_SOCKET}; " +
+                    "exec /usr/bin/gnome-shell --wayland --no-x11 --mode=$SHELL_MODE",
+            )
+            .replace("XDG_SESSION_TYPE=x11", "XDG_SESSION_TYPE=wayland")
+            .replace("GDK_BACKEND=x11 CLUTTER_BACKEND=x11", "GDK_BACKEND=wayland CLUTTER_BACKEND=wayland")
+    }
 
     private fun legacySessionScript(
         display: String,
@@ -203,6 +246,7 @@ internal object GnomeDesktopCompatibility {
             "pkill -9 -u ${quote(username)} -x fcitx5 2>/dev/null || true; " +
             "rm -f \"\$XDG_RUNTIME_DIR/pulse/native\" \"\$XDG_RUNTIME_DIR/pulse/pid\"; " +
             "sleep 1; " +
+            mediaSessionStartScript() +
             "if command -v fcitx5 >/dev/null 2>&1; then " +
             "fcitx5 -d --disable dbus >/tmp/doro-fcitx5.log 2>&1 || true; fi; " +
             "if [ -x /usr/libexec/gsd-color ]; then " +
@@ -228,7 +272,9 @@ internal object GnomeDesktopCompatibility {
         RustSessionControl.stopScript(username) ?: legacyStopScript(username)
 
     private fun legacyStopScript(username: String): String =
-        "pkill -TERM -u ${quote(username)} -x gnome-shell 2>/dev/null || true; " +
+        "XDG_RUNTIME_DIR=${quote("/tmp/runtime-$username")} " +
+            "/usr/local/bin/husk-media-session stop 2>/dev/null || true; " +
+            "pkill -TERM -u ${quote(username)} -x gnome-shell 2>/dev/null || true; " +
             "pkill -TERM -u ${quote(username)} -x gnome-session 2>/dev/null || true; " +
             "pkill -TERM -u ${quote(username)} -x Xwayland 2>/dev/null || true; " +
             "pkill -TERM -u ${quote(username)} -x wireplumber 2>/dev/null || true; " +
@@ -253,7 +299,24 @@ internal object GnomeDesktopCompatibility {
             "pkill -KILL -u ${quote(username)} -x fcitx5 2>/dev/null || true; " +
             "rm -f \"/tmp/runtime-$username/linuxhub-session-bus\" " +
             "\"/tmp/runtime-$username/linuxhub-session-bus.conf\" " +
-            "\"/tmp/runtime-$username/linuxhub-session-bus.pid\""
+            "\"/tmp/runtime-$username/linuxhub-session-bus.pid\" " +
+            "\"/tmp/runtime-$username/pipewire-0\" " +
+            "\"/tmp/runtime-$username/pipewire-0.lock\" " +
+            "\"/tmp/runtime-$username/pipewire-0-manager\" " +
+            "\"/tmp/runtime-$username/pipewire-0-manager.lock\""
+
+    private fun mediaSessionStartScript(): String =
+        "if [ -x /usr/local/bin/husk-media-session ]; then " +
+            "if XDG_RUNTIME_DIR=\"\$XDG_RUNTIME_DIR\" /usr/local/bin/husk-media-session start >>/tmp/doro-media-session.log 2>&1; then " +
+            "printf 'stage=media-ready pipewire=%s wireplumber=%s\\n' " +
+            "\"\$(pgrep -x pipewire 2>/dev/null | tr '\\n' ',' || true)\" " +
+            "\"\$(pgrep -x wireplumber 2>/dev/null | tr '\\n' ',' || true)\" " +
+            ">>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            "else printf 'stage=media-degraded reason=helper_start_failed\\n' " +
+            ">>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            "printf 'media_session=start_failed\\n' >>/tmp/doro-media-session.log; fi; " +
+            "else printf 'stage=media-unavailable reason=helper_missing\\n' " +
+            ">>/tmp/doro-startup-stage.log 2>/dev/null || true; fi; "
 
     private fun quote(value: String) = "'${value.replace("'", "'\\''")}'"
 }

@@ -6,8 +6,8 @@ import android.os.Build
 import android.preference.PreferenceManager
 import android.util.Log
 import android.view.WindowManager
+import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.linux.LinuxContainerManager
-import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,8 +43,8 @@ object LinuxHubDesktopSession {
     @Volatile private var outputReader: Thread? = null
     private val starting = AtomicBoolean(false)
 
-    private fun runtime(context: Context): LorieX11Runtime =
-        X11RuntimeManager.get(context).runtime as LorieX11Runtime
+    private fun runtime(context: Context): DesktopTransport =
+        X11RuntimeManager.get(context).transport
 
     fun start(
         context: Context,
@@ -55,16 +55,26 @@ object LinuxHubDesktopSession {
         // Tablets report panels such as 3840x2512. Refusing that size made the
         // local desktop unlaunchable, so scale the requested desktop into the
         // supported range instead of rejecting the device.
-        val (targetWidth, targetHeight) = DesktopSizePolicy.fit(
+        // 桌面尺寸规则与 X11 一致（LorieView.getDimensionsFromSettings）：
+        // native = 视图尺寸（竖屏就出竖屏桌面）、scaled / exact / custom 按设置算，
+        // adjustResolution 在方向相反时交换宽高。
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val (modeW, modeH) = com.doro.terminal.shell.wd.WdGeometry.desktopSize(
+            prefs,
             requestedWidth ?: nativeSize.first,
             requestedHeight ?: nativeSize.second,
         )
+        val (targetWidth, targetHeight) = DesktopSizePolicy.fit(modeW, modeH)
         synchronized(lock) {
             val manager = LinuxContainerManager(context)
             require(manager.isInitialized()) { "Ubuntu 尚未初始化" }
             val gpuAcceleration = PreferenceManager.getDefaultSharedPreferences(context)
                 .getBoolean("gpuAcceleration", true)
             manager.ensureDesktopRuntimeAssets(gpuAcceleration)
+            /* 键盘通道：绑定是系统状态，跟 APK 数据无关，重装就会丢。
+             * 每次进桌面都幂等补一次，比只靠初始化更可靠。 */
+            runCatching { com.doro.terminal.shell.wd.KeyInterceptor.launch(context) }
+                .onFailure { Log.w(TAG, "键盘拦截绑定失败: ${it.message}") }
             DesktopSessionService.start(context)
             process?.takeIf { it.isAlive }?.let {
                 val transport = runtime(context)
@@ -75,7 +85,7 @@ object LinuxHubDesktopSession {
                     height = targetHeight
                     transport.sendHeadlessWindowSize(width, height)
                 }
-                if (!transport.isDesktopFrameReady()) transport.awaitFirstDesktopFrame()
+                // WD：首帧要等 UI 把 Surface 挂上来（缓冲由宿主提供），这里不等。
                 return status(context)
             }
             check(!starting.get()) { "桌面正在启动" }
@@ -97,7 +107,8 @@ object LinuxHubDesktopSession {
                 stoppedByUser = false
                 synchronized(logLock) { output.clear() }
                 attachOutputReader(context, launched)
-                runtime.awaitFirstDesktopFrame()
+                // WD 的帧只有在 UI 把 Surface 挂上来之后才会产生（生产者的缓冲
+                // 由宿主提供），所以这里不等首帧。
                 return status(context)
             } catch (failure: Throwable) {
                 lastError = failure.message ?: failure.javaClass.simpleName
@@ -197,7 +208,9 @@ object LinuxHubDesktopSession {
         val physicalWidth: Int
         val physicalHeight: Int
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = windowManager.maximumWindowMetrics.bounds
+            // 用**当前**窗口度量，不是 maximum：竖屏进入桌面时桌面就该是竖屏尺寸。
+            // 以前固定成 max×min（永远横屏），竖屏下只能看到一半画面。
+            val bounds = windowManager.currentWindowMetrics.bounds
             physicalWidth = bounds.width()
             physicalHeight = bounds.height()
         } else {
@@ -208,6 +221,6 @@ object LinuxHubDesktopSession {
             physicalHeight = size.y
         }
         check(physicalWidth > 0 && physicalHeight > 0) { "无法读取设备桌面尺寸" }
-        return maxOf(physicalWidth, physicalHeight) to minOf(physicalWidth, physicalHeight)
+        return physicalWidth to physicalHeight
     }
 }

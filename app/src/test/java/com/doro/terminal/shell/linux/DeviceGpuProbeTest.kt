@@ -31,10 +31,29 @@ class DeviceGpuProbeTest {
         )
     }
 
-    @Test fun nonAdrenoDeviceNeverUsesHardwareRendering() {
+    @Test fun completeMaliPanVKStackUsesNativeOpenGl() {
+        assertEquals(
+            GpuRenderMode.PANVK,
+            DeviceGpuProbe.select(
+                "mediatek mt6893 mali-g77",
+                hasKgslDevice = false,
+                hasDriverStack = false,
+                hasMaliDevice = true,
+                hasPanvkGuestStack = true,
+            ),
+        )
+    }
+
+    @Test fun incompleteMaliPanVKStackFallsBackToSoftware() {
         assertEquals(
             GpuRenderMode.SOFTWARE,
-            DeviceGpuProbe.select("arm mali g715", hasKgslDevice = true, hasDriverStack = true),
+            DeviceGpuProbe.select(
+                "mediatek mt6893 mali-g77",
+                hasKgslDevice = false,
+                hasDriverStack = false,
+                hasMaliDevice = true,
+                hasPanvkGuestStack = false,
+            ),
         )
     }
 
@@ -64,11 +83,13 @@ class DeviceGpuProbeTest {
 
     @Test fun modeMapsBackToThePersistedVendorProfile() {
         assertEquals(GpuProfile.QUALCOMM, GpuRenderMode.ZINK.toProfile())
+        assertEquals(GpuProfile.MEDIATEK, GpuRenderMode.PANVK.toProfile())
         assertEquals(GpuProfile.MEDIATEK, GpuRenderMode.VIRGL.toProfile())
         assertEquals(GpuProfile.SOFTWARE, GpuRenderMode.SOFTWARE.toProfile())
     }
 
     @Test fun readableWritableCharacterDeviceIsAcceptedAsGpuHandle() {
         assertTrue(DeviceGpuProbe.isUsableKgslDevice(File("/dev/null")))
+        assertTrue(DeviceGpuProbe.isUsableMaliDevice(File("/dev/null")))
     }
 }

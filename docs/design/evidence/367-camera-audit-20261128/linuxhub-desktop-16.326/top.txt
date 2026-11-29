@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{9c48f32 u0 com.linuxhub.myth.husk/com.java.myapplication.MainActivity} t1241}

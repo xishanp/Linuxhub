@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.linux.GpuProfile
+import com.doro.terminal.shell.linux.HuskBridgeController
 import com.doro.terminal.shell.linux.InitializationProgress
 import com.doro.terminal.shell.linux.InstallComponent
 import com.doro.terminal.shell.linux.InstallationTaskProgress
@@ -148,21 +149,55 @@ class MainActivity : ComponentActivity() {
         desktopBackAction = action
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    /**
+     * 键盘最外层拦截。
+     *
+     * 只挂 Activity.dispatchKeyEvent / View.OnKeyListener 都不够：ColorOS 上实测
+     * ACTION_DOWN 根本到不了这里（只有 UP 到），按键就永远发不出去。所以包一层
+     * Window.Callback —— 它是 DecorView 分发键事件的第一站，先于 Compose 与 View 层级。
+     * 语义仍与上游一致（MainActivity.java:205 的 lorieView OnKeyListener）。
+     */
+    private fun installKeyCallback() {
+        val base = window.callback
+        window.callback = object : android.view.Window.Callback by base {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                Log.i("LinuxHubWD", "winKey code=${event.keyCode} action=${event.action} visible=$desktopVisible")
+                return handleWdKey(event) || base.dispatchKeyEvent(event)
+            }
+        }
+    }
+
+    private fun handleWdKey(event: KeyEvent): Boolean {
         if (desktopVisible && event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 desktopBackAction?.invoke()
             }
             return true
         }
+        if (desktopVisible &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE &&
+            (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
+        ) {
+            if (com.doro.terminal.shell.wd.WdKeyRouter.sink?.invoke(event) == true) return true
+        }
+        return false
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return super.dispatchKeyEvent(event)
     }
 
     fun updateDesktopWindowState(visible: Boolean, allowPip: Boolean) {
+        com.doro.terminal.shell.wd.WdKeyRouter.desktopVisible = visible
         val visibilityChanged = desktopVisible != visible
         desktopVisible = visible
         pipEnabled = allowPip
         if (visibilityChanged) desktopRuntime()?.setVisibleSurfaceActive(visible, this)
+        // AccessibilityService 通常先于桌面启动连接；当时 desktopVisible=false，
+        // FLAG_REQUEST_FILTER_KEY_EVENTS 不会开启。状态变化后必须重新评估过滤位。
+        com.doro.terminal.shell.wd.KeyInterceptor.recheck()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val builder = PictureInPictureParams.Builder().setAspectRatio(currentPictureInPictureRatio())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -234,6 +269,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = hasFocus
+        com.doro.terminal.shell.wd.KeyInterceptor.recheck()
         if (hasFocus && desktopVisible) {
             window.decorView.postDelayed({
                 desktopRuntime()?.requestVisibleRedraw("windowFocusGained", this)
@@ -256,6 +293,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installKeyCallback()
         enableEdgeToEdge()
         containerManager = LinuxContainerManager(this)
         if (containerManager.isInitialized()) {
@@ -264,6 +302,8 @@ class MainActivity : ComponentActivity() {
             Thread({
                 runCatching { containerManager.prepareContainerRuntime() }
                     .onFailure { Log.e("LinuxHubRuntime", "启动维护失败", it) }
+                runCatching { HuskBridgeController.ensureStarted(applicationContext) }
+                    .onFailure { Log.e("LinuxHubRuntime", "硬件桥启动失败", it) }
             }, "linuxhub-runtime-maintenance").apply {
                 isDaemon = true
                 start()
@@ -324,6 +364,12 @@ class MainActivity : ComponentActivity() {
                     runOnUiThread { onProgress(progress) }
                 }
             }.onSuccess {
+                runCatching { HuskBridgeController.ensureStarted(applicationContext) }
+                    .onFailure { Log.e("LinuxHubRuntime", "硬件桥启动失败", it) }
+                /* 键盘：无障碍服务的绑定不属于 APK 数据，重装/清数据后排障会丢。
+                 * 初始化最后一步无条件补回来（幂等，只加不减，不动用户的输入法）。 */
+                runCatching { com.doro.terminal.shell.wd.KeyInterceptor.launch(applicationContext) }
+                    .onFailure { Log.e("LinuxHubRuntime", "键盘拦截绑定失败", it) }
                 runOnUiThread(onComplete)
             }.onFailure { error ->
                 runOnUiThread { onFailure(error.message ?: "初始化失败") }
@@ -710,7 +756,7 @@ private fun PermissionPage(
         Text("运行准备", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
-            "初始化会安装 Ubuntu + GNOME，并把选定的 Adreno / Mali GPU 线路固化到容器。权限可以稍后补，但文件访问是开始初始化的必要条件。",
+            "初始化会部署 Husk Linux 用户态与 GNOME 46，并按设备能力选择 PanVK/Zink 或其他图形路线。权限可以稍后补，但文件访问是开始初始化的必要条件。",
             color = MainText.copy(alpha = 0.78f),
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -724,7 +770,7 @@ private fun PermissionPage(
             Text("GPU 加速：Adreno / Mali", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "GNOME Shell 始终保留 llvmpipe 安全合成；应用通过下面的线路使用厂商 GPU，失败会自动回退软件渲染。",
+                "Mali / PanVK 已在真机验证；Adreno 与其他兼容路线仍按设备单独验证。图形路线失败时会显式回退，不把软件渲染冒充成硬件。",
                 color = MainText.copy(alpha = 0.68f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -747,7 +793,7 @@ private fun PermissionPage(
             GpuRouteCard(
                 selected = selectedGpuProfile == GpuProfile.MEDIATEK,
                 title = "天玑 / Mali",
-                detail = "OpenGL / virpipe / VirGL / Mali",
+                detail = "OpenGL / Zink / PanVK / kbase（全局桌面）",
                 onClick = { onGpuProfileSelected(GpuProfile.MEDIATEK) },
             )
             Spacer(Modifier.height(12.dp))
@@ -874,35 +920,36 @@ private fun PermissionCard(
 private fun WelcomePage(onContinue: () -> Unit) {
     PageFrame(currentStep = 0, compact = true) {
         Text(
-            "LinuxHub",
+            "Husk",
             modifier = Modifier.fillMaxWidth(),
-            fontSize = 32.sp,
+            fontSize = 34.sp,
             color = MainText,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Start
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Android 上的 Ubuntu + GNOME + GPU 加速",
+            "Android 上的原生 Linux 工作区",
             modifier = Modifier.fillMaxWidth(),
-            color = MainText.copy(alpha = 0.78f),
-            fontSize = 17.sp,
-            lineHeight = 24.sp,
+            color = MainText.copy(alpha = 0.80f),
+            fontSize = 19.sp,
+            lineHeight = 26.sp,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Start
         )
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
-            "Ubuntu 24.04  ·  GNOME 46  ·  Adreno / Mali 应用加速",
+            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  PanVK / Zink",
             modifier = Modifier.fillMaxWidth(),
             color = Accent,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            lineHeight = 24.sp,
+            lineHeight = 23.sp,
             textAlign = TextAlign.Start
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            "完整 Ubuntu 桌面一键初始化，首次初始化通常需要约 5–10 分钟，具体时间取决于设备性能。\n请预留至少 5 GB 可用空间。",
+            "Husk 直接在 Android 内核上运行 Linux 用户态，不用 PRoot，也不是第二台虚拟机。相机、麦克风、传感器与定位通过同 UID 硬件端点接入。\n\n首次初始化通常需要约 5–10 分钟，请预留至少 5 GB 可用空间。",
             modifier = Modifier.fillMaxWidth(),
             color = MainText,
             fontSize = 16.sp,
@@ -1170,13 +1217,13 @@ private fun InstallationTaskRow(task: InstallationTaskProgress) {
 @Composable
 private fun CompletePage(onEnter: () -> Unit) {
     PageFrame(currentStep = 4) {
-        Text("Ubuntu + GNOME 已准备好", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text("Husk 工作区已准备好", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(26.dp))
-        Text("Ubuntu + GNOME、中文环境和 Adreno / Mali GPU 线路已经配置完成。", color = MainText, fontSize = 19.sp)
+        Text("Ubuntu、GNOME、中文环境和设备图形路线已经配置完成。", color = MainText, fontSize = 19.sp)
         Spacer(Modifier.height(18.dp))
-        Text("现在可以进入 Ubuntu。之后也可以随时从 LinuxHub 打开。\n首次进入桌面可能需要几秒钟。", color = MainText, fontSize = 17.sp)
+        Text("现在可以进入 Husk 桌面。相机、音频和传感器状态会显示在主页；未真正启动的接口不会标记为可用。", color = MainText, fontSize = 17.sp, lineHeight = 25.sp)
         Spacer(Modifier.weight(1f))
-        PrimaryButton("进入 Ubuntu", onClick = onEnter)
+        PrimaryButton("进入工作区", onClick = onEnter)
     }
 }
 
