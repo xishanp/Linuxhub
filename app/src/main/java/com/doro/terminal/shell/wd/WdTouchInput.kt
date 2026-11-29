@@ -64,6 +64,9 @@ class WdTouchInput(
         hideSystemPointerIcon()
     }
 
+    /** 手机软键盘：画布是 Surface，没有 InputConnection，必须自己挂锚点。 */
+    private val ime: WdIme = WdIme(runtime, view)
+
     /** 上游同款：把系统指针图标设成 TYPE_NULL。 */
     private fun hideSystemPointerIcon() {
         runCatching {
@@ -259,8 +262,20 @@ class WdTouchInput(
         viewW = view.width.coerceAtLeast(1).toFloat()
         viewH = view.height.coerceAtLeast(1).toFloat()
         val st = runtime.status()
-        desktopW = if (st.width > 0) st.width.toFloat() else viewW
-        desktopH = if (st.height > 0) st.height.toFloat() else viewH
+        var dw = if (st.width > 0) st.width.toFloat() else viewW
+        var dh = if (st.height > 0) st.height.toFloat() else viewH
+        // status() 可能停在会话启动那一刻的尺寸：attachSurface 之后 view 转成横屏，
+        // 但没人再调用 resize()，于是 status 仍是 1080x2362、view 已是 2362x1080。
+        // 此时 scaleTouchpad 会算出 sx=0.46 / sy=2.19，指针纵向快 4.7 倍 = 竖屏手感。
+        // WD producer 的缓冲尺寸就是 surface 尺寸，所以横竖关系相反时以 view 为准。
+        if ((dw > dh) != (viewW > viewH)) {
+            val t = dw
+            dw = dh
+            dh = t
+            Log.i(TAG, "geom fix: status=${st.width}x${st.height} 与 view 横竖相反，按 view 取 ${dw.toInt()}x${dh.toInt()}")
+        }
+        desktopW = dw
+        desktopH = dh
         // HUSK_DIAG: 指针映射诊断——一次把 view / 桌面 / 设置全打出来，
         // 用来判定“指针只能到屏幕中间”是哪个数少了一半。
         Log.i(TAG, "geom view=${viewW.toInt()}x${viewH.toInt()} " +
@@ -347,7 +362,8 @@ class WdTouchInput(
         if (e.deviceId >= 0) WdKeyInput.releaseStuckModifiers(runtime, e.metaState)
         // 照上游 TouchInputHandler.java:330-331 —— 触摸一落下就把焦点抢到画布上，
         // 键盘事件才会送到 view 的 OnKeyListener（否则被上层窗口/输入法吞掉）。
-        if (!v.isFocused && e.action == MotionEvent.ACTION_DOWN) v.requestFocus()
+        // 焦点由 WdIme 的 1x1 锚点常驻持有：左滑弹出的输入法把文字交给它，
+        // 再经 INPUT_TYPE_TEXT_INPUT 送进 guest。这里不再抢焦点、不弹键盘。
         return onTouch(v, e)
     }
 

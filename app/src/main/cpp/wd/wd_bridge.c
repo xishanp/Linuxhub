@@ -30,6 +30,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -72,12 +73,27 @@ struct session {
 
     pthread_t daemon_thread;
     pthread_t present_thread;
+    pthread_t event_thread;
     int daemon_thread_up;
     int present_thread_up;
+    int event_thread_up;
+    volatile int event_running;
 };
 
 static struct session g;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* 剪贴板：桌面(producer) → 安卓。目标对象由 Java 侧注册，
+ * 方法名与上游 anland-termux Clipboard.java 完全一致。 */
+static JavaVM *g_jvm;
+static jobject g_clip_target;
+static jmethodID g_clip_set;
+static pthread_mutex_t g_clip_lock = PTHREAD_MUTEX_INITIALIZER;
+
+void handle_resource_request(struct display_ctx *ctx, struct OutputEvent *event);
+
+static void start_event_thread_locked(void);
+static void stop_event_thread(void);
 
 static void *daemon_main(void *arg)
 {
@@ -256,6 +272,7 @@ static void *present_main(void *arg)
     pthread_mutex_lock(&g_lock);
     s->consumer = ctx;
     s->connected = 1;
+    start_event_thread_locked();
     pthread_mutex_unlock(&g_lock);
     LOGI("consumer 已连接 %s (%dx%d@%u)", s->socket_path, s->width, s->height, s->refresh);
 
@@ -412,6 +429,88 @@ static void stop_present_thread(void)
     pthread_mutex_unlock(&g_lock);
 }
 
+/*
+ * 事件线程：读 producer 的 OUTPUT_EVENT（剪贴板 / 资源请求）。
+ * 上游 anland-termux `native_consumer.c` 的 event_thread_func() 同一套循环；
+ * 我们之前根本没人读 data_fd，所以桌面复制的东西全被丢掉。
+ */
+static void *event_main(void *arg)
+{
+    struct session *s = arg;
+    pthread_setname_np(pthread_self(), "HuskWDEvent");
+
+    JNIEnv *env = NULL;
+    if (!g_jvm || (*g_jvm)->AttachCurrentThread(g_jvm, &env, NULL) != 0) {
+        LOGE("事件线程 attach JVM 失败");
+        return NULL;
+    }
+
+    while (s->event_running) {
+        display_ctx *ctx = s->consumer;
+        if (!ctx) {
+            usleep(50 * 1000);
+            continue;
+        }
+        struct OutputEvent ev;
+        int ret = poll_output_event(ctx, &ev, 500);
+        if (ret <= 0)
+            continue;
+
+        if (ev.type == OUTPUT_TYPE_CLIPBOARD && ev.clipboard.size > 0) {
+            uint32_t size = ev.clipboard.size;
+            char *buf = (char *) malloc(size + 1);
+            if (!buf)
+                continue;
+            if (poll_output_event_extend_data(ctx, buf, size, 5000) == 1) {
+                buf[size] = '\0';
+                pthread_mutex_lock(&g_clip_lock);
+                jobject target = g_clip_target;
+                jmethodID mid = g_clip_set;
+                if (target && mid) {
+                    jstring jstr = (*env)->NewStringUTF(env, buf);
+                    if (jstr) {
+                        (*env)->CallVoidMethod(env, target, mid, jstr);
+                        (*env)->DeleteLocalRef(env, jstr);
+                    }
+                }
+                pthread_mutex_unlock(&g_clip_lock);
+                LOGI("剪贴板：桌面 → 安卓 %u 字节", size);
+            }
+            free(buf);
+        } else if (ev.type == OUTPUT_TYPE_RESOURCES_REQUEST) {
+            handle_resource_request(ctx, &ev);
+        }
+    }
+
+    (*g_jvm)->DetachCurrentThread(g_jvm);
+    LOGI("事件线程已退出");
+    return NULL;
+}
+
+static void start_event_thread_locked(void)
+{
+    if (g.event_thread_up)
+        return;
+    g.event_running = 1;
+    if (pthread_create(&g.event_thread, NULL, event_main, &g) != 0) {
+        g.event_running = 0;
+        LOGE("事件线程创建失败");
+        return;
+    }
+    g.event_thread_up = 1;
+    LOGI("事件线程已启动（剪贴板 / 资源请求）");
+}
+
+/* 只能从非事件线程调用。 */
+static void stop_event_thread(void)
+{
+    if (!g.event_thread_up)
+        return;
+    g.event_running = 0;
+    pthread_join(g.event_thread, NULL);
+    g.event_thread_up = 0;
+}
+
 static int start_present_thread_locked(void)
 {
     if (g.present_thread_up)
@@ -430,6 +529,7 @@ static int start_present_thread_locked(void)
 static void session_teardown(void)
 {
     g.running = 0;
+    stop_event_thread();
     stop_present_thread();
     if (g.daemon) {
         daemon_stop(g.daemon);
@@ -809,4 +909,103 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeKey(JNIEnv *env, jclass clazz,
     ev.key.action = action;
     ev.key.keycode = keycode;
     return push_ev(&ev);
+}
+
+/* ---------------- 剪贴板 ----------------
+ *
+ * 协议两端都在：guest 侧 mutter 有 meta-anland-clipboard.c（已编进后端），
+ * 应用侧此前一行都没有——输出事件没人读、也没有发送入口。
+ * Java 侧目标对象的方法名照上游 anland-termux `Clipboard.java`：
+ *   void nativeSetClipboardText(String text)
+ */
+JNIEXPORT void JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSetClipboardTarget(JNIEnv *env, jclass clazz,
+                                                                 jobject target)
+{
+    (void)clazz;
+    if (g_jvm == NULL)
+        (*env)->GetJavaVM(env, &g_jvm);
+
+    pthread_mutex_lock(&g_clip_lock);
+    if (g_clip_target) {
+        (*env)->DeleteGlobalRef(env, g_clip_target);
+        g_clip_target = NULL;
+    }
+    g_clip_set = NULL;
+    if (target) {
+        jclass cls = (*env)->GetObjectClass(env, target);
+        jmethodID mid = (*env)->GetMethodID(env, cls, "nativeSetClipboardText", "(Ljava/lang/String;)V");
+        if (mid) {
+            g_clip_target = (*env)->NewGlobalRef(env, target);
+            g_clip_set = mid;
+            LOGI("剪贴板回调目标已注册");
+        } else {
+            LOGE("nativeSetClipboardText 方法未找到");
+        }
+        (*env)->DeleteLocalRef(env, cls);
+    }
+    pthread_mutex_unlock(&g_clip_lock);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSendClipboard(JNIEnv *env, jclass clazz,
+                                                            jbyteArray data)
+{
+    (void)clazz;
+    if (!g.consumer || !data)
+        return -1;
+
+    jsize len = (*env)->GetArrayLength(env, data);
+    if (len <= 0)
+        return -1;
+
+    char *buf = (char *) malloc((size_t) len);
+    if (!buf)
+        return -1;
+    (*env)->GetByteArrayRegion(env, data, 0, len, (jbyte *) buf);
+
+    struct InputEvent ev = {
+        .type = INPUT_TYPE_CLIPBOARD,
+        .clipboard = { .size = (uint32_t) len },
+    };
+    int r = push_input_event_with_length(g.consumer, &ev, buf, (size_t) len);
+    free(buf);
+    LOGI("剪贴板：安卓 → 桌面 %d 字节 ret=%d", (int) len, r);
+    return r == 0 ? 0 : -1;
+}
+
+/* ---------------- 系统输入法（手机软键盘） ----------------
+ *
+ * 协议两端本来都在：guest 侧 meta-anland-input.c 已经处理
+ * ANLAND_DEVICE_IN_TEXT_INPUT（协议 INPUT_TYPE_TEXT_INPUT，载荷是裸 UTF-8，
+ * 和剪贴板同一种带长度的消息）。应用侧此前没有发送入口，而桌面画布是
+ * Surface、没有 InputConnection，所以手机自带的软键盘一个字也进不来。
+ *
+ * Java 侧照 anland-termux `SystemIME.java`：隐藏 EditText 接 IME，
+ * commitText / setComposingText 立即转发，编辑键转 evdev 敲击。
+ */
+JNIEXPORT jint JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeTextInput(JNIEnv *env, jclass clazz,
+                                                         jbyteArray data)
+{
+    (void)clazz;
+    if (!g.consumer || !data)
+        return -1;
+
+    jsize len = (*env)->GetArrayLength(env, data);
+    if (len <= 0)
+        return -1;
+
+    char *buf = (char *) malloc((size_t) len);
+    if (!buf)
+        return -1;
+    (*env)->GetByteArrayRegion(env, data, 0, len, (jbyte *) buf);
+
+    struct InputEvent ev = {
+        .type = INPUT_TYPE_TEXT_INPUT,
+        .text_input = { .size = (uint32_t) len },
+    };
+    int r = push_input_event_with_length(g.consumer, &ev, buf, (size_t) len);
+    free(buf);
+    return r == 0 ? 0 : -1;
 }

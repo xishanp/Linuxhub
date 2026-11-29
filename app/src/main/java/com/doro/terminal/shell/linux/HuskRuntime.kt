@@ -41,7 +41,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-38-wd-nosched-20261129"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-42-wd-clipboard-xwayland-accept4-20261129"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "32d4d3f9501a2c717cf2246a2df1a898f1361b49e0576614461d70fc94774b56"
         /**
@@ -59,7 +59,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
          */
         private val mutterWdLibs = listOf(
             Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
-                "16fcc932675dc0a6e38599182c08f468a98caef6747883e387f57e7a2502c2a3"),
+                "a371981bcd924158dc303c598dadb9ced4bc0ae3538cf816d8a947735fc95a8a"),
             Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
                 "220f7169e5d194d53f3dd675be84b5708a57760d3947bf2904ca07f35c4b8fbb"),
             Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
@@ -581,7 +581,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                     appendLine("ring=1")                    // 单缓冲：两块缓冲交替会把未渲染的黑帧推上屏（闪屏）
                     appendLine("x11_unix_mode=01777")
                     appendLine("mutter_private_libs=mutter-14-only")
-                    appendLine("shell_flags=--wayland --no-x11")
+                    appendLine("shell_flags=--wayland (xwayland on unless /etc/husk/disable-xwayland)")
                     appendLine("pointer=anland-input-channel")
                     appendLine("input_map=x11-lorie-parity")   // 手势语义照搬 Termux:X11 上游
                     appendLine("input_tap=left")

@@ -41,6 +41,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     private val appContext = context.applicationContext
     private val socketPath = WdBridge.hostSocketPath(appContext)
     private val started = AtomicBoolean(false)
+    private val clipboard = WdClipboard(context.applicationContext)
 
     override val backend: String = BACKEND
     override val display: String = ""
@@ -81,6 +82,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         if (WdBridge.isRunning()) return true
         if (!started.get() || width <= 0 || height <= 0) return false
         return if (WdBridge.listen(socketPath, width, height, REFRESH_HZ)) {
+            // 剪贴板回调目标要在 producer 连上之前注册好，否则第一条
+            // OUTPUT_EVENT 到了却没人接。
+            WdBridge.setClipboardTarget(clipboard)
+            clipboard.startListening()
             state = X11State.RUNNING_HEADLESS
             Log.i(TAG, "WD 监听就绪 ${width}x${height}@${REFRESH_HZ} socket=$socketPath")
             true
@@ -150,6 +155,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
             // （拉伸铺满 / 等比居中留黑边）。
             applyViewport(width, height)
             state = X11State.RUNNING_ATTACHED
+            clipboard.syncToGuest()
         } else {
             state = X11State.FAILED
             Log.e(TAG, "WD 上屏失败（SurfaceControl/缓冲分配不可用）")
@@ -178,6 +184,8 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     override fun stop() {
         started.set(false)
+        clipboard.stopListening()
+        WdBridge.setClipboardTarget(null)
         WdBridge.stop()
         surface = null
         state = X11State.STOPPED

@@ -87,6 +87,24 @@ internal object WdBridge {
         runCatching { nativePointerAxis(axis, value, discrete) }
     }
 
+    /** 剪贴板：注册原生事件线程的回调目标，对象需有 nativeSetClipboardText(String)。 */
+    fun setClipboardTarget(target: Any?) {
+        if (loadResult.isFailure) return
+        runCatching { nativeSetClipboardTarget(target) }
+    }
+
+    /** 剪贴板：安卓 → 桌面，raw UTF-8 字节。0 = 已提交。 */
+    fun sendClipboard(utf8: ByteArray): Int {
+        if (loadResult.isFailure) return -1
+        return runCatching { nativeSendClipboard(utf8) }.getOrDefault(-1)
+    }
+
+    /** 系统输入法（手机软键盘）：安卓 → 桌面，raw UTF-8。0 = 已提交。 */
+    fun textInput(utf8: ByteArray): Int {
+        if (loadResult.isFailure) return -1
+        return runCatching { nativeTextInput(utf8) }.getOrDefault(-1)
+    }
+
     /** 一批触摸点结束（anland 的 TOUCH_FRAME）。 */
     fun touchFrame() {
         if (loadResult.isFailure) return
@@ -158,6 +176,12 @@ internal object WdBridge {
     private external fun nativeSetViewport(left: Int, top: Int, right: Int, bottom: Int): Boolean
 
     private external fun nativeTouch(action: Int, x: Float, y: Float, pointerId: Int): Int
+
+    private external fun nativeSetClipboardTarget(target: Any?)
+
+    private external fun nativeSendClipboard(data: ByteArray): Int
+
+    private external fun nativeTextInput(data: ByteArray): Int
 
     private external fun nativeTouchFrame(): Int
 

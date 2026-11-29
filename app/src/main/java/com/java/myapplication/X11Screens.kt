@@ -408,9 +408,12 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
 
     val showPhoneKeyboard: () -> Unit = {
         lorieView?.let { view ->
-            view.requestFocus()
+            // 输入法必须指向 WD 的 1x1 锚点：画布是 Surface，没有 InputConnection，
+            // 指给画布时系统键盘能弹出来但一个字也进不去。
+            val target = com.doro.terminal.shell.wd.WdIme.target ?: view
+            target.requestFocus()
             context.getSystemService(InputMethodManager::class.java)
-                ?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                ?.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT)
         }
     }
 

@@ -105,15 +105,41 @@ internal object GnomeDesktopCompatibility {
      * 所以先显式关掉 Xwayland 让 Wayland 桌面本身跑通。
      * Xwayland（给 GTK3 / Java 老程序用）是下一道门，等 fd 传递那条修好再开。
      */
+    /**
+     * 进桌面前的「环境自检 + 固化」，幂等，每次会话执行一次。
+     *
+     * 为什么必须做：这几项以前只存在于我的临时操作里（手敲 gsettings、手拷库），
+     * 重装/重进桌面就回到原样，于是同一个 bug 反复出现。这里一次性写死并留证据。
+     *
+     * 1. 关掉 Ubuntu Tiling Assistant —— 它在 `_onMoveFinished` 接管贴边，
+     *    表现为「拖窗口松手回原位 / 缩成最小 / 被推到最左」，还会抛
+     *    `Error in size change accounting`（husk-wd 账本 W24）。
+     * 2. 把真正生效的桌面环境参数记进 /tmp/doro-desktop-freeze.log：
+     *    mutter 库 sha、GPU 型号、gpu-env 行数、扩展禁用表、dock 位置、输入映射。
+     */
+    private val DESKTOP_FREEZE: String =
+        "doro_freeze_desktop() { " +
+            "gsettings set org.gnome.shell disabled-extensions \"[\'tiling-assistant@ubuntu.com\']\" " +
+            ">/dev/null 2>&1 || true; " +
+            "{ echo \"== desktop freeze \$(date -u +%FT%TZ)\"; " +
+            "echo \"mutter=\$(sha256sum /usr/lib/aarch64-linux-gnu/libmutter-14.so.0.0.0 2>/dev/null | cut -c1-16)\"; " +
+            "echo \"gpu_model=\$(cat /etc/husk/gpu-model 2>/dev/null)\"; " +
+            "echo \"gpu_env_lines=\$(grep -c . /etc/husk/gpu-env 2>/dev/null)\"; " +
+            "echo \"ext_disabled=\$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null)\"; " +
+            "echo \"dock_pos=\$(gsettings get org.gnome.shell.extensions.dash-to-dock dock-position 2>/dev/null)\"; " +
+            "echo \"input_map=\$([ -f /etc/husk/input-map.txt ] && echo ok || echo missing)\"; " +
+            "} >>/tmp/doro-desktop-freeze.log 2>&1; }; doro_freeze_desktop; "
+
     private fun waylandDirect(script: String): String {
         val target = "exec /usr/bin/gnome-shell --x11 --replace --mode=$SHELL_MODE"
         check(script.contains(target)) { "WD 会话脚本里找不到 X11 启动点，拒绝启动" }
         return script
             .replace(
                 target,
-                "unset DISPLAY; " +
+                DESKTOP_FREEZE + "unset DISPLAY; " +
                     "export HUSK_WD_SOCKET=${com.doro.terminal.shell.wd.WdBridge.GUEST_SOCKET}; " +
-                    "exec /usr/bin/gnome-shell --wayland --no-x11 --mode=$SHELL_MODE",
+                    "X11F=; [ -f /etc/husk/disable-xwayland ] && X11F=--no-x11; " +
+                    "exec /usr/bin/gnome-shell --wayland \$X11F --mode=$SHELL_MODE",
             )
             .replace("XDG_SESSION_TYPE=x11", "XDG_SESSION_TYPE=wayland")
             .replace("GDK_BACKEND=x11 CLUTTER_BACKEND=x11", "GDK_BACKEND=wayland CLUTTER_BACKEND=wayland")
