@@ -1,6 +1,7 @@
 package com.java.myapplication
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.app.PictureInPictureParams
 import android.content.res.Configuration
@@ -264,6 +265,8 @@ class MainActivity : ComponentActivity() {
         if (desktopVisible) {
             desktopRuntime()?.requestVisibleRedraw("activityResumed", this)
             notifyDesktopMetricsChanged("activityResumed")
+            // 「外面复制 → 回到桌面」：Android 10+ 后台读不到剪贴板，前台补一次。
+            wdRuntime()?.syncClipboardFromAndroid("activityResumed")
         }
     }
 
@@ -275,6 +278,7 @@ class MainActivity : ComponentActivity() {
             window.decorView.postDelayed({
                 desktopRuntime()?.requestVisibleRedraw("windowFocusGained", this)
                 notifyDesktopMetricsChanged("windowFocusGained")
+                wdRuntime()?.syncClipboardFromAndroid("windowFocusGained")
             }, 100L)
         }
     }
@@ -286,6 +290,12 @@ class MainActivity : ComponentActivity() {
 
     private fun desktopRuntime(): LorieX11Runtime? =
         runCatching { X11RuntimeManager.get(this).runtime as LorieX11Runtime }.getOrNull()
+
+    /** WD 后端时 [desktopRuntime] 的 cast 会失败，身份要用这个取。 */
+    private fun wdRuntime(): com.doro.terminal.shell.wd.WdRuntime? =
+        runCatching {
+            X11RuntimeManager.get(this).runtime as? com.doro.terminal.shell.wd.WdRuntime
+        }.getOrNull()
 
     private fun notifyDesktopMetricsChanged(reason: String) {
         if (desktopVisible) desktopRuntime()?.notifyWindowMetricsChanged(reason)
@@ -407,6 +417,36 @@ private fun SetupApp(
     ) { result ->
         hasFileAccess.value = result.values.all { it }
     }
+    fun cameraGranted(): Boolean =
+        context.checkSelfPermission(Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun locationGranted(): Boolean =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    val hasCameraAccess = remember { mutableStateOf(cameraGranted()) }
+    val hasLocationAccess = remember { mutableStateOf(locationGranted()) }
+    // 相册路径跟着「所有文件访问」走：MANAGE_EXTERNAL_STORAGE 已覆盖 DCIM / Pictures /
+    // Download，Android 13+ 也不再单独要 READ_MEDIA_*，所以这里不重复申请。
+    val hardwarePermissions = remember {
+        arrayOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+    }
+    val hardwarePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasCameraAccess.value = cameraGranted()
+        hasLocationAccess.value = locationGranted()
+    }
+    val permissionPrefs = remember {
+        context.getSharedPreferences("husk-permissions", Context.MODE_PRIVATE)
+    }
     fun notificationsAllowed(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
@@ -488,6 +528,18 @@ private fun SetupApp(
         beginInitialization(user, pass, profile)
     }
 
+    // 初始化一开始就申请一次相机与定位。授权结果由系统持久保存，卸载重装才会清掉；
+    // 同一个安装只自动弹这一次，用户拒绝后不再反复弹，只能在卡片上手动补。
+    LaunchedEffect(page) {
+        if (page != SetupPage.PERMISSIONS) return@LaunchedEffect
+        hasCameraAccess.value = cameraGranted()
+        hasLocationAccess.value = locationGranted()
+        if (hasCameraAccess.value && hasLocationAccess.value) return@LaunchedEffect
+        if (permissionPrefs.getBoolean("hardware_requested", false)) return@LaunchedEffect
+        permissionPrefs.edit().putBoolean("hardware_requested", true).apply()
+        hardwarePermissionLauncher.launch(hardwarePermissions)
+    }
+
     LaunchedEffect(forceTerminalOnLaunch, initialized) {
         if (forceTerminalOnLaunch && initialized) {
             page = SetupPage.TERMINAL
@@ -504,6 +556,8 @@ private fun SetupApp(
                     else context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     hasNotifications.value = notificationsAllowed()
                     batteryWhitelisted.value = batteryUnrestricted()
+                    hasCameraAccess.value = cameraGranted()
+                    hasLocationAccess.value = locationGranted()
                 }
             }
         }
@@ -531,8 +585,31 @@ private fun SetupApp(
                 hasFileAccess = hasFileAccess.value,
                 notificationsEnabled = hasNotifications.value,
                 batteryWhitelisted = batteryWhitelisted.value,
+                cameraGranted = hasCameraAccess.value,
+                locationGranted = hasLocationAccess.value,
                 selectedGpuProfile = selectedGpuProfile,
                 onGpuProfileSelected = { selectedGpuProfileId = it.id },
+                onRequestHardware = {
+                    val missing = buildList {
+                        if (!hasCameraAccess.value) add(Manifest.permission.CAMERA)
+                        if (!hasLocationAccess.value) {
+                            add(Manifest.permission.ACCESS_FINE_LOCATION)
+                            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    }
+                    if (missing.isEmpty()) {
+                        // 系统已经记住「拒绝且不再询问」时，运行时申请不会再弹框，
+                        // 只能把用户送到本应用的权限页自己打开。
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(Uri.parse("package:${context.packageName}"))
+                            )
+                        }
+                    } else {
+                        hardwarePermissionLauncher.launch(missing.toTypedArray())
+                    }
+                },
                 onRequestFiles = {
                     if (Build.VERSION.SDK_INT >= 30) {
                         runCatching {
@@ -745,8 +822,11 @@ private fun PermissionPage(
     hasFileAccess: Boolean,
     notificationsEnabled: Boolean,
     batteryWhitelisted: Boolean,
+    cameraGranted: Boolean,
+    locationGranted: Boolean,
     selectedGpuProfile: GpuProfile?,
     onGpuProfileSelected: (GpuProfile) -> Unit,
+    onRequestHardware: () -> Unit,
     onRequestFiles: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestBattery: () -> Unit,
@@ -801,7 +881,7 @@ private fun PermissionPage(
             Spacer(Modifier.height(7.dp))
             PermissionCard(
                 title = "所有文件访问",
-                detail = "安装系统文件、共享目录和桌面资源",
+                detail = "安装系统文件、共享目录、桌面资源与相册路径",
                 passed = hasFileAccess,
                 action = if (hasFileAccess) "已授权" else "授权",
                 onAction = onRequestFiles,
@@ -813,6 +893,22 @@ private fun PermissionPage(
                 passed = notificationsEnabled,
                 action = if (notificationsEnabled) "已开启" else "去授权",
                 onAction = onRequestNotifications,
+            )
+            Spacer(Modifier.height(7.dp))
+            PermissionCard(
+                title = "相机",
+                detail = "桌面应用通过同 UID 硬件端点取画面",
+                passed = cameraGranted,
+                action = if (cameraGranted) "已授权" else "授权",
+                onAction = onRequestHardware,
+            )
+            Spacer(Modifier.height(7.dp))
+            PermissionCard(
+                title = "定位",
+                detail = "把定位快照写进桌面，供地图与天气类应用读取",
+                passed = locationGranted,
+                action = if (locationGranted) "已授权" else "授权",
+                onAction = onRequestHardware,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
@@ -939,7 +1035,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
         )
         Spacer(Modifier.height(24.dp))
         Text(
-            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  PanVK / Zink",
+            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  PanVK / kbase",
             modifier = Modifier.fillMaxWidth(),
             color = Accent,
             fontSize = 15.sp,

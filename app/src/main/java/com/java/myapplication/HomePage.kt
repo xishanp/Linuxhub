@@ -348,7 +348,7 @@ private fun HomeHeroCard(
                             text = if (desktopRunning) {
                                 "GNOME 桌面正在本机会话中运行"
                             } else {
-                                "glibc · GNOME 46 · PanVK / Zink"
+                                "glibc · GNOME 46 · zink / PanVK"
                             },
                             color = AppleSecondary,
                             fontSize = 12.sp,
@@ -567,7 +567,7 @@ private fun HomeRuntimeCard(
             HomeRuntimeRow(
                 label = "图形路线",
                 value = gpu,
-                detail = "Mali 真机走 PanVK → Zink；失败显式回退",
+                detail = "Mali 走 Zink → PanVK → kbase（GPU）",
                 ready = true,
             )
         }

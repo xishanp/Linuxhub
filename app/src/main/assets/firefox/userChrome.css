@@ -1,0 +1,6 @@
+/* LinuxHub：收起浏览器自己弹的通知条（沙箱不可用、默认浏览器提示等）。 */
+#notifications,
+.notificationbox-stack,
+notification-message {
+  display: none !important;
+}

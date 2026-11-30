@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Name[zh_CN]=Firefox 浏览器
+GenericName=Web Browser
+GenericName[zh_CN]=网页浏览器
+Comment=Browse the Web
+Exec=/usr/local/bin/doro-firefox %u
+TryExec=/opt/firefox/firefox
+Icon=firefox
+Terminal=false
+StartupWMClass=firefox
+StartupNotify=true
+Categories=Network;WebBrowser;
+
+[Desktop Action new-window]
+Name=New Window
+Name[zh_CN]=新建窗口
+Exec=/usr/local/bin/doro-firefox --new-window

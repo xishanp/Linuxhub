@@ -223,10 +223,10 @@ class DesktopDefaultsTest {
         val script = asset("${DesktopDefaults.ASSET_ROOT}/doro-start-plank.sh")
         val home = script.indexOf("home.dockitem")
         val terminal = script.indexOf("terminal.dockitem")
-        val chrome = script.indexOf("google-chrome.dockitem")
+        val firefox = script.indexOf("firefox.dockitem")
         assertTrue(home in 0 until terminal)
-        assertTrue(terminal in 0 until chrome)
-        assertTrue(script.contains("managed_items=\"['home.dockitem', 'terminal.dockitem', 'google-chrome.dockitem']\""))
+        assertTrue(terminal in 0 until firefox)
+        assertTrue(script.contains("managed_items=\"['home.dockitem', 'terminal.dockitem', 'firefox.dockitem']\""))
         assertTrue(script.contains("dock-items \"${'$'}managed_items\""))
         assertTrue(script.contains("doro-layout-v2"))
         assertFalse(script.contains("> \"${'$'}launchers/spark-store.dockitem\""))
@@ -264,8 +264,7 @@ class DesktopDefaultsTest {
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-terminal.desktop").contains("Icon=utilities-terminal"))
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-terminal.desktop").contains("--hide-menubar"))
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-home.desktop").contains("Icon=user-home"))
-        assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/google-chrome.desktop").contains("Icon=google-chrome"))
-        assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/mimeapps.list").contains("x-scheme-handler/https=google-chrome.desktop"))
+        assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/mimeapps.list").contains("x-scheme-handler/https=firefox.desktop"))
     }
 
     @Test fun debPackagesOpenWithLinuxHubInstaller() {
@@ -291,7 +290,7 @@ class DesktopDefaultsTest {
         val refresherScript = asset(refresher.asset)
         assertTrue(refresherScript.contains("/usr/local/bin/doro-gpu-run"))
         assertTrue(refresherScript.contains("wechat.desktop"))
-        assertTrue(refresherScript.contains("google-chrome.desktop"))
+        assertTrue(refresherScript.contains("firefox.desktop"))
         assertTrue(refresherScript.contains("find \"${'$'}directory\""))
         assertTrue(refresherScript.contains("home_root=${'$'}{DORO_HOME_ROOT:-/home}"))
         assertTrue(refresherScript.contains("for user_home in \"${'$'}home_root\"/*"))
@@ -308,7 +307,7 @@ class DesktopDefaultsTest {
         }.executable)
     }
 
-    @Test fun refresherKeepsChromeActionArguments() {
+    @Test fun refresherKeepsBrowserActionArguments() {
         val root = Files.createTempDirectory("doro-refresher").toFile()
         try {
             val apps = File(root, "apps").apply { mkdirs() }
@@ -317,20 +316,20 @@ class DesktopDefaultsTest {
                 writeText("#!/bin/sh\nif [ \"${'$'}{1:-}\" = \"-u\" ]; then echo 0; exit 0; fi\nexec /usr/bin/id \"${'$'}@\"\n")
                 setExecutable(true)
             }
-            File(apps, "google-chrome.desktop").writeText(
+            File(apps, "firefox.desktop").writeText(
                 """
                 [Desktop Entry]
-                Name=Google Chrome
-                Exec=/usr/bin/google-chrome-stable %U
-                Icon=/opt/google/chrome/product_logo_128.png
+                Name=Firefox
+                Exec=/opt/firefox/firefox %U
+                Icon=firefox
 
                 [Desktop Action new-window]
                 Name=New Window
-                Exec=/usr/bin/google-chrome-stable
+                Exec=/opt/firefox/firefox
 
                 [Desktop Action new-private-window]
                 Name=New Incognito Window
-                Exec=/usr/bin/google-chrome-stable --incognito
+                Exec=/opt/firefox/firefox --incognito
                 """.trimIndent() + "\n",
             )
             val script = File("src/main/assets/${DesktopDefaults.ASSET_ROOT}/doro-refresh-launchers.sh")
@@ -343,10 +342,10 @@ class DesktopDefaultsTest {
             }.start()
             val output = process.inputStream.bufferedReader().readText()
             assertEquals(output, 0, process.waitFor())
-            val updated = File(apps, "google-chrome.desktop").readText()
-            assertTrue(updated.contains("Exec=/usr/local/bin/doro-chrome %U"))
-            assertTrue(updated.contains("[Desktop Action new-window]\nName=New Window\nExec=/usr/local/bin/doro-chrome\n"))
-            assertTrue(updated.contains("Exec=/usr/local/bin/doro-chrome --incognito"))
+            val updated = File(apps, "firefox.desktop").readText()
+            assertTrue(updated.contains("Exec=/usr/local/bin/doro-firefox %U"))
+            assertTrue(updated.contains("[Desktop Action new-window]\nName=New Window\nExec=/usr/local/bin/doro-firefox\n"))
+            assertTrue(updated.contains("Exec=/usr/local/bin/doro-firefox --incognito"))
         } finally {
             root.deleteRecursively()
         }
@@ -356,11 +355,11 @@ class DesktopDefaultsTest {
         val launcher = DesktopDefaults.executableAssets.single { it.destination == "doro-gpu-run" }
         assertTrue(launcher.executable)
         val script = asset(launcher.asset)
-        assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"))
-        assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl"))
-        assertTrue(script.contains("[ \"${'$'}gpu_mode\" = \"panvk\" ]"))
-        assertTrue(script.contains("PANVK_DXVK_COMPAT=0"))
-        assertTrue(script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
+        assertTrue(script.contains("unset LD_LIBRARY_PATH"))
+        assertTrue(script.contains("exec \"\$@\""))
+        assertFalse(script.contains("kgsl"))
+        assertFalse(script.contains("virgl"))
+        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE"))
     }
 
     @Test fun userLabelIsAnExecutableDesktopAsset() {

@@ -193,6 +193,15 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     // ---- 输入（真实映射：应用侧事件 → anland 输入通道 → mutter 虚拟输入设备）----
 
+    /**
+     * 应用回到前台时补一次「安卓 → 桌面」。Android 10+ 非前台应用读不到剪贴板，
+     * 用户在外面复制完回到桌面，只有窗口重新拿到焦点时才能把它捞回来。
+     */
+    fun syncClipboardFromAndroid(reason: String) {
+        if (!started.get() || !WdBridge.isConnected()) return
+        clipboard.syncToGuest(reason)
+    }
+
     /** 指针绝对定位，[x]/[y] 用桌面缓冲像素。 */
     fun pointerTo(x: Float, y: Float) = WdBridge.pointerMotion(x, y, 0f, 0f)
 
@@ -234,6 +243,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     @Volatile private var cursorX = Float.NaN
     @Volatile private var cursorY = Float.NaN
+    @Volatile private var moveDiag = 0
 
     /** 已知的指针位置（桌面缓冲像素）；未知返回 null。 */
     fun cursor(): Pair<Float, Float>? =
@@ -248,11 +258,22 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     /** 相对移动并夹在 [width]×[height] 内；位置未知时先落到中心再累加。 */
     fun moveCursorBy(dx: Float, dy: Float, width: Float, height: Float) {
         val base = cursor() ?: (width / 2f to height / 2f)
-        val nx = (base.first + dx).coerceIn(0f, width)
-        val ny = (base.second + dy).coerceIn(0f, height)
+        val rawX = base.first + dx
+        val rawY = base.second + dy
+        val nx = rawX.coerceIn(0f, width)
+        val ny = rawY.coerceIn(0f, height)
         cursorX = nx
         cursorY = ny
         pointerMove(nx, ny, nx - base.first, ny - base.second)
+
+        // 指针夹取诊断：被 bound 截断时必打，否则每 25 次打一次。
+        // 用来区分「应用侧夹到一半」和「mutter 侧限制」，两边都不该夹。
+        val n = ++moveDiag
+        if (rawX != nx || rawY != ny || n % 25 == 0) {
+            Log.i("HuskWDPtr", "ptr n=$n raw=(" + rawX.toInt() + "," + rawY.toInt() +
+                ") -> (" + nx.toInt() + "," + ny.toInt() +
+                ") bound=" + width.toInt() + "x" + height.toInt())
+        }
     }
 
     fun touchDown(x: Float, y: Float, id: Int = 0) =

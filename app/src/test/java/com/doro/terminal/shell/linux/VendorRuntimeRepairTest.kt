@@ -6,11 +6,10 @@ import org.junit.Test
 
 class VendorRuntimeRepairTest {
     @Test
-    fun repairsChromeIconAndLibreOfficeRegistryWithoutDpkgMaintainerScripts() {
+    fun repairsLibreOfficeRegistryWithoutDpkgMaintainerScripts() {
         val script = VendorRuntimeRepair.script()
-        assertTrue(script.contains("product_logo_"))
-        assertTrue(script.contains("google-chrome.png"))
-        assertTrue(script.contains("sed -i"))
+        assertFalse(script.contains("product_logo_"))
+        assertFalse(script.contains("google-chrome"))
         assertTrue(script.contains("/etc/libreoffice/registry"))
         assertTrue(script.contains("libreoffice/share/.registry"))
         assertTrue(script.contains("libreoffice.conf"))

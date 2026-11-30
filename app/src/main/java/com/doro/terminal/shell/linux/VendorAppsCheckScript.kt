@@ -2,8 +2,6 @@ package com.doro.terminal.shell.linux
 
 object VendorAppsCheckScript {
     private val executables = listOf(
-        "/opt/google/chrome/google-chrome",
-        "/opt/google/chrome/chrome",
         "/usr/lib/thunderbird/thunderbird",
         "/usr/bin/thunderbird",
         "/usr/bin/libreoffice",
@@ -42,7 +40,6 @@ object VendorAppsCheckScript {
     )
 
     private val desktopEntries = listOf(
-        "google-chrome.desktop",
         "thunderbird.desktop",
         "libreoffice-startcenter.desktop",
         "libreoffice-writer.desktop",
@@ -92,24 +89,18 @@ object VendorAppsCheckScript {
         executables.forEach { path ->
             append("test -x ${shell(path)} || fail '缺少可执行文件 ${path}'; ")
         }
-        append("test -L /usr/local/bin/google-chrome || fail '缺少 Chrome 启动软链接'; ")
-        append("test \"${'$'}(readlink /usr/local/bin/google-chrome)\" = /opt/google/chrome/google-chrome || fail 'Chrome 启动软链接错误'; ")
-        append("test -s /usr/share/icons/hicolor/128x128/apps/google-chrome.png || fail '缺少 Chrome 桌面图标'; ")
         append("test -s /etc/libreoffice/registry/main.xcd || fail '缺少 LibreOffice 主注册表'; ")
         append("test -s /etc/libreoffice/registry/writer.xcd || fail '缺少 LibreOffice Writer 注册表'; ")
         desktopEntries.forEach { entry ->
             append("test -f ${shell("/usr/share/applications/$entry")} || fail '缺少桌面入口 $entry'; ")
         }
         append("test -f /usr/lib/thunderbird-addons/extensions/langpack-zh-CN@thunderbird.mozilla.org.xpi || fail '缺少 Thunderbird 简体中文语言包'; ")
-        append("check_missing() { path=${'$'}1; env_name=${'$'}{2:-}; ")
+        append("check_missing() { path=${'$'}1; ")
         append("if command -v ldd >/dev/null 2>&1; then ")
-        append("if [ \"${'$'}env_name\" = chrome ]; then ")
-        append("doro_missing=${'$'}(LD_LIBRARY_PATH=/opt/google/chrome ldd \"${'$'}path\" 2>&1 | grep -E 'not found|version .* not found' || true); ")
-        append("else doro_missing=${'$'}(ldd \"${'$'}path\" 2>&1 | grep -E 'not found|version .* not found' || true); fi; ")
+        append("doro_missing=${'$'}(ldd \"${'$'}path\" 2>&1 | grep -E 'not found|version .* not found' || true); ")
         append("test -z \"${'$'}doro_missing\" || fail \"${'$'}path 缺少运行库: ${'$'}doro_missing\"; fi; }; ")
         executables.forEach { path ->
-            val envName = if (path == "/opt/google/chrome/chrome") "chrome" else ""
-            append("check_missing ${shell(path)} ${shell(envName)}; ")
+            append("check_missing ${shell(path)}; ")
         }
         if (includeSystemChecks) {
             append("doro_dpkg_audit=${'$'}(dpkg -C 2>&1); ")

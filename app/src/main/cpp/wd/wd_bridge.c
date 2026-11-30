@@ -50,6 +50,36 @@
  * layout is identical to ABGR8888; telling Clutter ABGR keeps its RGBA render
  * target valid, while the alpha channel is not composited. */
 
+/* 像素 dma-buf 的 fd 不能按下标取。
+ *
+ * 高通 gralloc 只给 1 个 fd，data[0] 就是像素；MTK gralloc 给 3 个，
+ * data[0] 是 anon_inode:gralloc_extra（size 0），data[1] 才是 /dmabuf。
+ * 写死下标在两平台上不能同时成立：MTK 上拿到 size 0 的元数据通道，
+ * guest 侧 import 会直接报 KBASE_IOCTL_MEM_IMPORT failed。
+ *
+ * 按 readlink 认 /dmabuf 前缀，认不到退 data[1]，再退 data[0]。
+ * 高通上认不到时退回 data[0]，与旧行为完全一致，零影响。 */
+static int pick_pixel_fd(const native_handle_t *h) {
+    if (!h || h->numFds < 1)
+        return -1;
+    for (int i = 0; i < h->numFds; i++) {
+        int fd = h->data[i];
+        if (fd < 0)
+            continue;
+        char path[64], link[256];
+        snprintf(path, sizeof path, "/proc/self/fd/%d", fd);
+        ssize_t n = readlink(path, link, sizeof link - 1);
+        if (n > 0 && n < (ssize_t)sizeof link) {
+            link[n] = '\0';
+            if (strncmp(link, "/dmabuf", 7) == 0)
+                return fd;
+        }
+    }
+    if (h->numFds > 1 && h->data[1] >= 0)
+        return h->data[1];
+    return h->data[0];
+}
+
 struct session {
     volatile int running;
     volatile int connected;
@@ -138,7 +168,12 @@ static int collect_dmabufs(struct session *s, ANativeWindow *win)
             continue;
         }
 
-        int raw_fd = anb->handle->data[0];
+        int raw_fd = pick_pixel_fd(anb->handle);
+        if (raw_fd < 0) {
+            LOGE("dequeued buffer has no usable fd on attempt %d", attempt);
+            s->anw.cancelBuffer(win, anb, -1);
+            continue;
+        }
         int width = anb->width;
         int height = anb->height;
         int stride = anb->stride;
@@ -304,8 +339,7 @@ static void *present_main(void *arg)
             close(acquire_fence);
         }
 
-        int dequeued_fd = (anb->handle && anb->handle->numFds > 0)
-                              ? anb->handle->data[0] : -1;
+        int dequeued_fd = pick_pixel_fd(anb->handle);
         int idx = -1;
         for (int i = 0; i < s->buf_count; i++) {
             if (s->raw_fds[i] == dequeued_fd) {
@@ -561,6 +595,9 @@ static void copy_socket_path(JNIEnv *env, jstring sock_path)
 
 /* Stage 1: create only the broker and daemon thread. No Surface-dependent buffer
  * exists yet, so guest can connect before the UI has finished rotating/attaching. */
+/* gbm_alloc.c：给 guest 的 Chromium 分配 gralloc 缓冲（gbm 语义）。 */
+extern int husk_gbm_alloc_start(void);
+
 static jboolean start_listening(JNIEnv *env, jstring sock_path, jint width,
                                 jint height, jint refresh)
 {
@@ -601,6 +638,10 @@ static jboolean start_listening(JNIEnv *env, jstring sock_path, jint width,
         *slash = '\0';
         mkdir(dir, 0775);
     }
+
+    /* guest 侧 Chromium 的 gbm 缓冲来源，会话开始时就要在位。 */
+    if (!husk_gbm_alloc_start())
+        LOGW("HuskGbmAlloc 启动失败，Chromium 窗口将拿不到缓冲");
 
     if (daemon_create(&g.daemon, g.socket_path) != 0) {
         LOGE("daemon_create 失败: %s", g.socket_path);

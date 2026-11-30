@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
+import com.doro.terminal.shell.linux.DeviceGpuProbe
+import com.doro.terminal.shell.linux.GpuRenderMode
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import com.doro.terminal.shell.x11.X11State
@@ -60,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal val XAccent = AppleInk
@@ -73,6 +76,19 @@ fun TerminalSettingsPage() {
     val displayMode = rememberStringPreference(prefs, "displayResolutionMode", "native")
     val touchMode = rememberStringPreference(prefs, "touchMode", "2")
     val availability = settingsAvailability(displayMode, touchMode)
+
+    // 图形路线由设备能力探测决定，不由用户选择。换机型、换 ROM 后自动跟着变，
+    // 不存在「选错了就黑屏」这种状态。高通和天玑共用这一个字段。
+    var detectedGpu by remember { mutableStateOf<GpuRenderMode?>(null) }
+    LaunchedEffect(Unit) {
+        detectedGpu = withContext(Dispatchers.IO) {
+            runCatching {
+                DeviceGpuProbe.detect(
+                    File(context.filesDir, "linux/distributions/ubuntu-24.04/rootfs")
+                )
+            }.getOrDefault(GpuRenderMode.SOFTWARE)
+        }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
@@ -81,8 +97,16 @@ fun TerminalSettingsPage() {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
         ) {
-            SettingSection("GPU 加速")
-            SwitchSetting("应用 GPU 加速（默认开启；桌面合成走 zink → Vulkan 宿主编译链路）", "gpuAcceleration", true, prefs)
+            SettingSection("图形路线")
+            val gpu = detectedGpu
+            if (gpu == null) {
+                NoteSetting("检测中", "读取设备 GPU 与驱动栈…")
+            } else {
+                NoteSetting("GPU", gpuTitle(gpu))
+                NoteSetting("驱动链", gpuDriverStack(gpu))
+                NoteSetting("上屏", gpuPresentPath(gpu))
+            }
+            SwitchSetting("应用 GPU 加速（默认开启；关闭后强制软件渲染）", "gpuAcceleration", true, prefs)
 
             SettingSection("显示输出（WD 直连）")
             // 这里以前写的是 "X11 显示输出"：X11 已经从启动链里整个移除了，
@@ -105,8 +129,6 @@ fun TerminalSettingsPage() {
                 SwitchSetting("自动调整分辨率", "adjustResolution", false, prefs)
                 SwitchSetting("拉伸显示", "displayStretch", false, prefs)
             }
-            SwitchSetting("键盘弹出时压缩显示", "Reseed", true, prefs)
-            SwitchSetting("画中画", "PIP", false, prefs)
             SwitchSetting("全屏", "fullscreen", true, prefs)
             ChoiceSetting("强制方向", "forceOrientation", listOf("自动" to "auto", "横屏" to "landscape", "竖屏" to "portrait"), prefs)
             SwitchSetting("延伸到挖孔区域", "hideCutout", true, prefs)
@@ -117,27 +139,14 @@ fun TerminalSettingsPage() {
             if (availability.showScaleTouchpad) {
                 SwitchSetting("缩放触摸板", "scaleTouchpad", true, prefs)
             }
-            SwitchSetting("手写笔作为鼠标", "stylusIsMouse", false, prefs)
-            // WD 未实现 pointer capture / 变换（无相对指针模式），故不暴露这两项，
-            // 避免用户选了没有任何效果（与上游 X11 的差异点，记录见 husk-wd 账本）。
+            // 只留 WD 真读的项：手写笔/轻触移动/忽略手柄/指针捕获/捕获变换在 WD 路径没有消费者，
+            // 已从页面摘掉（选了不生效的开关比没有更糟），差异记录见 husk-wd 账本。
             SliderSetting("指针速度", "capturedPointerSpeedFactor", 1f, 300f, 100f, prefs)
-            SwitchSetting("轻触移动", "tapToMove", false, prefs)
-            SwitchSetting("忽略游戏手柄", "ignoreGamepadEvents", false, prefs)
 
-            SettingSection("键盘输入")
-            // Termux:X11's standalone extra-key bar and accessibility key filter are not
-            // part of the embedded host. Their old preferences had no consumer here.
-            SwitchSetting("优先使用扫描码", "preferScancodes", false, prefs)
-            SwitchSetting("硬件键盘兼容模式", "hardwareKbdScancodesWorkaround", true, prefs)
-            SwitchSetting("捕获 DeX Meta 键", "dexMetaKeyCapture", false, prefs)
-            SwitchSetting("Esc 暂停按键拦截", "pauseKeyInterceptingWithEsc", false, prefs)
-            SwitchSetting("强制字符输入", "enforceCharBasedInput", false, prefs)
-
-            SettingSection("其他行为")
-            SwitchSetting("同步剪贴板", "clipboardEnable", true, prefs)
-            ChoiceSetting("上滑动作", "swipeUpAction", listOf("无动作" to "no action", "显示键盘" to "toggle soft keyboard"), prefs)
-            ChoiceSetting("下滑动作", "swipeDownAction", listOf("无动作" to "no action", "显示键盘" to "toggle soft keyboard"), prefs)
-            ChoiceSetting("返回键动作", "backButtonAction", listOf("显示键盘" to "toggle soft keyboard", "退出桌面" to "exit", "无动作" to "no action"), prefs)
+            // 键盘：「优先扫描码 / 硬件键盘兼容 / DeX Meta / Esc 拦截 / 强制字符输入」五项是
+            // Termux:X11 的遗留开关，WD 键盘通道（evdev 直投）不读这些偏好，已摘掉。
+            // 其他行为：「同步剪贴板 / 上滑动作 / 下滑动作 / 返回键动作」同理——剪贴板桥常开，
+            // 上滑手势由固定语义接管，故不再给开关。
             Spacer(Modifier.height(112.dp))
         }
     }
@@ -231,6 +240,31 @@ private fun ChoiceSetting(
         Text(title, color = XText, fontSize = 15.sp)
         Text(options.firstOrNull { it.second == value }?.first ?: value, color = XAccent, fontSize = 15.sp)
     }
+}
+
+/**
+ * 图形相关文案一律从 GpuRenderMode 推出来，不在这里判断机型。
+ * 换 SoC 只影响 DeviceGpuProbe 的判定，设置页一个字都不用改。
+ */
+private fun gpuTitle(mode: GpuRenderMode): String = when (mode) {
+    GpuRenderMode.ZINK, GpuRenderMode.KGSL -> "高通 Adreno"
+    GpuRenderMode.PANVK -> "Mali · PanVK"
+    GpuRenderMode.VIRGL -> "Mali · VirGL"
+    GpuRenderMode.SOFTWARE -> "未识别"
+}
+
+private fun gpuDriverStack(mode: GpuRenderMode): String = when (mode) {
+    GpuRenderMode.ZINK -> "Zink → Turnip → KGSL"
+    GpuRenderMode.KGSL -> "KGSL 直连"
+    GpuRenderMode.PANVK -> "Zink → PanVK → kbase"
+    GpuRenderMode.VIRGL -> "VirGL 转译"
+    GpuRenderMode.SOFTWARE -> "llvmpipe 软件渲染"
+}
+
+private fun gpuPresentPath(mode: GpuRenderMode): String = when (mode) {
+    GpuRenderMode.ZINK, GpuRenderMode.KGSL, GpuRenderMode.PANVK -> "WD 零拷贝直连"
+    GpuRenderMode.VIRGL -> "WD 直连 · 数据经转译"
+    GpuRenderMode.SOFTWARE -> "WD 直连 · 软件合成"
 }
 
 @Composable

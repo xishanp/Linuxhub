@@ -1,0 +1,7 @@
+#!/bin/sh
+# LinuxHub 产品浏览器启动器。
+export MOZ_ENABLE_WAYLAND=1
+export MOZ_DISABLE_CONTENT_SANDBOX=1
+export MOZ_DISABLE_GMP_SANDBOX=1
+export MOZ_DISABLE_RDD_SANDBOX=1
+exec /opt/firefox/firefox -profile /opt/firefox/doro-profile "$@"

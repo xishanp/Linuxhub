@@ -58,8 +58,8 @@ rewrite_file() {
       }
       { print }
     ' "$file" > "$tmp"
-  elif [ "$base" = "google-chrome.desktop" ] || [ "$base" = "com.google.Chrome.desktop" ]; then
-    awk -v prefix="/usr/local/bin/doro-chrome" -v main_exec="/usr/local/bin/doro-chrome %U" '
+  elif [ "$base" = "firefox.desktop" ]; then
+    awk -v prefix="/usr/local/bin/doro-firefox" -v main_exec="/usr/local/bin/doro-firefox %U" '
       BEGIN { section = "" }
       /^\[/ { section = $0; print; next }
       /^Exec=/ {
@@ -73,7 +73,7 @@ rewrite_file() {
         }
         next
       }
-      /^Icon=/ && section == "[Desktop Entry]" { print "Icon=google-chrome"; next }
+      /^Icon=/ && section == "[Desktop Entry]" { print "Icon=firefox"; next }
       { print }
     ' "$file" > "$tmp"
   else
@@ -83,7 +83,7 @@ rewrite_file() {
         while (command ~ /^\/usr\/local\/bin\/doro-gpu-run[ \t]+/) {
           sub(/^\/usr\/local\/bin\/doro-gpu-run[ \t]+/, "", command)
         }
-        if (command ~ /^\/usr\/local\/bin\/doro-(chrome|wechat)([ \t]|$)/) {
+        if (command ~ /^\/usr\/local\/bin\/doro-(firefox|wechat)([ \t]|$)/) {
           print "Exec=" command
         } else {
           print "Exec=" prefix command

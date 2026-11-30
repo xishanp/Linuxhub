@@ -28,7 +28,6 @@ class VendorAppsAssetsTest {
             "gnome-disk-utility_46.0-1ubuntu3_arm64.deb",
             "gnome-system-monitor_46.0-1build1_arm64.deb",
             "file-roller_44.3-0ubuntu2_arm64.deb",
-            "google-chrome-stable_158.0.8127.36-1_arm64.deb",
             "thunderbird_140.7.1+build1-0ubuntu0.22.04.1_arm64.deb",
         ).forEach { expected ->
             assertTrue("manifest missing: $expected", expected in packages)
@@ -63,10 +62,9 @@ class VendorAppsAssetsTest {
             File(offline, "vendor-dependencies.txt").readText(),
         )
 
-        assertEquals(35, tasks.size)
+        assertEquals(34, tasks.size)
         assertTrue(dependencies.size > 200)
         assertTrue(tasks.any { it.label == "LibreOffice" })
-        assertTrue(tasks.any { it.label == "Google Chrome" })
         assertTrue(tasks.any { it.label == "Thunderbird" })
     }
 

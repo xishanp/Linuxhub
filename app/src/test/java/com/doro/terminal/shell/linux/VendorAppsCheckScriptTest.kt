@@ -10,7 +10,6 @@ class VendorAppsCheckScriptTest {
     fun verifiesEveryBundledUserApplicationWithoutDpkgRegistration() {
         val script = VendorAppsCheckScript.check()
         listOf(
-            "/opt/google/chrome/chrome",
             "/usr/bin/thunderbird",
             "/usr/lib/libreoffice/program/soffice.bin",
             "/usr/bin/evince",
@@ -25,7 +24,6 @@ class VendorAppsCheckScriptTest {
             "org.gnome.Shotwell.desktop",
             "langpack-zh-CN@thunderbird.mozilla.org.xpi",
             "check_missing",
-            "LD_LIBRARY_PATH=/opt/google/chrome ldd",
             "dpkg -C",
         ).forEach { expected ->
             assertTrue("missing check: $expected", script.contains(expected))

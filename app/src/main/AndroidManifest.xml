@@ -11,6 +11,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- 桌面要用的硬件端点：相机画面、定位快照。同 UID 的 husk-bridges 继承这两条的授权。
+         两者都是危险权限，只有声明还不够，初始化时由应用自己弹一次系统授权框。 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <!-- 键盘要无 root 拦截系统按键：无障碍服务 + 过滤键事件。
          重装 APK 会把无障碍绑定冲掉，所以初始化/进桌面时由应用自己补回去，
          这需要系统级 WRITE_SECURE_SETTINGS（adb grant 一次，重启保留）。 -->

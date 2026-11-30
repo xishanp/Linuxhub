@@ -31,5 +31,4 @@ power-stats	电源统计	gnome-power-manager_43.0-2build2_arm64.deb
 remote-desktop	远程桌面	gnome-remote-desktop_46.3-0ubuntu1.2_arm64.deb
 orca	Orca 屏幕阅读器	orca_46.1-1ubuntu1_all.deb
 ubuntu-docs	Ubuntu 文档	ubuntu-docs_24.04.2_all.deb
-chrome	Google Chrome	google-chrome-stable_158.0.8127.36-1_arm64.deb
 thunderbird	Thunderbird	thunderbird_140.7.1+build1-0ubuntu0.22.04.1_arm64.deb thunderbird-locale-zh-hans_140.7.1+build1-0ubuntu0.22.04.1_all.deb

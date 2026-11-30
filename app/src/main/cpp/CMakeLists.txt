@@ -13,6 +13,7 @@ set(ANLAND ${CMAKE_CURRENT_SOURCE_DIR}/wdproto)
 
 add_library(husk_wd SHARED
         wd/wd_bridge.c
+        wd/gbm_alloc.c
         ${ANLAND}/common/socket_utils.c
         ${ANLAND}/libdisplay_daemon/display_daemon.c
         ${ANLAND}/libdisplay_consumer/display_consumer.c)

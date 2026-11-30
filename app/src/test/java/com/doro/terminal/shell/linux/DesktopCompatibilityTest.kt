@@ -140,34 +140,6 @@ class DesktopCompatibilityTest {
         assertTrue(updated.contains("[Added Associations]\napplication/x-deb=old-installer.desktop;"))
     }
 
-    @Test fun chromeDesktopActionsKeepTheirLaunchArguments() {
-        val original = """
-            [Desktop Entry]
-            Name=Google Chrome
-            Exec=/usr/bin/google-chrome-stable %U
-            Icon=/opt/google/chrome/product_logo_128.png
-
-            [Desktop Action new-window]
-            Name=New Window
-            Exec=/usr/bin/google-chrome-stable
-
-            [Desktop Action new-private-window]
-            Name=New Incognito Window
-            Exec=/usr/bin/google-chrome-stable --incognito
-        """.trimIndent() + "\n"
-
-        val patched = DesktopCompatibility.patchChromeDesktop(original)
-
-        assertTrue(patched.contains("Exec=/usr/local/bin/doro-chrome %U"))
-        assertTrue(patched.contains("[Desktop Action new-window]\nName=New Window\nExec=/usr/local/bin/doro-chrome\n"))
-        assertTrue(
-            patched.contains(
-                "[Desktop Action new-private-window]\nName=New Incognito Window\nExec=/usr/local/bin/doro-chrome --incognito\n",
-            ),
-        )
-        assertTrue(patched.contains("Icon=google-chrome"))
-    }
-
     @Test fun offlineRuntimePackagesStayVersionAlignedWithGccAndNcurses() {
         val manifest = java.io.File("src/main/assets/offline/bootstrap-packages.txt").readText()
         assertTrue(manifest.contains("gcc-14-base_14.2.0-4ubuntu2~24.04.1_arm64.deb"))
@@ -177,13 +149,13 @@ class DesktopCompatibilityTest {
     }
 
     @Test fun desktopLaunchersOnlyUseApplicationWrappers() {
-        val chrome = DesktopCompatibility.patchDesktop("Exec=/usr/local/bin/doro-chrome %U")
-        val legacyChrome = DesktopCompatibility.patchDesktop(
-            "Exec=/usr/local/bin/doro-gpu-run /usr/local/bin/doro-chrome %U",
+        val firefox = DesktopCompatibility.patchDesktop("Exec=/usr/local/bin/doro-firefox %U")
+        val legacyBrowser = DesktopCompatibility.patchDesktop(
+            "Exec=/usr/local/bin/doro-gpu-run /usr/local/bin/doro-firefox %U",
         )
         val thunar = DesktopCompatibility.patchDesktop("Exec=/usr/local/bin/doro-gpu-run thunar %F")
-        assertTrue(chrome == "Exec=/usr/local/bin/doro-chrome %U")
-        assertTrue(legacyChrome == chrome)
+        assertTrue(firefox == "Exec=/usr/local/bin/doro-firefox %U")
+        assertTrue(legacyBrowser == firefox)
         assertTrue(thunar == "Exec=thunar %F")
         assertTrue(DesktopCompatibility.patchDesktop(thunar) == thunar)
     }
@@ -201,16 +173,17 @@ class DesktopCompatibilityTest {
         assertEquals(diagnostics, 0, validation.waitFor())
     }
 
-    @Test fun applicationLauncherUsesHighestAdrenoTierWithFallbacks() {
+    @Test fun applicationLauncherOnlyPassesThroughTheSessionEnvironment() {
         val launcher = java.io.File(
             "src/main/assets/${GpuRuntimeEnvironment.applicationLauncherAsset}",
         ).readText()
-        assertTrue(launcher.contains("cat /etc/doro-gpu-mode"))
-        assertTrue(launcher.contains("cat /etc/doro-gpu-enabled"))
-        assertTrue(launcher.contains("MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink"))
-        assertTrue(launcher.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl GALLIUM_DRIVER=kgsl"))
+        assertTrue(launcher.contains("unset LD_LIBRARY_PATH"))
         assertTrue(launcher.contains("export DORO_GPU_RUNTIME=1"))
-        assertTrue(launcher.contains("export GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
+        assertTrue(launcher.contains("exec \"\$@\""))
+        assertFalse(launcher.contains("MESA_LOADER_DRIVER_OVERRIDE"))
+        assertFalse(launcher.contains("doro-gpu-mode"))
+        assertFalse(launcher.contains("virgl"))
+        assertFalse(launcher.contains("glxinfo"))
         val validation = ProcessBuilder("/bin/sh", "-n", "-c", launcher)
             .redirectErrorStream(true)
             .start()
@@ -224,11 +197,11 @@ class DesktopCompatibilityTest {
         assertEquals("Exec=/usr/local/bin/doro-gpu-run mousepad %U\n", wrapped)
         assertEquals(wrapped, DesktopCompatibility.wrapApplicationWithGpu(wrapped, "mousepad.desktop"))
 
-        val chrome = DesktopCompatibility.wrapApplicationWithGpu(
-            "Exec=/usr/local/bin/doro-chrome %U",
-            "google-chrome.desktop",
+        val firefox = DesktopCompatibility.wrapApplicationWithGpu(
+            "Exec=/usr/local/bin/doro-firefox %U",
+            "firefox.desktop",
         )
-        assertEquals("Exec=/usr/local/bin/doro-chrome %U", chrome)
+        assertEquals("Exec=/usr/local/bin/doro-firefox %U", firefox)
     }
 
     @Test fun desktopShellComponentsStayOnSoftwareRendering() {

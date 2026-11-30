@@ -123,7 +123,6 @@ user-session-migration_0.4.1ubuntu3_arm64.deb
 gnome-tweaks_46.0-2_all.deb
 gnome-weather_46.0-1_all.deb
 wget_1.21.4-1ubuntu4.5_arm64.deb
-google-chrome-stable_158.0.8127.36-1_arm64.deb
 libgom-1.0-0t64_0.5.0-1_arm64.deb
 libgrilo-0.3-0_0.3.16-1build3_arm64.deb
 libmediaart-2.0-0_1.9.6-1build2_arm64.deb

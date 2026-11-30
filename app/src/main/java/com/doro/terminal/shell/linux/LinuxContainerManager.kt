@@ -248,6 +248,9 @@ class LinuxContainerManager(private val context: Context) {
             ensureFetchScript()
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
+            ensureFirefoxProduct()
+            ensureFirefoxMediaFix()
+            removeLegacyChrome()
             if (!File(paths.rootfsDir, "usr/bin/fastfetch").isFile) {
                 val packageFile = File(paths.rootfsDir, "tmp/$FASTFETCH_FILE")
                 packageFile.parentFile?.mkdirs()
@@ -1065,8 +1068,7 @@ class LinuxContainerManager(private val context: Context) {
     private fun patchApplicationLaunchers(home: File) {
         val applications = File(paths.rootfsDir, "usr/share/applications")
         val appGridDeleted = File(applications, "doro-app-grid.desktop").delete()
-        val firefoxDeleted = File(applications, "firefox.desktop").delete()
-        var launchersChanged = appGridDeleted || firefoxDeleted
+        var launchersChanged = appGridDeleted
         listOf(
             applications,
             File(home, "Desktop"),
@@ -1079,8 +1081,6 @@ class LinuxContainerManager(private val context: Context) {
                             ?: return@sourceLoop
                         var desktop = DesktopCompatibility.patchDesktop(original)
                         desktop = when (source.name) {
-                            "google-chrome.desktop",
-                            "com.google.Chrome.desktop" -> DesktopCompatibility.patchChromeDesktop(desktop)
                             "wechat.desktop" -> DesktopCompatibility.setDesktopEntryExec(
                                 desktop,
                                 "/usr/local/bin/doro-wechat %U",
@@ -1232,10 +1232,6 @@ class LinuxContainerManager(private val context: Context) {
             )
             setExecutable(true, false)
         }
-        File(bin, "doro-chrome").apply {
-            writeText(DoroChromeLauncher.script())
-            setExecutable(true, false)
-        }
         File(bin, "doro-wechat").apply {
             writeText(
                 "#!/bin/sh\n" +
@@ -1272,6 +1268,67 @@ class LinuxContainerManager(private val context: Context) {
         )
         packageFile.delete()
         marker.writeText("$LIBRSVG_COMMON_SHA256\n")
+    }
+
+    /**
+     * 产品浏览器：Firefox。资产随 APK 发布，解包在 guest 内做（宿主侧的 toybox
+     * tar 不支持 .tar.xz）。安装脚本会一并铺图标、桌面项和默认浏览器绑定。
+     */
+    private fun ensureFirefoxProduct() {
+        val marker = File(paths.rootfsDir, FirefoxProduct.MARKER_FILE)
+        val binary = File(paths.rootfsDir, FirefoxProduct.BINARY_PATH)
+        val installed = runCatching { marker.readText().trim() }.getOrNull()
+        if (binary.isFile && installed == FirefoxProduct.VERSION_TAG) return
+
+        verifyAsset(FirefoxProduct.ARCHIVE_ASSET, FirefoxProduct.ARCHIVE_SHA256)
+        val stage = File(paths.rootfsDir, FirefoxProduct.STAGE_DIR)
+        stage.deleteRecursively()
+        stage.mkdirs()
+        FirefoxProduct.stageFiles.forEach { name ->
+            val target = File(stage, name)
+            copyAsset(FirefoxProduct.assetFor(name), target)
+            if (name == "install.sh" || name == "doro-firefox") {
+                target.setExecutable(true, false)
+            }
+        }
+        val archive = File(stage, FirefoxProduct.STAGED_ARCHIVE)
+        copyAsset(FirefoxProduct.ARCHIVE_ASSET, File(stage, FirefoxProduct.STAGED_ARCHIVE))
+        try {
+            runAsRoot(
+                "/bin/sh ${FirefoxProduct.STAGE_DIR}/install.sh",
+                "install-firefox",
+                timeoutMs = COMMAND_TIMEOUT_MS,
+            )
+        } finally {
+            archive.delete()
+        }
+        check(binary.isFile) { "Firefox 安装不完整" }
+        marker.writeText("${FirefoxProduct.VERSION_TAG}\n")
+    }
+
+    /** Firefox 媒体解码的补丁：解码库链接 + 必需 prefs。只跑一次。 */
+    private fun ensureFirefoxMediaFix() {
+        if (!File(paths.rootfsDir, FirefoxProduct.BINARY_PATH).isFile) return
+        val marker = File(paths.rootfsDir, FirefoxProduct.MEDIA_MARKER_FILE)
+        if (marker.isFile) return
+        runAsRoot(
+            FirefoxProduct.mediaFixScript(),
+            "firefox-media-fix",
+            timeoutMs = COMMAND_TIMEOUT_MS,
+        )
+        marker.writeText("firefox media fix v1\n")
+    }
+
+    /** 老 Chrome 残留清理，跑一次写标记。 */
+    private fun removeLegacyChrome() {
+        val marker = File(paths.rootfsDir, FirefoxProduct.CHROME_MARKER_FILE)
+        if (marker.isFile) return
+        runAsRoot(
+            FirefoxProduct.removeLegacyChromeScript(),
+            "remove-legacy-chrome",
+            timeoutMs = COMMAND_TIMEOUT_MS,
+        )
+        marker.writeText("chrome removed\n")
     }
 
     private fun removeDeprecatedSparkStore() {
@@ -2126,12 +2183,11 @@ val reader = Thread {
             append(shell("$OFFLINE_PACKAGES_PATH/$file"))
             append(" | tar --keep-directory-symlink --same-owner -xpf - -C /; ")
         }
-        append("ln -sfn /opt/google/chrome/google-chrome /usr/local/bin/google-chrome")
     }
 
     private fun vendorRefreshScript(): String =
         "set -eu; " +
-            "ln -sfn /opt/google/chrome/google-chrome /usr/local/bin/google-chrome; " +
+
             "test -x /usr/local/bin/doro-refresh-launchers || " +
             "{ printf '缺少统一桌面入口修补器\n' >&2; exit 1; }; " +
             "/usr/local/bin/doro-refresh-launchers; " +
@@ -2330,7 +2386,7 @@ val reader = Thread {
         private const val BOOTSTRAP_PACKAGE_LIST_ASSET = "offline/bootstrap-packages.txt"
         private const val BOOTSTRAP_PACKAGE_LIST = "bootstrap-packages.txt"
         private const val VENDOR_APPS_ASSET = "offline/vendor-apps-arm64.tar"
-        private const val VENDOR_APPS_ASSET_SIZE = 403352221L
+        private const val VENDOR_APPS_ASSET_SIZE = 261278216L
         private const val VENDOR_PACKAGE_LIST_ASSET = "offline/vendor-packages.txt"
         private const val VENDOR_PACKAGE_LIST = "vendor-packages.txt"
         private const val VENDOR_APP_TASKS_FILE = "vendor-app-tasks.tsv"
@@ -2340,7 +2396,7 @@ val reader = Thread {
         private const val VENDOR_VERIFY_TASK_KEY = "verify"
         private const val OFFLINE_PACKAGES_PATH = "/var/cache/doro-offline/packages"
         private const val VENDOR_APPS_SHA256 =
-            "3c4146e38ccb799d76cc30b21e03a30a8f6cf5b5bdef9bcae5f1fd6eb09e4517"
+            "fcb588991dd5efde0198dd122ce83ad397a090b3a880fac2fb00459b5a372e0c"
         private const val DEB_INSTALLER_ASSETS_VERSION = "deb-installer-assets-v2"
         private const val USER_DIRECTORIES_VERSION = "linuxhub-user-directories-v1"
         private const val MESA_GPU_ASSET = "offline/mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar"

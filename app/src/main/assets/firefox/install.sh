@@ -1,0 +1,52 @@
+#!/bin/sh
+# Firefox 在容器内的安装步骤。由 LinuxContainerManager 复制到 /tmp/doro-firefox 后执行。
+# 需要 GNU tar + xz：宿主侧的 toybox tar 不支持 .tar.xz。
+set -eu
+
+archive=/tmp/doro-firefox/firefox.tar.xz
+stage=/tmp/doro-firefox
+
+test -f "$archive"
+test -x /bin/sh
+
+mkdir -p /opt
+rm -rf /opt/firefox
+tar -xJf "$archive" -C /opt
+test -x /opt/firefox/firefox || { printf 'Firefox 解包不完整\n' >&2; exit 1; }
+chmod 0755 /opt/firefox
+
+for size in 16 32 48 64 128; do
+    dest="/usr/share/icons/hicolor/${size}x${size}/apps"
+    mkdir -p "$dest"
+    src="/opt/firefox/browser/chrome/icons/default/default${size}.png"
+    if [ -f "$src" ]; then cp -f "$src" "$dest/firefox.png"; fi
+done
+
+# Firefox 的媒体解码库。（libmozavcodec/libmozavutil 依赖 libgkcodecs，三个都在
+# /opt/firefox，彼此按裸名互相查找。）husk 的加载器只按 LD_LIBRARY_PATH/NR_LIBRARY_PATH
+# 搜索，不会替 Firefox 解 $ORIGIN，所以必须在标准库目录里各放一条链接，
+# 否则 PDMFactory 拿不到任何解码器，网页里所有视频都会报「格式不支持」。
+for lib in libgkcodecs.so libmozavcodec.so libmozavutil.so; do
+    if [ -e "/opt/firefox/$lib" ]; then
+        ln -sfn "/opt/firefox/$lib" "/usr/lib/aarch64-linux-gnu/$lib"
+    fi
+done
+
+install -d -m 0755 /usr/local/bin /usr/share/applications /etc/xdg
+install -m 0755 "$stage/doro-firefox" /usr/local/bin/doro-firefox
+install -m 0644 "$stage/firefox.desktop" /usr/share/applications/firefox.desktop
+install -m 0644 "$stage/mimeapps.list" /etc/xdg/mimeapps.list
+
+install -d -m 0755 /opt/firefox/doro-profile/chrome
+if [ ! -s /opt/firefox/doro-profile/user.js ]; then
+    install -m 0644 "$stage/user.js" /opt/firefox/doro-profile/user.js
+fi
+if [ ! -s /opt/firefox/doro-profile/chrome/userChrome.css ]; then
+    install -m 0644 "$stage/userChrome.css" /opt/firefox/doro-profile/chrome/userChrome.css
+fi
+
+command -v update-desktop-database >/dev/null 2>&1 && \
+    update-desktop-database -q /usr/share/applications || :
+command -v gtk-update-icon-cache >/dev/null 2>&1 && \
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || :
+exit 0

@@ -58,7 +58,6 @@ internal object DesktopDefaults {
     val applicationAssets = listOf(
         ProfileAsset("$ASSET_ROOT/doro-terminal.desktop", "doro-terminal.desktop"),
         ProfileAsset("$ASSET_ROOT/doro-home.desktop", "doro-home.desktop"),
-        ProfileAsset("$ASSET_ROOT/google-chrome.desktop", "google-chrome.desktop"),
         ProfileAsset(
             "$ASSET_ROOT/linuxhub-deb-installer.desktop",
             "linuxhub-deb-installer.desktop",

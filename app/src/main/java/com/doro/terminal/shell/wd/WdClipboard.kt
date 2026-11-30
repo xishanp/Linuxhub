@@ -52,13 +52,24 @@ class WdClipboard(private val context: Context) {
         listening = false
     }
 
-    /** 安卓 → 桌面，会话刚连上时做一次。 */
-    fun syncToGuest() {
+    /**
+     * 安卓 → 桌面。
+     *
+     * 触发点有三个：[reason] 只是日志前缀：
+     *   - `初始同步`：会话刚连上（[attachSurface] 之后）；
+     *   - `activityResumed` / `windowFocusGained`：应用回到前台。
+     *
+     * 为什么必须补前台那两处：Android 10+ 不允许非前台应用读剪贴板，
+     * 用户「在外面复制 → 回到桌面」这条路上，监听器会在后台被拒，
+     * 只有等窗口重新拿到焦点才读得到。
+     */
+    fun syncToGuest(reason: String = "初始同步") {
         val text = currentText() ?: return
+        if (text == lastText) return
         if (!WdBridge.isConnected()) return
         lastText = text
         WdBridge.sendClipboard(text.toByteArray(StandardCharsets.UTF_8))
-        Log.i(TAG, "剪贴板：初始同步 安卓 → 桌面 ${text.length} 字")
+        Log.i(TAG, "剪贴板：$reason 安卓 → 桌面 ${text.length} 字")
     }
 
     private fun pushToGuest() {

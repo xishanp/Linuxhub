@@ -6,23 +6,12 @@ package com.doro.terminal.shell.linux
  * extracted without registering hundreds of packages, so icon resources and
  * LibreOffice's URE registry must be materialized explicitly.
  *
- * The Chrome executable wrapper is owned by LinuxContainerManager because it
- * also has to opt the process into the selected GPU renderer. This script only
- * installs the static desktop resources.
+ * 浏览器（Firefox）的图标、桌面项和启动器由 LinuxContainerManager 的
+ * ensureFirefoxProduct 负责，这里只补 dpkg 不执行的静态资源。
  */
 object VendorRuntimeRepair {
     fun script(): String = buildString {
         append("mkdir -p /etc/libreoffice/registry /etc/ld.so.conf.d; ")
-        append("for size in 16 24 32 48 64 128 256; do ")
-        append("src=/opt/google/chrome/product_logo_\${size}.png; ")
-        append("[ -f \"\$src\" ] || continue; ")
-        append("dest=/usr/share/icons/hicolor/\${size}x\${size}/apps; ")
-        append("mkdir -p \"\$dest\"; ")
-        append("cp -f \"\$src\" \"\$dest/google-chrome.png\"; ")
-        append("done; ")
-        append("if [ -f /usr/share/applications/google-chrome.desktop ]; then ")
-        append("sed -i 's#^Exec=/usr/bin/google-chrome-stable#Exec=/usr/local/bin/doro-chrome#' ")
-        append("/usr/share/applications/google-chrome.desktop; fi; ")
         append("if [ -d /usr/lib/libreoffice/share/.registry ]; then ")
         append("cp -af /usr/lib/libreoffice/share/.registry/. /etc/libreoffice/registry/; fi; ")
         append("printf '%s\\n' /usr/lib/libreoffice/program > /etc/ld.so.conf.d/libreoffice.conf; ")

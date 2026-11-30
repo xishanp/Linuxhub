@@ -20,7 +20,7 @@ fi
 
 dock_root="$HOME/.config/plank/dock1"
 launchers="$dock_root/launchers"
-managed_items="['home.dockitem', 'terminal.dockitem', 'google-chrome.dockitem']"
+managed_items="['home.dockitem', 'terminal.dockitem', 'firefox.dockitem']"
 schema_path='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
 
 pkill -TERM -x plank 2>/dev/null || true
@@ -87,7 +87,7 @@ xfconf-query -c xfce4-session -p /general/SaveOnExit -s false 2>/dev/null || \
 
 mkdir -p "$launchers"
 rm -f "$launchers/app-grid.dockitem" "$launchers/firefox.dockitem" "$launchers/spark-store.dockitem"
-printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/google-chrome.desktop\n' > "$launchers/google-chrome.dockitem"
+printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/firefox.desktop\n' > "$launchers/firefox.dockitem"
 printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/doro-terminal.desktop\n' > "$launchers/terminal.dockitem"
 printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/doro-home.desktop\n' > "$launchers/home.dockitem"
 

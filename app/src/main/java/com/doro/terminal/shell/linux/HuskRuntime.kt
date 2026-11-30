@@ -41,7 +41,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-42-wd-clipboard-xwayland-accept4-20261129"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-43-mali-panvk-bundled-20261130"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "32d4d3f9501a2c717cf2246a2df1a898f1361b49e0576614461d70fc94774b56"
         /**
@@ -59,7 +59,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
          */
         private val mutterWdLibs = listOf(
             Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
-                "a371981bcd924158dc303c598dadb9ced4bc0ae3538cf816d8a947735fc95a8a"),
+                "c8b7e6ea265731cea183e9351af19dc23ceedeac563e4f2529d13772944a1453"),
             Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
                 "220f7169e5d194d53f3dd675be84b5708a57760d3947bf2904ca07f35c4b8fbb"),
             Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
@@ -68,6 +68,21 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 "44caa39df2323cfef9bd11b252dbccfd9a547252ca33eaaeaa58ba1c70103a54"),
             Triple("libmutter-mtk-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
                 "2d1aa09242531c85802a38ce07e3809d66e6e0fcbf0bcf70c69ba6093326583d"),
+        )
+
+        /**
+         * 天玑（Mali / PanVK）的 Vulkan 驱动与 ICD。
+         *
+         * 为什么必须随 assets 发：这两份文件是设备内原生 aarch64 编出来的，
+         * 只存在于当时那台机器的 rootfs 里。不随包走，换一台天玑机或重新初始化
+         * 就会掉回 llvmpipe（软件渲染），桌面照样起来但帧率与观感全崩。
+         * 高通侧同理：mesa 离线包里只带 freedreno，不带 panfrost，两边互不干扰。
+         */
+        private val maliVkFiles = listOf(
+            Triple("libvulkan_panfrost_husk.so", "usr/lib/aarch64-linux-gnu",
+                "5e06324783ec7947d48782441fd1cac23953c90bd0b31663f98f08b22344c1c3"),
+            Triple("husk_panvk_guest.json", "usr/share/vulkan/icd.d",
+                "25f6ccd9662ada7072b43d87aaa45dcf9413519918a30d55679b60042afd0eae"),
         )
 
         private val shadowTools =
@@ -188,7 +203,10 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
             // written only by install-husk.sh, which the app never runs, so a
             // UI-initialised tree had no gpu-env at all and the whole session
             // fell back to software rendering.
-            Log.i(TAG, "ensureInstalled gpu-env family=${writeGpuEnv()}")
+            // 驱动文件必须先落盘：writeGpuEnv 会按 ICD 清单决定家族，
+            // 清单缺失时它直接抛，后面的安装步骤就全都跑不到（实测 17:50）。
+            installMaliVk(copyAsset)
+                Log.i(TAG, "ensureInstalled gpu-env family=${writeGpuEnv()}")
             installMutterWd(copyAsset, refresh)
             // /usr/sbin/ldconfig must never reach the distro's ldconfig.real:
             // it is *static*, so no GOT interposition can reach it, and this
@@ -271,10 +289,28 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         val freedreno = listOf("libvulkan_freedreno_husk.so", "libvulkan_freedreno.so")
             .firstOrNull { File(libDir, it).isFile }
 
+        /* 两条链共用同一份 rootfs，两个 Vulkan 驱动可能同时存在（高通装 freedreno、
+         * 天玑装 panfrost）。只看「文件在不在」会把高通误判成 Mali：全 APK 一套资产，
+         * 谁的库先落到盘上就选谁。所以先用设备身份定家族，节点其次，文件存在性垫底。 */
+        val identity = DeviceGpuProbe.hardwareIdentity()
+        val identityMali = identity.contains("mali", true) ||
+            identity.contains("mediatek", true) || identity.contains("mtk", true)
+        val identityQcom = identity.contains("adreno", true) ||
+            identity.contains("qualcomm", true) || identity.contains("qti", true)
+        val maliNode = File("/dev/mali0").exists()
+        val kgslNode = File("/dev/kgsl-3d0").exists()
+        val preferMali = when {
+            identityMali -> true
+            identityQcom -> false
+            maliNode && !kgslNode -> true
+            kgslNode && !maliNode -> false
+            else -> panfrost != null
+        }
+
         val family: String
         val lines = mutableListOf<String>()
         when {
-            panfrost != null -> {
+            preferMali && panfrost != null -> {
                 family = "mali-kbase"
                 val selected = icd("husk_panvk_guest.json")
                 check(selected != null) {
@@ -294,7 +330,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 lines += "PANVK_DXVK_COMPAT=0"
                 lines += "GSK_RENDERER=cairo"
             }
-            freedreno != null -> {
+            !preferMali && freedreno != null -> {
                 family = "adreno-kgsl"
                 val selected = listOf("husk_turnip_guest.json", "freedreno_icd.aarch64.json", "freedreno_icd.json")
                     .firstNotNullOfOrNull { icd(it) }
@@ -319,6 +355,36 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 // REPEAT 平铺时把补齐区也铺出来 —— 表现为程序坞/顶栏背景隔一条空白
                 // （真机实测：关掉图集后该条带消失）。窗口背景、阴影都走这条路，
                 // 关掉图集只是多占显存，不改变正确性。
+                lines += "COGL_DEBUG=disable-atlas"
+            }
+            panfrost != null -> {
+                family = "mali-kbase"
+                val selected = icd("husk_panvk_guest.json")
+                check(selected != null) { "PanVK library present without ICD manifest" }
+                lines += "VK_ICD_FILENAMES=$selected"
+                lines += "VK_DRIVER_FILES=$selected"
+                lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
+                lines += "!GALLIUM_DRIVER=zink"
+                lines += "-LIBGL_ALWAYS_SOFTWARE"
+                lines += "MESA_GLES_VERSION_OVERRIDE=3.2"
+                lines += "PANVK_DXVK_COMPAT=0"
+                lines += "GSK_RENDERER=cairo"
+            }
+            freedreno != null -> {
+                family = "adreno-kgsl"
+                val selected = listOf("husk_turnip_guest.json", "freedreno_icd.aarch64.json", "freedreno_icd.json")
+                    .firstNotNullOfOrNull { icd(it) }
+                check(selected != null) { "freedreno present without ICD manifest" }
+                lines += "VK_ICD_FILENAMES=$selected"
+                lines += "VK_DRIVER_FILES=$selected"
+                lines += "TURNIP_KMD=kgsl"
+                lines += "FD_FORCE_KGSL=1"
+                lines += "MESA_VK_WSI_PRESENT_MODE=mailbox"
+                lines += "vblank_mode=0"
+                lines += "-LIBGL_ALWAYS_SOFTWARE"
+                lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
+                lines += "!GALLIUM_DRIVER=zink"
+                lines += "GSK_RENDERER=cairo"
                 lines += "COGL_DEBUG=disable-atlas"
             }
             else -> {
@@ -514,6 +580,31 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
      * 部署 WD 版 mutter：每次启动校验 sha256，缺/旧就重装。
      * 这样「重新初始化」也不会把桌面退回到没有 WD 后端的原版 mutter。
      */
+    /**
+     * 天玑的 PanVK 驱动与 ICD。按 sha256 比对，缺失或被换掉就重装。
+     *
+     * 必须在 [writeGpuEnv] 之前跑：writeGpuEnv 以「ICD 清单在不在」判定家族，
+     * 清单被别人删掉时它会直接 check 失败，后面的步骤一个都执行不到。
+     * 失败就抛，不静默退回软件渲染。
+     */
+    private fun installMaliVk(copyAsset: (String, File) -> Unit) {
+        maliVkFiles.forEach { (name, dir, want) ->
+            val dest = File(rootfsDir, "$dir/$name")
+            val current = if (dest.isFile) sha256(dest) else null
+            if (current != want) {
+                dest.parentFile?.mkdirs()
+                copyAsset("husk/mali-vk/$name", dest)
+                dest.setReadable(true, false)
+                if (name.endsWith(".so")) dest.setExecutable(true, false)
+                val got = sha256(dest)
+                check(got == want) {
+                    "PanVK 安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                }
+                Log.i(TAG, "ensureInstalled panvk installed=$name")
+            }
+        }
+    }
+
     private fun installMutterWd(copyAsset: (String, File) -> Unit, refresh: Boolean) {
         var installed = 0
         mutterWdLibs.forEach { (name, dir, want) ->
@@ -532,6 +623,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
             }
         }
         if (installed > 0) Log.i(TAG, "ensureInstalled mutter-wd installed=$installed")
+
     }
 
     /**

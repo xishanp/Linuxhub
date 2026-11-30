@@ -149,18 +149,6 @@ internal object DesktopCompatibility {
     fun setDesktopActionExec(content: String, action: String, command: String): String =
         setDesktopSectionKey(content, "Desktop Action $action", "Exec", command)
 
-    fun patchChromeDesktop(content: String): String {
-        var updated = setDesktopKey(content, "Icon", "google-chrome")
-        updated = setDesktopEntryExec(updated, "/usr/local/bin/doro-chrome %U")
-        updated = setDesktopActionExec(updated, "new-window", "/usr/local/bin/doro-chrome")
-        updated = setDesktopActionExec(
-            updated,
-            "new-private-window",
-            "/usr/local/bin/doro-chrome --incognito",
-        )
-        return updated
-    }
-
     fun ensureDebMimeAssociations(content: String): String {
         val associations = linkedMapOf(
             "application/vnd.debian.binary-package" to "linuxhub-deb-installer.desktop;",
@@ -202,7 +190,7 @@ internal object DesktopCompatibility {
     private val applicationWrapperPrefix = "/usr/local/bin/doro-gpu-run "
     private val preWrappedApplications = listOf(
         applicationWrapperPrefix,
-        "/usr/local/bin/doro-chrome",
+        "/usr/local/bin/doro-firefox",
         "/usr/local/bin/doro-wechat",
     )
 
