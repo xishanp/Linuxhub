@@ -57,8 +57,9 @@ android {
 
     buildTypes {
         debug {
-            // 与 release 共用正式包名和签名：机器上只留一个 LinuxHub，
-            // 再不会出现 ...myth 和 ...myth.husk 两个图标。
+            // 测试包单独一个 applicationId，避免验证时覆盖正式包的数据。
+            // 与 release 共用签名，便于在同一台设备上并存升级。
+            applicationIdSuffix = ".husk"
             signingConfig = signingConfigs.getByName("release")
         }
         release {

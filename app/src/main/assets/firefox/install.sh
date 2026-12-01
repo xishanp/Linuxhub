@@ -11,7 +11,7 @@ test -x /bin/sh
 
 mkdir -p /opt
 rm -rf /opt/firefox
-tar -xJf "$archive" -C /opt
+xz -dc "$archive" | tar -xf - -C /opt
 test -x /opt/firefox/firefox || { printf 'Firefox 解包不完整\n' >&2; exit 1; }
 chmod 0755 /opt/firefox
 
