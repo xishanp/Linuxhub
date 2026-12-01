@@ -64,14 +64,6 @@ LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, a
 | GPU | Qualcomm Adreno Zink / Turnip; MediaTek Mali Zink / PanVK |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
-### At a glance
-
-| Approach | Where it runs | Speed profile |
-| --- | --- | --- |
-| Android emulator on a PC | PC | Depends on PC CPU / GPU and virtualization; the phone does not participate |
-| Linux virtual machine on a PC | PC | Depends on PC CPU / GPU and virtual disks |
-| **LinuxHub 2.0** | **The same phone** | **Linux userland runs directly on the Android kernel using phone CPU / GPU / memory** |
-
 ## 1. Complete Ubuntu GNOME desktop
 
 - Ubuntu 24.04.4 ARM64.
