@@ -278,8 +278,16 @@ static int audio_send_format(int fd, uint32_t rate, uint32_t channels, uint32_t 
     return 0;
 }
 
-static AAudioStream *audio_open_stream(uint32_t *rate_out, uint32_t *ch_out,
-                                       uint32_t *quantum_out)
+/* 打开输出流。
+ *
+ * 先试 EXCLUSIVE/MMAP：能开出来时 buffer 直接对着 HAL 的环形缓冲，burst 从
+ * 2052 帧掉到一两百帧，端到端延迟少一大截。MTK 上 MMAP 不一定给，开不出来
+ * 就退回 SHARED——那里 burst 由 HAL 定死（这颗是 2052 = 42.75 ms），只能靠
+ * 「少报 quantum、少攒帧」把延迟往下压。
+ */
+static AAudioStream *audio_open_stream_mode(uint32_t *rate_out, uint32_t *ch_out,
+                                            uint32_t *quantum_out,
+                                            aaudio_sharing_mode_t mode)
 {
     AAudioStreamBuilder *builder = NULL;
     AAudioStream *stream = NULL;
@@ -288,7 +296,7 @@ static AAudioStream *audio_open_stream(uint32_t *rate_out, uint32_t *ch_out,
         return NULL;
 
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-    AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+    AAudioStreamBuilder_setSharingMode(builder, mode);
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setChannelCount(builder, 2);
@@ -315,19 +323,32 @@ static AAudioStream *audio_open_stream(uint32_t *rate_out, uint32_t *ch_out,
     if (ch > 0)
         *ch_out = (uint32_t) ch;
     *quantum_out = burst > 0 ? (uint32_t) burst : 0;
+
+    /* SHARED 下默认容量常常是 4~6 个 burst（170~260 ms），压到 1.25 个 burst；
+     * 真能更小的设备（MMAP）也照样跟着 burst 走。 */
+    if (burst > 0) {
+        /* 最小可用容量就是 1 个 burst。再小 HAL 会给它自己的下限，
+         * 实测 depth 不再下降（见 evidence 386）。 */
+        int32_t want = burst;
+        int32_t got = AAudioStream_setBufferSizeInFrames(stream, want);
+        LOGI("audio: %s 流，buffer %d -> %d 帧（burst=%d）",
+             mode == AAUDIO_SHARING_MODE_EXCLUSIVE ? "EXCLUSIVE" : "SHARED",
+             want, got, burst);
+    }
     return stream;
 }
 
-/* 麦克风：安卓麦克风 → guest。
- *
- * 反向同样走那条 socket（consumer 写、producer 读），producer 侧把它喂给
- * anland-mic 这个虚拟 Audio/Source，所以 guest 里任何录音应用看到的是一个
- * 一直在线的设备，不会因为一次会话重建就消失。
- *
- * 采样定成 48 kHz / 单声道 S16LE：与 anland_audio.c 的 DEFAULT_CAP_CHANNELS
- * 一致，省掉一次重采样。缓冲区 10 ms 一帧，够小到不影响通话延迟，又不至于
- * 每个采样点发一个数据报。
- */
+static AAudioStream *audio_open_stream(uint32_t *rate_out, uint32_t *ch_out,
+                                       uint32_t *quantum_out)
+{
+    AAudioStream *stream = audio_open_stream_mode(rate_out, ch_out, quantum_out,
+                                                  AAUDIO_SHARING_MODE_EXCLUSIVE);
+    if (stream)
+        return stream;
+    return audio_open_stream_mode(rate_out, ch_out, quantum_out,
+                                  AAUDIO_SHARING_MODE_SHARED);
+}
+
 #define AUDIO_CAP_FRAMES   480
 #define AUDIO_CAP_TIMEOUT_NS (20LL * 1000 * 1000)
 
@@ -467,9 +488,20 @@ static void *audio_main(void *arg)
             continue;
         }
 
-        audio_send_format(shared_fd, rate, channels, quantum);
-        LOGI("audio: 已接管会话音频，设备 %u Hz / %u ch / burst %u",
-             rate, channels, quantum);
+        /* 报给 producer 的 quantum 决定「guest 侧 PipeWire 一帧攒多久」。
+         * 直接用 AAudio 的 burst（MTK 上是 2052 = 43 ms）会让声音在 guest 里
+         * 就先垫 43 ms；按 1024 帧（21 ms）报，图仍跑得动（对照：报 128 帧
+         * 时 anland-speaker 的 ERR 每秒涨 10 次）。 */
+        /* 1024 帧 = 21.3 ms。实测边界：
+         *   128 帧（2.7 ms）→ anland-speaker 的 ERR 每秒涨 10 次，桌面渲染
+         *     跟不上这个节拍；
+         *   512 帧（10.7 ms）→ ERR 约每 7 秒 1 次（仍会有小爆音）；
+         *   1024 帧 → 30 s 连续播放 ERR 恒为 0。
+         * 桌面是 60 fps（16.7 ms 一帧），图跑到 21 ms 才稳。 */
+        uint32_t report_quantum = 1024;
+        audio_send_format(shared_fd, rate, channels, report_quantum);
+        LOGI("audio: 已接管会话音频，设备 %u Hz / %u ch / burst %u（报 quantum %u）",
+             rate, channels, quantum, report_quantum);
 
         volatile int mic_running = 1;
         struct audio_capture_args ca = { .fd = shared_fd, .running = &mic_running };
@@ -553,9 +585,21 @@ static void *audio_main(void *arg)
              * R 状态对照，就能确认「producer 在推」和「宿主在写 AAudio」
              * 这两件事同时成立，而不是只有一边。 */
             total_bytes += (unsigned long long) (hdr.size < avail ? hdr.size : avail);
-            if (++datagrams % 100 == 0)
+            if (++datagrams % 100 == 0) {
                 LOGI("audio: %u 个数据报 / %.1f MB 已写入 AAudio",
                      (unsigned) datagrams, (double) total_bytes / (1024.0 * 1024.0));
+
+                /* 端到端音频延迟 = 已写帧数 - 硬件已呈现帧数，可直接当
+                 * 「声音落后画面多少毫秒」的上界看。 */
+                int64_t pos = 0, ts_ns = 0;
+                if (AAudioStream_getTimestamp(stream, CLOCK_MONOTONIC, &pos, &ts_ns) == AAUDIO_OK) {
+                    int64_t written = AAudioStream_getFramesWritten(stream);
+                    double depth_ms = written > pos
+                        ? (double) (written - pos) * 1000.0 / (double) rate : 0.0;
+                    LOGI("audio: 缓冲深度 %.1f ms（written=%lld pos=%lld）",
+                         depth_ms, (long long) written, (long long) pos);
+                }
+            }
         }
 
         mic_running = 0;
