@@ -59,7 +59,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
          */
         private val mutterWdLibs = listOf(
             Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
-                "c8b7e6ea265731cea183e9351af19dc23ceedeac563e4f2529d13772944a1453"),
+                "87bc785035647a5b95238e7a56f5fe80a54fc35c5e940f5c58cc350aafe9f5a5"),
             Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
                 "220f7169e5d194d53f3dd675be84b5708a57760d3947bf2904ca07f35c4b8fbb"),
             Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",

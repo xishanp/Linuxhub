@@ -25,6 +25,7 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/hardware_buffer.h>
+#include <aaudio/AAudio.h>
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
@@ -32,6 +33,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/uio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -104,9 +107,12 @@ struct session {
     pthread_t daemon_thread;
     pthread_t present_thread;
     pthread_t event_thread;
+    pthread_t audio_thread;
     int daemon_thread_up;
     int present_thread_up;
     int event_thread_up;
+    int audio_thread_up;
+    volatile int audio_running;
     volatile int event_running;
 };
 
@@ -227,6 +233,353 @@ static int collect_dmabufs(struct session *s, ANativeWindow *win)
     return 0;
 }
 
+/* ---- 音频：guest 桌面声音 → 安卓扬声器 --------------------------------
+ *
+ * 协议（common/protocol.h）：consumer 在 hello 里随 fd 交出一条 SEQPACKET
+ * socketpair，每条消息是 8 字节 audio_msg 头 + payload。consumer 先发一条
+ * AUDIO_MSG_FORMAT 说明设备实际的采样率/声道，producer 之后持续推
+ * AUDIO_MSG_PCM（S16LE 交织，立体声是 L,R）。
+ *
+ * 这里收到 PCM 直接写进本进程的 AAudio 流：不落文件、不经过宿主侧的
+ * PulseAudio/PipeWire 服务。guest 里的 PipeWire 仍然负责混音，宿主只做
+ * 「把 buffer 交给 Android 音频设备」这一件事。
+ *
+ * 为什么必须做在应用进程里：AAudio 用的是应用自己的音频焦点与音量通道，
+ * 换成 guest 里的某个 relay 进程再转一道，会多一次拷贝，还要额外的唤醒延迟。
+ */
+#define AUDIO_RX_MAX          (64 * 1024)
+#define AUDIO_WRITE_TIMEOUT_NS (100LL * 1000 * 1000)
+/* 连续静音多久就停流；2 s 够长，不会在语音停顿处反复起停。 */
+#define AUDIO_IDLE_STOP_MS     2000
+
+struct audio_format_msg {
+    struct audio_msg    hdr;
+    struct audio_format fmt;
+} __attribute__((packed));
+
+static int audio_send_format(int fd, uint32_t rate, uint32_t channels, uint32_t quantum)
+{
+    struct audio_format_msg msg;
+
+    memset(&msg, 0, sizeof msg);
+    msg.hdr.type = AUDIO_MSG_FORMAT;
+    msg.hdr.size = sizeof msg.fmt;
+    msg.fmt.rate = rate;
+    msg.fmt.channels = channels;
+    msg.fmt.format = AUDIO_FORMAT_S16LE;
+    msg.fmt.role = AUDIO_ROLE_PLAYBACK;
+    msg.fmt.quantum = quantum;
+
+    ssize_t n = send(fd, &msg, sizeof msg, MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (n != (ssize_t) sizeof msg) {
+        LOGW("audio: 发送 AUDIO_MSG_FORMAT 失败 n=%zd errno=%d", n, errno);
+        return -1;
+    }
+    return 0;
+}
+
+static AAudioStream *audio_open_stream(uint32_t *rate_out, uint32_t *ch_out,
+                                       uint32_t *quantum_out)
+{
+    AAudioStreamBuilder *builder = NULL;
+    AAudioStream *stream = NULL;
+
+    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || !builder)
+        return NULL;
+
+    AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
+    AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setChannelCount(builder, 2);
+    AAudioStreamBuilder_setSampleRate(builder, 48000);
+    AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
+    AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_MUSIC);
+
+    if (AAudioStreamBuilder_openStream(builder, &stream) != AAUDIO_OK)
+        stream = NULL;
+    AAudioStreamBuilder_delete(builder);
+    if (!stream)
+        return NULL;
+
+    if (AAudioStream_requestStart(stream) != AAUDIO_OK) {
+        AAudioStream_close(stream);
+        return NULL;
+    }
+
+    int32_t rate = AAudioStream_getSampleRate(stream);
+    int32_t ch = AAudioStream_getChannelCount(stream);
+    int32_t burst = AAudioStream_getFramesPerBurst(stream);
+    if (rate > 0)
+        *rate_out = (uint32_t) rate;
+    if (ch > 0)
+        *ch_out = (uint32_t) ch;
+    *quantum_out = burst > 0 ? (uint32_t) burst : 0;
+    return stream;
+}
+
+/* 麦克风：安卓麦克风 → guest。
+ *
+ * 反向同样走那条 socket（consumer 写、producer 读），producer 侧把它喂给
+ * anland-mic 这个虚拟 Audio/Source，所以 guest 里任何录音应用看到的是一个
+ * 一直在线的设备，不会因为一次会话重建就消失。
+ *
+ * 采样定成 48 kHz / 单声道 S16LE：与 anland_audio.c 的 DEFAULT_CAP_CHANNELS
+ * 一致，省掉一次重采样。缓冲区 10 ms 一帧，够小到不影响通话延迟，又不至于
+ * 每个采样点发一个数据报。
+ */
+#define AUDIO_CAP_FRAMES   480
+#define AUDIO_CAP_TIMEOUT_NS (20LL * 1000 * 1000)
+
+struct audio_capture_args {
+    int fd;
+    volatile int *running;
+};
+
+static void *audio_capture_main(void *arg)
+{
+    struct audio_capture_args *ca = arg;
+    AAudioStreamBuilder *builder = NULL;
+    AAudioStream *stream = NULL;
+    static int16_t samples[AUDIO_CAP_FRAMES];
+
+    pthread_setname_np(pthread_self(), "HuskWDMic");
+
+    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || !builder)
+        return NULL;
+    AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_INPUT);
+    AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setChannelCount(builder, 1);
+    AAudioStreamBuilder_setSampleRate(builder, 48000);
+    AAudioStreamBuilder_setInputPreset(builder, AAUDIO_INPUT_PRESET_VOICE_RECOGNITION);
+
+    if (AAudioStreamBuilder_openStream(builder, &stream) != AAUDIO_OK)
+        stream = NULL;
+    AAudioStreamBuilder_delete(builder);
+    if (!stream) {
+        /* 拿不到麦克风（权限/被占用）不是致命错误：桌面播放照旧，只是
+         * guest 里的录音设备拿到静音。 */
+        LOGW("audio: 麦克风流打不开，音频输入暂缺");
+        return NULL;
+    }
+    if (AAudioStream_requestStart(stream) != AAUDIO_OK) {
+        AAudioStream_close(stream);
+        LOGW("audio: 麦克风流启动失败");
+        return NULL;
+    }
+
+    int32_t rate = AAudioStream_getSampleRate(stream);
+    int32_t ch = AAudioStream_getChannelCount(stream);
+    uint32_t quantum = (uint32_t) AAudioStream_getFramesPerBurst(stream);
+    if (rate <= 0) rate = 48000;
+    if (ch <= 0) ch = 1;
+    /* quantum 传 0：不参与图调度。
+     *
+     * 播放侧按 AAudio 的 burst（≈2052 帧）报 latency，图就跑在 43 ms 的
+     * quantum 上。麦克风如果也把自己的 burst（几百帧）报上去，整个图会被压到
+     * 2.7 ms —— 桌面在渲染、guest 又是 zink→PanVK，根本给不出这个节拍，
+     * 实测 anland-speaker 的 ERR 以每秒 10 次的速度涨。麦克风只需要「有数据
+     * 就填进环形缓冲」，不决定图的节拍。 */
+    audio_send_format(ca->fd, (uint32_t) rate, (uint32_t) ch, 0);
+    LOGI("audio: 麦克风已接入，设备 %d Hz / %d ch（不参与图调度）", rate, ch);
+
+    const uint32_t bytes_per_frame = (uint32_t) sizeof(int16_t) * (uint32_t) ch;
+
+    while (*ca->running) {
+        aaudio_result_t got = AAudioStream_read(stream, samples, AUDIO_CAP_FRAMES,
+                                                AUDIO_CAP_TIMEOUT_NS);
+        if (got <= 0)
+            continue;
+
+        struct audio_msg hdr = {
+            .type = AUDIO_MSG_PCM,
+            .size = (uint32_t) got * bytes_per_frame,
+        };
+        struct iovec iov[2] = {
+            { .iov_base = &hdr, .iov_len = sizeof hdr },
+            { .iov_base = samples, .iov_len = hdr.size },
+        };
+        struct msghdr msg = { .msg_iov = iov, .msg_iovlen = 2 };
+        if (sendmsg(ca->fd, &msg, MSG_DONTWAIT | MSG_NOSIGNAL) < 0 &&
+            errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+            break;
+    }
+
+    AAudioStream_requestStop(stream);
+    AAudioStream_close(stream);
+    return NULL;
+}
+
+/* 全零判定：producer 把 sink 设成 always-process，没声音时也在推静音帧。
+ * 一直往 AAudio 写静音会让系统认为「正在播放」——一直占着音频焦点、挡深睡。
+ * 所以检测到连续静音就把流停掉，真有声音再起。 */
+static int audio_is_silent(const uint8_t *p, size_t n)
+{
+    const uint64_t *w = (const uint64_t *) p;
+    size_t whole = n / sizeof(uint64_t);
+
+    for (size_t i = 0; i < whole; i++)
+        if (w[i] != 0)
+            return 0;
+    for (size_t i = whole * sizeof(uint64_t); i < n; i++)
+        if (p[i] != 0)
+            return 0;
+    return 1;
+}
+
+static void *audio_main(void *arg)
+{
+    struct session *s = arg;
+    static uint8_t rx[AUDIO_RX_MAX];
+
+    pthread_setname_np(pthread_self(), "HuskWDAudio");
+
+    while (s->running && s->audio_running) {
+        int shared_fd = -1;
+
+        /* consumer 归 present 线程所有；只在这里读一次 fd 再 dup，避免和
+         * fallback 重建抢同一个描述符。 */
+        pthread_mutex_lock(&g_lock);
+        if (s->consumer)
+            shared_fd = get_audio_fd(s->consumer);
+        pthread_mutex_unlock(&g_lock);
+
+        if (shared_fd >= 0)
+            shared_fd = dup(shared_fd);
+        if (shared_fd < 0) {
+            /* 诊断：区分「会话没有音频通道」和「通道在但没数据」。 */
+            static int waited;
+            if (++waited % 25 == 0)
+                LOGI("audio: 会话没有可用音频 fd（已等 %d 次），consumer=%p",
+                     waited, (void *) s->consumer);
+            usleep(200 * 1000);
+            continue;
+        }
+
+        uint32_t rate = 48000, channels = 2, quantum = 0;
+        AAudioStream *stream = audio_open_stream(&rate, &channels, &quantum);
+        if (!stream) {
+            LOGW("audio: AAudio 流打不开，稍后重试");
+            close(shared_fd);
+            usleep(500 * 1000);
+            continue;
+        }
+
+        audio_send_format(shared_fd, rate, channels, quantum);
+        LOGI("audio: 已接管会话音频，设备 %u Hz / %u ch / burst %u",
+             rate, channels, quantum);
+
+        volatile int mic_running = 1;
+        struct audio_capture_args ca = { .fd = shared_fd, .running = &mic_running };
+        pthread_t mic_thread;
+        int mic_thread_up = 0;
+        if (pthread_create(&mic_thread, NULL, audio_capture_main, &ca) == 0)
+            mic_thread_up = 1;
+
+        const uint32_t bytes_per_frame = (uint32_t) sizeof(int16_t) * channels;
+        unsigned long long total_bytes = 0;
+        unsigned long datagrams = 0;
+        int stream_started = 1;
+        int silent_ms = 0;
+
+        while (s->running && s->audio_running) {
+            struct pollfd pfd = { .fd = shared_fd, .events = POLLIN };
+            int pr = poll(&pfd, 1, 200);
+            if (pr < 0 && errno == EINTR)
+                continue;
+            if (pr <= 0)
+                continue;                       /* 超时：回去看会话是否还在 */
+            if (!(pfd.revents & POLLIN))
+                break;                          /* HUP/ERR：producer 断链 */
+
+            ssize_t n = recv(shared_fd, rx, sizeof rx, 0);
+            if (n <= 0) {
+                if (n < 0 && errno == EINTR)
+                    continue;
+                break;
+            }
+            if ((size_t) n < sizeof(struct audio_msg))
+                continue;
+
+            struct audio_msg hdr;
+            memcpy(&hdr, rx, sizeof hdr);
+            if (hdr.type != AUDIO_MSG_PCM)
+                continue;                       /* FORMAT 是本端发的，不会回流 */
+
+            size_t avail = (size_t) n - sizeof hdr;
+            size_t bytes = hdr.size < avail ? hdr.size : avail;
+            bytes -= bytes % bytes_per_frame;
+            const uint8_t *p = rx + sizeof hdr;
+
+            if (bytes && audio_is_silent(p, bytes)) {
+                static unsigned long silent_n;
+                if (++silent_n % 300 == 0)
+                    LOGI("audio: 静音帧 %lu（累计 %d ms）", silent_n, silent_ms);
+                silent_ms += (int) ((bytes / bytes_per_frame) * 1000ull / rate);
+                if (stream_started && silent_ms > AUDIO_IDLE_STOP_MS) {
+                    AAudioStream_requestStop(stream);
+                    stream_started = 0;
+                    LOGI("audio: 静音 %d ms，暂停 AAudio 流（不占音频焦点）", silent_ms);
+                }
+                continue;
+            }
+            if (bytes) {
+                silent_ms = 0;
+                if (!stream_started) {
+                    if (AAudioStream_requestStart(stream) == AAUDIO_OK) {
+                        stream_started = 1;
+                        LOGI("audio: 有声音了，恢复 AAudio 流");
+                    }
+                }
+            }
+
+            /* 一次 write 可能只吃下一部分；剩下的继续喂，绝不丢帧中段，
+             * 否则左右声道会错位成噪音。 */
+            while (bytes > 0 && s->running && s->audio_running) {
+                int32_t frames = (int32_t) (bytes / bytes_per_frame);
+                aaudio_result_t wrote = AAudioStream_write(stream, p, frames,
+                                                           AUDIO_WRITE_TIMEOUT_NS);
+                if (wrote <= 0) {
+                    LOGW("audio: AAudioStream_write 失败 %d", (int) wrote);
+                    break;
+                }
+                p += (size_t) wrote * bytes_per_frame;
+                bytes -= (size_t) wrote * bytes_per_frame;
+            }
+
+            /* 心跳：每 100 个数据报（约 4 秒）报一次吞吐，和 pw-top 的
+             * R 状态对照，就能确认「producer 在推」和「宿主在写 AAudio」
+             * 这两件事同时成立，而不是只有一边。 */
+            total_bytes += (unsigned long long) (hdr.size < avail ? hdr.size : avail);
+            if (++datagrams % 100 == 0)
+                LOGI("audio: %u 个数据报 / %.1f MB 已写入 AAudio",
+                     (unsigned) datagrams, (double) total_bytes / (1024.0 * 1024.0));
+        }
+
+        mic_running = 0;
+        if (mic_thread_up)
+            pthread_join(mic_thread, NULL);
+
+        AAudioStream_requestStop(stream);
+        AAudioStream_close(stream);
+        close(shared_fd);
+        usleep(100 * 1000);
+    }
+
+    return NULL;
+}
+
+static void stop_audio_thread(void)
+{
+    g.audio_running = 0;
+    if (g.audio_thread_up) {
+        pthread_join(g.audio_thread, NULL);
+        g.audio_thread_up = 0;
+    }
+}
+
 static void *present_main(void *arg)
 {
     struct session *s = arg;
@@ -321,6 +674,14 @@ static void *present_main(void *arg)
         goto out;
     }
     LOGI("已交付 %d 个 dmabuf 给 producer", s->buf_count);
+
+    /* 音频线程与呈现线程同寿：consumer 什么时候在，音频就接到什么时候。 */
+    s->audio_running = 1;
+    if (pthread_create(&s->audio_thread, NULL, audio_main, s) != 0) {
+        LOGW("audio: 线程起不来");
+    } else {
+        s->audio_thread_up = 1;
+    }
 
     while (s->running && s->present_running) {
         ANativeWindowBuffer *anb = NULL;
@@ -433,6 +794,8 @@ static void *present_main(void *arg)
     }
 
 out:
+    /* 先停音频再断开 consumer：audio_main 还在用 consumer 的 audio fd。 */
+    stop_audio_thread();
     pthread_mutex_lock(&g_lock);
     if (s->consumer == ctx)
         s->consumer = NULL;
