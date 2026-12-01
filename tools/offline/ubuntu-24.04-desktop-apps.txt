@@ -14,6 +14,7 @@
 # 办公与文档
 libreoffice
 libreoffice-gnome
+libreoffice-gtk3
 libreoffice-style-yaru
 libreoffice-l10n-zh-cn
 libreoffice-help-zh-cn

@@ -58,6 +58,11 @@ APP_GROUPS = (
     ("libreoffice", "LibreOffice", (
         "libreoffice",
         "libreoffice-gnome",
+        # `libreoffice-gnome` 只 Recommends 它，`--no-install-recommends` 装下来
+        # 就没有 GTK3 的 VCL 后端，只剩 X11 那个 libvclplug_genlo.so：桌面里
+        # 双击 Writer 会报 "X11 error: Can't open display"。实测 2026-12-01
+        # （Husk evidence 390 §4）。
+        "libreoffice-gtk3",
         "libreoffice-style-yaru",
         "libreoffice-l10n-zh-cn",
         "libreoffice-help-zh-cn",
