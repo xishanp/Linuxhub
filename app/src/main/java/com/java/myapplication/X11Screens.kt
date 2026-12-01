@@ -129,6 +129,9 @@ fun TerminalSettingsPage() {
                 SwitchSetting("自动调整分辨率", "adjustResolution", false, prefs)
                 SwitchSetting("拉伸显示", "displayStretch", false, prefs)
             }
+            /* 帧率：桌面和远程共用这一个设置。60 是默认；90/120 需要屏幕本身支持，
+             * 同时也要求编码器和 Wi-Fi 跟得上，所以放在显示输出里，改完重启桌面生效。 */
+            ChoiceSetting("桌面帧率", "desktopFps", listOf("60 帧" to "60", "90 帧" to "90", "120 帧" to "120", "不限" to "0"), prefs)
             SwitchSetting("全屏", "fullscreen", true, prefs)
             ChoiceSetting("强制方向", "forceOrientation", listOf("自动" to "auto", "横屏" to "landscape", "竖屏" to "portrait"), prefs)
             SwitchSetting("延伸到挖孔区域", "hideCutout", true, prefs)
@@ -534,7 +537,9 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
             activity?.updateDesktopWindowState(false, false)
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.window?.let { window ->
-                WindowCompat.setDecorFitsSystemWindows(window, true)
+                // 离开桌面页要回到全局的 edge-to-edge（MainActivity 里 enableEdgeToEdge），
+                // 之前这里设成 true，等于把窗口缩回系统栏以内，之后每个页面底部都空出一条白。
+                WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowCompat.getInsetsController(window, window.decorView)
                     .show(WindowInsetsCompat.Type.systemBars())
             }

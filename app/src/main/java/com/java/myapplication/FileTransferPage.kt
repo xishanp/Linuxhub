@@ -263,8 +263,9 @@ internal fun FileTransferPage(onBack: () -> Unit) {
     BackHandler(enabled = browsing) { browsing = false }
 
     // 和「关于」页同一个骨架：不刷底色，只铺 LiquidGlassSurface。
+    // 只让内容避状态栏；底部由各自的底栏自己处理手势区 inset，免得底部叠出一条白。
     Box(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.fillMaxSize().widthIn(max = 760.dp)) {
@@ -279,8 +280,10 @@ internal fun FileTransferPage(onBack: () -> Unit) {
                     FileTransferHeader(title = "文件传输", onBack = onBack)
                     TransferStatusList(items, modifier = Modifier.weight(1f))
                     Spacer(Modifier.height(10.dp))
-                    TransferEntryBar(onClick = { browsing = true })
-                    Spacer(Modifier.height(16.dp))
+                    TransferEntryBar(
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        onClick = { browsing = true },
+                    )
                 }
             }
         }
@@ -307,8 +310,8 @@ private fun FileTransferHeader(title: String, onBack: () -> Unit) {
 
 /** 页面最下面那一整块玻璃。 */
 @Composable
-private fun TransferEntryBar(onClick: () -> Unit) {
-    LinuxHubPressable(onClick = onClick, modifier = Modifier.fillMaxWidth(), pressedScale = 0.985f) {
+private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    LinuxHubPressable(onClick = onClick, modifier = modifier.fillMaxWidth(), pressedScale = 0.985f) {
         LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth().height(60.dp),
             shape = RoundedCornerShape(30.dp),
@@ -343,7 +346,7 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
     ) {
         item {
             LiquidGlassSurface(
@@ -473,13 +476,20 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         File(linuxRoot, "home/husk").takeIf { it.isDirectory } ?: linuxRoot
     }
 
-    var androidDir by remember { mutableStateOf(androidRoot) }
-    var linuxDir by remember { mutableStateOf(linuxHome) }
+    // 每栏一条历史 + 游标：像 MT 一样，‹ › 是当前栏的后退/前进，不是全局的。
+    var androidHistory by remember { mutableStateOf(listOf(androidRoot)) }
+    var androidCursor by remember { mutableStateOf(0) }
+    var linuxHistory by remember { mutableStateOf(listOf(linuxHome)) }
+    var linuxCursor by remember { mutableStateOf(0) }
+
+    val androidDir = androidHistory[androidCursor]
+    val linuxDir = linuxHistory[linuxCursor]
+
     var androidEntries by remember { mutableStateOf(emptyList<File>()) }
     var linuxEntries by remember { mutableStateOf(emptyList<File>()) }
-    var androidStack by remember { mutableStateOf(listOf(androidRoot)) }
-    var linuxStack by remember { mutableStateOf(listOf(linuxHome)) }
+    // side 跟着「最后一次操作的那一栏」走：工具栏、顶部路径、选中归属都用它。
     var side by remember { mutableStateOf(PaneSide.ANDROID) }
+    var selectionSide by remember { mutableStateOf(PaneSide.ANDROID) }
     var selection by remember { mutableStateOf(setOf<String>()) }
     var carried by remember { mutableStateOf<Carried?>(null) }
     var reloadTick by remember { mutableStateOf(0) }
@@ -493,64 +503,71 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
     }
 
     fun dirOf(target: PaneSide) = if (target == PaneSide.ANDROID) androidDir else linuxDir
+    fun rootOf(target: PaneSide) = if (target == PaneSide.ANDROID) androidRoot else linuxRoot
+    fun entriesOf(target: PaneSide) = if (target == PaneSide.ANDROID) androidEntries else linuxEntries
+    fun historyOf(target: PaneSide) = if (target == PaneSide.ANDROID) androidHistory else linuxHistory
+    fun cursorOf(target: PaneSide) = if (target == PaneSide.ANDROID) androidCursor else linuxCursor
 
     fun navigate(target: PaneSide, dir: File) {
+        side = target
+        selectionSide = target
         selection = emptySet()
         if (target == PaneSide.ANDROID) {
-            androidStack = androidStack + dir
-            androidDir = dir
+            val cut = androidHistory.take(androidCursor + 1)
+            androidHistory = if (cut.last().absolutePath == dir.absolutePath) cut else cut + dir
+            androidCursor = androidHistory.lastIndex
         } else {
-            linuxStack = linuxStack + dir
-            linuxDir = dir
+            val cut = linuxHistory.take(linuxCursor + 1)
+            linuxHistory = if (cut.last().absolutePath == dir.absolutePath) cut else cut + dir
+            linuxCursor = linuxHistory.lastIndex
+        }
+    }
+
+    fun step(target: PaneSide, delta: Int) {
+        side = target
+        selectionSide = target
+        selection = emptySet()
+        if (target == PaneSide.ANDROID) {
+            val next = androidCursor + delta
+            if (next in androidHistory.indices) androidCursor = next
+        } else {
+            val next = linuxCursor + delta
+            if (next in linuxHistory.indices) linuxCursor = next
         }
     }
 
     fun goUp(target: PaneSide) {
-        if (target == PaneSide.ANDROID) {
-            val parent = androidDir.parentFile ?: return
-            if (androidDir.absolutePath == androidRoot.absolutePath) return
-            selection = emptySet()
-            if (androidStack.size > 1) androidStack = androidStack.dropLast(1)
-            androidDir = parent
-        } else {
-            val parent = linuxDir.parentFile ?: return
-            if (linuxDir.absolutePath == linuxRoot.absolutePath) return
-            selection = emptySet()
-            if (linuxStack.size > 1) linuxStack = linuxStack.dropLast(1)
-            linuxDir = parent
-        }
-    }
-
-    fun goBack(target: PaneSide) {
-        selection = emptySet()
-        if (target == PaneSide.ANDROID) {
-            if (androidStack.size <= 1) return
-            androidStack = androidStack.dropLast(1)
-            androidDir = androidStack.last()
-        } else {
-            if (linuxStack.size <= 1) return
-            linuxStack = linuxStack.dropLast(1)
-            linuxDir = linuxStack.last()
-        }
+        val dir = dirOf(target)
+        if (dir.absolutePath == rootOf(target).absolutePath) return
+        val parent = dir.parentFile ?: return
+        navigate(target, parent)
     }
 
     fun toggle(name: String, on: PaneSide) {
         if (carried != null) return
-        if (side != on) {
-            side = on
+        side = on
+        if (selectionSide != on) {
+            selectionSide = on
             selection = setOf(name)
         } else {
             selection = if (name in selection) selection - name else selection + name
         }
     }
 
+    fun selectedFiles() = selection.mapNotNull { File(dirOf(side), it).takeIf(File::exists) }
+
     fun deleteSelected() {
-        val base = dirOf(side)
-        selection.mapNotNull { File(base, it).takeIf(File::exists) }.forEach {
-            runCatching { it.deleteRecursively() }
-        }
+        if (selection.isEmpty()) return
+        selectedFiles().forEach { runCatching { it.deleteRecursively() } }
         selection = emptySet()
         reloadTick++
+    }
+
+    fun carry(mode: EditMode) {
+        val files = selectedFiles()
+        if (files.isEmpty()) return
+        carried = Carried(files, side, mode)
+        selection = emptySet()
     }
 
     fun paste(target: PaneSide) {
@@ -562,75 +579,68 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             toLinux = target == PaneSide.LINUX,
             move = pending.mode == EditMode.MOVE,
         )
+        side = target
         carried = null
         reloadTick++
     }
 
-    val stats = remember(androidDir, androidEntries) { describeDirectory(androidDir, androidEntries) }
     val otherSide = if (side == PaneSide.ANDROID) PaneSide.LINUX else PaneSide.ANDROID
+    val stats = remember(side, androidDir, linuxDir, androidEntries, linuxEntries) {
+        describeDirectory(dirOf(side), entriesOf(side))
+    }
 
     Column(modifier.fillMaxWidth()) {
         BrowserHeader(
-            path = displayPath(androidDir, androidRoot, PaneSide.ANDROID),
+            path = displayPath(dirOf(side), rootOf(side), side),
             stats = stats,
             onBack = onBack,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
+        Row(Modifier.fillMaxWidth().weight(1f)) {
             PaneColumn(
                 sideLabel = "安卓",
                 path = displayPath(androidDir, androidRoot, PaneSide.ANDROID),
                 root = androidRoot,
                 dir = androidDir,
                 entries = androidEntries,
-                marked = if (side == PaneSide.ANDROID) selection else emptySet(),
+                marked = if (selectionSide == PaneSide.ANDROID) selection else emptySet(),
+                active = side == PaneSide.ANDROID,
                 modifier = Modifier.weight(1f),
                 onOpen = { navigate(PaneSide.ANDROID, it) },
                 onTap = { toggle(it, PaneSide.ANDROID) },
             )
-            Box(Modifier.width(1.dp).fillMaxSize().background(AppleHairline.copy(alpha = 0.7f)))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(AppleHairline.copy(alpha = 0.7f)))
             PaneColumn(
                 sideLabel = "Linux",
                 path = displayPath(linuxDir, linuxRoot, PaneSide.LINUX),
                 root = linuxRoot,
                 dir = linuxDir,
                 entries = linuxEntries,
-                marked = if (side == PaneSide.LINUX) selection else emptySet(),
+                marked = if (selectionSide == PaneSide.LINUX) selection else emptySet(),
+                active = side == PaneSide.LINUX,
                 modifier = Modifier.weight(1f),
                 onOpen = { navigate(PaneSide.LINUX, it) },
                 onTap = { toggle(it, PaneSide.LINUX) },
             )
         }
-        Spacer(Modifier.height(10.dp))
         BrowserToolbar(
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             carried = carried,
             selectionCount = selection.size,
-            activeSide = side,
-            canGoBack = (if (side == PaneSide.ANDROID) androidStack else linuxStack).size > 1,
-            canGoUp = (if (side == PaneSide.ANDROID) androidDir else linuxDir).parentFile != null &&
-                (if (side == PaneSide.ANDROID) androidDir.absolutePath != androidRoot.absolutePath
-                else linuxDir.absolutePath != linuxRoot.absolutePath),
-            onBack = { goBack(side) },
-            onForward = {},
+            canGoBack = cursorOf(side) > 0,
+            canForward = cursorOf(side) < historyOf(side).lastIndex,
+            canGoUp = dirOf(side).absolutePath != rootOf(side).absolutePath,
+            onBack = { step(side, -1) },
+            onForward = { step(side, +1) },
             onUp = { goUp(side) },
             onNewFolder = { creatingFolder = true },
-            onCopy = {
-                val files = selection.mapNotNull { File(dirOf(side), it).takeIf(File::exists) }
-                carried = Carried(files, side, EditMode.COPY)
-                selection = emptySet()
-            },
-            onMove = {
-                val files = selection.mapNotNull { File(dirOf(side), it).takeIf(File::exists) }
-                carried = Carried(files, side, EditMode.MOVE)
-                selection = emptySet()
-            },
+            onRefresh = { reloadTick++ },
+            onCopy = { carry(EditMode.COPY) },
+            onMove = { carry(EditMode.MOVE) },
             onDelete = { deleteSelected() },
             onCancel = { selection = emptySet(); carried = null },
             onPaste = { paste(otherSide) },
+            pasteLabel = if (otherSide == PaneSide.LINUX) "粘贴到 Linux" else "粘贴到安卓",
         )
-        Spacer(Modifier.height(16.dp))
     }
 
     if (creatingFolder) {
@@ -683,6 +693,7 @@ private fun PaneColumn(
     dir: File,
     entries: List<File>,
     marked: Set<String>,
+    active: Boolean,
     modifier: Modifier = Modifier,
     onOpen: (File) -> Unit,
     onTap: (String) -> Unit,
@@ -692,7 +703,12 @@ private fun PaneColumn(
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(sideLabel, color = AppleInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = sideLabel,
+                color = if (active) AppleInk else AppleSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = path,
@@ -812,23 +828,26 @@ private fun FileGlyph(isDir: Boolean, selected: Boolean, modifier: Modifier = Mo
 
 @Composable
 private fun BrowserToolbar(
+    modifier: Modifier = Modifier,
     carried: Carried?,
     selectionCount: Int,
-    activeSide: PaneSide,
     canGoBack: Boolean,
+    canForward: Boolean,
     canGoUp: Boolean,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onUp: () -> Unit,
     onNewFolder: () -> Unit,
+    onRefresh: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
     onPaste: () -> Unit,
+    pasteLabel: String,
 ) {
     LiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth().height(58.dp),
+        modifier = modifier.fillMaxWidth().height(58.dp),
         shape = RoundedCornerShape(29.dp),
         strength = 0.58f,
         rimAlpha = 0.56f,
@@ -841,10 +860,7 @@ private fun BrowserToolbar(
         ) {
             when {
                 carried != null -> {
-                    ToolText(
-                        text = if (carried.from == PaneSide.ANDROID) "粘贴到 Linux" else "粘贴到安卓",
-                        onClick = onPaste,
-                    )
+                    ToolText(text = pasteLabel, onClick = onPaste)
                     ToolText(text = "取消", onClick = onCancel)
                 }
 
@@ -857,9 +873,9 @@ private fun BrowserToolbar(
 
                 else -> {
                     ToolIcon(kind = ToolKind.BACK, enabled = canGoBack, onClick = onBack)
-                    ToolIcon(kind = ToolKind.FORWARD, enabled = false, onClick = onForward)
+                    ToolIcon(kind = ToolKind.FORWARD, enabled = canForward, onClick = onForward)
                     ToolIcon(kind = ToolKind.ADD, enabled = true, onClick = onNewFolder)
-                    ToolIcon(kind = ToolKind.SWAP, enabled = false, onClick = {})
+                    ToolIcon(kind = ToolKind.REFRESH, enabled = true, onClick = onRefresh)
                     ToolIcon(kind = ToolKind.UP, enabled = canGoUp, onClick = onUp)
                 }
             }
@@ -867,7 +883,7 @@ private fun BrowserToolbar(
     }
 }
 
-private enum class ToolKind { BACK, FORWARD, ADD, SWAP, UP }
+private enum class ToolKind { BACK, FORWARD, ADD, REFRESH, UP }
 
 @Composable
 private fun ToolText(text: String, onClick: () -> Unit) {
@@ -903,9 +919,17 @@ private fun ToolIcon(kind: ToolKind, enabled: Boolean, onClick: () -> Unit) {
                         drawLine(color, Offset(size.width * 0.2f, size.height * 0.5f), Offset(size.width * 0.8f, size.height * 0.5f), w, StrokeCap.Round)
                         drawLine(color, Offset(size.width * 0.5f, size.height * 0.2f), Offset(size.width * 0.5f, size.height * 0.8f), w, StrokeCap.Round)
                     }
-                    ToolKind.SWAP -> {
-                        drawLine(color, Offset(size.width * 0.12f, size.height * 0.36f), Offset(size.width * 0.82f, size.height * 0.36f), w, StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.64f), Offset(size.width * 0.88f, size.height * 0.64f), w, StrokeCap.Round)
+                    ToolKind.REFRESH -> {
+                        drawArc(
+                            color = color,
+                            startAngle = -60f,
+                            sweepAngle = 280f,
+                            useCenter = false,
+                            topLeft = Offset(size.width * 0.16f, size.height * 0.16f),
+                            size = Size(size.width * 0.68f, size.height * 0.68f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, cap = StrokeCap.Round),
+                        )
+                        drawLine(color, Offset(size.width * 0.70f, size.height * 0.16f), Offset(size.width * 0.86f, size.height * 0.30f), w, StrokeCap.Round)
                     }
                     ToolKind.UP -> {
                         drawLine(color, Offset(size.width * 0.5f, size.height * 0.85f), Offset(size.width * 0.5f, size.height * 0.18f), w, StrokeCap.Round)

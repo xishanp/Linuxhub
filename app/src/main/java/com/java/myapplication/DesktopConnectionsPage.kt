@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -148,11 +149,13 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
         "服务启动后自动生成一键连接命令"
     }
 
+    // 这里原来还铺了一层 AppleCanvas 纯色底——玻璃卡片背后是死白，看着就是白板，
+    // 和主页/关于不是一套。去掉底色，卡片直接铺 LiquidGlassSurface。
     Box(
-        Modifier.fillMaxSize().background(AppleCanvas),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 8.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 8.dp)) {
             ConnectionHeader(
                 title = if (mode == RemoteDesktopMode.USB) "USB 连接" else "局域网",
                 onBack = onBack,

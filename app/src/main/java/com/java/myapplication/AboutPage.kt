@@ -58,7 +58,7 @@ internal fun LinuxHubAboutPage(
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Prometheus" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Zeus" }
     val runtime = remember(context) {
         runCatching { HuskRuntimeStatus.read(context) }.getOrNull()
     }

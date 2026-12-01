@@ -2,6 +2,7 @@ package com.java.myapplication
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -48,22 +49,33 @@ internal fun LinuxHubBackButton(onClick: () -> Unit) {
             rimAlpha = 0.72f,
             elevation = 3.dp,
         ) {
+            // 表面内容是 BoxScope，Canvas 不居中的话箭头会贴在圆的左上角（看起来“歪了”）。
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(19.dp)) {
                 val stroke = 2.dp.toPx()
+                // ← 形态：横线 + 箭头头，比纯 chevron 视觉重心更稳（纯 chevron 看着会“歪”）。
                 drawLine(
                     color = AppleInk,
-                    start = Offset(size.width * 0.66f, size.height * 0.18f),
-                    end = Offset(size.width * 0.34f, size.height * 0.50f),
+                    start = Offset(size.width * 0.24f, size.height * 0.50f),
+                    end = Offset(size.width * 0.78f, size.height * 0.50f),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
                     color = AppleInk,
-                    start = Offset(size.width * 0.34f, size.height * 0.50f),
-                    end = Offset(size.width * 0.66f, size.height * 0.82f),
+                    start = Offset(size.width * 0.46f, size.height * 0.20f),
+                    end = Offset(size.width * 0.24f, size.height * 0.50f),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )
+                drawLine(
+                    color = AppleInk,
+                    start = Offset(size.width * 0.24f, size.height * 0.50f),
+                    end = Offset(size.width * 0.46f, size.height * 0.80f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
             }
         }
     }

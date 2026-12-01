@@ -339,6 +339,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         installKeyCallback()
         enableEdgeToEdge()
+        // ColorOS 上 enableEdgeToEdge + setDecorFitsSystemWindows(false) 仍然把窗口压在
+        // 系统栏以内（实测窗口只有 2239/2400 高），底部就露出 161px 白。
+        // 用旧标志再强制一次"画到导航栏下面"，窗口才会真的到 2400。
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
         containerManager = LinuxContainerManager(this)
         if (containerManager.isInitialized()) {
             // Package/profile repair can involve dpkg. Keep it off the
