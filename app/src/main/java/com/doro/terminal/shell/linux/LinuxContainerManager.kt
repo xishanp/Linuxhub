@@ -1043,6 +1043,11 @@ class LinuxContainerManager(private val context: Context) {
         DesktopDefaults.systemProfileAssets.forEach { profileAsset ->
             copyProfileAsset(profileAsset, File(paths.rootfsDir, profileAsset.destination))
         }
+        // APT 的 Post-Invoke 钩子已经删掉：它当初是为了把每个新装的 .desktop 改写成
+        // doro-gpu-run 包裹，统一接口之后那层包裹是空转（gpu-run 直接 exec），而桌面
+        // 项由每次会话启动时刷新即可，留着只是让每次 apt 都全盘扫一遍。
+        // 老容器里那份配置要顺手清掉，否则升级后行为会跟仓库不一致。
+        File(paths.rootfsDir, "etc/apt/apt.conf.d/99linuxhub-launcher-refresh").delete()
     }
 
     private fun installStaticDesktopProfile(home: File) {

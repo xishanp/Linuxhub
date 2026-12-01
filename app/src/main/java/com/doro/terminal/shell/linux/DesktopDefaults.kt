@@ -69,10 +69,6 @@ internal object DesktopDefaults {
             "$ASSET_ROOT/plank-dock.theme",
             "usr/share/plank/themes/LinuxHub-Dock/dock.theme",
         ),
-        ProfileAsset(
-            "$ASSET_ROOT/apt-launcher-refresh.conf",
-            "etc/apt/apt.conf.d/99linuxhub-launcher-refresh",
-        ),
     )
 
     val executableAssets = listOf(

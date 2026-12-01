@@ -110,16 +110,15 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 提供私有 session D-Bus 和 system D-Bus。
 - 支持停止、重新启动和失败日志采集。
 
-### 4. 应用启动钩子
+### 4. 应用启动与桌面项
 
-- 启动器统一经过 `doro-gpu-run`。
-- 高通应用自动进入 Zink / Turnip。
-- 天玑应用自动进入 VirGL / virpipe。
-- GPU 启动失败自动回退软件渲染。
-- Chrome 使用专用 `doro-chrome` 启动器。
-- 桌面快捷方式、终端命令和 APK 默认启动路径使用同一套参数。
-- Chrome 新窗口、无痕窗口的 Desktop Action 参数会保留。
-- APT 安装完成后自动刷新全部桌面启动器。
+- 渲染器不再由每个应用自己挑：会话启动时把 GPU 环境写进整棵进程树
+  （`etc/husk/gpu-env` → `DORO_GPU_RUNTIME=1`），桌面里的应用直接继承。
+- `doro-gpu-run` 仍保留为入口名，但只做直通：`DORO_GPU_RUNTIME=1` 时 `exec "$@"`。
+- 驱动按芯片匹配（Qualcomm → Zink/Turnip，MediaTek → Zink/PanVK），失败显式回退，不冒充硬件加速。
+- 桌面项与图标由 App 在每次会话启动时刷新（`patchApplicationLaunchers`）；
+  以前那条 APT `Post-Invoke` 钩子已删除，它只是让每次 apt 都全盘扫一遍启动器。
+- 双击 `.deb` 由 LinuxHub 安装器接管，装完立刻刷新一次启动器。
 
 ### 5. X11 / Lorie 显示与输入钩子
 
@@ -159,8 +158,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 | APT 源 | 固定为 Ubuntu 24.04 `noble`，避免混入其他发行版 |
 | `.deb` 安装 | 自动关联 LinuxHub 软件包安装器 |
 | 安装校验 | 安装前检查 ARM64、包名、版本和系统 `apt-get` |
-| 安装后处理 | 通过 APT `Post-Invoke` 钩子刷新应用菜单 |
-| 第三方应用 | 安装后自动补 GPU 启动参数和 MIME 关联 |
+| 安装后处理 | 装完 `.deb` 由安装器刷新一次启动器（不再挂 APT `Post-Invoke`） |
+| 第三方应用 | 安装后补 MIME 关联；GPU 参数不再需要（会话统一注入） |
 | APK 升级迁移 | 按内容指纹补装新增或更新的 vendor 应用 |
 | 重复校验控制 | 后续桌面启动不会重复执行已经完成的全量校验 |
 
