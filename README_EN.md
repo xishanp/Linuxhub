@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>A complete Ubuntu GNOME workstation running locally on Android ARM64 devices.</strong>
+  <strong>Run a complete Ubuntu GNOME workstation on an Android ARM64 phone.</strong>
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Lorie X11 · PRoot · Adreno / Mali · USB / LAN remote desktop
+  Ubuntu 24.04.4 · GNOME 46 · Husk · HuskWD · Adreno / Mali · USB / LAN remote desktop
 </p>
 
 <p align="center">
@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-prometheus"><img alt="Release: Myth-Prometheus" src="https://img.shields.io/badge/release-Myth--Prometheus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 201" src="https://img.shields.io/badge/versionCode-201-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus"><img alt="Release: Myth-Zeus" src="https://img.shields.io/badge/release-Myth--Zeus-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 202" src="https://img.shields.io/badge/versionCode-202-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -28,240 +28,248 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="PRoot + Lorie X11" src="https://img.shields.io/badge/Runtime-PRoot%20%2B%20Lorie%20X11-6B7280?style=flat-square">
+  <img alt="Husk + HuskWD" src="https://img.shields.io/badge/Runtime-Husk%20%2B%20HuskWD-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=flat-square">
 </p>
 
 <p align="center">
-  <sub>No Root required · PRoot container · Runs locally on Android · Official GNOME desktop</sub>
+  <sub>No Root · Husk native userland · Android local execution · Official GNOME desktop</sub>
 </p>
 
 <p align="center">
-  <a href="assets/screenshots/screenshot.jpg">View the LinuxHub 2.0 Ubuntu 24.04 GNOME 46 desktop screenshot</a>
+  <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 running Ubuntu 24.04 GNOME 46 on an Android phone" width="100%">
 </p>
 
 ---
 
-## LinuxHub 2.0 · Myth-Prometheus
+## LinuxHub 2.0 · Myth-Zeus
 
-> **A complete Ubuntu GNOME desktop running locally on Android ARM64 devices, with dual-vendor GPU acceleration, compatibility hooks, USB / LAN remote desktop, offline initialization, and a complete package installation path.**
+> **Run a complete Ubuntu GNOME desktop natively on an Android ARM64 phone, with dual-vendor GPU support, the Husk userland, direct Wayland presentation, hardware bridges, USB / LAN remote desktop and offline initialization.**
 
-LinuxHub 2.0 is the production release for Android ARM64 devices. This release updates the desktop foundation, dual-vendor GPU support, compatibility hooks, initialization and upgrade flow, networking and downloads, package installation, remote desktop, and mobile interface.
+LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, applications, terminal and files run locally on the phone. The local desktop does not depend on a cloud PC and is not remote streaming. Remote desktop is an optional capability.
 
-| Release information | Current value |
+| Release | Value |
 | --- | --- |
 | Desktop family | `Myth` |
-| Version | `Myth-Prometheus` |
+| Version | `Myth-Zeus` |
 | Display name | `LinuxHub` |
 | applicationId | `com.linuxhub.myth` |
-| versionCode | `201` |
+| versionCode | `202` |
 | System | Android 9 / API 28 or newer |
 | Architecture | ARM64 |
-| Desktop | Official GNOME Shell 46 / Mutter 46 X11 |
-| Runtime | Ubuntu 24.04.4 ARM64 + PRoot + Lorie X11 |
-| GPU | Qualcomm Adreno Zink / Turnip, MediaTek Mali VirGL / virpipe |
-| Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-prometheus) |
+| Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
+| Runtime | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
+| GPU | Qualcomm Adreno Zink / Turnip; MediaTek Mali Zink / PanVK |
+| Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
+
+### At a glance
+
+| Approach | Where it runs | System calls | Performance source | Another PC required |
+| --- | --- | --- | --- | --- |
+| Traditional PRoot container | A userland container inside an Android app | `ptrace` interception, path rewriting, fake UID / GID | Extra translation and compatibility layers | No |
+| Virtual machine | A second kernel and virtual disk | Full virtualization | Virtual GPU, disk and network | No |
+| Cloud PC / remote streaming | Another PC or server | Unrelated to the phone | Network and remote host | Yes |
+| **LinuxHub 2.0** | **Husk native userland on the Android kernel** | **No syscall interception, no path translation** | **Phone CPU / GPU / memory directly** | **No** |
 
 ## 1. Complete Ubuntu GNOME desktop
 
 - Ubuntu 24.04.4 ARM64.
-- Official GNOME Shell 46, Mutter 46, and X11 compositor.
-- Runs locally on Android through Lorie X11 and a PRoot container, without a virtual machine.
-- Complete Chinese environment, Yaru theme, Ubuntu Dock, desktop icons, and window management.
-- Nautilus, GNOME Settings, Terminal, Text Editor, and screenshot tools.
-- LibreOffice, Chrome, Thunderbird, Evince, Remmina, Transmission, Rhythmbox, Totem, Shotwell, Disks, System Monitor, Archive Manager, and other common applications.
-- The offline package embeds the official Ubuntu GNOME DEB set. The current lock file records 729 DEBs covering desktop components and their dependencies, with no need to fetch packages during initialization.
+- Official GNOME Shell 46, Mutter 46 and the Wayland compositor.
+- Runs locally on Android through the Husk native userland, without PRoot and without a virtual machine.
+- Full Chinese locale, Yaru theme, Ubuntu Dock, desktop icons and window management.
+- Nautilus, GNOME Settings, Terminal, Text Editor and screenshot tools.
+- Multiple windows, workspaces, application grid, desktop icons, drag and drop, bidirectional clipboard and back gestures.
+- Multi-tab terminal; tap anywhere in the terminal to open the keyboard, with the tab strip following the active window.
+- File transfer with dual Android / Linux panes, multi-select, copy, move, parent directory, forward / back, new folder and refresh.
+- The offline package contains the official Ubuntu GNOME DEB set: 729 packages covering desktop components and dependencies, with no live network required during initialization.
 
-## 2. Compatibility hooks and bridges
+## 2. Husk and the bridge layer
 
-LinuxHub is not a terminal wrapper or an imitation desktop. The missing capabilities between Android and the glibc Ubuntu user space are supplied by the following production compatibility layers.
+LinuxHub is not a terminal with a desktop skin. The missing pieces between Android and the glibc Ubuntu userland are supplied by Husk, HuskWD and the session bridge layer.
 
-### 2.1 PRoot syscall hooks
+### 2.1 Husk native userland
 
-- Intercept and correct container syscalls through `ptrace` and `seccomp`.
-- Rewrite paths so the Ubuntu root directory maps into Android app-private storage.
-- Provide `fake_id0` root semantics and UID / GID compatibility.
-- Translate Android ashmem into memfd-backed shared memory.
-- Handle syscalls rejected by the Android parent process seccomp policy.
-- Fix PRoot read / write mode detection that previously broke memfd files.
-- Repair Ubuntu symlink, hardlink, and merged `/usr` directory structures.
-- Preserve SUID / SGID semantics and repair file types after overwrite upgrades.
+- No PRoot `ptrace` syscall interception.
+- No second kernel; Android remains the only kernel on the device.
+- No root, bootloader unlock, Magisk or system-partition write required.
+- The Husk loader establishes the guest root view and starts the Ubuntu glibc dynamic loader.
+- The guest reads its own `/etc/ld.so.cache` instead of the Android host cache.
+- Synthetic `/proc/version` and `/proc/sys/kernel/osrelease` views keep `stat()` / `statx()` consistent with file reads.
+- Guest user, group and process identity views are provided; `su` only allows a desktop user to switch to guest root, not system root.
 
-### 2.2 getifaddrs network hook
+### 2.2 Wayland / HuskWD presentation
 
-- Intercept Ubuntu `getifaddrs()` through `LD_PRELOAD`.
-- Expose the Android host's real network interfaces to the container.
-- Use a private Unix socket between the Rust Android helper and the Ubuntu glibc client.
-- Use a custom length-prefixed `TIF1` protocol to handle short reads, disconnects, and coalesced data.
-- Fix truncation of IPv6 `sockaddr_in6` data.
-- Fall back to the original libc implementation when the bridge is unavailable.
-- Refresh the client from the APK on every terminal and desktop start, so overwrite upgrades cannot retain an old client.
-- Replace the legacy C bridge with the Rust `getifaddrs-bridge`.
+- GNOME Shell, Mutter and Linux applications use Wayland.
+- HuskWD handles the Wayland protocol, window lifecycle, buffer import, input, clipboard and presentation.
+- Frames go directly to Android SurfaceFlinger, without X11 forwarding or remote encoding.
+- Xwayland exists only for compatibility applications that still need X11; it is not the main desktop path.
+- Window move, resize, stacking, workspace switching and desktop back gestures are supported.
+- First-frame visibility, Surface resize and the empty-frame case after a window disappears are handled by the presentation chain.
 
-### 2.3 GNOME Shell compatibility hooks
+### 2.3 GNOME session and D-Bus
 
-- Inject a resource overlay into GNOME Shell through `G_RESOURCE_OVERLAYS`.
-- Align GNOME 46 startup, first-frame visibility, and session mode.
-- Expose diagnostics for desktop first frame, Shell visibility, and startup completion.
-- Fix DING desktop-icon clipboard and file drag-and-drop compatibility.
-- Use a dedicated LinuxHub GNOME session mode.
-- Provide private session D-Bus and system D-Bus.
-- Support stop, restart, and failure-log collection.
+- A dedicated LinuxHub GNOME session mode.
+- Private session D-Bus and system D-Bus.
+- The production package and the legacy test package use different session buses to avoid abstract-socket collisions.
+- GNOME 46 startup, session mode and first-frame detection are aligned.
+- DING desktop icons, clipboard and file drag-and-drop compatibility are fixed.
+- Stop, restart and failure-log collection are supported.
 
-### 2.4 Application launch hooks
+### 2.4 Application launch and desktop entries
 
-- Route all desktop launchers through `doro-gpu-run`.
-- Select Zink / Turnip automatically on Qualcomm Adreno.
-- Select VirGL / virpipe automatically on MediaTek Mali.
-- Fall back to software rendering when the selected GPU path fails.
-- Launch Chrome through the dedicated `doro-chrome` wrapper.
-- Use the same GPU parameters from desktop shortcuts, terminal commands, and APK launch paths.
-- Preserve Desktop Action arguments for normal and incognito Chrome windows.
-- Refresh all desktop launchers after APT package installation.
+- Renderers are no longer selected by each application: the session writes the GPU environment into the whole process tree
+  (`etc/husk/gpu-env` → `DORO_GPU_RUNTIME=1`), and desktop applications inherit it.
+- `doro-gpu-run` remains as the entry name but only passes through: `exec "$@"` when `DORO_GPU_RUNTIME=1`.
+- Drivers are matched by SoC (Qualcomm → Zink / Turnip, MediaTek → Zink / PanVK); failure falls back explicitly rather than pretending hardware acceleration exists.
+- Desktop entries and icons are refreshed by the app at every session start (`patchApplicationLaunchers`).
+- Double-clicking a `.deb` is handled by the LinuxHub installer, which refreshes launchers immediately after installation.
 
-### 2.5 X11 / Lorie display and input hooks
+### 2.5 Input and display bridge
 
-- Patch Xserver Present, VBlank, Damage, and buffer submission paths.
-- Switch between headless desktop and SurfaceView presentation.
-- Send X11 frames directly into a MediaCodec Surface.
-- Track GPU-copy completion, buffer recycling, and stale-frame handling.
-- Submit one keepalive frame per second when the Surface is idle.
-- Inject touch, mouse, wheel, keyboard, and soft-keyboard input into X11.
-- Support pointer capture, stylus input, touchpad mode, and simulated touch.
-- Bind the X11 server to the desktop session lifecycle and clean up stopped sessions.
+- Touch, touchpad, mouse, wheel, hardware keyboard and on-screen keyboard enter the desktop session through one path.
+- One finger moves the pointer; tap, long press and drag map to mouse buttons.
+- Pointer capture, stylus-as-mouse, direct touch and simulated touch are supported.
+- Native, scaled, exact and custom resolutions are supported.
+- Nearest-neighbor and bilinear filtering, plus compressed display while the keyboard is open.
+- Clipboard is synchronized bidirectionally between Android and the Wayland desktop.
+- Residual processes are cleaned up when the desktop session stops; a running process is not treated as a working desktop.
 
-### 2.6 Audio bridge
+### 2.6 Hardware bridges
 
-- Use PulseAudio `module-pipe-sink` inside Ubuntu.
-- Send PCM audio through a FIFO into Android.
-- Output audio through Android `AudioTrack` to the phone speaker.
-- Keep the audio bridge isolated so a failure cannot bring down GNOME.
-- Display Android battery level in the top bar.
+- Camera: Camera2 NDK → V4L2 / camera endpoint.
+- Microphone: AAudio capture → PulseAudio / PipeWire.
+- Audio output: AAudio output → PulseAudio / PipeWire.
+- Sensors: Android SensorManager → IIO views.
+- Location: Android LocationManager → gpsd / location endpoint.
+- Video: MediaCodec decode / encode endpoints for desktop applications and remote desktop.
+- Battery and storage: Android system services → desktop status and file views.
+- All hardware bridges run under LinuxHub's application UID and use only granted permissions; they are not a privilege-escalation channel.
 
 ## 3. Download, networking, and package installation
 
-This release connects the complete path from browser download to locating, opening, and installing the file.
+This release completes the chain from “download to disk” to “find it, open it and install it”.
 
 | Stage | Implementation |
 | --- | --- |
-| Default browser | Chrome handles `http`, `https`, and HTML files |
-| Browser windows | Normal and incognito windows preserve their Desktop Action arguments |
-| User directories | Standard XDG Downloads, Documents, Pictures, Music, and Videos directories |
-| Localized names | GTK file manager displays Chinese directory names |
-| Android shared storage | Bind `/storage/emulated/0` directly into the container |
-| Path compatibility | `/sdcard` and `/sdcard/Download` are available inside Ubuntu |
-| Android to Linux | Files downloaded on Android open directly in the Linux file manager |
-| Linux to Android | Files downloaded or generated in Linux can return through `/sdcard` |
-| HTTPS | Bundle `openssl` and `ca-certificates`, then rebuild the CA trust store |
-| Name resolution | Repair `/etc/hosts`, hostname, and `localhost` resolution |
-| APT sources | Pin the Ubuntu 24.04 `noble` repositories |
-| `.deb` files | Open through the LinuxHub package installer |
-| Install checks | Validate ARM64, package identity, version, and system `apt-get` before installation |
-| Post-install | APT `Post-Invoke` hooks refresh application menus |
-| Third-party apps | Add GPU launch parameters and MIME associations after installation |
-| APK upgrade migration | Install new or updated vendor applications using content fingerprints |
-| Repeated validation | Avoid rerunning completed full validation on every desktop start |
+| Network | Android network interfaces enter the Linux userland through the Husk network bridge |
+| User directories | Standard XDG Downloads, Documents, Pictures, Music and Videos directories |
+| Localized names | GTK file managers show Chinese directory names |
+| Android shared storage | `/storage/emulated/0` is bound into the userland |
+| Path compatibility | `/sdcard` and `/sdcard/Download` are reachable from Ubuntu |
+| Android → Linux | Android downloads open directly in the Linux file manager |
+| Linux → Android | Linux downloads and generated files return through `/sdcard` |
+| HTTPS | `openssl` and `ca-certificates` ship with the package; the CA trust store is generated automatically |
+| Name resolution | `/etc/hosts`, hostname and `localhost` resolution are fixed |
+| APT source | Pinned to Ubuntu 24.04 `noble` to avoid cross-distribution contamination |
+| `.deb` installation | Associated with the LinuxHub package installer |
+| Install validation | ARM64, package name, version and system `apt-get` are checked before installation |
+| Post-install | The installer refreshes launchers once after `.deb` installation; no APT `Post-Invoke` hook |
+| Third-party apps | MIME associations are added; GPU parameters are injected by the session |
+| APK upgrade migration | Content fingerprints add new or updated vendor applications |
+| Self-repair | Initialization, upgrades and missing-asset recovery verify content fingerprints and fill in required assets |
+| Repeat-check control | Later desktop starts do not rerun a completed full validation |
 
-`doro-fetch` is not a downloader. It is the terminal system-information welcome card. This release adds a two-stage layout for narrow phone screens and a plain-text fallback when fastfetch is unavailable.
+`doro-fetch` is not a downloader; it is the terminal system-information card. This release uses a two-stage layout for narrow phone screens and adds a plain-text fastfetch fallback.
 
-## 4. Dual-vendor GPU and browser
+## 4. Dual-vendor GPU
 
-| Platform | Application renderer | Release strategy |
+| Platform | Application rendering path | This release |
 | --- | --- | --- |
-| Qualcomm Adreno | Mesa Zink + Turnip | Applications use the Adreno path while GNOME Shell remains on llvmpipe composition |
-| MediaTek Mali | VirGL + virpipe | The Android-side VirGL server provides hardware rendering to Ubuntu applications |
-| GPU failure | llvmpipe | Automatic fallback prevents a black desktop or application |
-| Qualcomm GTK4 | Cairo | Fixes corrupted tabs and damaged regions in Nautilus, editors, and other GTK4 apps |
+| Qualcomm Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
+| MediaTek Mali | Mesa Zink + PanVK | `Mali → Zink → PanVK → kbase` |
+| Presentation | HuskWD | Both paths connect directly to Android SurfaceFlinger |
+| Session | Shared | One GNOME, Wayland, input and desktop launch stack |
 
-- Mesa 27 fixes incorrect Qualcomm AArch64 CPU feature detection, SVE `SIGILL`, first-frame timeout, and failure to enter GNOME.
-- The default Chrome launcher no longer disables GPU acceleration.
-- Chrome uses GPU rendering for Canvas, Compositing, Rasterization, Video Decode, WebGL, and WebGPU.
-- Browser hardware video encoding is deferred to the next release.
+- The two paths differ only in GPU drivers, Vulkan ICDs and device nodes.
+- Applications do not need to know whether the phone is Qualcomm or MediaTek.
+- GPU failure falls back explicitly; software rendering is never presented as hardware acceleration.
+- Mesa 27 fixes Qualcomm AArch64 CPU feature detection, SVE `SIGILL` and first-frame timeout issues.
 
 ## 5. USB and LAN remote desktop
 
-- Connect from a computer browser without installing a client.
-- Support USB port forwarding and access over the same LAN.
-- Support HTTPS, a self-signed certificate, and a six-digit pairing code.
-- Provide one-command connection helpers for macOS and Windows.
-- Render X11 output directly into a MediaCodec Surface.
-- Encode with Android hardware H.264.
-- Decode in the browser through WebCodecs.
-- Support keyboard, mouse, touch, wheel, and dynamic frame dimensions.
-- Adapt bitrate to measured latency and queue pressure.
-- Drop stale frames and request keyframes when the queue is congested.
-- Support `drop-input-frames` to reduce accumulated remote-input latency.
+- A computer connects to the phone desktop through a browser, with no client installation.
+- USB port forwarding and same-LAN access are supported.
+- HTTPS, a self-signed certificate and a six-digit pairing code are supported.
+- One-command connection helpers are provided for macOS and Windows.
+- Desktop frames enter a MediaCodec Surface and are encoded as hardware H.264.
+- The browser decodes with WebCodecs.
+- Keyboard, mouse, touch, wheel and dynamic frame size are supported.
+- Bitrate adapts to latency and queue backlog.
+- Stale frames are dropped and keyframes requested when the queue is congested.
+- `drop-input-frames` reduces input backlog latency.
+- The local desktop does not depend on remote service; closing remote leaves the native session running.
 
 ## 6. Initialization and overwrite upgrades
 
-- Guided configuration for permissions, GPU route, Linux username, and password.
-- Per-task progress, completion, failure, timeout, and diagnostic reason.
-- Total timeout plus a no-output process watchdog.
-- Preserve a recoverable state when installation is cancelled or fails.
-- Overwrite installation preserves the rootfs, user directories, and existing configuration.
-- Automatically add new or updated GNOME, Mesa, and vendor applications.
-- Refresh runtime resources by APK content version without requiring a new initialization.
-- Repair rootfs symlinks, hardlinks, SUID / SGID semantics, and merged `/usr`.
-- Remove obsolete components left by older releases.
-- Recommend at least 5 GB of free storage for the first initialization.
+- Graphical setup for permissions, Linux username and password.
+- Per-task completed, failed, timed-out and diagnostic states.
+- Total timeout and a no-output process watchdog.
+- Recoverable state after cancellation or failure.
+- APK overwrite upgrades preserve rootfs, home directory and existing configuration.
+- New or updated GNOME, Mesa and vendor applications are added automatically.
+- Runtime resources refresh by APK content version without requiring reinitialization.
+- Rootfs symlinks, hardlinks, SUID / SGID and merged `/usr` are repaired.
+- Obsolete components from older releases are removed.
+- At least 5 GB of free space is recommended for first initialization.
 
 ## 7. Android control center and interface
 
 - New LinuxHub home dashboard.
-- Ubuntu version, user, device, architecture, and GPU route.
-- Live memory, storage, network, and desktop status.
-- Desktop resolution, uptime, and remote connection count.
-- Direct access to Terminal, Desktop, USB Remote, LAN Remote, and About.
-- Liquid-glass visuals, local glass toolbars, and a transparent LinuxHub mark.
-- Foreground desktop notification with an immediate force-stop action.
-- Picture-in-picture, fullscreen, orientation, and display-cutout support.
-- Keep-awake control.
-- Android user activity refreshed every 120 seconds to prevent screen sleep after two to three minutes.
+- Shows Ubuntu version, user, device, architecture and GPU path.
+- Live memory, storage, network and desktop status.
+- Desktop resolution, uptime and remote connection count.
+- Direct access to Terminal, Desktop, File Transfer, USB Remote, LAN Remote and About.
+- Liquid-glass visuals, local glass toolbars and a transparent LinuxHub mark.
+- The desktop service uses a foreground notification with an immediate force-stop action.
+- Picture-in-picture, fullscreen, orientation and display-cutout support.
+- Keep-awake support.
+- Android user activity is refreshed every 120 seconds to avoid automatic screen-off during long downloads or builds.
 
-## 8. X11 input and display settings
+## 8. Input and display settings
 
-- Native resolution, scaling, exact resolution, and custom resolution.
+- Native, scaled, exact and custom desktop resolutions.
 - Nearest-neighbor and bilinear filtering.
-- Compress the display when the keyboard opens.
-- Touchpad, simulated touch, and direct touch modes.
-- Pointer speed, pointer capture, and capture-direction transforms.
-- Stylus input as a mouse.
-- Hardware keyboard compatibility, scancodes, DeX Meta key, and character input.
+- Compressed display while the keyboard is open.
+- Touchpad, simulated touch and direct touch.
+- Pointer speed, pointer capture and capture-direction transforms.
+- Stylus as mouse.
+- Hardware keyboard, scancode, DeX Meta key and character input.
 - Clipboard synchronization.
-- Configurable swipe-up, swipe-down, and Back actions.
+- Configurable swipe-up, swipe-down and Back actions.
 
 ## 9. Stability fixes
 
-- Fill missing Qualcomm vendor GID names in `/etc/group`.
-- Fix the long `groups: cannot find name` error after `su`.
-- Submit one Lorie frame per second while idle to avoid Oplus three-second Surface buffer warnings.
-- Fix first-frame timeout and invisible GNOME windows.
-- Clean up X11 processes after stopping the desktop.
-- Refresh the initialization watchdog “latest activity” timestamp.
-- Fix launch environments and shared-library conflicts for Chrome, LibreOffice, and other applications.
-- Use Rust `linuxhub-sessiond` for startup planning, environment checks, helper orchestration, and session restart.
-- Replace the legacy C getifaddrs bridge with Rust `getifaddrs-bridge`.
-- Force the release build to package the current Xlorie native library instead of an old copy.
+- Missing Qualcomm vendor GID names are filled in `/etc/group`.
+- The long `groups: cannot find name` error after `su` is fixed.
+- First-frame timeout and invisible GNOME windows are fixed.
+- The black screen caused by submitting only an empty frame after a window disappears or resizes is fixed.
+- Cursor trails caused by old cursor rectangles not entering damage are fixed.
+- Residual processes after desktop stop are cleaned up.
+- The initialization watchdog's “last activity” timestamp is fixed.
+- Application launch environments and shared-library conflicts are fixed.
+- Rust `linuxhub-sessiond` handles launch plans, environment checks, helper orchestration and session restart.
+- Release builds verify the bundled loader and runtime assets to prevent shipping old binaries.
 
 ## 10. Version and release
 
 - Display name: `LinuxHub`
 - GNOME desktop family: `Myth`
-- Version: `Myth-Prometheus`
+- Version: `Myth-Zeus`
 - Package: `com.linuxhub.myth`
-- versionCode: `201`
-- Architecture: ARM64 only
-- Signing: APK Signature Scheme v3
-- APK size: approximately 990 MB
-- Distribution: GitHub Releases, not Google Play
+- versionCode: `202`
+- ARM64 only
+- APK Signature Scheme v3
+- APK size: about 950 MB
+- Distributed through GitHub Releases, not Google Play
 
-Current release file: `LinuxHub-Myth-Prometheus.apk`
+Current release file: `LinuxHub-Myth-Zeus.apk`
 
 ```text
-SHA-256: 0aa2d258510b19ce2b909863db9edeabfe10ad2a34314cd21a8d2c45c3cefea2
-Certificate SHA-256: dc82aff0c06fdef4df5df54befbb79a0446a5ef95741c4f4ad18e0455b4fea10
+APK SHA-256: 89d86293779edde4489c11678a55012e644e0eeea7741d44b26c782ed1e5e7cb
+Certificate SHA-256: c3e84fdc41925dfedaeea114bb9e3acea7205dae45b02428d06696d1fa90fbe4
+Husk loader SHA-256: d8236d0200feb8fd10e2c598d2456f5aa852e4b7d5670acf0971986b7911f695
 ```
 
 ## Architecture
@@ -269,21 +277,23 @@ Certificate SHA-256: dc82aff0c06fdef4df5df54befbb79a0446a5ef95741c4f4ad18e0455b4
 ```mermaid
 flowchart TB
     Android[Android control center / input / audio / storage]
-    Surface[Lorie X11 Surface]
-    PRoot[PRoot + seccomp / ptrace hooks]
+    Surface[Android SurfaceFlinger]
+    Husk[Husk native glibc userland]
     Ubuntu[Ubuntu 24.04.4 ARM64]
-    GNOME[GNOME Shell 46 / Mutter 46 X11]
-    Apps[Linux applications / Chrome / LibreOffice]
-    GPU[Adreno Zink/Turnip or Mali VirGL]
-    Remote[USB / LAN H.264 remote server]
+    GNOME[GNOME Shell 46 / Mutter 46 Wayland]
+    Apps[Linux applications]
+    WD[HuskWD direct presentation]
+    GPU[Adreno Zink/Turnip or Mali Zink/PanVK]
+    Remote[USB / LAN H.264 remote service]
 
-    Android --> Surface
-    Android --> PRoot
-    PRoot --> Ubuntu
+    Android --> Husk
+    Husk --> Ubuntu
     Ubuntu --> GNOME
     Ubuntu --> Apps
     Apps --> GPU
-    GNOME --> Surface
+    GNOME --> WD
+    Apps --> WD
+    WD --> Surface
     Surface --> Remote
     Remote --> Browser[Desktop browser + WebCodecs]
 ```
@@ -291,53 +301,54 @@ flowchart TB
 ## Quick start
 
 1. Download the ARM64 APK from [Releases](https://github.com/xishanp/Linuxhub/releases).
-2. Install it and grant file access, notification, and battery-optimization permissions.
-3. Select the Qualcomm Adreno or MediaTek Mali GPU route.
-4. Create the Ubuntu username and password.
-5. Keep LinuxHub in the foreground while offline initialization completes.
-6. Open GNOME Desktop, Terminal, or Remote Desktop from the home page.
+2. Install it and grant the requested file, notification, camera and location permissions.
+3. Create the Ubuntu username and password.
+4. Keep LinuxHub in the foreground and wait for offline initialization.
+5. Open GNOME, the terminal or file transfer from the home screen.
+6. Enable USB or LAN remote desktop only when needed.
 
 > [!NOTE]
-> The first initialization expands Ubuntu, GNOME, and desktop applications. Time depends on device storage and CPU. Reserve at least 5 GB of free space.
+> First initialization expands Ubuntu, GNOME and desktop applications. Time depends on device storage and CPU. Reserve at least 5 GB of free space.
 
 ## Compatibility
 
-| Item | Requirement |
+| Item | Notes |
 | --- | --- |
 | Android | API 28 / Android 9 or newer |
 | CPU | ARM64 |
 | Root | Not required |
-| Desktop | Official GNOME Shell 46 / Mutter 46 X11 |
-| GPU | Adreno or Mali with automatic llvmpipe fallback |
+| Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
+| GPU | Adreno or Mali; explicit llvmpipe fallback on failure |
 | Remote desktop | USB or the same LAN |
-| Browser | Chrome / Edge 109+ or another browser with WebCodecs |
-| Storage | App-private rootfs plus Android shared-storage bindings |
+| Browser | Chrome / Edge 109+ or another WebCodecs-capable browser |
+| Storage | Private application rootfs + Android shared-storage binding |
 
-## Current boundaries
+## Current scope
 
-- Browser hardware video encoding is deferred to the next release.
-- A production Chrome Wayland launch path is deferred to the next release.
-- AAC / MP4 packaging is deferred to the next release.
-- The Canvas 2D left-edge artifact under Wayland / Zink remains unresolved.
+- The local desktop runs natively; it is not remote streaming. Remote desktop is an optional entry point.
+- The main desktop path is Wayland + HuskWD; Xwayland serves compatibility applications only.
+- No root, bootloader unlock or virtual machine is required.
+- Both GPU vendors share one desktop and presentation interface.
+- Hardware access uses only permissions granted to LinuxHub by Android.
 
 ## More documentation
 
 - [Architecture](ARCHITECTURE.md)
-- [Offline asset inventory](OFFLINE_ASSETS.md)
+- [Offline assets](OFFLINE_ASSETS.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
+- [Security](SECURITY.md)
 - [Third-party acknowledgements](ACKNOWLEDGEMENTS.md)
 
 ## License
 
 LinuxHub is released under the [GNU General Public License v3.0](LICENSE).
 
-Ubuntu, GNOME, Mutter, PRoot, Termux:X11, Lorie, Mesa, PulseAudio, and other components retain their original licenses and copyright notices. See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
+Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and other components retain their original licenses and copyright notices. See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) for details.
 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Prometheus</strong><br>
-  <sub>A complete Ubuntu GNOME desktop on Android ARM64.</sub>
+  <strong>LinuxHub · Myth-Zeus</strong><br>
+  <sub>A native Ubuntu GNOME desktop on Android ARM64.</sub>
 </p>

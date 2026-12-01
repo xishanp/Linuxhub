@@ -5,11 +5,11 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Prometheus`
+- Current version name: `Myth-Zeus`
 
-`Myth` identifies the GNOME desktop family. `Prometheus` identifies this
-release. The public version name combines them as `Myth-Prometheus`; the app
-display name remains `LinuxHub`.
+`Myth` identifies the GNOME desktop family. `Zeus` identifies this release.
+The public version name combines them as `Myth-Zeus`; the app display name
+remains `LinuxHub`.
 
 ## Android fields
 
@@ -30,7 +30,7 @@ mythological order does not determine Android upgrade order.
 Current version:
 
 ```text
-Myth-Prometheus
+Myth-Zeus
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

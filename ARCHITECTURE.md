@@ -6,163 +6,166 @@
 
 ### 总览
 
-LinuxHub 在 Android ARM64 设备本地运行 Ubuntu 24.04.4 ARM64、官方 GNOME Shell 46、Mutter 46 X11、Lorie X11 和 PRoot 容器。Android 负责画面、输入、音频、共享存储、生命周期与远程传输；Ubuntu 负责完整 Linux 用户空间、桌面和应用程序。
+LinuxHub 2.0 不再使用 PRoot 运行 Linux。Android 应用进程直接载入 Husk 运行时，Husk 把 Ubuntu 24.04 的 glibc 用户态、动态链接器、文件系统和进程视图接到 Android 内核上。桌面会话使用 GNOME Shell 46 / Mutter 46 和 Wayland，画面通过 HuskWD 直接进入 Android SurfaceFlinger。
 
 ```mermaid
 flowchart TB
     UI[Android 控制台 / Jetpack Compose]
-    Runtime[会话与初始化管理器]
-    PRoot[PRoot + ptrace / seccomp]
-    Ubuntu[Ubuntu 24.04.4 ARM64]
-    GNOME[GNOME Shell 46 / Mutter 46 X11]
-    Apps[Chrome / LibreOffice / Nautilus 等]
-    Lorie[Lorie X11 / MediaCodec Surface]
-    Remote[USB / 局域网 H.264 服务]
-    Android[Android Surface / 输入 / 音频 / 存储]
+    Session[初始化 / 会话 / 生命周期管理]
+    Husk[Husk 原生 glibc 用户态]
+    Ubuntu[Ubuntu 24.04 ARM64]
+    GNOME[GNOME Shell 46 / Mutter 46]
+    Apps[Linux 桌面应用]
+    WD[HuskWD / Wayland 直连]
+    SF[Android SurfaceFlinger]
+    HW[GPU / 输入 / 音频 / 相机 / 传感器 / 定位]
 
-    UI --> Runtime
-    Runtime --> PRoot
-    PRoot --> Ubuntu
+    UI --> Session
+    Session --> Husk
+    Husk --> Ubuntu
     Ubuntu --> GNOME
     Ubuntu --> Apps
-    GNOME --> Lorie
-    Apps --> Lorie
-    Lorie --> Android
-    Lorie --> Remote
+    GNOME --> WD
+    Apps --> WD
+    WD --> SF
+    SF --> HW
 ```
 
-### Android 应用层
+### 设计约束
 
-主要职责：
+1. **单内核**：Android 是设备上唯一的 Linux 内核，不创建虚拟机，不加载第二套内核。
+2. **单用户态**：Ubuntu 的 glibc、动态库和应用直接运行，不使用 PRoot 的 `ptrace` 路径翻译。
+3. **普通应用权限**：不要求 root、解锁 Bootloader、Magisk 或系统分区写入。
+4. **原生呈现**：本地桌面通过 Wayland / HuskWD 直接进入 Android SurfaceFlinger，不经过 X11 转发或远程编码。
+5. **权限即边界**：相机、麦克风、定位、传感器等能力只使用 Android 已授予该应用的权限。
 
-- Jetpack Compose 首页、运行时状态和初始化配置。
-- 权限、GPU 线路、用户名、密码和存储空间检查。
-- Android Surface 创建、缩放、分离和销毁。
-- 软键盘、触摸、手写笔、鼠标和外接键盘输入。
-- PulseAudio FIFO 到 `AudioTrack` 的音频输出。
-- `/storage/emulated/0` 共享存储绑定。
-- 前台服务、首帧检测、空闲保活和进程看门狗。
-- USB / 局域网远程桌面服务与配对。
-
-### 初始化与运行资源
-
-初始化按可恢复任务执行：
-
-1. 校验设备架构、Android 版本、权限和可用空间。
-2. 展开 Ubuntu 24.04.4 base rootfs。
-3. 释放离线官方 GNOME DEB 集合。
-4. 按依赖批次安装 GNOME、Mesa、字体、中文环境和桌面应用。
-5. 部署 vendor 应用、`.deb` 安装器、CA 信任库和 GPU 启动器。
-6. 建立用户、sudo、locale、时区、主机名和 XDG 目录。
-7. 校验软链接、硬链接、SUID / SGID 与合并 `/usr`。
-8. 启动 D-Bus、PulseAudio、GNOME session 和 X11 桌面。
-
-APK 覆盖升级通过内容指纹迁移新增或更新的 vendor 应用；运行资源按 APK 内容版本刷新，不要求重新初始化。
-
-### PRoot 与系统调用兼容
-
-- 使用 `ptrace` 拦截系统调用并重写容器路径。
-- 使用 `seccomp` 配合 Android 父进程限制。
-- `fake_id0` 提供用户空间 fake root 与 UID / GID 映射。
-- ashmem 转换为 memfd，满足 Ubuntu 图形和共享内存库。
-- 修复 memfd 读 / 写模式判断和 Android 拒绝调用的恢复路径。
-- 修复 rootfs 软链接、硬链接、SUID / SGID 与 `/usr` 合并语义。
-
-### 网络钩子
-
-Ubuntu 的 `getifaddrs()` 由 `LD_PRELOAD` 拦截：
+### 启动链
 
 ```text
-Ubuntu glibc client
-    │ TIF1 framed protocol over private Unix socket
-    ▼
-Rust getifaddrs bridge
-    │ Android APIs
-    ▼
-Real IPv4 / IPv6 interfaces
+LinuxHub APK
+   │
+   ├─ 初始化检查：rootfs、权限、空间、资源指纹
+   ├─ 展开 Ubuntu rootfs 与离线资产
+   ├─ 写入用户、locale、时区、XDG 目录
+   ├─ 启动 D-Bus / PipeWire / WirePlumber
+   └─ Husk loader 启动 GNOME 会话
+          │
+          ├─ GNOME Shell / Mutter
+          ├─ Wayland 客户端
+          ├─ HuskWD 呈现
+          └─ Android SurfaceFlinger
 ```
 
-该链路修复 IPv6 `sockaddr_in6` 截断、短读、断连和数据粘连；桥接不可用时回退 libc 原始实现。每次终端或桌面启动都会从 APK 刷新 client。
+Husk loader 负责建立根目录视图、加载 guest 动态链接器、映射宿主路径并拉起会话进程。上层会话管理器负责初始化任务、资源校验、桌面启动、前台服务和失败恢复。
 
-### GNOME 与 X11
+### 文件系统与加载器
 
-- 官方 GNOME Shell 46 和 Mutter 46 运行在 Lorie X11 上。
-- 独立 LinuxHub GNOME session mode 与私有 D-Bus。
-- `G_RESOURCE_OVERLAYS` 注入启动资源和会话兼容数据。
-- DING 扩展负责桌面图标、文件拖放和剪贴板。
-- Xserver 修补 Present、VBlank、Damage、GPU 复制完成和缓冲回收。
-- 空闲 Surface 每秒提交一帧，避免厂商 Surface 缓冲超时。
-- X11 生命周期与会话绑定，停止后清理残留进程。
+- Ubuntu 24.04 ARM64 rootfs 位于应用私有目录。
+- Husk loader 把 guest 根目录、动态库搜索路径和宿主共享目录映射到正确位置。
+- guest 读取自己的 `/etc/ld.so.cache`，避免误用 Android 宿主的库缓存。
+- `/storage/emulated/0` 与 `/sdcard` 以受控路径进入用户空间。
+- 合成 `/proc/version`、`/proc/sys/kernel/osrelease` 等文件视图，并让 `stat()` / `statx()` 与读取内容保持一致。
+- 初始化与升级按内容指纹校验关键文件、动态库、桌面入口和 GPU 资产。
 
-### GPU 启动链
+### 进程与身份
 
-```text
-Desktop launcher / Terminal command / Android launch
-                         │
-                    doro-gpu-run
-              ┌──────────┴──────────┐
-              ▼                     ▼
-     Qualcomm Zink/Turnip    MediaTek VirGL/virpipe
-              └──────────┬──────────┘
-                         ▼
-                 Application renderer
+- Linux 进程与 Android 应用共享同一个真实 UID。
+- Husk 提供 guest 内部需要的用户、组和进程身份视图。
+- `su` 只允许从普通桌面用户切换到 guest root；guest root 仍然是 Android 应用 UID，不是系统 root。
+- `sudo` 不依赖 setuid 提权；LinuxHub 通过 guest 身份与会话策略提供管理入口。
+- 不使用 `ptrace` 伪造系统调用结果，也不把 Android 权限提升为系统权限。
 
-GNOME Shell / Mutter ───────► llvmpipe compositor
-```
+### Wayland 与 HuskWD
 
-GTK4 应用在高通 Zink 路径上使用 Cairo 绘制，避免文件管理器花纹和损坏区域。GPU 启动失败时自动回退 llvmpipe。
-
-### 输入与显示
-
-- 单指移动控制 X11 指针，点击、长按和拖拽映射为鼠标按钮。
-- 双指手势映射为滚轮。
-- 直接触摸、模拟触摸和触摸板模式可切换。
-- 指针捕获支持方向转换和速度设置。
-- 手写笔可作为鼠标。
-- Android IME、硬件键盘、扫描码和 DeX Meta 键进入统一 X11 输入路径。
-- 支持原生、缩放、精确和自定义分辨率，以及最近邻、双线性过滤。
-
-### 音频桥
+本地桌面不使用 X11 转发。GNOME Shell、Mutter 和 Linux 应用使用 Wayland；HuskWD 负责 Wayland 协议、窗口生命周期、缓冲导入、输入、剪贴板和呈现。
 
 ```text
-Ubuntu application
+Wayland client
       │
-PulseAudio module-pipe-sink
-      │ PCM FIFO
-      ▼
-Android AudioTrack
+    Mutter
       │
-Phone speaker / headset
+  HuskWD protocol
+      │
+  WD daemon / host
+      │
+Android BufferQueue
+      │
+SurfaceFlinger
 ```
 
-音频桥独立于 GNOME 会话，失败不会终止桌面。顶部栏同时显示 Android 电池状态。
+HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的触摸、鼠标、键盘、剪贴板和窗口可见性送回桌面会话。Xwayland 只用于仍依赖 X11 的兼容应用，不是桌面主链路。
 
-### USB / 局域网远程桌面
+### GPU 路线
 
-- USB 通过 ADB 端口转发，局域网通过手机地址访问。
-- HTTPS、自签名证书和六位配对码。
-- X11 画面直接进入 MediaCodec Surface，由 Android 硬件编码 H.264。
-- 浏览器通过 WebCodecs 解码。
-- 根据延迟和编码队列动态调整码率。
-- 队列拥塞时丢弃旧帧、请求关键帧，并使用 `drop-input-frames` 控制输入积压。
+| 平台 | 驱动链 | 说明 |
+| --- | --- | --- |
+| 高通 Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan 通过 Turnip，OpenGL 通过 Zink |
+| 天玑 Mali | `Mali → Zink → PanVK → kbase` | Vulkan 通过 PanVK，OpenGL 通过 Zink |
 
-### 会话控制
+两条路线共用同一套 Wayland、Mutter、HuskWD 和桌面启动逻辑，只在 GPU 驱动、Vulkan ICD 与设备节点层分流。这样上层应用不需要为不同 SoC 维护两套桌面。
 
-`Rust linuxhub-sessiond` 负责：
+### 输入与剪贴板
 
-- 启动计划和环境检查。
-- helper 编排。
-- 首帧、Shell 可见性和启动完成诊断。
-- 停止、重启和失败日志采集。
-- 运行资源版本检查。
+- 触摸：单指移动指针，点击、长按、拖拽映射为桌面鼠标操作。
+- 触控板：支持指针移动、点击、双指滚动和手势。
+- 鼠标：外接鼠标、滚轮、按钮和指针捕获。
+- 键盘：硬件键盘、软键盘、组合键和文本输入。
+- 剪贴板：Android 与 Wayland 桌面双向同步。
+- 窗口：移动、缩放、叠放、工作区切换和返回手势由桌面会话统一处理。
 
-它不替换 GNOME Shell、Mutter、GJS、Xserver 或 Linux 应用。
+### 硬件桥
+
+| 能力 | Android 来源 | Linux 出口 |
+| --- | --- | --- |
+| 相机 | Camera2 NDK | V4L2 / 相机会话端点 |
+| 麦克风 | AAudio capture | PulseAudio / PipeWire |
+| 音频输出 | AAudio output | PulseAudio / PipeWire |
+| 传感器 | Android SensorManager | IIO 视图 |
+| 定位 | Android LocationManager | gpsd / 定位端点 |
+| 视频解码 | MediaCodec | 视频解码端点 |
+| 视频编码 | MediaCodec | 视频编码端点 |
+| 电池与存储 | Android 系统服务 | 桌面状态与文件视图 |
+
+所有硬件桥运行在 LinuxHub 的应用 UID 下，只使用用户已经授予的权限。它们不绕过 Android 权限模型，也不是恶意代码沙箱。
+
+### 会话服务
+
+桌面会话的正式服务包括：
+
+- D-Bus session bus 与 system bus 视图。
+- PipeWire 与 WirePlumber 媒体会话。
+- GNOME Shell、Mutter、GDM 兼容层和桌面设置。
+- HuskWD 呈现守护进程与输入事件通道。
+- 前台服务、首帧检测、桌面保活和失败日志采集。
+
+会话服务失败时，控制台保留可读日志和重启入口；不会把“进程存在”当成“桌面可用”。
+
+### 网络、存储与安装
+
+- Android 网络接口通过 Husk 网络桥进入 Linux 用户态。
+- CA 证书与 HTTPS 信任链随包提供，APT 可直接访问 Ubuntu `noble` 源。
+- 支持 `.deb` 安装器、APT 包管理、应用菜单刷新和 MIME 关联。
+- 离线资产包含 729 个 GNOME 系统包和 37 个应用任务。
+- APK 覆盖升级保留 rootfs、用户目录和配置，并补齐新增或更新的 vendor 应用。
+- 初始化、升级和资产缺失时按内容指纹执行校验与自修复。
+
+### 可选远程桌面
+
+远程桌面与本地桌面解耦：
+
+- USB：ADB 端口转发到本机服务。
+- 局域网：手机发布本地地址，同一网络内访问。
+- 配对：六位一次性配对码。
+- 视频：Android 硬件 H.264 编码，电脑浏览器 WebCodecs 解码。
+- 输入：键盘、鼠标、触摸、滚轮和剪贴板。
+- 流控：按延迟和队列积压调整码率、请求关键帧、丢弃过期帧。
+- 本地桌面不依赖远程服务；关闭远程后原生会话继续运行。
 
 ### 安全边界
 
-- PRoot 是用户空间兼容层，不是硬件虚拟化安全沙箱。
-- 只运行可信 Linux 软件，谨慎绑定 Android 个人目录。
-- 远程桌面只在用户主动开启后提供服务，并需要配对码。
+- Linux 用户态与 Android 共享同一个内核，只应运行可信软件。
+- Husk 不是恶意代码隔离方案，也不是系统 root 提权工具。
+- 远程桌面只在用户主动开启后运行，并使用配对码。
 - 自签名 HTTPS 不能替代可信证书；不要在不可信网络公开远程端口。
 - 不要公开配对码、日志中的本地地址、用户名或设备路径。
 
@@ -170,162 +173,165 @@ Phone speaker / headset
 
 ### Overview
 
-LinuxHub runs Ubuntu 24.04.4 ARM64, official GNOME Shell 46, Mutter 46 X11, Lorie X11, and a PRoot container locally on Android ARM64 devices. Android provides presentation, input, audio, shared storage, lifecycle management, and remote transport. Ubuntu provides the complete Linux user space, desktop, and applications.
+LinuxHub 2.0 no longer runs Linux through PRoot. The Android application process loads the Husk runtime, which connects the Ubuntu 24.04 glibc userland, dynamic loader, filesystem and process views directly to the Android kernel. The desktop session uses GNOME Shell 46 / Mutter 46 with Wayland, and HuskWD presents frames directly to Android SurfaceFlinger.
 
 ```mermaid
 flowchart TB
     UI[Android control center / Jetpack Compose]
-    Runtime[Session and initialization manager]
-    PRoot[PRoot + ptrace / seccomp]
-    Ubuntu[Ubuntu 24.04.4 ARM64]
-    GNOME[GNOME Shell 46 / Mutter 46 X11]
-    Apps[Chrome / LibreOffice / Nautilus]
-    Lorie[Lorie X11 / MediaCodec Surface]
-    Remote[USB / LAN H.264 server]
-    Android[Android Surface / input / audio / storage]
+    Session[Initialization / session / lifecycle]
+    Husk[Husk native glibc userland]
+    Ubuntu[Ubuntu 24.04 ARM64]
+    GNOME[GNOME Shell 46 / Mutter 46]
+    Apps[Linux desktop applications]
+    WD[HuskWD / direct Wayland presentation]
+    SF[Android SurfaceFlinger]
+    HW[GPU / input / audio / camera / sensors / location]
 
-    UI --> Runtime
-    Runtime --> PRoot
-    PRoot --> Ubuntu
+    UI --> Session
+    Session --> Husk
+    Husk --> Ubuntu
     Ubuntu --> GNOME
     Ubuntu --> Apps
-    GNOME --> Lorie
-    Apps --> Lorie
-    Lorie --> Android
-    Lorie --> Remote
+    GNOME --> WD
+    Apps --> WD
+    WD --> SF
+    SF --> HW
 ```
 
-### Android application layer
+### Design constraints
 
-Responsibilities:
+1. **One kernel**: Android remains the only Linux kernel; no virtual machine and no second kernel image.
+2. **One userland**: Ubuntu glibc, shared libraries and applications run directly without PRoot `ptrace` path translation.
+3. **Ordinary app permissions**: no root, bootloader unlock, Magisk or system-partition writes.
+4. **Native presentation**: the local desktop reaches Android SurfaceFlinger through Wayland / HuskWD, not X11 forwarding or remote encoding.
+5. **Permissions are the boundary**: camera, microphone, location and sensors use only permissions granted to the Android application.
 
-- Jetpack Compose home screen, runtime state, and initialization configuration.
-- Permission, GPU route, username, password, and free-space checks.
-- Android Surface creation, resize, detachment, and destruction.
-- Soft keyboard, touch, stylus, mouse, and external keyboard input.
-- PulseAudio FIFO to `AudioTrack` output.
-- `/storage/emulated/0` shared-storage binding.
-- Foreground service, first-frame detection, idle keepalive, and process watchdog.
-- USB / LAN remote desktop service and pairing.
-
-### Initialization and runtime assets
-
-Initialization runs as recoverable tasks:
-
-1. Validate architecture, Android version, permissions, and free space.
-2. Expand the Ubuntu 24.04.4 base rootfs.
-3. Extract the offline official GNOME DEB set.
-4. Install GNOME, Mesa, fonts, Chinese support, and desktop applications in dependency order.
-5. Deploy vendor applications, the `.deb` installer, CA trust store, and GPU launchers.
-6. Configure the user, sudo, locale, timezone, hostname, and XDG directories.
-7. Validate symlinks, hardlinks, SUID / SGID, and merged `/usr`.
-8. Start D-Bus, PulseAudio, the GNOME session, and the X11 desktop.
-
-Overwrite upgrades use content fingerprints to migrate new or updated vendor applications. Runtime assets are refreshed by APK content version without requiring a new initialization.
-
-### PRoot and syscall compatibility
-
-- Intercept syscalls with `ptrace` and rewrite container paths.
-- Apply `seccomp` rules compatible with the Android parent process.
-- Provide user-space fake root and UID / GID mapping through `fake_id0`.
-- Translate ashmem into memfd for Ubuntu graphics and shared-memory libraries.
-- Fix memfd read / write mode detection and recovery from denied Android syscalls.
-- Repair rootfs symlink, hardlink, SUID / SGID, and merged `/usr` semantics.
-
-### Network hook
-
-Ubuntu `getifaddrs()` is intercepted through `LD_PRELOAD`:
+### Boot chain
 
 ```text
-Ubuntu glibc client
-    │ TIF1 framed protocol over private Unix socket
-    ▼
-Rust getifaddrs bridge
-    │ Android APIs
-    ▼
-Real IPv4 / IPv6 interfaces
+LinuxHub APK
+   │
+   ├─ check rootfs, permissions, free space and asset fingerprints
+   ├─ unpack Ubuntu rootfs and offline assets
+   ├─ configure user, locale, timezone and XDG directories
+   ├─ start D-Bus / PipeWire / WirePlumber
+   └─ start the GNOME session through the Husk loader
+          │
+          ├─ GNOME Shell / Mutter
+          ├─ Wayland clients
+          ├─ HuskWD presentation
+          └─ Android SurfaceFlinger
 ```
 
-The bridge handles IPv6 `sockaddr_in6` truncation, short reads, disconnects, and coalesced data. It falls back to libc when unavailable. The client is refreshed from the APK on every terminal and desktop start.
+The Husk loader establishes the root view, starts the guest dynamic loader, maps host paths and launches session processes. The Android session manager owns initialization tasks, asset checks, desktop startup, foreground service and failure recovery.
 
-### GNOME and X11
+### Filesystem and loader
 
-- Official GNOME Shell 46 and Mutter 46 run on Lorie X11.
-- A dedicated LinuxHub GNOME session mode uses private D-Bus.
-- `G_RESOURCE_OVERLAYS` supplies startup and session compatibility resources.
-- DING provides desktop icons, file drag-and-drop, and clipboard integration.
-- Xserver patches cover Present, VBlank, Damage, GPU-copy completion, and buffer recycling.
-- The idle Surface submits one frame per second to avoid vendor buffer timeouts.
-- X11 lifecycle is bound to the session and cleaned up after stop.
+- The Ubuntu 24.04 ARM64 rootfs lives in the application's private directory.
+- The Husk loader maps the guest root, dynamic-library search paths and host shared directories.
+- The guest reads its own `/etc/ld.so.cache` instead of the Android host cache.
+- `/storage/emulated/0` and `/sdcard` enter the userland through controlled paths.
+- Synthetic views such as `/proc/version` and `/proc/sys/kernel/osrelease` keep `stat()` / `statx()` consistent with file reads.
+- Initialization and upgrades verify critical files, shared libraries, desktop entries and GPU assets by content fingerprint.
 
-### GPU launch path
+### Processes and identity
 
-```text
-Desktop launcher / Terminal command / Android launch
-                         │
-                    doro-gpu-run
-              ┌──────────┴──────────┐
-              ▼                     ▼
-     Qualcomm Zink/Turnip    MediaTek VirGL/virpipe
-              └──────────┬──────────┘
-                         ▼
-                 Application renderer
+- Linux processes share the Android application's real UID.
+- Husk provides the user, group and process identity views required inside the guest.
+- `su` only allows a normal desktop user to switch to guest root; guest root is still the Android application UID, not system root.
+- `sudo` does not rely on setuid privilege escalation; LinuxHub provides the administrative entry through guest identity and session policy.
+- No `ptrace` syscall faking and no promotion of Android permissions into system privileges.
 
-GNOME Shell / Mutter ───────► llvmpipe compositor
-```
+### Wayland and HuskWD
 
-GTK4 applications use Cairo on affected Qualcomm Zink paths to avoid damaged regions. A failed GPU path falls back to llvmpipe.
-
-### Input and display
-
-- One-finger movement controls the X11 pointer; tap, long press, and drag map to mouse buttons.
-- Two-finger gestures map to scrolling.
-- Direct-touch, simulated-touch, and touchpad modes are configurable.
-- Pointer capture supports direction transforms and speed settings.
-- A stylus can act as a mouse.
-- Android IME, hardware keyboard, scancodes, and the DeX Meta key enter one X11 input path.
-- Native, scaled, exact, and custom resolutions are supported with nearest-neighbor and bilinear filtering.
-
-### Audio bridge
+The local desktop does not use X11 forwarding. GNOME Shell, Mutter and Linux applications use Wayland; HuskWD handles protocol, window lifecycle, buffer import, input, clipboard and presentation.
 
 ```text
-Ubuntu application
+Wayland client
       │
-PulseAudio module-pipe-sink
-      │ PCM FIFO
-      ▼
-Android AudioTrack
+    Mutter
       │
-Phone speaker / headset
+  HuskWD protocol
+      │
+  WD daemon / host
+      │
+Android BufferQueue
+      │
+SurfaceFlinger
 ```
 
-The audio bridge is isolated from the GNOME session. Android battery status is also exposed to the top bar.
+HuskWD hands client buffers to the Android compositor and sends touch, mouse, keyboard, clipboard and window visibility back to the desktop session. Xwayland exists only for compatibility applications that still need X11; it is not the main desktop path.
 
-### USB / LAN remote desktop
+### GPU paths
 
-- USB uses ADB port forwarding; LAN uses the phone address.
-- HTTPS, a self-signed certificate, and a six-digit pairing code protect access.
-- X11 frames enter a MediaCodec Surface for Android hardware H.264 encoding.
-- The browser decodes with WebCodecs.
-- Bitrate adapts to latency and encoder queue pressure.
-- Congestion drops stale frames, requests keyframes, and uses `drop-input-frames` to control accumulated input.
+| Platform | Driver path | Notes |
+| --- | --- | --- |
+| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip, OpenGL through Zink |
+| MediaTek Mali | `Mali → Zink → PanVK → kbase` | Vulkan through PanVK, OpenGL through Zink |
 
-### Session control
+Both paths share Wayland, Mutter, HuskWD and desktop launch logic. Only GPU drivers, Vulkan ICDs and device nodes differ.
 
-Rust `linuxhub-sessiond` manages:
+### Input and clipboard
 
-- Startup planning and environment checks.
-- Helper orchestration.
-- First-frame, Shell-visibility, and startup-completion diagnostics.
-- Stop, restart, and failure-log collection.
-- Runtime asset version checks.
+- Touch: one finger moves the pointer; tap, long press and drag map to desktop mouse actions.
+- Touchpad: pointer movement, clicking, two-finger scrolling and gestures.
+- Mouse: external mouse, wheel, buttons and pointer capture.
+- Keyboard: hardware keyboard, on-screen keyboard, modifiers and text input.
+- Clipboard: bidirectional synchronization between Android and the Wayland desktop.
+- Windows: move, resize, stack, switch workspaces and use back gestures.
 
-It does not replace GNOME Shell, Mutter, GJS, Xserver, or Linux applications.
+### Hardware bridges
 
-### Security boundaries
+| Capability | Android source | Linux endpoint |
+| --- | --- | --- |
+| Camera | Camera2 NDK | V4L2 / camera endpoint |
+| Microphone | AAudio capture | PulseAudio / PipeWire |
+| Audio output | AAudio output | PulseAudio / PipeWire |
+| Sensors | Android SensorManager | IIO views |
+| Location | Android LocationManager | gpsd / location endpoint |
+| Video decode | MediaCodec | Video decode endpoint |
+| Video encode | MediaCodec | Video encode endpoint |
+| Battery and storage | Android system services | Desktop status and file views |
 
-- PRoot is a user-space compatibility layer, not a hardware virtualization sandbox.
-- Run trusted Linux software and bind personal Android directories with care.
-- Remote desktop runs only after the user starts it and requires a pairing code.
-- A self-signed HTTPS certificate is not a trusted public CA certificate; do not expose the remote port on an untrusted network.
-- Do not publish pairing codes, local addresses, usernames, or device paths from logs.
+All hardware bridges run under LinuxHub's application UID and use only granted permissions. They do not bypass Android's permission model and are not a malware sandbox.
+
+### Session services
+
+The desktop session includes:
+
+- D-Bus session and system bus views.
+- PipeWire and WirePlumber media session.
+- GNOME Shell, Mutter, GDM compatibility and desktop settings.
+- HuskWD presentation daemon and input event channels.
+- Foreground service, first-frame detection, desktop keepalive and failure logs.
+
+When a session service fails, the control center keeps readable logs and a restart path. A running process is not treated as a working desktop.
+
+### Network, storage and packages
+
+- Android network interfaces enter the Linux userland through the Husk network bridge.
+- CA certificates and HTTPS trust ship with the APK; APT can reach the Ubuntu `noble` repository.
+- `.deb` installer, APT, application-menu refresh and MIME associations are integrated.
+- Offline assets include 729 GNOME system packages and 37 application tasks.
+- APK upgrades preserve the rootfs, home directory and configuration, and add new or updated vendor applications.
+- Initialization, upgrades and missing-asset recovery use content fingerprints for validation and self-repair.
+
+### Optional remote desktop
+
+Remote desktop is decoupled from the local desktop:
+
+- USB: ADB port forwarding to the on-device service.
+- LAN: the phone publishes a local address for the same network.
+- Pairing: six-digit one-time code.
+- Video: Android hardware H.264 encoding, browser WebCodecs decoding.
+- Input: keyboard, mouse, touch, wheel and clipboard.
+- Flow control: adaptive bitrate, keyframe requests and stale-frame dropping.
+- The local desktop does not depend on remote service; closing remote leaves the native session running.
+
+### Security boundary
+
+- The Linux userland and Android share one kernel; only trusted software should be run.
+- Husk is not a malware sandbox and is not a system-root escalation tool.
+- Remote desktop runs only when explicitly enabled and requires a pairing code.
+- A self-signed HTTPS certificate is not a trusted certificate; do not expose the remote port on an untrusted network.
+- Do not publish pairing codes, local addresses from logs, usernames or device paths.

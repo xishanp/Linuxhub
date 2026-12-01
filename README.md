@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Lorie X11 · PRoot · Adreno / Mali · USB / 局域网远程桌面
+  Ubuntu 24.04.4 · GNOME 46 · Husk · HuskWD · Adreno / Mali · USB / 局域网远程桌面
 </p>
 
 <p align="center">
@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-prometheus"><img alt="Release: Myth-Prometheus" src="https://img.shields.io/badge/release-Myth--Prometheus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 201" src="https://img.shields.io/badge/versionCode-201-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus"><img alt="Release: Myth-Zeus" src="https://img.shields.io/badge/release-Myth--Zeus-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 202" src="https://img.shields.io/badge/versionCode-202-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -28,14 +28,14 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="PRoot + Lorie X11" src="https://img.shields.io/badge/Runtime-PRoot%20%2B%20Lorie%20X11-6B7280?style=flat-square">
+  <img alt="Husk + HuskWD" src="https://img.shields.io/badge/Runtime-Husk%20%2B%20HuskWD-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=flat-square">
 </p>
 
 <p align="center">
-  <sub>无需 Root · PRoot 容器 · Android 本地运行 · 官方 GNOME 桌面</sub>
+  <sub>无需 Root · Husk 原生用户态 · Android 本地运行 · 官方 GNOME 桌面</sub>
 </p>
 
 <p align="center">
@@ -44,70 +44,77 @@
 
 ---
 
-## LinuxHub 2.0 · Myth-Prometheus
+## LinuxHub 2.0 · Myth-Zeus
 
-> **在 Android ARM64 手机上运行完整 Ubuntu GNOME 桌面，同时提供双芯片 GPU、兼容钩子、USB / 局域网远程桌面、离线初始化和完整应用安装链路。**
+> **在 Android ARM64 手机上原生运行完整 Ubuntu GNOME 桌面，同时提供双芯片 GPU、Husk 用户态、Wayland 直连呈现、硬件接入、USB / 局域网远程桌面和离线初始化。**
 
-LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。本次同时更新了桌面底座、双芯片 GPU、兼容钩子、初始化升级、下载联网、应用安装、远程桌面和界面交互。
+LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、终端和文件都在手机本地运行；本地桌面不依赖云端电脑，也不是远程串流。远程桌面只是可选能力。
 
 | 发布信息 | 当前值 |
 | --- | --- |
 | 桌面家族 | `Myth` |
-| 版本名 | `Myth-Prometheus` |
+| 版本名 | `Myth-Zeus` |
 | 显示名 | `LinuxHub` |
 | applicationId | `com.linuxhub.myth` |
-| versionCode | `201` |
+| versionCode | `202` |
 | 系统 | Android 9 / API 28 及以上 |
 | 架构 | ARM64 |
-| 桌面 | 官方 GNOME Shell 46 / Mutter 46 X11 |
-| 运行时 | Ubuntu 24.04.4 ARM64 + PRoot + Lorie X11 |
-| GPU | 高通 Adreno Zink / Turnip，天玑 Mali VirGL / virpipe |
-| 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-prometheus) |
+| 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
+| 运行时 | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
+| GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
+| 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
+
+### 一眼看懂
+
+| 方案 | 运行位置 | 系统调用 | 性能来源 | 需要另一台电脑 |
+| --- | --- | --- | --- | --- |
+| 传统 PRoot 容器 | Android 应用内的用户态容器 | `ptrace` 拦截、路径重写、伪 UID / GID | 多一层翻译与兼容层 | 不需要 |
+| 虚拟机 | 第二套内核与虚拟磁盘 | 完整虚拟化 | 虚拟 GPU、虚拟磁盘、虚拟网卡 | 不需要 |
+| 云电脑 / 远程串流 | 另一台电脑或服务器 | 与本机无关 | 网络和远端主机性能 | 需要 |
+| **LinuxHub 2.0** | **Android 内核上的 Husk 原生用户态** | **不拦截 syscall，不做路径翻译** | **手机 CPU / GPU / 内存直接运行** | **不需要** |
 
 ## 一、完整 Ubuntu GNOME 桌面
 
 - Ubuntu 24.04.4 ARM64。
-- 官方 GNOME Shell 46、Mutter 46、X11 合成器。
-- 通过 Lorie X11、PRoot 容器在 Android 本地运行，不使用虚拟机。
+- 官方 GNOME Shell 46、Mutter 46、Wayland 合成器。
+- 通过 Husk 原生用户态在 Android 本地运行，不使用 PRoot，也不是虚拟机。
 - 完整中文环境、Yaru 主题、Ubuntu Dock、桌面图标、窗口管理。
 - Nautilus 文件管理器、GNOME 设置、终端、文本编辑器、截图工具。
-- LibreOffice、Chrome、Thunderbird、Evince、Remmina、Transmission、Rhythmbox、Totem、Shotwell、磁盘工具、系统监视器、归档管理器等常用应用。
+- 多窗口、工作区、应用网格、桌面图标、拖放、双向剪贴板和返回手势。
+- 终端支持多标签，点终端任意位置即可唤出键盘，标签栏跟随当前窗口。
+- 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新。
 - 离线包内置官方 Ubuntu GNOME DEB 集合，当前锁文件记录 729 个 DEB，覆盖桌面组件与依赖，不依赖初始化现场补包。
 
-## 二、兼容钩子与桥接层
+## 二、Husk 与桥接层
 
-LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc Ubuntu 之间缺失的系统能力，由下列正式兼容入口逐层补齐。
+LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc Ubuntu 之间缺失的系统能力，由 Husk、HuskWD 和会话桥接层逐层补齐。
 
-### 1. PRoot 系统调用钩子
+### 1. Husk 原生用户态
 
-- 通过 `ptrace`、`seccomp` 拦截和修正容器系统调用。
-- 路径重写，把 Ubuntu 根目录映射到 Android 应用私有目录。
-- `fake_id0` 假 root 与 UID / GID 兼容。
-- Android ashmem 到 memfd 的共享内存转换。
-- 处理 Android 父进程 seccomp 策略拒绝的系统调用。
-- 修复 PRoot 对读取 / 写入模式判断错误导致的 memfd 文件问题。
-- 修复 Ubuntu 软链接、硬链接和合并 `/usr` 目录结构。
-- 保留 SUID / SGID 语义，并处理覆盖升级后的文件类型修复。
+- 不通过 PRoot 的 `ptrace` 拦截系统调用。
+- 不加载第二套内核，Android 是设备上唯一的内核。
+- 不要求 root、解锁 Bootloader、Magisk 或系统分区写入。
+- Husk loader 建立 guest 根目录视图，加载 Ubuntu glibc 动态链接器。
+- 读取 guest 自己的 `/etc/ld.so.cache`，避免误用 Android 宿主的库缓存。
+- 合成 `/proc/version`、`/proc/sys/kernel/osrelease` 等视图，并让 `stat()` / `statx()` 与读取内容一致。
+- 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 
-### 2. getifaddrs 网络钩子
+### 2. Wayland / HuskWD 呈现
 
-- 通过 `LD_PRELOAD` 拦截 Ubuntu 的 `getifaddrs()`。
-- 把 Android 宿主真实网络接口传给容器。
-- Rust Android helper 与 Ubuntu glibc client 通过私有 Unix Socket 通信。
-- 自定义 `TIF1` + 长度协议，解决短读、断连和粘连数据。
-- 修复 IPv6 `sockaddr_in6` 被错误截断的问题。
-- 桥接不可用时自动回退 libc 原始实现，不会让所有程序启动失败。
-- 每次终端和桌面启动都从 APK 刷新 client，覆盖升级不会残留旧版本。
-- Rust `getifaddrs-bridge` 已替代旧 C 桥接实现。
+- GNOME Shell、Mutter 和 Linux 应用使用 Wayland。
+- HuskWD 负责 Wayland 协议、窗口生命周期、缓冲导入、输入、剪贴板和呈现。
+- 画面直接进入 Android SurfaceFlinger，不经过 X11 转发或远程编码。
+- Xwayland 只用于仍依赖 X11 的兼容应用，不是桌面主链路。
+- 支持窗口移动、缩放、叠放、工作区切换和桌面返回手势。
+- 首帧可见性、Surface 尺寸变化和窗口消失后的空帧问题由呈现链统一处理。
 
-### 3. GNOME Shell 兼容钩子
+### 3. GNOME 会话与 D-Bus
 
-- 使用 `G_RESOURCE_OVERLAYS` 为 GNOME Shell 注入资源覆盖层。
-- 对齐 GNOME 46 的启动流程、首帧可见性和会话模式。
-- 增加桌面首帧、Shell 可见性和启动完成状态诊断。
-- 修复 DING 桌面图标扩展的剪贴板与文件拖放兼容。
 - 使用独立的 LinuxHub GNOME session mode。
 - 提供私有 session D-Bus 和 system D-Bus。
+- 正式包与旧测试包使用不同会话总线，避免同名抽象 socket 冲突。
+- 对齐 GNOME 46 的启动流程、会话模式和桌面首帧检测。
+- 修复 DING 桌面图标扩展的剪贴板与文件拖放兼容。
 - 支持停止、重新启动和失败日志采集。
 
 ### 4. 应用启动与桌面项
@@ -115,29 +122,30 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 渲染器不再由每个应用自己挑：会话启动时把 GPU 环境写进整棵进程树
   （`etc/husk/gpu-env` → `DORO_GPU_RUNTIME=1`），桌面里的应用直接继承。
 - `doro-gpu-run` 仍保留为入口名，但只做直通：`DORO_GPU_RUNTIME=1` 时 `exec "$@"`。
-- 驱动按芯片匹配（Qualcomm → Zink/Turnip，MediaTek → Zink/PanVK），失败显式回退，不冒充硬件加速。
-- 桌面项与图标由 App 在每次会话启动时刷新（`patchApplicationLaunchers`）；
-  以前那条 APT `Post-Invoke` 钩子已删除，它只是让每次 apt 都全盘扫一遍启动器。
+- 驱动按芯片匹配（Qualcomm → Zink / Turnip，MediaTek → Zink / PanVK），失败显式回退，不冒充硬件加速。
+- 桌面项与图标由 App 在每次会话启动时刷新（`patchApplicationLaunchers`）。
 - 双击 `.deb` 由 LinuxHub 安装器接管，装完立刻刷新一次启动器。
 
-### 5. X11 / Lorie 显示与输入钩子
+### 5. 输入与显示桥
 
-- 修改 Xserver 的 Present、VBlank、Damage 和缓冲提交路径。
-- 支持无头桌面与 SurfaceView 显示之间切换。
-- 支持把 X11 画面直接送入 MediaCodec Surface。
-- 增加 GPU 复制完成、缓冲回收和残帧处理。
-- 空闲 Surface 每秒提交一帧保活。
-- 触摸、鼠标、滚轮、键盘和软键盘统一注入 X11。
-- 支持指针捕获、手写笔、触摸板和模拟触摸。
-- X11 Server 与桌面会话生命周期绑定，停止后清理残留进程。
+- 触摸、触控板、鼠标、滚轮、硬件键盘和软键盘统一进入桌面会话。
+- 单指移动控制指针，点击、长按和拖拽映射为鼠标按钮。
+- 支持指针捕获、手写笔作为鼠标、直接触摸和模拟触摸。
+- 支持原生分辨率、缩放、精确分辨率和自定义分辨率。
+- 支持最近邻、双线性过滤，以及键盘弹出时压缩显示。
+- 剪贴板在 Android 与 Wayland 桌面之间双向同步。
+- 桌面会话停止后清理残留进程，不把“进程还在”当成“桌面可用”。
 
-### 6. 音频桥
+### 6. 硬件桥
 
-- Ubuntu PulseAudio 使用 `module-pipe-sink`。
-- PCM 音频通过 FIFO 进入 Android。
-- Android 使用 `AudioTrack` 输出到手机扬声器。
-- 音频桥独立运行，失败不会拖垮 GNOME 桌面。
-- 顶部栏可显示 Android 电池电量。
+- 相机：Camera2 NDK → V4L2 / 相机会话端点。
+- 麦克风：AAudio capture → PulseAudio / PipeWire。
+- 音频输出：AAudio output → PulseAudio / PipeWire。
+- 传感器：Android SensorManager → IIO 视图。
+- 定位：Android LocationManager → gpsd / 定位端点。
+- 视频：MediaCodec 解码 / 编码端点，供桌面应用和远程桌面使用。
+- 电池与存储：Android 系统服务 → 桌面状态与文件视图。
+- 所有硬件桥运行在 LinuxHub 的应用 UID 下，只使用用户已授予的权限，不是提权通道。
 
 ## 三、下载、联网与安装链路
 
@@ -145,39 +153,39 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 | 阶段 | 实现 |
 | --- | --- |
-| 默认浏览器 | Chrome 是 `http`、`https` 和 HTML 文件的默认处理程序 |
-| 浏览器窗口 | 支持普通窗口和无痕窗口，保留 Desktop Action 参数 |
+| 网络 | Android 网络接口通过 Husk 网络桥进入 Linux 用户态 |
 | 用户目录 | 建立标准 XDG“下载、文档、图片、音乐、视频”目录 |
 | 中文目录 | GTK 文件管理器显示中文目录名称 |
-| Android 共享存储 | `/storage/emulated/0` 直接绑定到容器 |
+| Android 共享存储 | `/storage/emulated/0` 直接绑定到用户态 |
 | 路径兼容 | `/sdcard` 和 `/sdcard/Download` 可在 Ubuntu 中访问 |
 | Android → Linux | Android 下载的文件可以直接在 Linux 文件管理器中打开 |
 | Linux → Android | Linux 下载或生成的文件可以通过 `/sdcard` 带回 Android |
-| HTTPS | 离线补齐 `openssl` 与 `ca-certificates`，自动生成 CA 信任库 |
+| HTTPS | 随包提供 `openssl` 与 `ca-certificates`，自动生成 CA 信任库 |
 | 域名解析 | 修复 `/etc/hosts`、主机名和 `localhost` 解析 |
 | APT 源 | 固定为 Ubuntu 24.04 `noble`，避免混入其他发行版 |
 | `.deb` 安装 | 自动关联 LinuxHub 软件包安装器 |
 | 安装校验 | 安装前检查 ARM64、包名、版本和系统 `apt-get` |
 | 安装后处理 | 装完 `.deb` 由安装器刷新一次启动器（不再挂 APT `Post-Invoke`） |
-| 第三方应用 | 安装后补 MIME 关联；GPU 参数不再需要（会话统一注入） |
+| 第三方应用 | 安装后补 MIME 关联；GPU 参数由会话统一注入 |
 | APK 升级迁移 | 按内容指纹补装新增或更新的 vendor 应用 |
+| 自修复 | 初始化、升级或资产缺失时按内容指纹校验并补齐所需内容 |
 | 重复校验控制 | 后续桌面启动不会重复执行已经完成的全量校验 |
 
 `doro-fetch` 不是下载器，而是终端里的系统信息欢迎卡。本版改成适配手机窄屏的两段式显示，并增加 fastfetch 不可用时的纯文本回退。
 
-## 四、双芯片 GPU 与浏览器
+## 四、双芯片 GPU
 
 | 平台 | 应用渲染链 | 本版策略 |
 | --- | --- | --- |
-| 高通 Adreno | Mesa Zink + Turnip | 应用使用 Adreno 硬件链路，GNOME Shell 保持 llvmpipe 软件合成 |
-| 天玑 Mali | VirGL + virpipe | Android 侧启动 VirGL server，Ubuntu 应用通过 virpipe 使用硬件 |
-| GPU 异常 | llvmpipe | 自动回退，避免桌面或应用直接黑屏 |
-| 高通 GTK4 | Cairo | 修复文件管理器、编辑器和标签页的花纹与损坏区域 |
+| 高通 Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
+| 天玑 Mali | Mesa Zink + PanVK | `Mali → Zink → PanVK → kbase` |
+| 呈现 | HuskWD | 两条链路直接接 Android SurfaceFlinger |
+| 会话 | 共用 | 同一套 GNOME、Wayland、输入和桌面启动逻辑 |
 
-- Mesa 升级到 27，修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
-- Chrome 默认启动器不再禁用 GPU。
-- Chrome 的 Canvas、Compositing、Rasterization、Video Decode、WebGL、WebGPU 使用 GPU 渲染。
-- 浏览器硬件视频编码保留到下一版本。
+- 两条链路只在 GPU 驱动、Vulkan ICD 与设备节点层分流。
+- 上层应用不需要知道自己跑在高通还是天玑设备上。
+- GPU 能力失败时显式回退，不把软件渲染冒充为硬件加速。
+- Mesa 27 修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
 
 ## 五、USB 与局域网远程桌面
 
@@ -185,17 +193,17 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 支持 USB 端口转发和同一局域网访问。
 - 支持 HTTPS、自签名证书和六位配对码。
 - macOS 和 Windows 提供一键连接命令。
-- X11 画面直接渲染到 MediaCodec Surface。
-- Android 硬件 H.264 编码。
+- 桌面画面进入 MediaCodec Surface，由 Android 硬件编码 H.264。
 - 浏览器通过 WebCodecs 解码。
 - 支持键盘、鼠标、触摸、滚轮和动态画面尺寸。
 - 根据延迟和积压自动调整码率。
 - 队列拥塞时丢弃旧帧并请求关键帧。
 - 支持 `drop-input-frames`，降低远程操作积压延迟。
+- 本地桌面不依赖远程服务；关闭远程后原生会话继续运行。
 
 ## 六、初始化与覆盖升级
 
-- 图形化配置权限、GPU 线路、Linux 用户名和密码。
+- 图形化配置权限、Linux 用户名和密码。
 - 初始化任务逐项显示完成、失败、超时及具体原因。
 - 总超时和“长时间无输出”进程看门狗。
 - 安装取消或失败后保留可恢复状态。
@@ -212,14 +220,14 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 显示 Ubuntu 版本、用户、设备、架构和 GPU 线路。
 - 实时显示内存、存储、网络和桌面状态。
 - 显示桌面分辨率、运行时间和远程连接人数。
-- 首页直接进入终端、桌面、USB 远程、局域网远程和关于页。
+- 首页直接进入终端、桌面、文件传输、USB 远程、局域网远程和关于页。
 - 液态玻璃视觉、局部玻璃工具栏和透明 LinuxHub 标识。
 - 桌面服务使用前台通知，可直接强制停止。
 - 支持画中画、全屏、横竖屏和挖孔区域。
 - 支持保持屏幕常亮。
 - 每 120 秒刷新一次 Android 用户活动，避免两三分多钟自动熄屏。
 
-## 八、X11 输入与显示设置
+## 八、输入与显示设置
 
 - 原生分辨率、缩放、精确分辨率和自定义分辨率。
 - 最近邻、双线性过滤。
@@ -235,32 +243,33 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 高通厂商 GID 组名缺失时自动补 `/etc/group`。
 - 修复 `su` 后 `groups: cannot find name` 长串报错。
-- Lorie 空闲每秒一帧，解决 Oplus 三秒 Surface 缓冲告警。
 - 修复首帧超时和 GNOME 窗口不可见。
-- 修复桌面停止后 X11 进程残留。
+- 修复窗口消失、尺寸变化后只提交空帧导致的黑屏。
+- 修复光标旧位置未并进 damage 导致的残影。
+- 修复桌面停止后残留进程。
 - 修复初始化看门狗“最近活动”时间不更新。
-- 修复 Chrome、LibreOffice 等应用启动环境和共享库冲突。
+- 修复应用启动环境和共享库冲突。
 - Rust `linuxhub-sessiond` 负责启动计划、环境检查、helper 编排和会话重启。
-- Rust `getifaddrs-bridge` 替代旧 C 桥接。
-- Release 构建强制带上新版 Xlorie，避免误打包旧 native 库。
+- Release 构建强制校验随包 loader 与运行资产，避免误打包旧版本。
 
 ## 十、版本与发布
 
 - 显示名：`LinuxHub`
 - GNOME 桌面家族：`Myth`
-- 版本名：`Myth-Prometheus`
+- 版本名：`Myth-Zeus`
 - 包名：`com.linuxhub.myth`
-- versionCode：`201`
+- versionCode：`202`
 - 仅 ARM64
 - APK Signature Scheme v3 签名
-- 安装包约 990 MB
+- 安装包约 950 MB
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
-当前发布文件：`LinuxHub-Myth-Prometheus.apk`
+当前发布文件：`LinuxHub-Myth-Zeus.apk`
 
 ```text
-SHA-256: 0aa2d258510b19ce2b909863db9edeabfe10ad2a34314cd21a8d2c45c3cefea2
-证书 SHA-256: dc82aff0c06fdef4df5df54befbb79a0446a5ef95741c4f4ad18e0455b4fea10
+APK SHA-256: 89d86293779edde4489c11678a55012e644e0eeea7741d44b26c782ed1e5e7cb
+证书 SHA-256: c3e84fdc41925dfedaeea114bb9e3acea7205dae45b02428d06696d1fa90fbe4
+Husk loader SHA-256: d8236d0200feb8fd10e2c598d2456f5aa852e4b7d5670acf0971986b7911f695
 ```
 
 ## 技术架构
@@ -268,21 +277,23 @@ SHA-256: 0aa2d258510b19ce2b909863db9edeabfe10ad2a34314cd21a8d2c45c3cefea2
 ```mermaid
 flowchart TB
     Android[Android 控制台 / 输入 / 音频 / 存储]
-    Surface[Lorie X11 Surface]
-    PRoot[PRoot + seccomp / ptrace 钩子]
+    Surface[Android SurfaceFlinger]
+    Husk[Husk 原生 glibc 用户态]
     Ubuntu[Ubuntu 24.04.4 ARM64]
-    GNOME[GNOME Shell 46 / Mutter 46 X11]
-    Apps[Linux 应用 / Chrome / LibreOffice]
-    GPU[Adreno Zink/Turnip 或 Mali VirGL]
+    GNOME[GNOME Shell 46 / Mutter 46 Wayland]
+    Apps[Linux 应用]
+    WD[HuskWD 直连呈现]
+    GPU[Adreno Zink/Turnip 或 Mali Zink/PanVK]
     Remote[USB / 局域网 H.264 远程服务]
 
-    Android --> Surface
-    Android --> PRoot
-    PRoot --> Ubuntu
+    Android --> Husk
+    Husk --> Ubuntu
     Ubuntu --> GNOME
     Ubuntu --> Apps
     Apps --> GPU
-    GNOME --> Surface
+    GNOME --> WD
+    Apps --> WD
+    WD --> Surface
     Surface --> Remote
     Remote --> Browser[电脑浏览器 + WebCodecs]
 ```
@@ -290,11 +301,11 @@ flowchart TB
 ## 快速开始
 
 1. 从 [Releases](https://github.com/xishanp/Linuxhub/releases) 下载 ARM64 APK。
-2. 安装并授予文件访问、通知和电池优化权限。
-3. 选择高通 Adreno 或天玑 Mali GPU 线路。
-4. 创建 Ubuntu 用户名和密码。
-5. 保持 LinuxHub 在前台，等待离线初始化完成。
-6. 从首页进入 GNOME 桌面、终端或远程桌面。
+2. 安装并按引导授予文件、通知、相机、定位等所需权限。
+3. 创建 Ubuntu 用户名和密码。
+4. 保持 LinuxHub 在前台，等待离线初始化完成。
+5. 从首页进入 GNOME 桌面、终端或文件传输。
+6. 需要时再打开 USB / 局域网远程桌面。
 
 > [!NOTE]
 > 首次初始化会展开 Ubuntu、GNOME 和桌面应用，具体耗时取决于设备存储与 CPU。请预留至少 5 GB 可用空间。
@@ -306,18 +317,19 @@ flowchart TB
 | Android | API 28 / Android 9 及以上 |
 | CPU | ARM64 |
 | Root | 不要求 |
-| 桌面 | 官方 GNOME Shell 46 / Mutter 46 X11 |
+| 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno、Mali，失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
 
-## 本版边界
+## 本版口径
 
-- 浏览器硬件视频编码留到下一版本。
-- 正式 Chrome Wayland 产品启动链留到下一版本。
-- AAC / MP4 完整封装留到下一版本。
-- Wayland / Zink 下 Canvas 2D 左边缘残影仍待修复。
+- 本地桌面是原生运行，不是远程串流；远程桌面只是可选入口。
+- 桌面主链路是 Wayland + HuskWD，Xwayland 只服务兼容应用。
+- 不要求 root、不解 BL、不使用虚拟机。
+- 双芯片 GPU 共用同一套桌面与呈现接口。
+- 硬件能力只使用 Android 已授予 LinuxHub 的权限。
 
 ## 更多文档
 
@@ -332,11 +344,11 @@ flowchart TB
 
 LinuxHub 以 [GNU General Public License v3.0](LICENSE) 发布。
 
-Ubuntu、GNOME、Mutter、PRoot、Termux:X11、Lorie、Mesa、PulseAudio 及其他组件分别遵循其原始许可证与版权声明。详细说明见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。
+Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 及其他组件分别遵循其原始许可证与版权声明。详细说明见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。
 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Prometheus</strong><br>
-  <sub>Android ARM64 上的完整 Ubuntu GNOME 桌面。</sub>
+  <strong>LinuxHub · Myth-Zeus</strong><br>
+  <sub>Android ARM64 上的原生 Ubuntu GNOME 桌面。</sub>
 </p>

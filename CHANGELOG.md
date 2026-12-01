@@ -4,6 +4,50 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
+## [2.0.0-myth-zeus] - 2026-12-01
+
+### Runtime and display
+
+- Husk native glibc userland replaces the PRoot desktop path; the Linux userland runs as the Android application process on the Android kernel.
+- GNOME 46 / Mutter 46 now runs on Wayland through HuskWD and presents directly to Android SurfaceFlinger.
+- Qualcomm Adreno uses `Zink → Turnip → KGSL`; MediaTek Mali uses `Zink → PanVK → kbase`.
+- Xwayland remains available for compatibility applications only; the desktop path is native Wayland.
+- Wayland input, pointer capture, window move/resize, clipboard and first-frame visibility fixes.
+- Husk loader reads the guest `ld.so.cache`, provides `realpath` and `dladdr`/`dladdr1`, and keeps synthetic `/proc/version` metadata consistent with reads.
+
+### Desktop and interaction
+
+- Full GNOME desktop, Dock, application grid, desktop icons, workspaces and window management.
+- Touch, touchpad, direct touch, external mouse, hardware keyboard and on-screen keyboard.
+- Multi-tab terminal, tap-anywhere keyboard activation, and a stable tab strip.
+- Dual-pane Android ↔ Linux file transfer with multi-select, copy, move, back, forward, new folder and refresh.
+- Bidirectional clipboard and desktop drag-and-drop.
+- Native return gestures, animated transitions and corrected safe-area handling.
+
+### Hardware and media
+
+- Camera, microphone, audio output, sensors, location, video decode and video encode bridges under the application UID.
+- PipeWire / WirePlumber media session and AAudio input/output paths.
+- Camera and location permissions are requested during initialization.
+- MediaCodec video endpoints available to desktop applications and remote desktop.
+
+### Network, packages and recovery
+
+- Android network bridge, shared storage, XDG user directories and CA trust store.
+- APT, `.deb` installer, application-menu refresh and MIME associations.
+- Offline payload includes 729 GNOME system packages and 37 application tasks.
+- APK upgrades preserve rootfs, home directory and configuration and reconcile new vendor assets.
+- Initialization task visibility, failure reasons, watchdog handling and content-fingerprint self-repair.
+- Root access for guest administration through the supported `su` path.
+
+### Android application
+
+- Release package `com.linuxhub.myth`, versionCode `202`, versionName `Myth-Zeus`.
+- Production release signing.
+- Separate session bus for the production package and the legacy test package.
+- New home screen, file transfer, remote desktop, about and settings flows.
+- USB / LAN remote desktop remains optional and uses hardware H.264 plus browser WebCodecs.
+
 ## [2.0.0-myth-prometheus] - 2026-11-22
 
 ### Desktop
