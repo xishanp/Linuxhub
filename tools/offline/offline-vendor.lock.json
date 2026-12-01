@@ -3,9 +3,9 @@
   "profile": "vendor-apps-ubuntu-24.04-arm64",
   "system_lock": "tools/offline/offline-gnome.lock.json",
   "application_roots": "tools/offline/ubuntu-24.04-desktop-apps.txt",
-  "application_root_count": 37,
+  "application_root_count": 38,
   "vendor_package_count": 7,
-  "package_count": 261,
+  "package_count": 262,
   "application_task_count": 35,
   "dependency_package_count": 221,
   "install_strategy": "dpkg-deb-x-after-system",
@@ -12925,6 +12925,132 @@
           null
         ]
       ]
+    },
+    {
+      "package": "libreoffice-gtk3",
+      "version": "24.2.7-0ubuntu0.24.04.7",
+      "architecture": "arm64",
+      "sha256": "97777093e87edf002792f4833ac85edd00c53184ac7cdd69746dcd52adba119f",
+      "source": "repository",
+      "filename": "libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libreoffice-core",
+            "=",
+            "4:24.2.7-0ubuntu0.24.04.7"
+          ]
+        ],
+        [
+          [
+            "libatk1.0-0t64",
+            ">=",
+            "2.11.90"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcairo2",
+            ">=",
+            "1.12.0"
+          ]
+        ],
+        [
+          [
+            "libepoxy0",
+            ">=",
+            "1.0"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libgdk-pixbuf-2.0-0",
+            ">=",
+            "2.22.0"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libgtk-3-0t64",
+            ">=",
+            "3.21.5"
+          ]
+        ],
+        [
+          [
+            "libpango-1.0-0",
+            ">=",
+            "1.14.0"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "13.1"
+          ]
+        ],
+        [
+          [
+            "libuno-cppu3t64",
+            ">=",
+            "4.4.0~alpha"
+          ]
+        ],
+        [
+          [
+            "libuno-cppuhelpergcc3-3t64",
+            ">=",
+            "1:7.4.0~alpha"
+          ]
+        ],
+        [
+          [
+            "libuno-sal3t64",
+            ">=",
+            "1:7.3.0~beta1"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "uno-libs-private",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
     },
     {
       "package": "libreoffice-help-common",

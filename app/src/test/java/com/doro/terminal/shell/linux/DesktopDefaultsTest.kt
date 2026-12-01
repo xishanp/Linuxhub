@@ -294,11 +294,15 @@ class DesktopDefaultsTest {
         assertTrue(refresherScript.contains("find \"${'$'}directory\""))
         assertTrue(refresherScript.contains("home_root=${'$'}{DORO_HOME_ROOT:-/home}"))
         assertTrue(refresherScript.contains("for user_home in \"${'$'}home_root\"/*"))
-        val aptHook = DesktopDefaults.systemProfileAssets.single {
-            it.destination == "etc/apt/apt.conf.d/99linuxhub-launcher-refresh"
-        }
-        assertTrue(aptHook.asset.endsWith("apt-launcher-refresh.conf"))
-        assertTrue(asset(aptHook.asset).contains("DPkg::Post-Invoke"))
+        // 0.0.39 起不再装 apt 的 DPkg::Post-Invoke 钩子：统一接口后 doro-gpu-run 只做
+        // exec 直通，每次 apt 全盘扫启动器没有收益；老容器里那份配置由
+        // installSystemProfileAssets 删除。这里守住「不再下发」这一条。
+        assertFalse(
+            DesktopDefaults.systemProfileAssets.any {
+                it.destination.startsWith("etc/apt/apt.conf.d/")
+            },
+        )
+        assertFalse(File("src/main/assets/${DesktopDefaults.ASSET_ROOT}/apt-launcher-refresh.conf").exists())
         assertTrue(DesktopDefaults.applicationAssets.any {
             it.destination == "linuxhub-deb-installer.desktop"
         })

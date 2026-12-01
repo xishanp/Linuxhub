@@ -21,10 +21,11 @@ class StreamFlowControllerTest {
 
     @Test
     fun fillsQueueWithoutAcknowledgementAndRequestsInputDrop() {
+        // MAX_QUEUE_FRAMES 现在是 4（低延迟档），第 4 帧进队后就必须要求丢输入。
         var now = 1_000_000_000L
         val flow = controller { now }
         flow.setActive(true)
-        repeat(15) {
+        repeat(3) {
             flow.onFrameEncoded(1, keyFrame = false)
             now += 33_000_000L
             assertFalse(flow.shouldDropInput())
@@ -32,6 +33,10 @@ class StreamFlowControllerTest {
         flow.onFrameEncoded(1, keyFrame = false)
 
         assertTrue(flow.shouldDropInput())
+        // 丢帧决定是锁存的：没有 ACK 消化队列之前，后续每帧都继续要求丢。
+        now += 33_000_000L
+        assertTrue(flow.shouldDropInput())
+
     }
 
     @Test

@@ -10,7 +10,8 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun usesAnlandWaylandCompositor() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("X11F=; [ -f /etc/husk/disable-xwayland ] && X11F=--no-x11"))
         assertFalse(script.contains("/usr/bin/dbus-run-session"))
         assertTrue(script.contains("XDG_SESSION_TYPE=wayland"))
         assertTrue(script.contains("XDG_CURRENT_DESKTOP=ubuntu:GNOME"))
@@ -40,7 +41,7 @@ class GnomeDesktopCompatibilityTest {
         assertTrue(session.contains("s|@SESSION_BUS_ABSTRACT@|\$doro_session_bus_abstract|g"))
         assertTrue(session.contains("linuxhub-session-bus.conf.in"))
         assertTrue(session.contains("dbus-send --bus=\"\$DBUS_SESSION_BUS_ADDRESS\""))
-        assertTrue(session.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
+        assertTrue(session.contains("exec /usr/bin/gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
         assertTrue(session.contains("linuxhub-session-start.lock"))
         assertTrue(session.contains("session=reuse"))
         assertTrue(session.contains("session_bus=reuse"))
@@ -60,9 +61,9 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun runsGnomeShellInTheForeground() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
         assertFalse(script.contains("doro_shell_pid"))
-        assertFalse(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min &"))
+        assertFalse(script.contains("gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min &"))
     }
 
     @Test
@@ -74,7 +75,7 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun runsDirectlyInAPrivateSessionBus() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
-        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
+        assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
         assertTrue(script.contains("dbus-daemon"))
         assertTrue(script.contains("--config-file"))
         assertTrue(script.contains("session_bus=ready"))
@@ -148,9 +149,11 @@ class GnomeDesktopCompatibilityTest {
 
     @Test
     fun hardwareCapabilityDoesNotOverrideMutterComposition() {
+        // ZINK 是 Adreno 的旧 id，sessionScript 里统一映射成 KGSL（同一个 Qualcomm
+        // 渲染器），所以两种入参都得报 capability=kgsl。
         listOf(
             GpuRenderMode.KGSL to "kgsl",
-            GpuRenderMode.ZINK to "zink",
+            GpuRenderMode.ZINK to "kgsl",
         ).forEach { (mode, capability) ->
             val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", mode)
             assertTrue(script.contains("doro_gpu_mode=software"))
@@ -159,7 +162,7 @@ class GnomeDesktopCompatibilityTest {
             assertTrue(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
             assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=$capability"))
             assertFalse(script.contains("VK_ICD_FILENAMES=/usr/share/vulkan"))
-            assertTrue(script.contains("gnome-shell --wayland --mode=linuxhub-ubuntu-min"))
+            assertTrue(script.contains("gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
         }
     }
 

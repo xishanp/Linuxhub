@@ -214,6 +214,7 @@ libreoffice-writer_24.2.7-0ubuntu0.24.04.7_arm64.deb
 python3-uno_24.2.7-0ubuntu0.24.04.7_arm64.deb
 libreoffice_24.2.7-0ubuntu0.24.04.7_arm64.deb
 libreoffice-gnome_24.2.7-0ubuntu0.24.04.7_arm64.deb
+libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb
 libreoffice-help-common_24.2.7-0ubuntu0.24.04.7_all.deb
 libreoffice-l10n-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb
 libreoffice-help-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb

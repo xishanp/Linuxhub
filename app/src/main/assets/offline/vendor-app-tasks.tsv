@@ -1,4 +1,4 @@
-libreoffice	LibreOffice	libreoffice_24.2.7-0ubuntu0.24.04.7_arm64.deb libreoffice-gnome_24.2.7-0ubuntu0.24.04.7_arm64.deb libreoffice-style-yaru_24.2.7-0ubuntu0.24.04.7_all.deb libreoffice-l10n-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb libreoffice-help-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb
+libreoffice	LibreOffice	libreoffice_24.2.7-0ubuntu0.24.04.7_arm64.deb libreoffice-gnome_24.2.7-0ubuntu0.24.04.7_arm64.deb libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb libreoffice-style-yaru_24.2.7-0ubuntu0.24.04.7_all.deb libreoffice-l10n-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb libreoffice-help-zh-cn_24.2.7-0ubuntu0.24.04.7_all.deb
 evince	文档查看器	evince_46.3.1-0ubuntu1.1_arm64.deb
 remmina	Remmina 远程桌面	remmina_1.4.43+dfsg-0ubuntu0.24.04.2_arm64.deb
 transmission	Transmission	transmission-gtk_4.0.5-1ubuntu0.1_arm64.deb

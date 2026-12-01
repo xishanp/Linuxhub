@@ -3,6 +3,7 @@ package com.doro.terminal.shell.linux
 import android.content.Context
 import android.os.Build
 import android.os.BatteryManager
+import android.os.Environment
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
@@ -128,6 +129,12 @@ class LinuxContainerManager(private val context: Context) {
                 runAsRoot(environmentScript(username), "initialize-environment")
                 ensureUserDirectories(username)
                 ensureDebPackageInstaller(username)
+                // 浏览器以前只挂在 App 启动/进桌面时的 ensureStartupMaintenance 上，
+                // 于是「初始化完成」的树里其实没有浏览器，第一次进桌面还得再等几分钟装。
+                // 这三步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
+                ensureFirefoxProduct()
+                ensureFirefoxMediaFix()
+                removeLegacyChrome()
                 // Fresh installs must contain the same GNOME overlay and Ubuntu
                 // defaults as an already-initialized container. startDesktop()
                 // still refreshes these APK-owned files before every launch.
@@ -159,6 +166,9 @@ class LinuxContainerManager(private val context: Context) {
             state = state.copy(failedMessage = failure.message)
             saveInitializationState(state)
             appendLog("FAILED: ${failure.stackTraceToString()}")
+            // 装在内侧沙箱的日志只有 adb/run-as 能看，用户拿不到；失败时复制一份到
+            // 下载目录，谁都能直接打开。
+            exportInitializationLog()
             throw IllegalStateException("${failure.message ?: "初始化失败"}\n日志：${paths.initializationLogFile.path}", failure)
         } finally {
             password.fill('\u0000')
@@ -1573,7 +1583,18 @@ val reader = Thread {
             val traps = runCatching { husk.sigsysLog.readText().takeLast(4096) }.getOrDefault("")
             if (traps.isNotBlank()) appendLog("[$operation] seccomp traps:\n$traps")
         }
-        check(code == 0) { captured.ifBlank { "Ubuntu 配置失败：$operation，退出码 $code" } }
+        if (code != 0) {
+            // 失败信息必须能读：以前把最多 256 KB 的原始输出整段塞进异常，界面上
+            // 就是一屏红字，真正的原因（dpkg 报的那一行）在最末尾、要滑很久才看到。
+            // 这里只带尾部，并把步骤名、退出码和完整日志位置写清楚。
+            val tail = captured.trimEnd().lines().takeLast(FAILURE_TAIL_LINES).joinToString("\n")
+            check(false) {
+                "${operation}失败（退出码 $code）" +
+                    (if (tail.isBlank()) "" else "\n$tail") +
+                    "\n—— 完整日志：${paths.initializationLogFile.path}" +
+                    "（已复制到 下载/LinuxHub-初始化日志.txt）"
+            }
+        }
         return captured
     }
     private fun sudoAccessScript(username: String): String =
@@ -2329,6 +2350,19 @@ val reader = Thread {
         check(temporary.renameTo(paths.initializationStateFile)) { "初始化检查点保存失败" }
     }
 
+    /** 把初始化日志复制到公共下载目录，失败时可以脱离 adb 直接取。 */
+    private fun exportInitializationLog() {
+        val source = paths.initializationLogFile
+        if (!source.isFile) return
+        runCatching {
+            val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!download.isDirectory) download.mkdirs()
+            val target = File(download, "LinuxHub-初始化日志.txt")
+            source.copyTo(target, overwrite = true)
+            appendLog("LOG EXPORTED ${target.path}")
+        }.onFailure { appendLog("WARN log export: ${it.message}") }
+    }
+
     private fun prepareLog() {
         paths.initializationLogFile.parentFile?.mkdirs()
         if (paths.initializationLogFile.length() > MAX_LOG_BYTES) {
@@ -2461,5 +2495,7 @@ val reader = Thread {
         private const val PROCESS_KILL_GRACE_MS = 5_000L
         private const val MAX_LOG_BYTES = 5L * 1024L * 1024L
         private const val MAX_CAPTURED_OUTPUT_CHARS = 256 * 1024
+        /** 失败信息里带多少行尾部输出；dpkg 的那句错误一定在最末尾几行。 */
+        private const val FAILURE_TAIL_LINES = 16
     }
 }
