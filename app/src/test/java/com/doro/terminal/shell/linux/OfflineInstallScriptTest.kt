@@ -64,4 +64,27 @@ class OfflineInstallScriptTest {
         assertTrue(script.contains("dpkg -C"))
         assertTrue(script.indexOf("--configure -a") < script.indexOf("dpkg -C"))
     }
+
+    /**
+     * 真机失败链：上一轮中断留下「已解包未配置」的 python3.12-minimal，
+     * python3-minimal / python3 的 pre-depends 连续失败，收尾审计剩一堆
+     * "only half configured"，整轮 exit 1。脚本必须：
+     *  · 开工前先配置掉遗留的未配置包；
+     *  · 收尾按 dpkg -C 的结论逐个 --configure，并且多轮收敛；
+     *  · 审计按行打印，不糊成一整行红字。
+     */
+    @Test
+    fun convergesHalfConfiguredPackagesBeforeFailing() {
+        val script = OfflineInstallScript.build("gnome-packages.txt")
+        val firstConfigure = script.indexOf("--configure -a")
+        val firstUnpack = script.indexOf("--unpack \"\$1\"")
+        // 开工先配置，再开始解包
+        assertTrue(firstConfigure in 0 until firstUnpack)
+        assertTrue(script.contains("pending=/tmp/doro-dpkg-pending"))
+        assertTrue(script.contains("round=\$((round + 1))"))
+        assertTrue(script.contains("dpkg \$dpkg_opts --configure \"\$package\""))
+        // 审计结论按行输出，界面才能读到真正的包名
+        assertTrue(script.contains("HUSK_DPKG_AUDIT_LINE"))
+        assertFalse(script.contains("printf 'HUSK_DPKG_AUDIT %s\\n'"))
+    }
 }

@@ -1613,7 +1613,7 @@ val reader = Thread {
             // 失败信息必须能读：以前把最多 256 KB 的原始输出整段塞进异常，界面上
             // 就是一屏红字，真正的原因（dpkg 报的那一行）在最末尾、要滑很久才看到。
             // 这里只带尾部，并把步骤名、退出码和完整日志位置写清楚。
-            val tail = captured.trimEnd().lines().takeLast(FAILURE_TAIL_LINES).joinToString("\n")
+            val tail = failureSummary(captured)
             check(false) {
                 "${operation}失败（退出码 $code）" +
                     (if (tail.isBlank()) "" else "\n$tail") +
@@ -1623,6 +1623,35 @@ val reader = Thread {
         }
         return captured
     }
+    /**
+     * 失败信息只留能看的部分。
+     *
+     * 离线批装脚本会用 `HUSK_DPKG_*` 标记真正的结论（哪几个包没装上、dpkg -C 的
+     * 审计行），其余几千行 `Preparing to unpack …` 对用户没有意义。有标记就只
+     * 显示标记翻译出来的几行；没有标记的步骤才退回尾部 16 行。
+     */
+    private fun failureSummary(captured: String): String {
+        val lines = captured.trimEnd().lines()
+        val failedPackages = lines.filter { it.startsWith("HUSK_DPKG_FAILED_PACKAGE ") }
+            .map { it.removePrefix("HUSK_DPKG_FAILED_PACKAGE ") }
+        val auditLines = lines.filter { it.startsWith("HUSK_DPKG_AUDIT_LINE ") }
+            .map { it.removePrefix("HUSK_DPKG_AUDIT_LINE ") }
+        if (failedPackages.isEmpty() && auditLines.isEmpty()) {
+            return lines.takeLast(FAILURE_TAIL_LINES).joinToString("\n")
+        }
+        val summary = buildList {
+            if (failedPackages.isNotEmpty()) {
+                add("没装上的包（${failedPackages.size}）：")
+                addAll(failedPackages.map { "  $it" })
+            }
+            if (auditLines.isNotEmpty()) {
+                add("dpkg 审计：")
+                addAll(auditLines.map { "  $it" })
+            }
+        }
+        return summary.joinToString("\n")
+    }
+
     private fun sudoAccessScript(username: String): String =
         "getent group sudo >/dev/null || groupadd sudo; " +
             "usermod -aG sudo ${shell(username)}; " +
