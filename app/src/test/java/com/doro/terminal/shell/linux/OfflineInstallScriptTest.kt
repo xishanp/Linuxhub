@@ -18,7 +18,7 @@ class OfflineInstallScriptTest {
         assertTrue(script.contains("while IFS= read -r package"))
         assertTrue(script.contains("install_batch()"))
         assertTrue(script.contains("install_one()"))
-        assertTrue(script.contains("dpkg \$dpkg_opts --unpack \"\$1\""))
+        assertTrue(script.contains("dpkg \$dpkg_opts --force-depends --unpack \"\$1\""))
         assertTrue(script.contains("dpkg \$dpkg_opts --configure -a"))
         // 批次入口必须先定义、后使用
         assertTrue(script.indexOf("install_batch()") < script.indexOf("install_batch \"\$batch\""))
@@ -73,6 +73,20 @@ class OfflineInstallScriptTest {
      *  · 收尾按 dpkg -C 的结论逐个 --configure，并且多轮收敛；
      *  · 审计按行打印，不糊成一整行红字。
      */
+    /**
+     * 解包阶段必须绕开 Pre-Depends 校验：离线清单按包名排序，
+     * python3-minimal 排在 python3.12-minimal 之后、且后者还没 configure，
+     * 一旦在 unpack 阶段校验 predep，整条依赖链就塌。顺序交给
+     * 收尾的 --configure -a（dpkg 按依赖拓扑排序）。
+     */
+    @Test
+    fun unpacksWithoutPreDependencyChecks() {
+        val script = OfflineInstallScript.build("gnome-packages.txt")
+        assertTrue(script.contains("--force-depends --unpack \"\$1\""))
+        assertTrue(script.contains("HUSK_DPKG_ERROR_LINE"))
+        assertTrue(script.contains("errors=/tmp/doro-dpkg-errors"))
+    }
+
     @Test
     fun convergesHalfConfiguredPackagesBeforeFailing() {
         val script = OfflineInstallScript.build("gnome-packages.txt")

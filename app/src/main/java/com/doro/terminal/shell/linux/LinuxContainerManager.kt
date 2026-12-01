@@ -1634,15 +1634,21 @@ val reader = Thread {
         val lines = captured.trimEnd().lines()
         val failedPackages = lines.filter { it.startsWith("HUSK_DPKG_FAILED_PACKAGE ") }
             .map { it.removePrefix("HUSK_DPKG_FAILED_PACKAGE ") }
+        val errorLines = lines.filter { it.startsWith("HUSK_DPKG_ERROR_LINE ") }
+            .map { it.removePrefix("HUSK_DPKG_ERROR_LINE ") }
         val auditLines = lines.filter { it.startsWith("HUSK_DPKG_AUDIT_LINE ") }
             .map { it.removePrefix("HUSK_DPKG_AUDIT_LINE ") }
-        if (failedPackages.isEmpty() && auditLines.isEmpty()) {
+        if (failedPackages.isEmpty() && auditLines.isEmpty() && errorLines.isEmpty()) {
             return lines.takeLast(FAILURE_TAIL_LINES).joinToString("\n")
         }
         val summary = buildList {
             if (failedPackages.isNotEmpty()) {
                 add("没装上的包（${failedPackages.size}）：")
                 addAll(failedPackages.map { "  $it" })
+            }
+            if (errorLines.isNotEmpty()) {
+                add("dpkg 报错：")
+                addAll(errorLines.map { "  $it" })
             }
             if (auditLines.isNotEmpty()) {
                 add("dpkg 审计：")
@@ -2411,13 +2417,38 @@ val reader = Thread {
     private fun exportInitializationLog() {
         val source = paths.initializationLogFile
         if (!source.isFile) return
-        runCatching {
-            val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            if (!download.isDirectory) download.mkdirs()
-            val target = File(download, "LinuxHub-初始化日志.txt")
-            source.copyTo(target, overwrite = true)
-            appendLog("LOG EXPORTED ${target.path}")
-        }.onFailure { appendLog("WARN log export: ${it.message}") }
+        // 12-01 之后的两次失败都没有把日志写到「下载」，界面上却还说已复制：
+        // 公网 Downloads 目录需要存储权限，权限没给或者被厂商策略挡住时
+        // copyTo 直接抛，异常只落在 App 私有日志里，等于没有。这里改成
+        // 依次尝试三个位置，任何一个成功就够用：
+        //   1. 公共下载目录（用户最容易找到）；
+        //   2. 本应用的外部私有目录（不需要任何权限，adb pull 就能拿）；
+        val targets = buildList {
+            runCatching {
+                val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!download.isDirectory) download.mkdirs()
+                add(File(download, "LinuxHub-初始化日志.txt"))
+            }.onFailure { appendLog("WARN log export dir: ${it.message}") }
+            context.getExternalFilesDir(null)?.let { add(File(it, "LinuxHub-初始化日志.txt")) }
+        }
+        var exported = false
+        val failures = mutableListOf<String>()
+        for (target in targets) {
+            val ok = runCatching {
+                target.parentFile?.mkdirs()
+                source.copyTo(target, overwrite = true)
+                target.length() == source.length()
+            }.getOrElse { error ->
+                failures += "${target.path}: ${error.message}"
+                false
+            }
+            if (ok) {
+                exported = true
+                appendLog("LOG EXPORTED ${target.path}")
+                break
+            }
+        }
+        if (!exported) appendLog("WARN log export failed: ${failures.joinToString(" | ")}")
     }
 
     private fun prepareLog() {
