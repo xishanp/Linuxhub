@@ -85,6 +85,28 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 "25f6ccd9662ada7072b43d87aaa45dcf9413519918a30d55679b60042afd0eae"),
         )
 
+        /**
+         * VA（视频硬解）资产。
+         *
+         * 四份都是设备内原生编译/适配出来的：离线包里没有 Ubuntu 的
+         * gstreamer1.0-vaapi，husk 的 VA 驱动更是自己的产物。不随 assets 走，
+         * 重新初始化就只剩软解，H61/H62 那套白做。
+         *
+         * 注意：**这一版只装文件，不改默认解码路线**。VA 解码链在 1080p
+         * High profile 上还没验过，`vainfo` 目前仍会 segfault（H61 仍 OPEN），
+         * 所以默认仍是软解；这里做的是 H62「资产入库」。
+         */
+        private val vaFiles = listOf(
+            Triple("husk_drv_video.so", "usr/lib/aarch64-linux-gnu/dri",
+                "64790599ee0242375b6a32ea1d8012c8d91eba1baa8aba9539814953bc9dd00f"),
+            Triple("libgstvaapi.so", "usr/lib/aarch64-linux-gnu/gstreamer-1.0",
+                "1a62d20f205cbf02b6c5499639a0f22f9b04f42c0ea34b47607663df006cdbcb"),
+            Triple("libva_node_shim.so", "usr/lib/aarch64-linux-gnu",
+                "b0e2df3319034dbaa82727dd7794521c8a48c54156890a20ab806fc7ddfe57e0"),
+            Triple("vainfo", "usr/bin",
+                "db14307a3723b8b1a86e173a649688cddd9ffc0035f241da1d9878b6198103b3"),
+        )
+
         private val shadowTools =
             listOf("useradd", "groupadd", "usermod", "userdel", "groupdel", "chpasswd", "passwd", "chfn", "chsh")
         private val shadowToolDirs = listOf("usr/sbin", "usr/bin")
@@ -208,6 +230,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
             installMaliVk(copyAsset)
                 Log.i(TAG, "ensureInstalled gpu-env family=${writeGpuEnv()}")
             installMutterWd(copyAsset, refresh)
+            installVa(copyAsset)
             // /usr/sbin/ldconfig must never reach the distro's ldconfig.real:
             // it is *static*, so no GOT interposition can reach it, and this
             // device's untrusted_app seccomp policy answers its startup syscalls
@@ -603,6 +626,32 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 Log.i(TAG, "ensureInstalled panvk installed=$name")
             }
         }
+    }
+
+    /**
+     * VA 资产落盘（幂等，按 sha256 比对）。
+     *
+     * 只保证文件在位、权限对；不写任何默认解码配置，也不动 gpu-env。
+     * 走不走硬解由调用方（未来的 VA 路线开关）决定。
+     */
+    private fun installVa(copyAsset: (String, File) -> Unit) {
+        var installed = 0
+        vaFiles.forEach { (name, dir, want) ->
+            val dest = File(rootfsDir, "$dir/$name")
+            val current = if (dest.isFile) sha256(dest) else null
+            if (current != want) {
+                dest.parentFile?.mkdirs()
+                copyAsset("husk/va/$name", dest)
+                dest.setReadable(true, false)
+                if (name.endsWith(".so") || name == "vainfo") dest.setExecutable(true, false)
+                val got = sha256(dest)
+                check(got == want) {
+                    "VA 资产安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                }
+                installed++
+            }
+        }
+        if (installed > 0) Log.i(TAG, "ensureInstalled va installed=$installed")
     }
 
     private fun installMutterWd(copyAsset: (String, File) -> Unit, refresh: Boolean) {
