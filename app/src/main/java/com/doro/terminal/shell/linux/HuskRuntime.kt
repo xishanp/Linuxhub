@@ -98,7 +98,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
          */
         private val vaFiles = listOf(
             Triple("husk_drv_video.so", "usr/lib/aarch64-linux-gnu/dri",
-                "64790599ee0242375b6a32ea1d8012c8d91eba1baa8aba9539814953bc9dd00f"),
+                "c8e9a7348f049381d6205e5a17aeda30630e4a0a2bc6e9c18958e11d2fd16567"),
             Triple("libgstvaapi.so", "usr/lib/aarch64-linux-gnu/gstreamer-1.0",
                 "1a62d20f205cbf02b6c5499639a0f22f9b04f42c0ea34b47607663df006cdbcb"),
             Triple("libva_node_shim.so", "usr/lib/aarch64-linux-gnu",
