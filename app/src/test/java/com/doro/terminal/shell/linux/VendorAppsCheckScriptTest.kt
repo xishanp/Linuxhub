@@ -12,6 +12,7 @@ class VendorAppsCheckScriptTest {
         listOf(
             "/usr/bin/thunderbird",
             "/usr/lib/libreoffice/program/soffice.bin",
+            "/usr/lib/libreoffice/program/libvclplug_gtk3lo.so",
             "/usr/bin/evince",
             "/usr/bin/rhythmbox",
             "/usr/bin/totem",

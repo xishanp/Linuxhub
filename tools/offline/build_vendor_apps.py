@@ -2,9 +2,10 @@
 """Build the final, user-application offline overlay for LinuxHub 2.0.
 
 The GNOME archive is the hardware/system layer. This archive contains every
-user-facing Ubuntu desktop application plus Chrome and Thunderbird.  Its
-installer follows the 1.1.911 model: ``dpkg-deb -x`` overlays application files
-onto the already-installed system and never talks to an APT repository.
+user-facing Ubuntu desktop application plus Thunderbird. Firefox is installed
+by the app from its own Mozilla archive. The installer follows the 1.1.911
+model: ``dpkg-deb -x`` overlays application files onto the already-installed
+system and never talks to an APT repository.
 """
 
 from __future__ import annotations
@@ -37,15 +38,14 @@ LOCK = ROOT / "tools/offline/offline-vendor.lock.json"
 INSTALL_SCRIPT = ROOT / "tools/offline/vendor-install.sh"
 VENDOR_INPUT = ROOT / ".cache/offline/vendor-input"
 
-# These are the extra command-line and certificate packages needed by Chrome,
-# plus the two vendor DEBs that are not part of Ubuntu noble. All are kept in
-# the final overlay; the system package archive supplies their normal deps.
+# Extra command-line/certificate packages and the Thunderbird vendor DEBs that
+# are not part of Ubuntu noble. The system archive supplies their normal deps.
+# Firefox has its own initialized product archive and is not duplicated here.
 VENDOR_PACKAGES = (
     "openssl_3.0.13-0ubuntu3.16_arm64.deb",
     "ca-certificates_20260601~24.04.1_all.deb",
     "fonts-liberation_2.1.5-3_all.deb",
     "wget_1.21.4-1ubuntu4.5_arm64.deb",
-    "google-chrome-stable_158.0.8127.36-1_arm64.deb",
     "thunderbird_140.7.1+build1-0ubuntu0.22.04.1_arm64.deb",
     "thunderbird-locale-zh-hans_140.7.1+build1-0ubuntu0.22.04.1_all.deb",
 )
@@ -99,7 +99,6 @@ APP_GROUPS = (
     ("remote-desktop", "远程桌面", ("gnome-remote-desktop",)),
     ("orca", "Orca 屏幕阅读器", ("orca",)),
     ("ubuntu-docs", "Ubuntu 文档", ("ubuntu-docs",)),
-    ("chrome", "Google Chrome", ("google-chrome-stable",)),
     ("thunderbird", "Thunderbird", (
         "thunderbird",
         "thunderbird-locale-zh-hans",
@@ -107,7 +106,6 @@ APP_GROUPS = (
 )
 
 APPLICATION_VENDOR_ROOTS = {
-    "google-chrome-stable",
     "thunderbird",
     "thunderbird-locale-zh-hans",
 }

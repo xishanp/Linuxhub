@@ -4,10 +4,10 @@
   "system_lock": "tools/offline/offline-gnome.lock.json",
   "application_roots": "tools/offline/ubuntu-24.04-desktop-apps.txt",
   "application_root_count": 38,
-  "vendor_package_count": 7,
-  "package_count": 262,
-  "application_task_count": 35,
-  "dependency_package_count": 221,
+  "vendor_package_count": 6,
+  "package_count": 266,
+  "application_task_count": 34,
+  "dependency_package_count": 226,
   "install_strategy": "dpkg-deb-x-after-system",
   "packages": [
     {
@@ -1366,6 +1366,262 @@
       "provides": []
     },
     {
+      "package": "libpython3.12-minimal",
+      "version": "3.12.3-1ubuntu0.18",
+      "architecture": "arm64",
+      "sha256": "2c3c206e41300c22533139235ada8e09b9c8328b6a3a188bcdd128b83afcb16a",
+      "source": "repository",
+      "filename": "libpython3.12-minimal_3.12.3-1ubuntu0.18_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libpython3.12-stdlib",
+      "version": "3.12.3-1ubuntu0.18",
+      "architecture": "arm64",
+      "sha256": "61785a9256d3839eb0935f8164572cfbe90a609a55d49d469e8c2a64abf8b38a",
+      "source": "repository",
+      "filename": "libpython3.12-stdlib_3.12.3-1ubuntu0.18_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libpython3.12-minimal",
+            "=",
+            "3.12.3-1ubuntu0.18"
+          ]
+        ],
+        [
+          [
+            "media-types",
+            null,
+            null
+          ],
+          [
+            "mime-support",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "netbase",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "tzdata",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libbz2-1.0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcrypt1",
+            ">=",
+            "1:4.1.0"
+          ]
+        ],
+        [
+          [
+            "libdb5.3t64",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libffi8",
+            ">=",
+            "3.4"
+          ]
+        ],
+        [
+          [
+            "liblzma5",
+            ">=",
+            "5.1.1alpha+20120614"
+          ]
+        ],
+        [
+          [
+            "libncursesw6",
+            ">=",
+            "6.1"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "7.0~beta"
+          ]
+        ],
+        [
+          [
+            "libsqlite3-0",
+            ">=",
+            "3.36.0"
+          ]
+        ],
+        [
+          [
+            "libtinfo6",
+            ">=",
+            "6"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libexpat1",
+      "version": "2.6.1-2ubuntu0.8",
+      "architecture": "arm64",
+      "sha256": "9f29f7479cb9c9eb730175864b7fdb776bbe68713a2303feb9167e859088a546",
+      "source": "repository",
+      "filename": "libexpat1_2.6.1-2ubuntu0.8_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "python3.12-minimal",
+      "version": "3.12.3-1ubuntu0.18",
+      "architecture": "arm64",
+      "sha256": "724a0cf4929d94709bc2671c723af8024c8a835c40ccae04acbd4d8be303a6d7",
+      "source": "repository",
+      "filename": "python3.12-minimal_3.12.3-1ubuntu0.18_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libpython3.12-minimal",
+            "=",
+            "3.12.3-1ubuntu0.18"
+          ]
+        ],
+        [
+          [
+            "libexpat1",
+            ">=",
+            "2.6.1-2ubuntu0.7"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.2.0"
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "provides": []
+    },
+    {
+      "package": "python3.12",
+      "version": "3.12.3-1ubuntu0.18",
+      "architecture": "arm64",
+      "sha256": "3d64cfa12f79aa86d1ca157bd1998b61921ec7599fbc909f2a73f51607e5914b",
+      "source": "repository",
+      "filename": "python3.12_3.12.3-1ubuntu0.18_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "python3.12-minimal",
+            "=",
+            "3.12.3-1ubuntu0.18"
+          ]
+        ],
+        [
+          [
+            "libpython3.12-stdlib",
+            "=",
+            "3.12.3-1ubuntu0.18"
+          ]
+        ],
+        [
+          [
+            "media-types",
+            null,
+            null
+          ],
+          [
+            "mime-support",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "tzdata",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "duplicity",
       "version": "2.1.4-3ubuntu2",
       "architecture": "arm64",
@@ -1558,11 +1814,11 @@
     },
     {
       "package": "libpython3.12t64",
-      "version": "3.12.3-1ubuntu0.17",
+      "version": "3.12.3-1ubuntu0.18",
       "architecture": "arm64",
-      "sha256": "9e9c6f862540ecb99e495cc8b67373c9f53cff635c3b1d56db3cc6fa47bfd3a1",
+      "sha256": "93d4964042cee1ea725b3bd19668a2c2a6b05d305a6d6d1a75e6497f5efb94a3",
       "source": "repository",
-      "filename": "libpython3.12t64_3.12.3-1ubuntu0.17_arm64.deb",
+      "filename": "libpython3.12t64_3.12.3-1ubuntu0.18_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -1570,7 +1826,7 @@
           [
             "libpython3.12-stdlib",
             "=",
-            "3.12.3-1ubuntu0.17"
+            "3.12.3-1ubuntu0.18"
           ]
         ],
         [
@@ -1584,7 +1840,7 @@
           [
             "libexpat1",
             ">=",
-            "2.6.0"
+            "2.6.1-2ubuntu0.7"
           ]
         ],
         [
@@ -1599,7 +1855,7 @@
       "provides": [
         [
           "libpython3.12",
-          "3.12.3-1ubuntu0.17"
+          "3.12.3-1ubuntu0.18"
         ]
       ]
     },
@@ -3040,12 +3296,12 @@
     },
     {
       "package": "zip",
-      "version": "3.0-13ubuntu0.2",
+      "version": "3.0-13ubuntu0.3",
       "architecture": "arm64",
-      "sha256": "eb5cdd968c17cbd740c602a822402f8209def950ae2be36338658f2c7e145c04",
+      "sha256": "1e8fd97fbbaf02bcac973719fa2dd126780cd8c20420987cb1bee1ef90f671e2",
       "source": "repository",
-      "filename": "zip_3.0-13ubuntu0.2_arm64.deb",
-      "suite": "noble-updates",
+      "filename": "zip_3.0-13ubuntu0.3_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -7433,326 +7689,6 @@
       "provides": []
     },
     {
-      "package": "wget",
-      "version": "1.21.4-1ubuntu4.5",
-      "architecture": "arm64",
-      "sha256": "ed71643b8873240cce1ac905b7993f3372436d39410894f413968f43839f84e6",
-      "source": "vendor",
-      "filename": "wget_1.21.4-1ubuntu4.5_arm64.deb",
-      "suite": "vendor",
-      "component": "vendor",
-      "depends": [
-        [
-          [
-            "libc6",
-            ">=",
-            "2.38"
-          ]
-        ],
-        [
-          [
-            "libidn2-0",
-            ">=",
-            "0.6"
-          ]
-        ],
-        [
-          [
-            "libpcre2-8-0",
-            ">=",
-            "10.22"
-          ]
-        ],
-        [
-          [
-            "libpsl5t64",
-            ">=",
-            "0.16.0"
-          ]
-        ],
-        [
-          [
-            "libssl3t64",
-            ">=",
-            "3.0.0"
-          ]
-        ],
-        [
-          [
-            "libuuid1",
-            ">=",
-            "2.16"
-          ]
-        ],
-        [
-          [
-            "zlib1g",
-            ">=",
-            "1:1.1.4"
-          ]
-        ]
-      ],
-      "pre_depends": [],
-      "provides": []
-    },
-    {
-      "package": "google-chrome-stable",
-      "version": "158.0.8127.36-1",
-      "architecture": "arm64",
-      "sha256": "e06dc16ee0150d9e2decd709dfa5c4d75c6958b6e359474d6eeadb484349129d",
-      "source": "vendor",
-      "filename": "google-chrome-stable_158.0.8127.36-1_arm64.deb",
-      "suite": "vendor",
-      "component": "vendor",
-      "depends": [
-        [
-          [
-            "ca-certificates",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "fonts-liberation",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libasound2",
-            ">=",
-            "1.0.17"
-          ]
-        ],
-        [
-          [
-            "libatk-bridge2.0-0",
-            ">=",
-            "2.5.3"
-          ]
-        ],
-        [
-          [
-            "libatk1.0-0",
-            ">=",
-            "2.11.90"
-          ]
-        ],
-        [
-          [
-            "libatspi2.0-0",
-            ">=",
-            "2.9.90"
-          ]
-        ],
-        [
-          [
-            "libc6",
-            ">=",
-            "2.25"
-          ]
-        ],
-        [
-          [
-            "libcairo2",
-            ">=",
-            "1.14.0"
-          ]
-        ],
-        [
-          [
-            "libcups2",
-            ">=",
-            "1.7.0"
-          ]
-        ],
-        [
-          [
-            "libcurl3-gnutls",
-            null,
-            null
-          ],
-          [
-            "libcurl3-nss",
-            null,
-            null
-          ],
-          [
-            "libcurl4",
-            null,
-            null
-          ],
-          [
-            "libcurl3",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libdbus-1-3",
-            ">=",
-            "1.9.14"
-          ]
-        ],
-        [
-          [
-            "libexpat1",
-            ">=",
-            "2.1~beta3"
-          ]
-        ],
-        [
-          [
-            "libgbm1",
-            ">=",
-            "17.1.0~rc2"
-          ]
-        ],
-        [
-          [
-            "libglib2.0-0",
-            ">=",
-            "2.49.3"
-          ]
-        ],
-        [
-          [
-            "libgtk-3-0",
-            ">=",
-            "3.9.10"
-          ],
-          [
-            "libgtk-4-1",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libnspr4",
-            ">=",
-            "2:4.9-2~"
-          ]
-        ],
-        [
-          [
-            "libnss3",
-            ">=",
-            "2:3.35"
-          ]
-        ],
-        [
-          [
-            "libpango-1.0-0",
-            ">=",
-            "1.14.0"
-          ]
-        ],
-        [
-          [
-            "libudev1",
-            ">=",
-            "183"
-          ]
-        ],
-        [
-          [
-            "libvulkan1",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libx11-6",
-            ">=",
-            "2:1.4.99.1"
-          ]
-        ],
-        [
-          [
-            "libxcb1",
-            ">=",
-            "1.9.2"
-          ]
-        ],
-        [
-          [
-            "libxcomposite1",
-            ">=",
-            "1:0.4.4-1"
-          ]
-        ],
-        [
-          [
-            "libxdamage1",
-            ">=",
-            "1:1.1"
-          ]
-        ],
-        [
-          [
-            "libxext6",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libxfixes3",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "libxkbcommon0",
-            ">=",
-            "0.5.0"
-          ]
-        ],
-        [
-          [
-            "libxrandr2",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "wget",
-            null,
-            null
-          ]
-        ],
-        [
-          [
-            "xdg-utils",
-            ">=",
-            "1.0.2"
-          ]
-        ]
-      ],
-      "pre_depends": [
-        [
-          [
-            "dpkg",
-            ">=",
-            "1.14.0"
-          ]
-        ]
-      ],
-      "provides": [
-        [
-          "www-browser",
-          null
-        ]
-      ]
-    },
-    {
       "package": "libgom-1.0-0t64",
       "version": "0.5.0-1",
       "architecture": "arm64",
@@ -9040,11 +8976,11 @@
     },
     {
       "package": "libevent-2.1-7t64",
-      "version": "2.1.12-stable-9ubuntu2.2",
+      "version": "2.1.12-stable-9ubuntu2.3",
       "architecture": "arm64",
-      "sha256": "fa673bc6df96f47db3aad32fa0158fccd0d15af9065fa4a4e11d90007abe4c9f",
+      "sha256": "b0af470a6d8f4280b4250655e67628ea21e7197b024146fc91bf0d401e50374a",
       "source": "repository",
-      "filename": "libevent-2.1-7t64_2.1.12-stable-9ubuntu2.2_arm64.deb",
+      "filename": "libevent-2.1-7t64_2.1.12-stable-9ubuntu2.3_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -9060,7 +8996,7 @@
       "provides": [
         [
           "libevent-2.1-7",
-          "2.1.12-stable-9ubuntu2.2"
+          "2.1.12-stable-9ubuntu2.3"
         ]
       ]
     },
@@ -12928,12 +12864,12 @@
     },
     {
       "package": "libreoffice-gtk3",
-      "version": "24.2.7-0ubuntu0.24.04.7",
+      "version": "4:24.2.7-0ubuntu0.24.04.7",
       "architecture": "arm64",
       "sha256": "97777093e87edf002792f4833ac85edd00c53184ac7cdd69746dcd52adba119f",
       "source": "repository",
       "filename": "libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb",
-      "suite": "noble",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -16101,6 +16037,69 @@
             "python3-dbus",
             null,
             null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "wget",
+      "version": "1.21.4-1ubuntu4.5",
+      "architecture": "arm64",
+      "sha256": "ed71643b8873240cce1ac905b7993f3372436d39410894f413968f43839f84e6",
+      "source": "vendor",
+      "filename": "wget_1.21.4-1ubuntu4.5_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libidn2-0",
+            ">=",
+            "0.6"
+          ]
+        ],
+        [
+          [
+            "libpcre2-8-0",
+            ">=",
+            "10.22"
+          ]
+        ],
+        [
+          [
+            "libpsl5t64",
+            ">=",
+            "0.16.0"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
           ]
         ]
       ],

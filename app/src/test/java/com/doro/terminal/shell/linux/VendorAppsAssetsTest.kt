@@ -21,6 +21,7 @@ class VendorAppsAssetsTest {
         assertTrue(packages.none { it.startsWith("#") })
         listOf(
             "libreoffice_24.2.7-0ubuntu0.24.04.7_arm64.deb",
+            "libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb",
             "evince_46.3.1-0ubuntu1.1_arm64.deb",
             "rhythmbox_3.4.7-2ubuntu6_arm64.deb",
             "totem_43.0-2ubuntu4_arm64.deb",
@@ -69,8 +70,21 @@ class VendorAppsAssetsTest {
     }
 
     @Test
+    fun archivedTaskManifestIncludesTheGtk3VclBackend() {
+        // 源码清单有 gtk3 但 tar 里的任务表还是旧的，真机只会少展开一个 deb，
+        // 直到双击 Writer 才报 X11 display。必须直接验归档内的任务表。
+        val tasks = File(offline, "vendor-apps-arm64.tar")
+            .let { tarEntryText(it, "vendor-app-tasks.tsv") }
+        assertTrue(
+            "archived LibreOffice task is missing libreoffice-gtk3",
+            tasks.contains("libreoffice-gtk3_24.2.7-0ubuntu0.24.04.7_arm64.deb"),
+        )
+    }
+
+    @Test
     fun installerUsesTheOneDotOneNineOneOneOverlayRoute() {
-        val script = File(offline, "vendor-apps-arm64.tar").let(::tarFile)
+        val script = File(offline, "vendor-apps-arm64.tar")
+            .let { tarEntryText(it, "install-vendor.sh") }
         assertTrue(script.contains("dpkg-deb --fsys-tarfile \"\$deb\""))
         assertTrue(script.contains("--keep-directory-symlink"))
         assertTrue(script.contains("/etc/ca-certificates.conf"))
@@ -80,7 +94,7 @@ class VendorAppsAssetsTest {
         assertFalse(script.contains("dpkg --configure"))
     }
 
-    private fun tarFile(archive: File): String {
+    private fun tarEntryText(archive: File, wanted: String): String {
         GZIPInputStream(archive.inputStream().buffered()).use { input ->
             val header = ByteArray(BLOCK_SIZE)
             while (true) {
@@ -95,7 +109,7 @@ class VendorAppsAssetsTest {
                     .trim { it == '\u0000' || it == ' ' }
                     .ifEmpty { "0" }
                     .toLong(8)
-                if (name == "install-vendor.sh") {
+                if (name == wanted) {
                     val content = ByteArray(size.toInt())
                     assertEquals(content.size, readAtMost(input, content))
                     return content.toString(Charsets.UTF_8)
@@ -103,7 +117,7 @@ class VendorAppsAssetsTest {
                 skipExactly(input, ((size + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE)
             }
         }
-        error("install-vendor.sh missing")
+        error("$wanted missing from ${archive.name}")
     }
 
     private fun tarEntries(archive: File): Set<String> {

@@ -1,15 +1,16 @@
 # LinuxHub 2.0 — Ubuntu 24.04 (noble) ARM64 用户应用离线根清单
 #
 # 说明：
-# 1) 本文件的 37 个根包全部进入最终 vendor-apps-arm64.tar。
+# 1) 本文件列出的根包全部进入最终 vendor-apps-arm64.tar。
 # 2) 先由 gnome24 系统包锁定硬件/GNOME/共享依赖，再由：
 #    python3 tools/offline/build_vendor_apps.py
 #    解析本清单的依赖闭包并生成最终应用叠加层。
 # 3) 初始化时系统层先完成；最后统一用 dpkg-deb -x 展开应用文件，
 #    不走 APT 在线源，也不把用户应用登记进 dpkg 数据库。
-# 4) Thunderbird 和 Google Chrome 使用 vendor DEB，与该 TAR 一起携带。
+# 4) Thunderbird 使用 vendor DEB，与该 TAR 一起携带。
 # 5) xdotool、xinput 仅用于诊断，不进入用户离线包。
-# 6) Firefox 的 noble APT 包是 snap 启动器，不是可用离线浏览器；本包用 Chrome 代替。
+# 6) Firefox 使用 App 单独固化的 Mozilla 官方包，不放进 vendor TAR；
+#    noble 的 firefox APT 包只是 snap 启动器且无法离线使用。
 
 # 办公与文档
 libreoffice

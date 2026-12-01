@@ -76,7 +76,12 @@ internal object GnomeDesktopCompatibility {
      * 生成桌面会话脚本。**唯一路径是 WD（Wayland 直连）**：X11 已从启动链里移除，
      * 不再提供回退。
      */
-    fun sessionScript(display: String, username: String, gpuMode: GpuRenderMode): String {
+    fun sessionScript(
+        display: String,
+        username: String,
+        gpuMode: GpuRenderMode,
+        busScope: String? = null,
+    ): String {
         // `ZINK` is this app's id for "Adreno + kgsl": DeviceGpuProbe only ever
         // returns it when the host is Qualcomm and /dev/kgsl-3d0 exists, while
         // MediaTek hardware is PANVK/VIRGL. The session planner keeps its own
@@ -88,7 +93,19 @@ internal object GnomeDesktopCompatibility {
         val sessionMode = if (gpuMode == GpuRenderMode.ZINK) GpuRenderMode.KGSL else gpuMode
         val base = RustSessionControl.sessionScript(display, username, sessionMode)
             ?: legacySessionScript(display, username, sessionMode)
-        return waylandDirect(base)
+        // 抽象 socket 名是整台设备共享的（没有 netns / pidns 隔离）。同一个用户名在
+        // 两个安装（正式包 + 旧测试包）里会撞车：第二个会话 dbus-daemon 报
+        // "Failed to bind socket linuxhub-session-bus-<user>: Address already in use"，
+        // 整个 GNOME 以退出码 1 结束。加安装作用域（包名末段）后互不影响。
+        val scoped = if (busScope.isNullOrBlank()) {
+            base
+        } else {
+            base.replace(
+                "$SESSION_BUS_ABSTRACT_PREFIX$username",
+                "$SESSION_BUS_ABSTRACT_PREFIX$busScope-$username",
+            )
+        }
+        return waylandDirect(scoped)
     }
 
     /**

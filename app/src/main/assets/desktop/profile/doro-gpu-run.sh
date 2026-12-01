@@ -7,4 +7,8 @@
 # 否则 LibreOffice 会从 multiarch 目录找 unorc 而启动失败。
 unset LD_LIBRARY_PATH
 export DORO_GPU_RUNTIME=1
+# LibreOffice 的原生 GTK3 VCL 后端。libreoffice-gnome 只用 Recommends
+# 拉 libreoffice-gtk3，离线安装不跟 Recommends；显式选定 GTK3，避免落到
+# 需要 X11 display 的 gen 后端。其他程序不会读取这个变量。
+export SAL_USE_VCLPLUGIN=gtk3
 exec "$@"

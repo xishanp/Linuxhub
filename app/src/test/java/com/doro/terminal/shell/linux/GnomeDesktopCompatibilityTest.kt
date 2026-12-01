@@ -73,6 +73,19 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun scopesTheSessionBusPerInstallation() {
+        // 同一台设备上两个安装（正式包 + 旧测试包）各跑各的会话总线，抽象 socket
+        // 不能共用；否则第二个 GNOME 起不来（Address already in use，退出码 1）。
+        val scoped = GnomeDesktopCompatibility.sessionScript(
+            ":0", "husk", GpuRenderMode.PANVK, busScope = "myth",
+        )
+        assertTrue(scoped.contains("linuxhub-session-bus-myth-husk"))
+        assertFalse(scoped.contains("linuxhub-session-bus-husk'"))
+        val unscoped = GnomeDesktopCompatibility.sessionScript(":0", "husk", GpuRenderMode.PANVK)
+        assertTrue(unscoped.contains("linuxhub-session-bus-husk"))
+    }
+
+    @Test
     fun runsDirectlyInAPrivateSessionBus() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
         assertTrue(script.contains("exec /usr/bin/gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))

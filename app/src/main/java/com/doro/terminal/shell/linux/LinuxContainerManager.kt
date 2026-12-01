@@ -802,30 +802,49 @@ class LinuxContainerManager(private val context: Context) {
     private fun ensureCommonRuntimePackages() {
         if (!paths.rootfsReadyMarker.isFile) return
         val library = File(paths.rootfsDir, "usr/lib/aarch64-linux-gnu/libatomic.so.1")
+        // Firefox 的产品包是 .tar.xz，guest 里只能靠 xz 解（toybox tar 不认 xz），
+        // 而基础 rootfs 和 bootstrap/gnome/vendor 三层都不带 xz-utils：缺了它
+        // initialize 走到 install-firefox 就是 "xz: Cannot exec: No such file"。
+        // 和 libatomic1 一样属于「系统层之外的最小运行时补丁」，一起补齐。
+        val xz = File(paths.rootfsDir, "usr/bin/xz")
+        // WD/Anland 版 libmutter-14 直接链接 libdisplay-info.so.1；Ubuntu 的
+        // gnome 层没有把它带进来，缺了会在首帧前就退出：
+        // "error while loading shared libraries: libdisplay-info.so.1"。
+        val displayInfo = File(
+            paths.rootfsDir,
+            "usr/lib/aarch64-linux-gnu/libdisplay-info.so.1",
+        )
         val marker = File(paths.rootfsDir, "var/lib/doro/common-runtime.version")
-        if (
-            library.isFile &&
-            marker.isFile &&
+        fun ready() = library.isFile && xz.isFile && displayInfo.isFile && marker.isFile &&
             marker.readText().trim() == COMMON_RUNTIME_MARKER_VERSION
-        ) return
+        if (ready()) return
 
         synchronized(commonRuntimeLock) {
-            if (
-                library.isFile &&
-                marker.isFile &&
-                marker.readText().trim() == COMMON_RUNTIME_MARKER_VERSION
-            ) return
+            if (ready()) return
             verifyAsset(COMMON_LIBATOMIC_ASSET, COMMON_LIBATOMIC_SHA256)
-            val packageFile = File(paths.rootfsDir, "tmp/$COMMON_LIBATOMIC_FILE")
-            packageFile.parentFile?.mkdirs()
-            copyAsset(COMMON_LIBATOMIC_ASSET, packageFile)
+            verifyAsset(COMMON_XZ_ASSET, COMMON_XZ_SHA256)
+            verifyAsset(COMMON_DISPLAY_INFO_ASSET, COMMON_DISPLAY_INFO_SHA256)
+            val atomicPack = File(paths.rootfsDir, "tmp/$COMMON_LIBATOMIC_FILE")
+            val xzPack = File(paths.rootfsDir, "tmp/$COMMON_XZ_FILE")
+            val displayInfoPack = File(paths.rootfsDir, "tmp/$COMMON_DISPLAY_INFO_FILE")
+            atomicPack.parentFile?.mkdirs()
+            copyAsset(COMMON_LIBATOMIC_ASSET, atomicPack)
+            copyAsset(COMMON_XZ_ASSET, xzPack)
+            copyAsset(COMMON_DISPLAY_INFO_ASSET, displayInfoPack)
             try {
                 runAsRoot(
                     "if ! dpkg-query -W -f='\${Status}' libatomic1 2>/dev/null | " +
                         "grep -q 'install ok installed'; then " +
                         "dpkg --force-confdef --force-confold -i /tmp/$COMMON_LIBATOMIC_FILE; fi; " +
+                        "if ! command -v xz >/dev/null 2>&1; then " +
+                        "dpkg --force-confdef --force-confold -i /tmp/$COMMON_XZ_FILE; fi; " +
+                        "if ! dpkg-query -W -f='\${Status}' libdisplay-info1 2>/dev/null | " +
+                        "grep -q 'install ok installed'; then " +
+                        "dpkg --force-confdef --force-confold -i /tmp/$COMMON_DISPLAY_INFO_FILE; fi; " +
                         "ldconfig; " +
-                        "test -e /usr/lib/aarch64-linux-gnu/libatomic.so.1",
+                        "test -e /usr/lib/aarch64-linux-gnu/libatomic.so.1 && " +
+                        "test -e /usr/lib/aarch64-linux-gnu/libdisplay-info.so.1 && " +
+                        "command -v xz >/dev/null",
                     "common-runtime-packages",
                     timeoutMs = COMMAND_TIMEOUT_MS,
                     idleTimeoutMs = COMMAND_IDLE_TIMEOUT_MS,
@@ -833,7 +852,9 @@ class LinuxContainerManager(private val context: Context) {
                 marker.parentFile?.mkdirs()
                 marker.writeText("$COMMON_RUNTIME_MARKER_VERSION\n")
             } finally {
-                packageFile.delete()
+                atomicPack.delete()
+                xzPack.delete()
+                displayInfoPack.delete()
             }
         }
     }
@@ -1432,7 +1453,12 @@ class LinuxContainerManager(private val context: Context) {
 
         val script = "printf 'stage=session-user\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             "export DORO_DESKTOP_TERMINAL=1; " +
-            GnomeDesktopCompatibility.sessionScript(display, config.username, gpuCapability)
+            GnomeDesktopCompatibility.sessionScript(
+                display,
+                config.username,
+                gpuCapability,
+                busScope = context.packageName.substringAfterLast('.'),
+            )
         val startSession = "printf 'stage=outer-root\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             GnomeDesktopCompatibility.systemServicesScript() + "; " +
             "printf 'stage=before-su\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
@@ -1730,7 +1756,9 @@ val reader = Thread {
             }
         }
         val actual = digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-        check(actual == expectedSha256) { "内置RootFS校验失败" }
+        check(actual == expectedSha256) {
+            "内置资源校验失败：$asset（期望 $expectedSha256，实际 $actual）"
+        }
     }
 
     private fun installMesaGpuRuntime() {
@@ -2426,21 +2454,34 @@ val reader = Thread {
         private const val COMMON_LIBATOMIC_ASSET = "offline/common/$COMMON_LIBATOMIC_FILE"
         private const val COMMON_LIBATOMIC_SHA256 =
             "fdeab74e7ad8572cf69c7024e8040c7ac851f6e667d35f0d429e7a0352840f73"
-        private const val COMMON_RUNTIME_MARKER_VERSION = "libatomic1-14.2.0-4ubuntu2~24.04.1"
+        private const val COMMON_XZ_FILE =
+            "xz-utils_5.6.1+really5.4.5-1ubuntu0.4_arm64.deb"
+        private const val COMMON_XZ_ASSET = "offline/common/$COMMON_XZ_FILE"
+        private const val COMMON_XZ_SHA256 =
+            "1f7132ef96fa045322084a64693e775e755db3d035cf4681865471020d1004bd"
+        private const val COMMON_DISPLAY_INFO_FILE =
+            "libdisplay-info1_0.1.1-2build1_arm64.deb"
+        private const val COMMON_DISPLAY_INFO_ASSET =
+            "offline/common/$COMMON_DISPLAY_INFO_FILE"
+        private const val COMMON_DISPLAY_INFO_SHA256 =
+            "cb9622f90d68ef13e851e8f95dd4a6bd54ae5d746f7911ffd0110b6ac0781680"
+        private const val COMMON_RUNTIME_MARKER_VERSION =
+            "libatomic1-14.2.0-4ubuntu2~24.04.1+xz-5.6.1+really5.4.5-1ubuntu0.4+" +
+                "libdisplay-info1-0.1.1-2build1"
         private const val SUDO_PACKAGE_FILE = "sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb"
         private const val SUDO_PACKAGE_ASSET = "offline/sudo/$SUDO_PACKAGE_FILE"
         private const val SUDO_PACKAGE_SHA256 =
             "e42a9bce73cbe70b287661738f4bcc365cad1243e8d127412ba751471c928d3d"
         private const val SUDO_ACCESS_MARKER_VERSION = "standard-setuid-v1"
         private const val BOOTSTRAP_ASSET = "offline/bootstrap-arm64.tar"
-        private const val BOOTSTRAP_ASSET_SIZE = 349440000L
+        private const val BOOTSTRAP_ASSET_SIZE = 349450240L
         private const val BOOTSTRAP_SHA256 =
             "7418eba8bd67c1f2062d53b823ab82d6b88766e1e95f76a7b2412f3ceace5152"
         private val BOOTSTRAP_MARKER_VERSION = "bootstrap-$BOOTSTRAP_SHA256"
         private const val BOOTSTRAP_PACKAGE_LIST_ASSET = "offline/bootstrap-packages.txt"
         private const val BOOTSTRAP_PACKAGE_LIST = "bootstrap-packages.txt"
         private const val VENDOR_APPS_ASSET = "offline/vendor-apps-arm64.tar"
-        private const val VENDOR_APPS_ASSET_SIZE = 261278216L
+        private const val VENDOR_APPS_ASSET_SIZE = 267600509L
         private const val VENDOR_PACKAGE_LIST_ASSET = "offline/vendor-packages.txt"
         private const val VENDOR_PACKAGE_LIST = "vendor-packages.txt"
         private const val VENDOR_APP_TASKS_FILE = "vendor-app-tasks.tsv"
@@ -2450,7 +2491,7 @@ val reader = Thread {
         private const val VENDOR_VERIFY_TASK_KEY = "verify"
         private const val OFFLINE_PACKAGES_PATH = "/var/cache/doro-offline/packages"
         private const val VENDOR_APPS_SHA256 =
-            "fcb588991dd5efde0198dd122ce83ad397a090b3a880fac2fb00459b5a372e0c"
+            "b50e6e1819d41eee8a43dec5cfdb9853973b73217728b794b888c9cd439b5148"
         private const val DEB_INSTALLER_ASSETS_VERSION = "deb-installer-assets-v2"
         private const val USER_DIRECTORIES_VERSION = "linuxhub-user-directories-v1"
         private const val MESA_GPU_ASSET = "offline/mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar"
@@ -2497,5 +2538,31 @@ val reader = Thread {
         private const val MAX_CAPTURED_OUTPUT_CHARS = 256 * 1024
         /** 失败信息里带多少行尾部输出；dpkg 的那句错误一定在最末尾几行。 */
         private const val FAILURE_TAIL_LINES = 16
+
+        /**
+         * 内置资源 → 期望摘要。单测逐条核对，专门防「资源重打了、常量没跟」这种
+         * 只在真机初始化时才炸的错（2026-12-01 实际踩过：vendor tar 补包后
+         * VENDOR_APPS_SHA256 还是旧的，初始化走到 vendor 层直接校验失败）。
+         */
+        internal fun pinnedAssetDigests(): List<Pair<String, String>> = listOf(
+            ROOTFS_ASSET to ROOTFS_SHA256,
+            XKB_ASSET to XKB_SHA256,
+            GNOME_ASSET to GNOME_SHA256,
+            BOOTSTRAP_ASSET to BOOTSTRAP_SHA256,
+            VENDOR_APPS_ASSET to VENDOR_APPS_SHA256,
+            MESA_GPU_ASSET to MESA_GPU_SHA256,
+            COMMON_LIBATOMIC_ASSET to COMMON_LIBATOMIC_SHA256,
+            COMMON_XZ_ASSET to COMMON_XZ_SHA256,
+            COMMON_DISPLAY_INFO_ASSET to COMMON_DISPLAY_INFO_SHA256,
+            SUDO_PACKAGE_ASSET to SUDO_PACKAGE_SHA256,
+            FASTFETCH_ASSET to FASTFETCH_SHA256,
+            LIBRSVG_COMMON_ASSET to LIBRSVG_COMMON_SHA256,
+            OPENSSL_ASSET to OPENSSL_SHA256,
+            CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,
+            WHITESUR_GTK_ASSET to WHITESUR_GTK_SHA256,
+            TELA_CIRCLE_ASSET to TELA_CIRCLE_SHA256,
+            LINUXHUB_ICONS_ASSET to LINUXHUB_ICONS_SHA256,
+            ZH_CN_TRANSLATIONS_ASSET to ZH_CN_TRANSLATIONS_SHA256,
+        )
     }
 }

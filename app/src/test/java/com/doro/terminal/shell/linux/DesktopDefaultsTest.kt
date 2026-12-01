@@ -360,6 +360,7 @@ class DesktopDefaultsTest {
         assertTrue(launcher.executable)
         val script = asset(launcher.asset)
         assertTrue(script.contains("unset LD_LIBRARY_PATH"))
+        assertTrue(script.contains("SAL_USE_VCLPLUGIN=gtk3"))
         assertTrue(script.contains("exec \"\$@\""))
         assertFalse(script.contains("kgsl"))
         assertFalse(script.contains("virgl"))

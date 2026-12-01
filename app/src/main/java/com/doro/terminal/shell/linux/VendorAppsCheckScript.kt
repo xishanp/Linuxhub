@@ -39,6 +39,12 @@ object VendorAppsCheckScript {
         "/usr/bin/transmission-gtk",
     )
 
+    private val requiredFiles = listOf(
+        // LibreOffice 的原生 GTK3 VCL 后端。缺少时 Writer 会落到需要 X11
+        // display 的 gen 后端，在 WD 会话里直接启动失败。
+        "/usr/lib/libreoffice/program/libvclplug_gtk3lo.so",
+    )
+
     private val desktopEntries = listOf(
         "thunderbird.desktop",
         "libreoffice-startcenter.desktop",
@@ -91,6 +97,9 @@ object VendorAppsCheckScript {
         }
         append("test -s /etc/libreoffice/registry/main.xcd || fail '缺少 LibreOffice 主注册表'; ")
         append("test -s /etc/libreoffice/registry/writer.xcd || fail '缺少 LibreOffice Writer 注册表'; ")
+        requiredFiles.forEach { path ->
+            append("test -s ${shell(path)} || fail '缺少运行文件 ${path}'; ")
+        }
         desktopEntries.forEach { entry ->
             append("test -f ${shell("/usr/share/applications/$entry")} || fail '缺少桌面入口 $entry'; ")
         }
