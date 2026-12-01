@@ -191,6 +191,12 @@ class LinuxContainerManager(private val context: Context) {
         fun hasSetuid(file: File): Boolean = runCatching {
             file.isFile && (Os.stat(file.path).st_mode and OsConstants.S_ISUID) != 0
         }.getOrDefault(false)
+        fun isHuskSuWrapper(file: File): Boolean = runCatching {
+            file.isFile && file.length() < 512 && file.readText().contains("husk-su")
+        }.getOrDefault(false)
+        // sudo 现在有两种合法形态：装好 setuid 的发行版本体，或者指向 husk-su 的包装
+        // （HUSK_SUDO=1，见 HuskRuntime.installSuWrappers）。后者才是这棵树里能用的那个。
+        fun sudoReady(): Boolean = hasSetuid(sudo) || isHuskSuWrapper(sudo)
         fun rootIsLocked(): Boolean = runCatching {
             val rootHash = shadow.readLines()
                 .firstOrNull { it.startsWith("root:") }
@@ -201,14 +207,14 @@ class LinuxContainerManager(private val context: Context) {
         }.getOrDefault(true)
         if (
             hasSetuid(su) &&
-            hasSetuid(sudo) &&
+            sudoReady() &&
             hasSetuid(passwd) &&
             !rootIsLocked() &&
             paths.sudoReadyMarker.isFile
         ) return
 
         synchronized(sudoInstallLock) {
-            if (!(sudo.isFile && sudo.canExecute())) {
+            if (!(sudo.isFile && sudo.canExecute()) && !isHuskSuWrapper(sudo)) {
                 verifyAsset(SUDO_PACKAGE_ASSET, SUDO_PACKAGE_SHA256)
                 val packageFile = File(paths.rootfsDir, "tmp/$SUDO_PACKAGE_FILE")
                 packageFile.parentFile?.mkdirs()
@@ -231,8 +237,10 @@ class LinuxContainerManager(private val context: Context) {
             runAsRoot(sudoAccessScript(username), "sudo-access")
             check(!rootIsLocked()) { "root 账户密码修复失败" }
             check(hasSetuid(su)) { "su 提权位修复失败" }
-            check(hasSetuid(sudo)) { "sudo 提权位修复失败" }
             check(hasSetuid(passwd)) { "passwd 提权位修复失败" }
+            // 把 su/sudo 再指回 husk-su：上面的脚本会把 /usr/bin/sudo 当发行版本体处理。
+            husk.installSuWrappers()
+            check(sudoReady()) { "sudo 通路修复失败" }
             paths.sudoReadyMarker.writeText("$SUDO_PACKAGE_SHA256\n$SUDO_ACCESS_MARKER_VERSION\n")
         }
     }
@@ -1569,9 +1577,13 @@ val reader = Thread {
             // Older containers were extracted by a tar reader that reduced
             // privileged binaries to 0711 and discarded SUID/SGID. Repair the
             // standard Ubuntu privilege helpers once per marker version.
-            "chown 0:0 /usr/bin/su /usr/bin/passwd /usr/bin/sudo; " +
-            "chmod 4755 /usr/bin/su /usr/bin/passwd /usr/bin/sudo; " +
-            "test -u /usr/bin/su; test -u /usr/bin/passwd; test -u /usr/bin/sudo; " +
+            "chown 0:0 /usr/bin/su /usr/bin/passwd; " +
+            "chmod 4755 /usr/bin/su /usr/bin/passwd; " +
+            "test -u /usr/bin/su; test -u /usr/bin/passwd; " +
+            // /usr/bin/sudo 一旦是 husk-su 的包装，就不再是 setuid 二进制：加 4755 没意义
+            // （脚本的 setuid 位被内核忽略），只在它还是发行版本体时修。
+            "if [ -x /usr/bin/sudo ] && ! head -c 160 /usr/bin/sudo 2>/dev/null | grep -q husk-su; " +
+            "then chown 0:0 /usr/bin/sudo; chmod 4755 /usr/bin/sudo; test -u /usr/bin/sudo; fi; " +
             "mkdir -p /etc/sudoers.d; " +
             "printf '%s ALL=(ALL:ALL) ALL\\n' ${shell(username)} > /etc/sudoers.d/${shell(username)}; " +
             // Ubuntu 自带的那段 "To run a command as administrator …" 每次开终端都打印一遍，

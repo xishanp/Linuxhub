@@ -41,7 +41,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-45-loader-realpath-dladdr-20261201"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-47-su-sudo-prune-20261201"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "32d4d3f9501a2c717cf2246a2df1a898f1361b49e0576614461d70fc94774b56"
         /**
@@ -258,6 +258,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
             installLdconfigWrapper()
             installShadowTools()
             if (refresh) {
+                pruneStaleBackups()
                 marker.parentFile?.mkdirs()
                 marker.writeText("$ASSET_REVISION\n")
             }
@@ -519,6 +520,60 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
     }
 
     /**
+     * 清掉调试期攒下来的副本。
+     *
+     * loader 每次调试都留一份 `libld.so.bak-*`/`.pre-*`/`.old-*`，设备上已经
+     * 10 MB；`dri/husk_drv_video.so.bak-v1`、`tmp/` 里的构建目录和 tar、apt 的
+     * deb 缓存也都是同一类残留（1.4 GB）。这些都不属于运行时，只会在每次
+     * 「改动只在设备上」之后继续长，所以放进 refresh 分支里幂等清一次。
+     */
+    private fun pruneStaleBackups() {
+        File(baseDir, "husk").listFiles()?.forEach { file ->
+            if (file.name.startsWith("libld.so.") && file.name != "libld.so") {
+                runCatching { file.delete() }
+            }
+        }
+        File(rootfsDir, "usr/lib/aarch64-linux-gnu/dri").listFiles()?.forEach { file ->
+            if (file.name.startsWith("husk_drv_video.so.bak")) runCatching { file.delete() }
+        }
+        File(rootfsDir, "tmp").listFiles()?.forEach { file ->
+            val name = file.name
+            if (name == "build" || name.endsWith(".tar") || name.endsWith(".tar.xz") ||
+                name.endsWith(".tar.gz") || name.endsWith(".deb")
+            ) {
+                runCatching { file.deleteRecursively() }
+            }
+        }
+        File(rootfsDir, "var/cache/apt/archives").listFiles()?.forEach { file ->
+            if (file.name.endsWith(".deb")) runCatching { file.delete() }
+        }
+        // 调试期留下的整块目录：sudo 试装、WD 暂存、媒体会话的旧副本。
+        listOf("opt/sudotest", "opt/wd-dev-stage").forEach { path ->
+            runCatching { File(rootfsDir, path).deleteRecursively() }
+        }
+        File(rootfsDir, "usr/local/bin").listFiles()?.forEach { file ->
+            val name = file.name
+            if (name.startsWith("husk-media-session.hostcopy-") || name.startsWith("husk-media-session.pre-")) {
+                runCatching { file.delete() }
+            }
+        }
+        // rootfs 根目录下临时脚本（调试时 tmux 里手写的 probe）。
+        rootfsDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith("tmp-") && file.name.endsWith(".sh")) {
+                runCatching { file.delete() }
+            }
+        }
+        // root 的 home 只有调试产物；真正的配置全在点开头的文件里。
+        File(rootfsDir, "root").listFiles()?.forEach { file ->
+            if (!file.name.startsWith(".")) runCatching { file.deleteRecursively() }
+        }
+        // 已被 removeLegacyChrome 删掉的浏览器，profile 还留在用户目录里。
+        listOf(".config/google-chrome", ".config/chrome-dbg", ".config/chrome-bili").forEach { path ->
+            runCatching { File(File(rootfsDir, "home/husk"), path).deleteRecursively() }
+        }
+    }
+
+    /**
      * Point `su` and `runuser` at husk-su.
      *
      * Inside the container the identity is a fiction the shim maintains
@@ -527,7 +582,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
      * all. The distro originals are kept as `su.util-linux` / `runuser.util-linux`
      * so the diversion is visible and reversible.
      */
-    private fun installSuWrappers() {
+    internal fun installSuWrappers() {
         listOf("usr/bin/su", "sbin/su", "usr/sbin/runuser", "sbin/runuser")
             .map { File(rootfsDir, it) }
             .filter { it.exists() || isSymlink(it) }
@@ -541,6 +596,28 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 if (link.exists() || isSymlink(link)) link.delete()
                 runCatching {
                     link.writeText("#!/bin/sh\nexec /usr/sbin/husk-su \"\$@\"\n")
+                    link.setExecutable(true, false)
+                }
+            }
+        // sudo 的发行版本体在这棵树里结构性不可用：它靠 setuid 位把 euid 抬到文件属主，
+        // 而整棵树在 Android 侧只是一个 app uid，"root" 是 shim 报出来的身份，setuid
+        // 给不出任何新权限；PAM 全换成 pam_permit 之后它自己改口报
+        // `effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set`。
+        // 桌面里"要管理员"的按钮、apt 前端、第三方安装脚本全都硬编码 sudo，所以让 sudo
+        // 变成 husk-su 的另一种拼写：HUSK_SUDO=1 让二进制走 sudo 的参数表
+        // （crates/su 的 parse_sudo，见 Husk 仓库 ed01c74）。原文件留成 sudo.shadow。
+        listOf("usr/bin/sudo", "bin/sudo")
+            .map { File(rootfsDir, it) }
+            .filter { it.exists() || isSymlink(it) }
+            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.path) }
+            .forEach { link ->
+                if (!isSymlink(link) && !isHuskSuWrapper(link)) {
+                    val stock = File(link.parentFile, link.name + ".shadow")
+                    if (!stock.exists()) link.renameTo(stock)
+                }
+                if (link.exists() || isSymlink(link)) link.delete()
+                runCatching {
+                    link.writeText("#!/bin/sh\nHUSK_SUDO=1 exec /usr/sbin/husk-su \"\$@\"\n")
                     link.setExecutable(true, false)
                 }
             }

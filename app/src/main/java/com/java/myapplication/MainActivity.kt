@@ -731,8 +731,6 @@ private fun SetupApp(
             SetupPage.HOME -> HomePage(
                 username = username.ifBlank { "ubuntu" },
                 config = containerConfig,
-                terminalCount = terminalWorkspace.sessions.size,
-                onOpenTerminal = { page = SetupPage.TERMINAL },
                 onOpenDesktop = { page = SetupPage.LOCAL_DESKTOP },
                 onOpenFileTransfer = { page = SetupPage.FILE_TRANSFER },
                 onOpenUsb = { page = SetupPage.USB_DESKTOP },

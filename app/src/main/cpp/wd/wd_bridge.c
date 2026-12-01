@@ -37,6 +37,7 @@
 #include <sys/uio.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "anw_hidden.h"
 #include "common/protocol.h"
@@ -91,11 +92,20 @@ struct session {
     volatile unsigned long stale_drops;
 
     ANativeWindow *window;
+    /* 远程呈现目标（MediaCodec 的 input Surface）。非空时呈现线程改用它，
+     * 本地 SurfaceView 暂停：guest 一次只渲染到一个环里，换目标必须重连。 */
+    ANativeWindow *remote_window;
+    volatile int remote_active;
     daemon_ctx *daemon;
     display_ctx *consumer;
 
     ANativeWindowBuffer *anbs[MAX_COLLECT_BUFS];
     int raw_fds[MAX_COLLECT_BUFS];
+    /* 同一个 dmabuf 在不同时刻可能拿到不同的 fd 号（dup / 重新包装），所以按
+     * 设备+inode 认块，不按 fd 号认。MediaCodec 的 input Surface 就是这种情况：
+     * fd 号对不上，但底层还是我们交出去的那几块内存。 */
+    dev_t raw_dev[MAX_COLLECT_BUFS];
+    ino_t raw_ino[MAX_COLLECT_BUFS];
     int fds[MAX_COLLECT_BUFS];
     struct buf_info infos[MAX_COLLECT_BUFS];
     int buf_count;
@@ -130,6 +140,8 @@ void handle_resource_request(struct display_ctx *ctx, struct OutputEvent *event)
 
 static void start_event_thread_locked(void);
 static void stop_event_thread(void);
+static int start_present_thread_locked(void);
+static void stop_present_thread(void);
 
 static void *daemon_main(void *arg)
 {
@@ -146,6 +158,8 @@ static void cleanup_dmabufs(struct session *s)
         }
         s->anbs[i] = NULL;
         s->raw_fds[i] = -1;
+        s->raw_dev[i] = 0;
+        s->raw_ino[i] = 0;
     }
     s->buf_count = 0;
 }
@@ -209,6 +223,14 @@ static int collect_dmabufs(struct session *s, ANativeWindow *win)
 
         s->anbs[found] = anb;
         s->raw_fds[found] = raw_fd;
+        struct stat stbuf;
+        if (fstat(raw_fd, &stbuf) == 0) {
+            s->raw_dev[found] = stbuf.st_dev;
+            s->raw_ino[found] = stbuf.st_ino;
+        } else {
+            s->raw_dev[found] = 0;
+            s->raw_ino[found] = 0;
+        }
         s->fds[found] = dup_fd;
         s->infos[found].stride = (uint32_t)stride * 4u;
         s->infos[found].width = (uint32_t)width;
@@ -624,22 +646,67 @@ static void stop_audio_thread(void)
     }
 }
 
+/* 编码器要单调 PTS：SurfaceView 那边传 -1 无所谓，MediaCodec 收帧必须有时间戳，
+ * 否则码率控制和关键帧节奏会乱。两个符号在不同版本上只有一个存在，都试。 */
+typedef int (*pfn_set_buffers_timestamp)(ANativeWindow *, int64_t);
+
+static pfn_set_buffers_timestamp load_timestamp_fn(void)
+{
+    static pfn_set_buffers_timestamp fn;
+    static int tried;
+    if (!tried) {
+        tried = 1;
+        void *lib = dlopen("libnativewindow.so", RTLD_NOW);
+        if (lib) {
+            fn = (pfn_set_buffers_timestamp)dlsym(lib, "ANativeWindow_setBuffersTimestamp");
+            if (!fn)
+                fn = (pfn_set_buffers_timestamp)dlsym(lib, "native_window_set_buffers_timestamp");
+        }
+        if (!fn) {
+            void *liba = dlopen("libandroid.so", RTLD_NOW);
+            if (liba)
+                fn = (pfn_set_buffers_timestamp)dlsym(liba, "ANativeWindow_setBuffersTimestamp");
+        }
+        if (!fn)
+            LOGW("没有 setBuffersTimestamp；编码器将按 queue 时刻打时间戳");
+    }
+    return fn;
+}
+
+static int64_t monotonic_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
 static void *present_main(void *arg)
 {
     struct session *s = arg;
     pthread_setname_np(pthread_self(), "HuskWDPresent");
     ANativeWindow *win = NULL;
+    int remote_target = 0;
+    /* 两条呈现路径的身份规则不同，必须显式区分，不能让远程的补丁影响本地。 */
+    enum { TARGET_LOCAL = 0, TARGET_ENCODER = 1 };
+    int target_kind = TARGET_LOCAL;
 
     pthread_mutex_lock(&g_lock);
-    if (s->window) {
+    if (s->remote_active && s->remote_window) {
+        win = s->remote_window;
+        remote_target = 1;
+    } else if (s->window) {
         win = s->window;
-        ANativeWindow_acquire(win);
     }
+    if (win)
+        ANativeWindow_acquire(win);
     pthread_mutex_unlock(&g_lock);
     if (!win) {
         LOGE("present 启动时没有 Surface");
         return NULL;
     }
+    target_kind = remote_target ? TARGET_ENCODER : TARGET_LOCAL;
+    LOGI("呈现目标=%s（认槽规则=%s）", remote_target ? "远程编码器 Surface（零拷贝）" : "本地 SurfaceView",
+         target_kind == TARGET_ENCODER ? "dev+ino 唯一命中" : "fd/对象指针");
 
     /* The Surface size is authoritative. This is also what removes the startup
      * portrait/landscape race: the producer is not told a size until the real
@@ -727,7 +794,22 @@ static void *present_main(void *arg)
         s->audio_thread_up = 1;
     }
 
+    /* 诊断心跳：每秒打一行，能区分"guest 不出帧"和"出了帧我们没上屏"。 */
+    unsigned long long hb_frames = 0, hb_stall = 0, hb_drop = 0;
+    unsigned long long hb_guest_ns = 0;  /* guest 从"给槽"到"帧完成"的耗时合计 */
+    long hb_last = 0;
     while (s->running && s->present_running) {
+        long hb_now = (long)(monotonic_ns() / 1000000000ULL);
+        if (hb_now != hb_last) {
+            if (hb_last != 0)
+            {
+                LOGI("present hb: frames=%llu stall=%llu drop=%llu guest=%.1fms",
+                     hb_frames, hb_stall, hb_drop,
+                     hb_frames ? (double)hb_guest_ns / (double)hb_frames / 1e6 : 0.0);
+                hb_guest_ns = 0;
+            }
+            hb_last = hb_now;
+        }
         ANativeWindowBuffer *anb = NULL;
         int acquire_fence = -1;
         int dret = s->anw.dequeueBuffer(win, &anb, &acquire_fence);
@@ -746,14 +828,63 @@ static void *present_main(void *arg)
 
         int dequeued_fd = pick_pixel_fd(anb->handle);
         int idx = -1;
+        struct stat stq;
+        int have_st = (dequeued_fd >= 0 && fstat(dequeued_fd, &stq) == 0);
+
+        /* 认槽的顺序必须严格，错一步就是黑屏：
+         *   1. 像素 dmabuf 的 fd 号与原槽一致（老路径，dup 之外基本成立）。
+         *   2. 像素 dmabuf 的 (dev,ino)，且**必须唯一命中**。BLAST / gralloc 常把
+         *      几块 buffer 放在同一段 heap 上，ino 可能相同；一旦拿"任意命中"当
+         *      相等，就会永远选到第一个槽，guest 一直往那一块画，而我们 dequeue
+         *      的是别的块——上屏的就是没写过的内存，也就是黑屏、动一下偶尔对上
+         *      就是闪。
+         *   3. 最后才是 ANativeWindowBuffer 指针兜底。 */
         for (int i = 0; i < s->buf_count; i++) {
             if (s->raw_fds[i] == dequeued_fd) {
                 idx = i;
                 break;
             }
         }
+        /* 只有编码器目标才按 (dev,ino) 认：MediaCodec 的 GraphicBufferSource 会
+         * 重新包装 handle、换 fd 号。本地 SurfaceView 的 BLAST 队列对象和 fd 都
+         * 稳定，绝不能走这条——几块 buffer 同在一段 heap 上时 ino 相同，猜错就是
+         * 往别的槽画、屏幕黑屏。两条路各走各的，互不影响。 */
+        if (idx < 0 && have_st && target_kind == TARGET_ENCODER) {
+            int hits = 0, only = -1;
+            for (int i = 0; i < s->buf_count; i++) {
+                if (s->raw_dev[i] == stq.st_dev && s->raw_ino[i] == stq.st_ino) {
+                    hits++;
+                    only = i;
+                }
+            }
+            if (hits == 1)
+                idx = only;
+            else if (hits > 1)
+                LOGW("slot id ambiguous (%d hits for ino=%llu), refusing to guess",
+                     hits, (unsigned long long)stq.st_ino);
+        }
         if (idx < 0) {
-            LOGE("dequeued an unknown SurfaceView slot");
+            /* 最后兜底：同一个队列里槽对象一般是稳定的。 */
+            for (int i = 0; i < s->buf_count; i++) {
+                if ((void *)s->anbs[i] == (void *)anb) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        if (idx >= 0) {
+            /* 认到之后把 fd/ino 刷成当前值：MediaCodec 的 GraphicBufferSource 会
+             * 重新包装 handle，fd 号会变，但底层内存不变。 */
+            s->raw_fds[idx] = dequeued_fd;
+            if (have_st) {
+                s->raw_dev[idx] = stq.st_dev;
+                s->raw_ino[idx] = stq.st_ino;
+            }
+        }
+        if (idx < 0) {
+            LOGE("dequeued an unknown slot (fd=%d dev=%llu ino=%llu, %d slots known)",
+                 dequeued_fd, have_st ? (unsigned long long)stq.st_dev : 0ULL,
+                 have_st ? (unsigned long long)stq.st_ino : 0ULL, s->buf_count);
             s->anw.cancelBuffer(win, anb, -1);
             usleep(16 * 1000);
             continue;
@@ -761,6 +892,7 @@ static void *present_main(void *arg)
 
         int sret = -1;
         int selected = 0;
+        int64_t t_select = monotonic_ns();
         while (s->running && s->present_running && !selected) {
             sret = select_dmabuf(ctx, idx);
             if (sret != 0) {
@@ -784,6 +916,7 @@ static void *present_main(void *arg)
 
         int got_frame = 0;
         int got_slot = -1;
+        (void)t_select;
         int render_fence = -1;
         int transport_lost = 0;
         while (s->running && s->present_running && !got_frame) {
@@ -799,14 +932,24 @@ static void *present_main(void *arg)
              * instead of returning the buffer and killing the present thread. */
         }
         if (!got_frame) {
+            hb_stall++;
             /* Session shutdown or a real producer/transport failure. Never publish
              * an unrendered buffer (that is the black-frame flash). */
             if (render_fence >= 0)
                 close(render_fence);
             s->anw.cancelBuffer(win, anb, -1);
-            if (transport_lost)
-                LOGE("WD producer/render channel disconnected before first frame");
-            break;
+            if (!s->running || !s->present_running)
+                break;
+            /* 以前这里直接 break：present 线程一退出就再没人拉起，桌面从此永远
+             * 黑屏（"不动就黑"）。改成回退到 select 重连，等 producer 回来。 */
+            if (transport_lost) {
+                if ((hb_stall % 300) == 1)
+                    LOGW("WD producer/render channel lost, waiting for reconnect");
+                usleep(100 * 1000);
+            } else {
+                usleep(4 * 1000);
+            }
+            continue;
         }
 
         /* HUSK-WD: the frame-done message names the slot the producer actually
@@ -818,6 +961,7 @@ static void *present_main(void *arg)
                 close(render_fence);
             s->anw.cancelBuffer(win, anb, -1);
             s->stale_drops++;
+            hb_drop++;
             if (s->stale_drops == 1 || (s->stale_drops % 120) == 0)
                 LOGW("dropped stale slot %d (rendered slot %d) drops=%u",
                      idx, got_slot, s->stale_drops);
@@ -826,8 +970,16 @@ static void *present_main(void *arg)
         }
 
         s->frames++;
+        hb_frames++;
+        hb_guest_ns += (unsigned long long)(monotonic_ns() - t_select);
         if (s->frames == 1) {
-            LOGI("首帧已到达 fence=%d，SurfaceView queueBuffer 上屏", render_fence);
+            LOGI("首帧已到达 fence=%d，%s queueBuffer", render_fence,
+                 remote_target ? "远程编码器" : "SurfaceView 上屏");
+        }
+        if (remote_target) {
+            pfn_set_buffers_timestamp stamp = load_timestamp_fn();
+            if (stamp)
+                stamp(win, monotonic_ns());
         }
         int qret = s->anw.queueBuffer(win, anb, render_fence);
         if (qret != 0) {
@@ -1137,6 +1289,114 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
     pthread_mutex_unlock(&g_lock);
     LOGI("WD 已挂上 SurfaceView %dx%d（BufferQueue 方向由系统管理）", w, h);
     return JNI_TRUE;
+}
+
+/* 远程呈现：把 MediaCodec 的 input Surface 当成 guest 的渲染目标。
+ *
+ * 和 SurfaceView 是同一条路：dequeue 消费者的 buffer → 把它的 dma-buf fd 交给
+ * guest → guest 直接渲染进去 → 帧完成带 fence queue 回来。区别只在队列换成了
+ * 编码器的，所以编码器读到的就是 guest 刚画完的那块内存：零拷贝，没有第二遍
+ * GPU，也没有第二块 1080p 内存。
+ *
+ * 代价是同一时刻只有一个环：挂上远程之后本地 SurfaceView 不再出图（guest 只
+ * 渲染一份）。换目标必须重建呈现线程，因为 guest 手里的 fd 属于旧队列。 */
+static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
+                                     jint height, jint buffer_count)
+{
+    if (!surface) {
+        LOGE("attachRemote 参数为空");
+        return JNI_FALSE;
+    }
+    ANativeWindow *candidate = ANativeWindow_fromSurface(env, surface);
+    if (!candidate) {
+        LOGE("attachRemote: ANativeWindow_fromSurface 返回空");
+        return JNI_FALSE;
+    }
+    if (width > 0 && height > 0) {
+        ANativeWindow_setBuffersGeometry(candidate, width, height,
+                                         AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
+    }
+    int w = ANativeWindow_getWidth(candidate);
+    int h = ANativeWindow_getHeight(candidate);
+    LOGI("远程 Surface %dx%d", w, h);
+
+    pthread_mutex_lock(&g_lock);
+    if (!g.running) {
+        pthread_mutex_unlock(&g_lock);
+        ANativeWindow_release(candidate);
+        return JNI_FALSE;
+    }
+    if (buffer_count > 0 && g.anw.setBufferCount) {
+        if (g.anw.setBufferCount(candidate, (size_t)buffer_count) != 0)
+            LOGW("编码器 Surface 不接受 setBufferCount(%d)，按它自己给的槽数用",
+                 (int)buffer_count);
+    }
+    if (g.remote_window)
+        ANativeWindow_release(g.remote_window);
+    g.remote_window = candidate;
+    g.remote_active = 1;
+    int was_running = g.present_thread_up;
+    pthread_mutex_unlock(&g_lock);
+
+    /* 远程可能先于本地 SurfaceView 挂上来（在「局域网」页里没有 SurfaceView），
+     * 那种情况呈现线程根本没起过，必须在这里拉起，否则 guest 拿不到 buffer、
+     * 一帧都不出，界面就永远卡在「等待首帧」。 */
+    if (was_running)
+        stop_present_thread();
+    pthread_mutex_lock(&g_lock);
+    int err = start_present_thread_locked();
+    pthread_mutex_unlock(&g_lock);
+    if (err != 0) {
+        LOGE("远程呈现线程启动失败");
+        return JNI_FALSE;
+    }
+    LOGI("远程目标已接管：guest 直接渲染进编码器 buffer（零拷贝）");
+    return JNI_TRUE;
+}
+
+static jboolean detach_remote_surface(void)
+{
+    pthread_mutex_lock(&g_lock);
+    int was_active = g.remote_active;
+    g.remote_active = 0;
+    ANativeWindow *old = g.remote_window;
+    g.remote_window = NULL;
+    int was_running = g.present_thread_up;
+    pthread_mutex_unlock(&g_lock);
+
+    if (old)
+        ANativeWindow_release(old);
+    if (!was_active)
+        return JNI_TRUE;
+    if (was_running) {
+        stop_present_thread();
+        pthread_mutex_lock(&g_lock);
+        int err = start_present_thread_locked();
+        pthread_mutex_unlock(&g_lock);
+        if (err != 0) {
+            LOGE("恢复本地呈现线程失败");
+            return JNI_FALSE;
+        }
+    }
+    LOGI("远程目标已释放，回到本地 SurfaceView");
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeAttachRemote(JNIEnv *env, jclass clazz,
+                                                            jobject surface, jint width,
+                                                            jint height, jint buffer_count)
+{
+    (void)clazz;
+    return attach_remote_surface(env, surface, width, height, buffer_count);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeDetachRemote(JNIEnv *env, jclass clazz)
+{
+    (void)env;
+    (void)clazz;
+    return detach_remote_surface();
 }
 
 JNIEXPORT jboolean JNICALL

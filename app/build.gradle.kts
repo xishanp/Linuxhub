@@ -12,8 +12,8 @@ android {
         applicationId = "com.linuxhub.myth"
         minSdk = 28
         targetSdk = 28
-        versionCode = 201
-        versionName = "Myth-Prometheus"
+        versionCode = 202
+        versionName = "Myth-Zeus"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

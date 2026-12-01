@@ -9,14 +9,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08080a;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
 #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#08080a}
-canvas{display:block;width:100%;height:100%;object-fit:contain;outline:none;background:#08080a;touch-action:none;cursor:default}
+canvas{display:block;width:100%;height:100%;object-fit:contain;outline:none;background:#08080a;touch-action:none;cursor:none}
 canvas.auto-fit{object-fit:fill}
-#top{position:fixed;left:16px;right:auto;top:max(16px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;justify-content:flex-start;pointer-events:none}
-#status{padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(20,20,24,.58);backdrop-filter:blur(18px);color:var(--muted);font-size:12px;pointer-events:auto;cursor:pointer;user-select:none}
-#quality{position:fixed;left:16px;top:calc(max(16px,env(safe-area-inset-top)) + 46px);display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line);border-radius:18px;background:rgba(20,20,24,.88);backdrop-filter:blur(24px);box-shadow:0 18px 50px rgba(0,0,0,.42);min-width:176px;z-index:4}
-#quality button{width:100%;text-align:left;padding:9px 11px;border:0;border-radius:12px;background:transparent;backdrop-filter:none;color:#fff;font-size:12px}
-#quality button:hover,#quality button.selected{background:rgba(255,255,255,.13)}
-#tools{display:flex;gap:8px;pointer-events:auto}
 button{border:1px solid var(--line);border-radius:999px;background:rgba(20,20,24,.62);backdrop-filter:blur(18px);color:#fff;padding:9px 14px;font:inherit;cursor:pointer}
 button:active{transform:scale(.96)}
 #login{width:min(390px,calc(100vw - 36px));padding:26px;border:1px solid var(--line);border-radius:26px;background:rgba(24,24,28,.72);backdrop-filter:blur(26px);box-shadow:0 26px 90px rgba(0,0,0,.45)}
@@ -31,17 +25,6 @@ button:active{transform:scale(.96)}
 <body>
 <div id="app">
   <canvas id="screen" tabindex="0" autofocus></canvas>
-</div>
-<div id="top" class="hidden">
-  <div id="status">正在连接…</div>
-  <div id="tools"><button id="full">全屏</button></div>
-</div>
-<div id="quality" class="hidden">
-  <button data-quality="auto">自动 · 跟随窗口</button>
-  <button data-quality="1280x720">1280 × 720 · 流畅</button>
-  <button data-quality="1600x900">1600 × 900 · 均衡</button>
-  <button data-quality="1920x1080">1920 × 1080 · 清晰</button>
-  <button data-quality="2560x1600">2560 × 1600 · 原画</button>
 </div>
 <div id="login">
   <h1>LinuxHub</h1>
@@ -58,14 +41,12 @@ button:active{transform:scale(.96)}
   const ctx = canvas.getContext('2d', {alpha:false, desynchronized:true});
   const login = document.getElementById('login');
   const codeInput = document.getElementById('code');
-  const top = document.getElementById('top');
-  const status = document.getElementById('status');
   const hint = document.getElementById('hint');
-  const fullButton = document.getElementById('full');
-  const qualityMenu = document.getElementById('quality');
-  const qualityButtons = [...qualityMenu.querySelectorAll('[data-quality]')];
+  /* 分辨率面板已经去掉：远程一律跟随窗口自动调（qualityMode 固定 'auto'）。
+   * 之前左上角那块「自动/1280×720/…」面板和一个"放大缩小"一起，实际只会让人
+   * 手动把码率调高、延迟变大，用户明确要求删掉。 */
+  const qualityMode = 'auto';
   let socket = null, connected = false, retryTimer = null;
-  let qualityMode = localStorage.getItem('linuxhub-quality') || 'auto';
   let lastMove = 0;
   let viewportTimer = null;
   let hintTimer = null;
@@ -80,22 +61,17 @@ button:active{transform:scale(.96)}
   let decodedFrames = 0;
   let fpsWindowAt = performance.now();
 
-  function setStatus(text){ status.textContent = text; }
-  function qualityLabel(mode){
-    return qualityButtons.find(button => button.dataset.quality === mode)?.textContent || '自动 · 跟随窗口';
-  }
-  function syncQualityMenu(){
-    qualityButtons.forEach(button => button.classList.toggle('selected', button.dataset.quality === qualityMode));
-    canvas.classList.toggle('auto-fit', qualityMode === 'auto');
-    qualityMenu.classList.add('hidden');
-  }
-  function syncFullButton(){ fullButton.textContent = document.fullscreenElement ? '缩小' : '全屏'; }
-  function showDesktop(){
-    login.classList.add('hidden');
-    top.classList.remove('hidden');
+  /* 左上角那块「已连接 · N FPS · 分辨率」和「全屏/缩小」按钮已经整块删掉：
+   * 用户明确说不要那个显示分辨率的、也不要那个放大缩小的按钮。状态信息
+   * 一律走底部这条自动消失的提示，屏幕上平常一个控件都没有。 */
+  function setStatus(text){
+    hint.textContent = text;
     hint.classList.remove('hidden');
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => hint.classList.add('hidden'), 1000);
+    hintTimer = setTimeout(() => hint.classList.add('hidden'), 3500);
+  }
+  function showDesktop(){
+    login.classList.add('hidden');
     canvas.focus();
   }
   function resetDecoder(){
@@ -143,7 +119,6 @@ button:active{transform:scale(.96)}
             lastFps = Math.round(decodedFrames * 1000 / (now - fpsWindowAt));
             decodedFrames = 0;
             fpsWindowAt = now;
-            setStatus(`已连接 · ${lastFps} FPS · ${frameW}×${frameH}`);
           }
         } finally {
           frame.close();
@@ -199,7 +174,7 @@ button:active{transform:scale(.96)}
   }
   function connect(){
     clearTimeout(retryTimer);
-    if (!code) { login.classList.remove('hidden'); top.classList.add('hidden'); return; }
+    if (!code) { login.classList.remove('hidden'); return; }
     showDesktop();
     if (!window.isSecureContext) {
       setStatus('当前不是安全上下文，浏览器已禁用 WebCodecs；请改用 HTTPS 地址');
@@ -297,10 +272,7 @@ button:active{transform:scale(.96)}
       scheduleViewport();
     }
   }
-  document.addEventListener('fullscreenchange', () => {
-    syncFullButton();
-    scheduleViewport();
-  });
+  document.addEventListener('fullscreenchange', () => { scheduleViewport(); });
   codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.replace(/\D/g,'').slice(0,6); });
   document.getElementById('enter').onclick = () => {
     code = codeInput.value.trim();
@@ -309,26 +281,6 @@ button:active{transform:scale(.96)}
     connect();
   };
   codeInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') document.getElementById('enter').click(); });
-  fullButton.onclick = () => {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-    else document.exitFullscreen?.();
-    canvas.focus();
-  };
-  status.onclick = ev => {
-    ev.stopPropagation();
-    qualityMenu.classList.toggle('hidden');
-  };
-  qualityMenu.onclick = ev => ev.stopPropagation();
-  qualityButtons.forEach(button => {
-    button.onclick = () => {
-      qualityMode = button.dataset.quality || 'auto';
-      localStorage.setItem('linuxhub-quality', qualityMode);
-      syncQualityMenu();
-      if (qualityMode === 'auto') sendViewport(); else sendQuality();
-      canvas.focus();
-    };
-  });
-  document.addEventListener('click', () => qualityMenu.classList.add('hidden'));
   canvas.addEventListener('pointermove', ev => {
     const now = performance.now(); if (now - lastMove < 16) return; lastMove = now;
     send({type:'move', ...point(ev)});
@@ -357,17 +309,8 @@ button:active{transform:scale(.96)}
     ev.preventDefault();
     send({type:'key', key:ev.key, pressed:false, shift:ev.shiftKey});
   });
-  canvas.addEventListener('blur', () => setStatus('窗口未聚焦'));
-  canvas.addEventListener('focus', () => setStatus(connected ? '已连接' : '正在连接…'));
-  setInterval(() => {
-    if (connected && lastFrameAt && Date.now() - lastFrameAt > 1200) {
-      setStatus(`已连接 · ${frameW}×${frameH}`);
-    }
-  }, 1500);
   setInterval(flushAck, 50);
   setInterval(syncAutoViewport, 1000);
-  syncFullButton();
-  syncQualityMenu();
   if (code.length === 6) connect(); else codeInput.focus();
 })();
 </script>

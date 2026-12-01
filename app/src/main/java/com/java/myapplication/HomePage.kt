@@ -90,8 +90,6 @@ private data class HomeNetworkState(
 internal fun HomePage(
     username: String,
     config: ContainerConfig?,
-    terminalCount: Int,
-    onOpenTerminal: () -> Unit,
     onOpenDesktop: () -> Unit,
     onOpenFileTransfer: () -> Unit,
     onOpenUsb: () -> Unit,
@@ -182,14 +180,12 @@ internal fun HomePage(
                         }
                         Box(Modifier.weight(0.85f)) {
                             HomeServicesCard(
-                                terminalCount = terminalCount,
                                 desktopState = desktopState,
                                 desktopDetail = desktopDetail,
                                 desktopWarning = live.desktop?.lastError != null,
                                 transferredCount = transfers.count { it.phase == TransferPhase.DONE },
                                 transferringCount = transfers.count { it.phase == TransferPhase.RUNNING || it.phase == TransferPhase.PENDING },
                                 onOpenFileTransfer = onOpenFileTransfer,
-                                onOpenTerminal = onOpenTerminal,
                                 onOpenDesktop = onOpenDesktop,
                             )
                         }
@@ -265,14 +261,12 @@ internal fun HomePage(
                 }
                 item {
                     HomeServicesCard(
-                        terminalCount = terminalCount,
                         desktopState = desktopState,
                         desktopDetail = desktopDetail,
                         desktopWarning = live.desktop?.lastError != null,
                         transferredCount = transfers.count { it.phase == TransferPhase.DONE },
                         transferringCount = transfers.count { it.phase == TransferPhase.RUNNING || it.phase == TransferPhase.PENDING },
                         onOpenFileTransfer = onOpenFileTransfer,
-                        onOpenTerminal = onOpenTerminal,
                         onOpenDesktop = onOpenDesktop,
                     )
                 }
@@ -318,13 +312,11 @@ internal fun HomePage(
 
 @Composable
 private fun HomeServicesCard(
-    terminalCount: Int,
     desktopState: String,
     desktopDetail: String,
     desktopWarning: Boolean,
     transferredCount: Int,
     transferringCount: Int,
-    onOpenTerminal: () -> Unit,
     onOpenDesktop: () -> Unit,
     onOpenFileTransfer: () -> Unit,
 ) {
@@ -336,14 +328,6 @@ private fun HomeServicesCard(
         elevation = 7.dp,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
-            HomeServiceRow(
-                title = "终端会话",
-                value = "$terminalCount 个",
-                detail = if (terminalCount > 0) "后台保持连接" else "尚未创建终端会话",
-                icon = { HomeTerminalGlyph(it) },
-                onClick = onOpenTerminal,
-            )
-            HomeDivider()
             HomeServiceRow(
                 title = "Ubuntu 桌面",
                 value = desktopState,
@@ -885,27 +869,6 @@ private fun HomeStorageGlyph(color: Color) {
     }
 }
 
-@Composable
-private fun HomeTerminalGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
-            size = Size(size.width * 0.84f, size.height * 0.72f),
-            cornerRadius = CornerRadius(3.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        val path = Path().apply {
-            moveTo(size.width * 0.24f, size.height * 0.35f)
-            lineTo(size.width * 0.39f, size.height * 0.49f)
-            lineTo(size.width * 0.24f, size.height * 0.63f)
-            moveTo(size.width * 0.48f, size.height * 0.65f)
-            lineTo(size.width * 0.73f, size.height * 0.65f)
-        }
-        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
-    }
-}
 
 @Composable
 private fun HomeTransferGlyph(color: Color) {
