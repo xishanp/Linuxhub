@@ -111,6 +111,11 @@ internal class WdIme(
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
+            // 一次物理按键会进来两个 KeyEvent：ACTION_DOWN 和 ACTION_UP。两个都当
+            // 一次完整 tap 发出去，就是「按一下退格删两个字」——上游 SystemIME.java
+            // 是按 action 分的，这里照做。长按重复走的是带 repeatCount 的 DOWN，
+            // 不受影响。
+            if (event.action != KeyEvent.ACTION_DOWN) return true
             tapKey(evdevFor(event.keyCode))
             return true
         }
