@@ -64,6 +64,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -625,7 +631,12 @@ private fun SetupApp(
                 color = Color.Transparent,
                 contentColor = MainText,
             ) {
-                when (page) {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = page,
+                    transitionSpec = { linuxHubPageTransition(initialState, targetState) },
+                    label = "linuxhub-page",
+                ) { current ->
+                when (current) {
             SetupPage.PERMISSIONS -> PermissionPage(
                 hasFileAccess = hasFileAccess.value,
                 notificationsEnabled = hasNotifications.value,
@@ -742,14 +753,21 @@ private fun SetupApp(
                 manager = terminalManager,
                 workspace = terminalWorkspace,
             )
-            SetupPage.SETTINGS -> TerminalSettingsPage()
-            SetupPage.FILE_TRANSFER -> FileTransferPage { page = SetupPage.HOME }
-            SetupPage.ABOUT -> LinuxHubAboutPage(
-                onBack = { page = SetupPage.HOME },
-            )
+            SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) { TerminalSettingsPage() }
+            SetupPage.FILE_TRANSFER -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                FileTransferPage { page = SetupPage.HOME }
+            }
+            SetupPage.ABOUT -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                LinuxHubAboutPage(onBack = { page = SetupPage.HOME })
+            }
             SetupPage.LOCAL_DESKTOP -> X11DesktopPage(autoStartDesktop = true) { page = SetupPage.HOME }
-            SetupPage.USB_DESKTOP -> RemoteDesktopPage(RemoteDesktopMode.USB) { page = SetupPage.HOME }
-            SetupPage.LAN_DESKTOP -> RemoteDesktopPage(RemoteDesktopMode.LAN) { page = SetupPage.HOME }
+            SetupPage.USB_DESKTOP -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                RemoteDesktopPage(RemoteDesktopMode.USB) { page = SetupPage.HOME }
+            }
+            SetupPage.LAN_DESKTOP -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                RemoteDesktopPage(RemoteDesktopMode.LAN) { page = SetupPage.HOME }
+            }
+                }
                 }
             }
         },
@@ -881,7 +899,7 @@ private fun PermissionPage(
         Text("运行准备", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
-            "初始化会部署 Husk Linux 用户态与 GNOME 46，并按设备能力选择 PanVK/Zink 或其他图形路线。权限可以稍后补，但文件访问是开始初始化的必要条件。",
+            "初始化会部署 Husk Linux 用户态与 GNOME 46 桌面，并按这台设备的芯片自动匹配图形加速路线。权限可以稍后补，但文件访问是开始初始化的必要条件。",
             color = MainText.copy(alpha = 0.78f),
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -892,10 +910,10 @@ private fun PermissionPage(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text("GPU 加速：Adreno / Mali", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("GPU 加速", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Mali / PanVK 已在真机验证；Adreno 与其他兼容路线仍按设备单独验证。图形路线失败时会显式回退，不把软件渲染冒充成硬件。",
+                "选择这台设备对应的芯片即可，驱动由 Husk 按芯片匹配。任何路线跑不起来都会显式回退，不会把软件渲染冒充成硬件加速。",
                 color = MainText.copy(alpha = 0.68f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -910,14 +928,14 @@ private fun PermissionPage(
             Spacer(Modifier.height(8.dp))
             GpuRouteCard(
                 selected = selectedGpuProfile == GpuProfile.QUALCOMM,
-                title = "高通 / Adreno",
+                title = "Qualcomm · Adreno",
                 detail = "OpenGL / Zink / Turnip / KGSL",
                 onClick = { onGpuProfileSelected(GpuProfile.QUALCOMM) },
             )
             Spacer(Modifier.height(7.dp))
             GpuRouteCard(
                 selected = selectedGpuProfile == GpuProfile.MEDIATEK,
-                title = "天玑 / Mali",
+                title = "MediaTek · Mali",
                 detail = "OpenGL / Zink / PanVK / kbase（全局桌面）",
                 onClick = { onGpuProfileSelected(GpuProfile.MEDIATEK) },
             )
@@ -1080,7 +1098,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
         )
         Spacer(Modifier.height(24.dp))
         Text(
-            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  PanVK / kbase",
+            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  Wayland 桌面",
             modifier = Modifier.fillMaxWidth(),
             color = Accent,
             fontSize = 15.sp,
@@ -1090,7 +1108,10 @@ private fun WelcomePage(onContinue: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            "Husk 直接在 Android 内核上运行 Linux 用户态，不用 PRoot，也不是第二台虚拟机。相机、麦克风、传感器与定位通过同 UID 硬件端点接入。\n\n首次初始化通常需要约 5–10 分钟，请预留至少 5 GB 可用空间。",
+            "Husk 在 Android 内核上直接运行 Linux 用户态：不靠 PRoot 重写系统调用，也不是第二台虚拟机。" +
+                "桌面由 HuskWD 承接——GNOME 合成器在容器里跑，画面通过 Wayland 直接交给 Android 的显示合成，" +
+                "鼠标、键盘、剪贴板与音频走同一条通道。相机、麦克风、传感器与定位通过同 UID 硬件端点接入。" +
+                "\n\n首次初始化通常需要约 5–10 分钟，请预留至少 5 GB 可用空间。",
             modifier = Modifier.fillMaxWidth(),
             color = MainText,
             fontSize = 16.sp,
@@ -1677,5 +1698,41 @@ private fun InlineGlassAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/**
+ * 页面层级：安装流程与主页都在第 0 层，其余都是第 1 层的子页。
+ *
+ * 转场方向由层级决定：进入子页时新页从右滑入、旧页往左退四分之一屏；返回时
+ * 正好相反；同层（安装流程内部）只做淡入淡出，免得每一步都像翻页。
+ */
+private fun pageDepth(page: SetupPage): Int = when (page) {
+    SetupPage.WELCOME,
+    SetupPage.PERMISSIONS,
+    SetupPage.ACCOUNT,
+    SetupPage.INSTALLING,
+    SetupPage.COMPLETE,
+    SetupPage.HOME,
+    -> 0
+
+    else -> 1
+}
+
+private fun linuxHubPageTransition(initial: SetupPage, target: SetupPage): ContentTransform {
+    val forward = pageDepth(target) > pageDepth(initial)
+    val backward = pageDepth(target) < pageDepth(initial)
+    return when {
+        forward -> (
+            slideInHorizontally(tween(300)) { full -> full } + fadeIn(tween(220))
+            ).togetherWith(
+            slideOutHorizontally(tween(300)) { full -> -full / 4 } + fadeOut(tween(180))
+        )
+        backward -> (
+            slideInHorizontally(tween(300)) { full -> -full / 4 } + fadeIn(tween(220))
+            ).togetherWith(
+            slideOutHorizontally(tween(300)) { full -> full } + fadeOut(tween(180))
+        )
+        else -> fadeIn(tween(200)).togetherWith(fadeOut(tween(160)))
     }
 }

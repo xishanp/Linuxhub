@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -37,13 +39,30 @@ android {
         }
     }
 
+    signingConfigs {
+        // 正式投用：签名材料放在仓库外（~/.lotusai/signing），密码不进版本库。
+        // 旧版 release（Myth-Prometheus）用的是同一套密钥，包名也从 .husk 收到
+        // com.linuxhub.myth，升级链保持连续。
+        create("release") {
+            val propsFile = File(System.getProperty("user.home"), ".lotusai/signing/keystore.properties")
+            if (propsFile.isFile) {
+                val props = Properties().apply { propsFile.inputStream().use { load(it) } }
+                storeFile = File(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
-            // A Husk test build must never share data with the published app
-            // (com.linuxhub.myth); it installs beside it as ...myth.husk.
-            applicationIdSuffix = ".husk"
+            // 与 release 共用正式包名和签名：机器上只留一个 LinuxHub，
+            // 再不会出现 ...myth 和 ...myth.husk 两个图标。
+            signingConfig = signingConfigs.getByName("release")
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -51,6 +70,13 @@ android {
             )
         }
     }
+    lint {
+        // 这是侧载分发的包，不走 Google Play；targetSdk 28 是容器运行时的硬要求
+        // （/data 目录布局与 SELinux 域），不能被 Play 的 targetSdk 门槛拦下来。
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
