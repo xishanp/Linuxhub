@@ -66,12 +66,11 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 
 ### 一眼看懂
 
-| 方案 | 运行位置 | 系统调用 | 性能来源 | 需要另一台电脑 |
-| --- | --- | --- | --- | --- |
-| 传统 PRoot 容器 | Android 应用内的用户态容器 | `ptrace` 拦截、路径重写、伪 UID / GID | 多一层翻译与兼容层 | 不需要 |
-| 虚拟机 | 第二套内核与虚拟磁盘 | 完整虚拟化 | 虚拟 GPU、虚拟磁盘、虚拟网卡 | 不需要 |
-| 云电脑 / 远程串流 | 另一台电脑或服务器 | 与本机无关 | 网络和远端主机性能 | 需要 |
-| **LinuxHub 2.0** | **Android 内核上的 Husk 原生用户态** | **不拦截 syscall，不做路径翻译** | **手机 CPU / GPU / 内存直接运行** | **不需要** |
+| 方案 | 运行位置 | 速度口径 |
+| --- | --- | --- |
+| 电脑上的 Android 模拟器 | 电脑 | 依赖电脑 CPU / GPU 与虚拟化，手机侧不参与 |
+| 电脑上的 Linux 虚拟机 | 电脑 | 依赖电脑 CPU / GPU 与虚拟磁盘 |
+| **LinuxHub 2.0** | **同一台手机** | **Linux 用户态直接跑在 Android 内核，CPU / GPU / 内存直接用** |
 
 ## 一、完整 Ubuntu GNOME 桌面
 
@@ -315,8 +314,11 @@ flowchart TB
 | 项目 | 说明 |
 | --- | --- |
 | Android | API 28 / Android 9 及以上 |
-| CPU | ARM64 |
-| Root | 不要求 |
+| CPU | ARM64 / aarch64；Husk loader 只支持这一 ABI |
+| Root / Bootloader | 不要求 root、不解 BL、不需要 Magisk |
+| Husk 目录权限 | 应用私有目录必须可写且可执行；`noexec` 或权限不足会导致无法启动 |
+| Husk seccomp / SELinux | 厂商 `untrusted_app` 策略需允许 `execve`、`clone`、`open*` 直达内核 |
+| Husk 内核参考 | Android 13 / kernel 4.19.191 / 4 KiB 页；16 KiB、64 KiB 页按真机兼容为准 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno、Mali，失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |

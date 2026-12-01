@@ -66,12 +66,11 @@ LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, a
 
 ### At a glance
 
-| Approach | Where it runs | System calls | Performance source | Another PC required |
-| --- | --- | --- | --- | --- |
-| Traditional PRoot container | A userland container inside an Android app | `ptrace` interception, path rewriting, fake UID / GID | Extra translation and compatibility layers | No |
-| Virtual machine | A second kernel and virtual disk | Full virtualization | Virtual GPU, disk and network | No |
-| Cloud PC / remote streaming | Another PC or server | Unrelated to the phone | Network and remote host | Yes |
-| **LinuxHub 2.0** | **Husk native userland on the Android kernel** | **No syscall interception, no path translation** | **Phone CPU / GPU / memory directly** | **No** |
+| Approach | Where it runs | Speed profile |
+| --- | --- | --- |
+| Android emulator on a PC | PC | Depends on PC CPU / GPU and virtualization; the phone does not participate |
+| Linux virtual machine on a PC | PC | Depends on PC CPU / GPU and virtual disks |
+| **LinuxHub 2.0** | **The same phone** | **Linux userland runs directly on the Android kernel using phone CPU / GPU / memory** |
 
 ## 1. Complete Ubuntu GNOME desktop
 
@@ -315,8 +314,11 @@ flowchart TB
 | Item | Notes |
 | --- | --- |
 | Android | API 28 / Android 9 or newer |
-| CPU | ARM64 |
-| Root | Not required |
+| CPU | ARM64 / aarch64; the Husk loader supports this ABI only |
+| Root / bootloader | No root, no bootloader unlock and no Magisk required |
+| Husk directory permissions | The application-private directory must be writable and executable; `noexec` or missing permissions prevent startup |
+| Husk seccomp / SELinux | The vendor `untrusted_app` policy must allow `execve`, `clone` and `open*` to reach the kernel |
+| Husk kernel reference | Android 13 / kernel 4.19.191 / 4 KiB pages; 16 KiB and 64 KiB pages depend on real-device compatibility |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno or Mali; explicit llvmpipe fallback on failure |
 | Remote desktop | USB or the same LAN |
