@@ -64,6 +64,20 @@ LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, a
 | GPU | Qualcomm Adreno Zink / Turnip; MediaTek Mali Zink / PanVK |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
+
+### Performance
+
+Same phone, same rootfs and same app sandbox. Three runners were rotated for five rounds; the table shows medians:
+
+| Workload | Husk | PRoot | Husk vs PRoot |
+|---|---:|---:|---:|
+| `stat` × 20,000 | 650 ms | 3,734 ms | **5.7×** |
+| `open` + `close` × 20,000 | 1,252 ms | 8,481 ms | **6.8×** |
+| `make -j4`, 200 link targets | 5,194 ms | 24,182 ms | **4.7×** |
+| Sequential write, 256 MB | 1,294 ms | 1,321 ms | **1.0×** |
+
+The gap grows with path and syscall density; large sequential I/O is effectively unchanged.
+
 ## 1. Complete Ubuntu GNOME desktop
 
 - Ubuntu 24.04.4 ARM64.

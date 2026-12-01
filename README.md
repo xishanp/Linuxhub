@@ -64,6 +64,20 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
+
+### 性能对比
+
+同一台手机、同一份 rootfs、同一个 App 沙箱，三个运行器轮转执行 5 轮，取中位数：
+
+| 工作量 | Husk | PRoot | Husk 相对 PRoot |
+|---|---:|---:|---:|
+| `stat` × 20,000 | 650 ms | 3,734 ms | **5.7×** |
+| `open` + `close` × 20,000 | 1,252 ms | 8,481 ms | **6.8×** |
+| `make -j4`，200 目标链接 | 5,194 ms | 24,182 ms | **4.7×** |
+| 顺序写 256 MB | 1,294 ms | 1,321 ms | **1.0×** |
+
+路径和 syscall 越密集，差距越明显；顺序大块 I/O 基本持平。
+
 ## 一、完整 Ubuntu GNOME 桌面
 
 - Ubuntu 24.04.4 ARM64。
