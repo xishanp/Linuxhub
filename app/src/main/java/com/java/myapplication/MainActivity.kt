@@ -135,7 +135,7 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP }
+private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -195,7 +195,10 @@ class MainActivity : ComponentActivity() {
         val visibilityChanged = desktopVisible != visible
         desktopVisible = visible
         pipEnabled = allowPip
-        if (visibilityChanged) desktopRuntime()?.setVisibleSurfaceActive(visible, this)
+        if (visibilityChanged) {
+            desktopRuntime()?.setVisibleSurfaceActive(visible, this)
+            applyPreferredRefreshRate(visible)
+        }
         // AccessibilityService 通常先于桌面启动连接；当时 desktopVisible=false，
         // FLAG_REQUEST_FILTER_KEY_EVENTS 不会开启。状态变化后必须重新评估过滤位。
         com.doro.terminal.shell.wd.KeyInterceptor.recheck()
@@ -299,6 +302,37 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyDesktopMetricsChanged(reason: String) {
         if (desktopVisible) desktopRuntime()?.notifyWindowMetricsChanged(reason)
+    }
+
+    /**
+     * 把设置里的桌面帧率申请给系统。
+     *
+     * Surface.setFrameRate 只是"来源帧率"，ColorOS/MTK 不会因为它就切显示模式；
+     * 真正切 90/120Hz 要走窗口的 preferredRefreshRate。只在桌面可见时申请，
+     * 容器 UI 本身不需要高刷（省电）。
+     */
+    private fun applyPreferredRefreshRate(desktop: Boolean) {
+        runCatching {
+            /* 0 = 不限：不设我们自己的上限，直接申请这块屏支持的最高刷新率。 */
+            val configured = com.doro.terminal.shell.wd.WdRuntime.refreshHzOf(this)
+            val fps = if (!desktop) {
+                0f
+            } else if (configured > 0) {
+                configured.toFloat()
+            } else {
+                runCatching {
+                    val d = getSystemService(android.hardware.display.DisplayManager::class.java)
+                        ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                    d?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+                }.getOrDefault(0f)
+            }
+            val attrs = window.attributes
+            if (attrs.preferredRefreshRate != fps) {
+                attrs.preferredRefreshRate = fps
+                window.attributes = attrs
+                Log.i("LinuxHubWD", "preferredRefreshRate=${fps}")
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -689,6 +723,7 @@ private fun SetupApp(
                 terminalCount = terminalWorkspace.sessions.size,
                 onOpenTerminal = { page = SetupPage.TERMINAL },
                 onOpenDesktop = { page = SetupPage.LOCAL_DESKTOP },
+                onOpenFileTransfer = { page = SetupPage.FILE_TRANSFER },
                 onOpenUsb = { page = SetupPage.USB_DESKTOP },
                 onOpenLan = { page = SetupPage.LAN_DESKTOP },
                 onOpenAbout = { page = SetupPage.ABOUT },
@@ -699,6 +734,7 @@ private fun SetupApp(
                 workspace = terminalWorkspace,
             )
             SetupPage.SETTINGS -> TerminalSettingsPage()
+            SetupPage.FILE_TRANSFER -> FileTransferPage { page = SetupPage.HOME }
             SetupPage.ABOUT -> LinuxHubAboutPage(
                 onBack = { page = SetupPage.HOME },
             )
