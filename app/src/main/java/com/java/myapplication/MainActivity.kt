@@ -1392,16 +1392,22 @@ private fun TerminalTopBar(
                 .padding(start = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val tabScroll = rememberScrollState()
+            // 新建/切换后跟到最右边那一个，别让新 tab 藏在屏幕外。
+            LaunchedEffect(sessions.size, activeSession) {
+                tabScroll.animateScrollTo(tabScroll.maxValue)
+            }
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(tabScroll),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 sessions.forEach { session ->
                     val active = session == activeSession
+                    // 一条平线的 tab：左边 ×，右边名字，活动项名字是白的，其余压暗。
                     Row(
                         modifier = Modifier
                             .height(40.dp)
@@ -1409,22 +1415,12 @@ private fun TerminalTopBar(
                                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                 indication = null,
                             ) { workspace.activeSession = session }
-                            .padding(start = 12.dp, end = 4.dp),
+                            .padding(start = 2.dp, end = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "$username@ubuntu",
-                            color = if (active) Color.White else Color.White.copy(alpha = 0.55f),
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 132.dp),
-                        )
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(28.dp)
                                 .clickable(
                                     enabled = sessions.size > 1,
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -1440,30 +1436,43 @@ private fun TerminalTopBar(
                         ) {
                             Text(
                                 "×",
-                                color = if (sessions.size > 1) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f),
-                                fontSize = 16.sp,
+                                color = if (sessions.size > 1) Color.White.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.18f),
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Light,
                             )
                         }
-                        Box(
-                            Modifier
-                                .padding(start = 4.dp, end = 8.dp)
-                                .width(2.dp)
-                                .height(18.dp)
-                                .background(if (active) Color(0xFF4CD964) else Color.Transparent)
+                        Text(
+                            // 第一个叫 husk@ubuntu，后面的按序号区分，别所有 tab 都叫一个名字。
+                            text = if (session == sessions.first()) "$username@ubuntu"
+                            else "$username@ubuntu:${sessions.indexOf(session) + 1}",
+                            color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 132.dp),
                         )
+                        Spacer(Modifier.width(6.dp))
                     }
                 }
-            }
-            TerminalBarIconButton(
-                onClick = {
-                    val next = (sessions.maxOrNull() ?: 0) + 1
-                    workspace.sessions = sessions + next
-                    workspace.activeSession = next
-                },
-                description = "新建终端",
-            ) {
-                Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                // 加号就排在最后一个 tab 右边，跟着一起滚。
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .width(46.dp)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            val next = (sessions.maxOrNull() ?: 0) + 1
+                            workspace.sessions = sessions + next
+                            workspace.activeSession = next
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+", color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.Light)
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))

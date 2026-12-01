@@ -18,8 +18,8 @@ internal class StreamFlowController(
 ) {
     companion object {
         private const val LATENCY_BUDGET_NS = 100_000_000L
-        private const val MAX_QUEUE_FRAMES = 16
-        private const val BUFFER_CAP_RATIO = 0.35
+        private const val MAX_QUEUE_FRAMES = 4
+        private const val BUFFER_CAP_RATIO = 0.12
         private const val BUFFER_CAP_MIN = 65_536L
         private const val BUFFER_CAP_MAX = 524_288L
         private const val FRAME_ESTIMATE_MULTIPLIER = 4L

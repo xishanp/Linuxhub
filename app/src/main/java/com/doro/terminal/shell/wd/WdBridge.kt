@@ -63,6 +63,25 @@ internal object WdBridge {
         return runCatching { nativeAttach(surface) }.getOrElse { false }
     }
 
+    /**
+     * 远程呈现：把 MediaCodec 的 input Surface 交给 native 层当 guest 的渲染目标。
+     *
+     * 和 [attach] 共用同一条零拷贝路径（dequeue 消费者 buffer → 把 dma-buf fd 交给
+     * guest → 帧完成带 fence queue 回去），只是队列换成编码器的：编码器读到的就是
+     * guest 刚画完的那块内存。同一时刻只能有一个目标，挂上远程期间本地 SurfaceView
+     * 不出图，[detachRemote] 之后恢复。
+     */
+    fun attachRemote(surface: Surface, width: Int, height: Int, bufferCount: Int = 3): Boolean {
+        if (loadResult.isFailure || !surface.isValid) return false
+        return runCatching { nativeAttachRemote(surface, width, height, bufferCount) }
+            .getOrElse { false }
+    }
+
+    fun detachRemote(): Boolean {
+        if (loadResult.isFailure) return false
+        return runCatching { nativeDetachRemote() }.getOrElse { false }
+    }
+
     // ---- 输入：走 anland 协议自带的虚拟输入设备通道（guest 没有 /dev/uinput）----
 
     /** 指针绝对位置 + 相对位移，单位是**桌面缓冲像素**。 */
@@ -164,6 +183,15 @@ internal object WdBridge {
     ): Boolean
 
     private external fun nativeAttach(surface: Surface): Boolean
+
+    private external fun nativeAttachRemote(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        bufferCount: Int,
+    ): Boolean
+
+    private external fun nativeDetachRemote(): Boolean
 
     private external fun nativeDetach(): Boolean
 

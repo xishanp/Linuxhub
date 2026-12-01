@@ -1574,6 +1574,9 @@ val reader = Thread {
             "test -u /usr/bin/su; test -u /usr/bin/passwd; test -u /usr/bin/sudo; " +
             "mkdir -p /etc/sudoers.d; " +
             "printf '%s ALL=(ALL:ALL) ALL\\n' ${shell(username)} > /etc/sudoers.d/${shell(username)}; " +
+            // Ubuntu 自带的那段 "To run a command as administrator …" 每次开终端都打印一遍，
+            // 用户要求去掉；顺手在初始化里幂等清掉（桌面里的终端也读同一个 bash.bashrc）。
+            "if [ -f /etc/bash.bashrc ]; then sed -i '/^# sudo hint\$/,/^fi\$/d' /etc/bash.bashrc; fi; " +
             "chmod 440 /etc/sudoers.d/${shell(username)}; " +
             "user_hash=\$(getent shadow ${shell(username)} | cut -d: -f2); " +
             "root_hash=\$(getent shadow root | cut -d: -f2); " +

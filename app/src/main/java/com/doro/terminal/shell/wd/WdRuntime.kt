@@ -23,8 +23,24 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         private const val TAG = "LinuxHubWD"
         const val BACKEND = "wd"
 
-        /** 桌面呈现的目标刷新率；建 ring 时写进 producer 的 screen info。 */
-        private const val REFRESH_HZ = 60
+        /** 桌面呈现默认刷新率；设置里可改 60 / 90 / 120。 */
+        const val DEFAULT_REFRESH_HZ = 60
+
+        /** 设置项 key：桌面帧率。建 ring 时写进 producer 的 screen info。 */
+        private const val PREF_DESKTOP_FPS = "desktopFps"
+
+        /**
+         * 设置里的桌面帧率。返回 0 = 「不限」：不给人为上限，让链路跑满设备能力。
+         */
+        fun refreshHzOf(context: Context): Int = runCatching {
+            val raw = android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .getString(PREF_DESKTOP_FPS, DEFAULT_REFRESH_HZ.toString())
+                ?.toIntOrNull() ?: DEFAULT_REFRESH_HZ
+            if (raw <= 0) 0 else raw.coerceIn(30, 120)
+        }.getOrDefault(DEFAULT_REFRESH_HZ)
+
+        /** 「不限」时给 guest 的刷新提示：取一个足够高的值，等于不 pacing。 */
+        const val UNBOUNDED_HINT_HZ = 240
     }
 
     data class Status(
@@ -39,6 +55,11 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     private val appContext = context.applicationContext
+    /** 本会话的目标刷新率：建 ring 时给 guest，同时申请给 SurfaceView。 */
+    private val refreshHz: Int = refreshHzOf(appContext)
+
+    /** 真正写进 screen info 的刷新提示：不限时给 240，等于不按固定节拍 pacing。 */
+    private val renderHintHz: Int = if (refreshHz == 0) UNBOUNDED_HINT_HZ else refreshHz
     private val socketPath = WdBridge.hostSocketPath(appContext)
     private val started = AtomicBoolean(false)
     private val clipboard = WdClipboard(context.applicationContext)
@@ -81,13 +102,13 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     private fun ensureListening(): Boolean {
         if (WdBridge.isRunning()) return true
         if (!started.get() || width <= 0 || height <= 0) return false
-        return if (WdBridge.listen(socketPath, width, height, REFRESH_HZ)) {
+        return if (WdBridge.listen(socketPath, width, height, renderHintHz)) {
             // 剪贴板回调目标要在 producer 连上之前注册好，否则第一条
             // OUTPUT_EVENT 到了却没人接。
             WdBridge.setClipboardTarget(clipboard)
             clipboard.startListening()
             state = X11State.RUNNING_HEADLESS
-            Log.i(TAG, "WD 监听就绪 ${width}x${height}@${REFRESH_HZ} socket=$socketPath")
+            Log.i(TAG, "WD 监听就绪 ${width}x${height}@${renderHintHz}${if (refreshHz == 0) "(不限)" else ""} socket=$socketPath")
             true
         } else {
             state = X11State.FAILED
@@ -122,10 +143,20 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     override fun attachRemoteSurface(surface: Surface, width: Int, height: Int) {
-        Log.w(TAG, "WD 远程桌面二次呈现尚未实现（NOT VERIFIED）")
+        /* 零拷贝接管：编码器的 input Surface 直接当 guest 的渲染目标，和 SurfaceView
+         * 走同一条 dequeue → 交 fd → queue 的路径。挂上之后本地不出图（一次只有
+         * 一个环），detach 之后恢复。 */
+        val taken = WdBridge.attachRemote(surface, width, height)
+        if (taken) {
+            Log.i(TAG, "WD 远程呈现已接管 ${width}x$height（零拷贝，编码器直接读 guest 的 buffer）")
+        } else {
+            Log.e(TAG, "WD 远程呈现接管失败：编码器 Surface 没接上（见 native 日志）")
+        }
     }
 
-    override fun detachRemoteSurface() = Unit
+    override fun detachRemoteSurface() {
+        if (WdBridge.detachRemote()) Log.i(TAG, "WD 远程呈现已释放，回到本地 SurfaceView")
+    }
 
     /** 设置页的 prefs（与 X11 同一份键名，规则见 [WdGeometry]）。 */
     private val prefs get() = android.preference.PreferenceManager.getDefaultSharedPreferences(appContext)
@@ -300,6 +331,14 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     private fun attach(target: Surface): Boolean {
         if (!started.get()) return false
         if (!ensureListening()) return false
+        /* 向系统申请这个刷新率：SurfaceFlinger 才会把显示切到 90/120Hz 去合成
+         * 我们这层。只给 FIXED_SOURCE 的"来源帧率"，不强制切换显示模式。 */
+        runCatching {
+            /* 「不限」= 不写死来源帧率，让系统按内容自适应；其余情况按设置申请。 */
+            if (refreshHz > 0) {
+                target.setFrameRate(refreshHz.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
+        }
         return WdBridge.attach(target)
     }
 }
