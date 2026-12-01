@@ -163,7 +163,6 @@ internal fun TerminalShortcutBar(
                     ShortcutKey("◀", "终端方向键左，长按连续触发", repeat = true, dark = true) { onSend(KEY_LEFT) }
                     ShortcutKey("▼", "终端方向键下，长按连续触发", repeat = true, dark = true) { onSend(KEY_DOWN) }
                     ShortcutKey("▶", "终端方向键右，长按连续触发", repeat = true, dark = true) { onSend(KEY_RIGHT) }
-                    ShortcutKey("⌨", "打开终端软键盘", dark = true) { onShowKeyboard() }
                 }
             }
         }

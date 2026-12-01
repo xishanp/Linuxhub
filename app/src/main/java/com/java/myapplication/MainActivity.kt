@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -770,7 +771,7 @@ private fun SetupApp(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .imePadding()
+                        // 不要 imePadding：键盘一弹底栏整体上移，用户要它钉死在底部。
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 48.dp),
                 )
             }
@@ -1400,70 +1401,34 @@ private fun TerminalTopBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 sessions.forEach { session ->
-                    val tabShape = RoundedCornerShape(10.dp)
-                    val tabPress = rememberLiquidPress(
-                        tabShape,
-                        scale = 1.018f,
-                        strength = 0.42f,
-                    )
-                    val closeShape = CircleShape
-                    val closePress = rememberLiquidPress(
-                        closeShape,
-                        scale = 1.08f,
-                        strength = 0.50f,
-                    )
-                    LiquidGlassSurface(
-                        modifier = Modifier
-                            .width(148.dp)
-                            .height(40.dp)
-                            .then(tabPress.modifier),
-                        shape = tabShape,
-                        strength = if (session == activeSession) 0.42f else 0.28f,
-                        rimAlpha = if (session == activeSession) 0.58f else 0.34f,
-                        elevation = if (session == activeSession) 3.dp else 0.dp,
-                    ) {
+                    val active = session == activeSession
                     Row(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .height(40.dp)
                             .clickable(
-                                interactionSource = tabPress.interaction,
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                 indication = null,
                             ) { workspace.activeSession = session }
-                            .padding(start = 12.dp, end = 2.dp),
+                            .padding(start = 12.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(4.dp)
-                                    .background(
-                                        if (session == activeSession) Color.White else Color.White.copy(alpha = 0.28f),
-                                        CircleShape,
-                                    )
-                            )
-                            Text(
-                                "$username@ubuntu",
-                                modifier = Modifier.weight(1f),
-                                color = if (session == activeSession) Color.White else Color.White.copy(alpha = 0.56f),
-                                fontSize = 12.sp,
-                                fontWeight = if (session == activeSession) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(
+                            text = "$username@ubuntu",
+                            color = if (active) Color.White else Color.White.copy(alpha = 0.55f),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 132.dp),
+                        )
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .then(closePress.modifier)
+                                .size(30.dp)
                                 .clickable(
-                                    interactionSource = closePress.interaction,
-                                    indication = null,
                                     enabled = sessions.size > 1,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
                                 ) {
                                     workspace.terminalViews.remove(session)?.close()
                                     workspace.sessions = sessions.filterNot { it == session }
@@ -1475,22 +1440,20 @@ private fun TerminalTopBar(
                         ) {
                             Text(
                                 "×",
-                                color = if (sessions.size > 1) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.20f),
-                                fontSize = 18.sp,
+                                color = if (sessions.size > 1) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f),
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Light,
                             )
                         }
-                    }
+                        Box(
+                            Modifier
+                                .padding(start = 4.dp, end = 8.dp)
+                                .width(2.dp)
+                                .height(18.dp)
+                                .background(if (active) Color(0xFF4CD964) else Color.Transparent)
+                        )
                     }
                 }
-            }
-            TerminalBarIconButton(
-                onClick = {
-                    workspace.terminalViews[workspace.activeSession]?.showKeyboard()
-                },
-                description = "打开终端键盘",
-            ) {
-                KeyboardGlyph(Color.White)
             }
             TerminalBarIconButton(
                 onClick = {

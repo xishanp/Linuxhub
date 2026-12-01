@@ -126,7 +126,10 @@ public final class DoroTerminalPane extends FrameLayout implements TerminalSessi
         terminalView.setTextSize(size);
         return 1f;
     }
-    @Override public void onSingleTapUp(MotionEvent e) { }
+    @Override public void onSingleTapUp(MotionEvent e) {
+        // 点终端任意位置就把软键盘叫出来（以前只有顶栏那个 ⌨ 按钮能唤出，很不合理）。
+        showKeyboard();
+    }
     @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }
     @Override public boolean shouldEnforceCharBasedInput() { return true; }
     @Override public boolean shouldUseCtrlSpaceWorkaround() { return false; }
