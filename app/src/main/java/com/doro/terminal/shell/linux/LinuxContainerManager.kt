@@ -449,6 +449,7 @@ class LinuxContainerManager(private val context: Context) {
             if (startupMaintenanceRevision == revision) return
             ensureTrustedCertificates()
             ensureCommonRuntimePackages()
+            ensureDesktopWallpaper()
             ensureFetchScript()
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
@@ -1104,12 +1105,50 @@ class LinuxContainerManager(private val context: Context) {
         )
     }
 
+    /**
+     * 默认壁纸：只给「默认值」，不锁定。
+     *
+     * 判定用文件内容，不用「有没有写过」：
+     *  - 文件不存在 → 写新的；
+     *  - 文件还在、且 sha 等于我们上一版发的那张 → 说明用户没动过，换成新默认；
+     *  - 其它情况 → 用户自己换过壁纸，**一个字都不碰**。
+     *
+     * 这样既能把新图推给所有还没改过壁纸的机器，又不会每次开机把用户的选择盖掉
+     * （早先的做法是每次会话强制 gsettings，用户改完重启就回去了）。
+     */
     private fun ensureDesktopWallpaper() {
-        val xfceBackgrounds = File(paths.rootfsDir, "usr/share/backgrounds/xfce").apply { mkdirs() }
-        val wallpaper = File(xfceBackgrounds, "doro-ubuntu.png")
-        if (!wallpaper.isFile || wallpaper.length() == 0L) {
-            copyAsset(DESKTOP_WALLPAPER_ASSET, wallpaper)
+        val marker = File(paths.rootfsDir, "var/lib/doro/wallpaper.version")
+        if (marker.isFile && marker.readText().trim() == DESKTOP_WALLPAPER_VERSION) return
+        val backgrounds = File(paths.rootfsDir, "usr/share/backgrounds").apply { mkdirs() }
+        val xfceDir = File(backgrounds, "xfce").apply { mkdirs() }
+        verifyAsset(DESKTOP_WALLPAPER_ASSET, DESKTOP_WALLPAPER_SHA256)
+        // 桌面实际用的是 GNOME 的 picture-uri，出厂指向 warty-final-ubuntu.png；
+        // XFCE 的 profile 用 xfce/doro-ubuntu.png。两个都写成同一张默认图，
+        // 这样不管会话起的是哪套桌面，看到的都是同一张。
+        val targets = listOf(
+            File(backgrounds, "warty-final-ubuntu.png") to DESKTOP_WALLPAPER_PREVIOUS_SHA256,
+            File(xfceDir, "doro-ubuntu.png") to DESKTOP_WALLPAPER_PREVIOUS_SHA256,
+        )
+        for ((target, previous) in targets) {
+            val missing = !target.isFile || target.length() == 0L
+            val stillOurs = !missing && fileSha256(target) == previous
+            if (missing || stillOurs) copyAsset(DESKTOP_WALLPAPER_ASSET, target)
         }
+        marker.parentFile?.mkdirs()
+        marker.writeText("$DESKTOP_WALLPAPER_VERSION\n")
+    }
+
+    private fun fileSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
     private fun ensureDesktopProfile(username: String) {
@@ -2439,6 +2478,13 @@ val reader = Thread {
         private const val MESA_GPU_SHA256 = "6c456733fe9d3ef7a7a2d6c5519a42d55023f634842c16b48a8b9a817927f846"
         private const val MESA_GPU_ASSET_SIZE = 12172063L
         private const val DESKTOP_WALLPAPER_ASSET = "desktop/ubuntu-wallpaper.png"
+        private const val DESKTOP_WALLPAPER_SHA256 =
+            "eccfc7e35f4fd517e101021453d8a044f05ecde550ebe8b13f85c3ced33a0c7a"
+        /// 上一版随包发的默认壁纸（Husk 紫冠前那张 Ubuntu 紫）。只用来判断
+        /// 「用户是不是没动过壁纸」，不是要留在包里。
+        private const val DESKTOP_WALLPAPER_PREVIOUS_SHA256 =
+            "75e190117dd5f5fa1dc5f51dd06b4d48624144266fccda945a9634b4165ffdbc"
+        private const val DESKTOP_WALLPAPER_VERSION = "husk-default-2026-12-03-b"
         private const val WHITESUR_GTK_ASSET = "desktop/whitesur-gtk.tar"
         private const val WHITESUR_GTK_SHA256 = "8ef37e0b7d66b57c6c1e0920bc72d356768c8d17dad661deab214e5fce23102b"
         private const val WHITESUR_GTK_ASSET_SIZE = 402735L
