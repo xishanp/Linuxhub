@@ -142,7 +142,7 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP }
+private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -397,6 +397,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     SetupApp(
                         initialized = containerManager.isInitialized(),
+                        systemUsable = containerManager.hasUsableSystem(),
                         savedUsername = containerManager.loadConfig()?.username
                             ?: containerManager.loadInitializationState()?.username.orEmpty(),
                         interruptedMessage = containerManager.loadInitializationState()?.let {
@@ -442,6 +443,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SetupApp(
     initialized: Boolean,
+    systemUsable: Boolean,
     savedUsername: String,
     interruptedMessage: String?,
     forceTerminalOnLaunch: Boolean,
@@ -517,6 +519,9 @@ private fun SetupApp(
         mutableStateOf(
             when {
                 initialized -> SetupPage.HOME
+                // 上一次初始化没走完，但系统层和桌面层都已经落到盘上了：
+                // 直接进系统用，问题挂在首页「未完成初始化」里，不再把人堵在引导页。
+                systemUsable && interruptedMessage != null -> SetupPage.HOME
                 interruptedMessage != null -> SetupPage.ACCOUNT
                 else -> SetupPage.WELCOME
             }
@@ -558,12 +563,14 @@ private fun SetupApp(
                 page = SetupPage.COMPLETE
             },
             { message ->
-                password = ""
                 error = message
-                if (installationTasks.isEmpty()) {
-                    page = SetupPage.ACCOUNT
+                // 系统层/桌面层已经可用就让人进去用，报错挂到首页的「未完成初始化」上；
+                // 真的什么都没落盘才退回账号页。
+                if (terminalManager.hasUsableSystem()) {
+                    page = SetupPage.HOME
                 } else {
-                    progressMessage = "应用部署已停止，请展开失败任务查看原因"
+                    password = ""
+                    page = SetupPage.ACCOUNT
                 }
             }
         )
@@ -734,6 +741,10 @@ private fun SetupApp(
                 message = progressMessage,
                 tasks = installationTasks,
                 failureMessage = error,
+                onRetry = {
+                    error = null
+                    page = SetupPage.ACCOUNT
+                },
                 onReturnToAccount = {
                     page = SetupPage.ACCOUNT
                 },
@@ -742,12 +753,22 @@ private fun SetupApp(
             SetupPage.HOME -> HomePage(
                 username = username.ifBlank { "ubuntu" },
                 config = containerConfig,
+                initIssue = if (initialized) null else (error ?: interruptedMessage),
+                onOpenRepair = { page = SetupPage.REPAIR },
                 onOpenDesktop = { page = SetupPage.LOCAL_DESKTOP },
                 onOpenFileTransfer = { page = SetupPage.FILE_TRANSFER },
                 onOpenUsb = { page = SetupPage.USB_DESKTOP },
                 onOpenLan = { page = SetupPage.LAN_DESKTOP },
                 onOpenAbout = { page = SetupPage.ABOUT },
             )
+            SetupPage.REPAIR -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                InitializationRepairPage(
+                    manager = terminalManager,
+                    username = username.ifBlank { "ubuntu" },
+                    onRetry = { page = SetupPage.ACCOUNT },
+                    onBack = { page = SetupPage.HOME },
+                )
+            }
             SetupPage.TERMINAL -> TerminalPage(
                 username = username.ifBlank { "ubuntu" },
                 manager = terminalManager,
@@ -1192,6 +1213,7 @@ private fun InstallingPage(
     message: String,
     tasks: List<InstallationTaskProgress>,
     failureMessage: String?,
+    onRetry: () -> Unit,
     onReturnToAccount: () -> Unit,
 ) {
     val view = LocalView.current
@@ -1256,7 +1278,7 @@ private fun InstallingPage(
             if (tasks.isNotEmpty()) {
                 Text(
                     "$completedTasks/${tasks.size}",
-                    color = if (deploymentFailed) Color(0xFFC62828) else MainText.copy(alpha = 0.7f),
+                    color = MainText.copy(alpha = 0.7f),
                     fontSize = 13.sp,
                 )
             }
@@ -1264,7 +1286,7 @@ private fun InstallingPage(
         Spacer(Modifier.height(7.dp))
         Text(
             runningTask?.let { "正在安装 ${it.label}" } ?: message,
-            color = if (deploymentFailed) Color(0xFFC62828) else MainText,
+            color = MainText,
             fontSize = 17.sp,
             lineHeight = 25.sp,
             maxLines = 2,
@@ -1290,12 +1312,18 @@ private fun InstallingPage(
 
         if (deploymentFailed) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("看门狗：部署已停止", color = Color(0xFFC62828), fontSize = 15.sp)
+                Text("部署已暂停，可以重试", color = MainText.copy(alpha = 0.8f), fontSize = 15.sp)
                 Spacer(Modifier.weight(1f))
+                InlineGlassAction(
+                    text = "重试",
+                    onClick = onRetry,
+                    color = Accent,
+                )
+                Spacer(Modifier.width(8.dp))
                 InlineGlassAction(
                     text = "返回账号",
                     onClick = onReturnToAccount,
-                    color = Accent,
+                    color = MainText.copy(alpha = 0.8f),
                 )
             }
         } else {
@@ -1309,7 +1337,7 @@ private fun InstallingPage(
         LinearProgressIndicator(
             progress = { shownFraction },
             modifier = Modifier.fillMaxWidth().height(6.dp),
-            color = if (deploymentFailed) Color(0xFFC62828) else Accent,
+            color = Accent,
             trackColor = Accent.copy(alpha = 0.14f),
         )
         Spacer(Modifier.height(9.dp))
@@ -1317,7 +1345,7 @@ private fun InstallingPage(
             Text("部署进度 $progressText", color = MainText, fontSize = 14.sp)
             Spacer(Modifier.weight(1f))
             Text(
-                if (deploymentFailed) "已停止" else "已用时 $elapsedText",
+                if (deploymentFailed) "可重试" else "已用时 $elapsedText",
                 color = MainText.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
@@ -1734,5 +1762,88 @@ private fun linuxHubPageTransition(initial: SetupPage, target: SetupPage): Conte
             slideOutHorizontally(tween(300)) { full -> full } + fadeOut(tween(180))
         )
         else -> fadeIn(tween(200)).togetherWith(fadeOut(tween(160)))
+    }
+}
+
+/**
+ * 「未完成初始化」详情页。
+ *
+ * 初始化失败不再把人堵在引导页：只要 rootfs 和桌面层已经落盘，就正常进主页，
+ * 主页顶部挂一张「未完成初始化」，点进来就是这里——卡在哪一步、失败原因、
+ * 日志尾部，以及「重试初始化 / 导出日志」。
+ */
+@Composable
+private fun InitializationRepairPage(
+    manager: LinuxContainerManager,
+    username: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var exportNotice by remember { mutableStateOf<String?>(null) }
+    val diagnostics = remember { manager.initializationDiagnostics() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+    ) {
+        Text("未完成初始化", fontSize = 28.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "系统已经能启动，只是上面这些收尾步骤还没走完。点「重试初始化」会从断掉的那一步接着做，" +
+                "已经装好的部分不会重装；跑不通也只记一条，不会再把整台系统弄废。",
+            color = MainText.copy(alpha = 0.8f),
+            fontSize = 15.sp,
+            lineHeight = 23.sp,
+        )
+        Spacer(Modifier.height(18.dp))
+        Text("卡住的步骤", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(diagnostics.completedStep ?: "未知", color = MainText, fontSize = 15.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("失败原因", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            diagnostics.failedMessage?.takeIf { it.isNotBlank() } ?: "没有记录到失败原因",
+            color = MainText,
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text("日志尾部（最近 200 行）", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                diagnostics.logTail.joinToString("\n").ifBlank { "日志还是空的" },
+                color = MainText.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                lineHeight = 18.sp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            InlineGlassAction(text = "重试初始化", onClick = onRetry, color = Accent)
+            Spacer(Modifier.width(8.dp))
+            InlineGlassAction(
+                text = "导出日志",
+                onClick = {
+                    exportNotice = manager.exportInitializationLogForUser()?.path ?: "导出失败"
+                },
+                color = Accent,
+            )
+            Spacer(Modifier.weight(1f))
+            InlineGlassAction(text = "返回", onClick = onBack, color = MainText.copy(alpha = 0.8f))
+        }
+        exportNotice?.let {
+            Spacer(Modifier.height(6.dp))
+            Text("日志：$it", color = MainText.copy(alpha = 0.72f), fontSize = 12.sp)
+        }
     }
 }

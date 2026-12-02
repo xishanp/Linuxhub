@@ -9,9 +9,19 @@ stage=/tmp/doro-firefox
 test -f "$archive"
 test -x /bin/sh
 
+# 子进程（tar 派生的压缩器）不继承宿主给的 PATH，`xz` 会因为 execvp 找不到而报
+# "tar (child): xz: Cannot exec: No such file or directory"。这里两件事一起做：
+# 1) 显式给一份完整 PATH；2) 用绝对路径交给 tar，彻底不依赖 PATH。
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+XZ=/usr/bin/xz
+TAR=/usr/bin/tar
+[ -x "$XZ" ] || XZ=/bin/xz
+[ -x "$TAR" ] || TAR=/bin/tar
+[ -x "$XZ" ] || { printf '缺少 xz：%s\n' "$XZ" >&2; exit 3; }
+[ -x "$TAR" ] || { printf '缺少 tar：%s\n' "$TAR" >&2; exit 3; }
 mkdir -p /opt
 rm -rf /opt/firefox
-xz -dc "$archive" | tar -xf - -C /opt
+"$TAR" --use-compress-program="$XZ -d" -xf "$archive" -C /opt
 test -x /opt/firefox/firefox || { printf 'Firefox 解包不完整\n' >&2; exit 1; }
 chmod 0755 /opt/firefox
 

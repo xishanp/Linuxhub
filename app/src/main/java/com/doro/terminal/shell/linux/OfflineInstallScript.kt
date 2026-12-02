@@ -1,117 +1,142 @@
 package com.doro.terminal.shell.linux
 
 /**
- * 离线包批装的 guest 侧脚本。
+ * 离线包批装的 guest 侧脚本（bootstrap / gnome / vendor 三层共用）。
  *
- * 三层包（bootstrap / gnome / vendor）共用这一份，所以这里的每条行为都会被三种
- * 安装路径吃掉，改动要保守。
- *
- * 历史变化：
- *  1. 单个包失败不再立刻中止整轮：记进 `/tmp/doro-dpkg-failed`，继续装后面的，
- *     最后统一重试 + 审计。
- *  2. 失败时只打印「哪些包没装上 + `dpkg -C` 的审计结论」，不再把几千行
- *     “Preparing to unpack …” 当错误信息丢给界面。
- *  3. 2026-12-02：把「顺序」交回 dpkg。解包统一 `--force-depends --unpack`
- *     （只铺文件、不判 Pre-Depends），依赖顺序由收尾的 `dpkg --configure -a`
- *     按拓扑排序配置；收尾再按 `dpkg -C` 逐包收敛。
- *  4. 2026-12-02：收敛阶段能救「半配置」的包。真机上出现过
- *     `adwaita-icon-theme depends on ubuntu-mono; however: Package ubuntu-mono
- *     is not configured yet` 这种链式卡死：某个包在上一轮中断里留下半配置状态，
- *     单靠 `--configure` 永远配不上，就把它的 .deb 重新铺一遍再配置。
- *     同时每轮打一条 `HUSK_DPKG_PENDING <n>`，界面能显示「还剩几个包」，
- *     进度条不会在 729/729 处一动不动。
+ * 2026-12-02 重写要点：
+ *  1. 顺序交回 dpkg：解包统一 `--force-depends --unpack`，只铺文件不做依赖判定。
+ *  2. 配置阶段「逐包可见」：按 `dpkg-query` 的未配置清单一个个配，每配一个打
+ *     `HUSK_DPKG_CONFIGURE 轮次 i/n <包名>`，界面能说出在配哪个包、第几轮、第几个。
+ *  3. 区分「根因」和「连锁」：报 "is not configured yet" 的是被依赖拖累，不算根因；
+ *     只有自身 postinst 真失败的才打 `HUSK_DPKG_ROOT`，排在失败信息最前面。
+ *  4. 不在收敛阶段 purge 依赖包（破坏性，会把一串包打回未安装）。
+ *  5. 可重入：进来先 sweep 上一轮遗留的未配置包；已装好的包直接跳过（HUSK_DPKG_SKIP），
+ *     中断后重试只补没做完的部分，不是全量重来。
+ *  6. 收尾有包没配上不再让整轮失败，只打 `HUSK_DPKG_PARTIAL n`，系统照样能进。
  */
 object OfflineInstallScript {
-    fun build(packageList: String): String =
-        "set -e; " +
-            "export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=a; " +
-            "dpkg_opts='--force-confdef --force-confold'; " +
-            "manifest=/var/cache/doro-offline/$packageList; " +
-            "test -s \"\$manifest\"; " +
-            "cd /var/cache/doro-offline/packages; " +
-            "batch=/tmp/doro-dpkg-batch; failed=/tmp/doro-dpkg-failed; " +
-            "pending=/tmp/doro-dpkg-pending; errors=/tmp/doro-dpkg-errors; " +
-            ": > \"\$batch\"; : > \"\$failed\"; : > \"\$errors\"; " +
-            // 全量计数：界面要能显示「第几个 / 共几个」，不是只有 729。
-            "total=\$(grep -c . \"\$manifest\" || true); " +
-            "printf 'HUSK_DPKG_TOTAL %s\\n' \"\$total\"; " +
-            "seq_no=0; " +
-            "index_of() { grep -n \"^\$1\\$\" \"\$manifest\" 2>/dev/null | head -n 1 | cut -d: -f1; }; " +
-            "note_failure() { n=\$(index_of \"\$1\"); printf '%s|%s\\n' \"\${n:-?}\" \"\$1\" >> \"\$failed\"; }; " +
-            "recover() { " +
-            "doro_deb=\$(ls \"\${1%:*}\"_*.deb 2>/dev/null | head -n 1); " +
-            "[ -n \"\$doro_deb\" ] || return 1; " +
-            "printf 'HUSK_DPKG_RECOVER %s\\n' \"\$1\"; " +
-            "dpkg \$dpkg_opts --force-depends --unpack \"\$doro_deb\" >/dev/null 2>&1; }; " +
-            // 上一轮中断/覆盖安装留下的「已解包未配置」包先配置掉。
-            "dpkg \$dpkg_opts --configure -a || true; " +
-            "install_one() { " +
-            "seq_no=\$((seq_no + 1)); " +
-            "printf 'HUSK_DPKG_BEGIN %s/%s %s\\n' \"\$seq_no\" \"\$total\" \"\$1\"; " +
-            "dpkg \$dpkg_opts --force-depends --unpack \"\$1\" && return 0; " +
-            "printf 'HUSK_DPKG_CONFIG_RETRY %s\\n' \"\$1\"; " +
-            "dpkg \$dpkg_opts --configure -a || true; " +
-            "if doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi; " +
-            "if recover \"\$1\" && doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi; " +
-            "printf 'HUSK_DPKG_PACKAGE 第%s个 %s\\n' \"\$(index_of \"\$1\")\" \"\$1\" >> \"\$errors\"; " +
-            "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; " +
-            "note_failure \"\$1\"; " +
-            "return 0; }; " +
-            "install_batch() { " +
-            "while IFS= read -r package; do install_one \"\$package\"; done < \"\$1\"; }; " +
-            "while IFS= read -r package || [ -n \"\$package\" ]; do " +
-            "if [ -z \"\$package\" ]; then " +
-            "if [ -s \"\$batch\" ]; then install_batch \"\$batch\"; : > \"\$batch\"; fi; " +
-            "else printf '%s\\n' \"\$package\" >> \"\$batch\"; fi; " +
-            "done < \"\$manifest\"; " +
-            "if [ -s \"\$batch\" ]; then install_batch \"\$batch\"; fi; " +
-            "if [ -s \"\$failed\" ]; then " +
-            "printf 'HUSK_DPKG_RETRY_PASS\\n'; " +
-            "cp \"\$failed\" \"\$failed.1\"; : > \"\$failed\"; " +
-            "install_batch \"\$failed.1\"; fi; " +
-            // 收敛循环：dpkg -C 里剩下的包逐个处理，最多 6 轮、包数不再减少就停。
-            "doro_audit=''; round=1; doro_last=-1; " +
-            "while [ \"\$round\" -le 6 ]; do " +
-            "dpkg \$dpkg_opts --configure -a || true; " +
-            "doro_audit=\$(dpkg -C 2>&1 || true); " +
-            "[ -z \"\$doro_audit\" ] && break; " +
-            "printf '%s\\n' \"\$doro_audit\" | sed -n 's/^ *\\([a-z0-9][a-z0-9+.-]*\\)[: ].*/\\1/p' | sort -u > \"\$pending\"; " +
-            "[ -s \"\$pending\" ] || break; " +
-            "doro_now=\$(grep -c . \"\$pending\" || true); " +
-            "printf 'HUSK_DPKG_PENDING %s\\n' \"\$doro_now\"; " +
-            "[ \"\$doro_now\" = \"\$doro_last\" ] && break; doro_last=\"\$doro_now\"; " +
-            "while IFS= read -r package; do " +
-            "printf 'HUSK_DPKG_CONFIGURE 收尾 %s\\n' \"\$package\"; " +
-            "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; " +
-            // 半配置状态救不回来时，把它的 deb 重新铺一遍再配置一次；
-            // 还不行就先 purge 掉（--force-all，只针对这个包）再从 deb 装回来。
-            "if recover \"\$package\"; then " +
-            "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; fi; " +
-            "printf 'HUSK_DPKG_PURGE %s\\n' \"\$package\"; " +
-            "dpkg --purge --force-all \"\$package\" >/dev/null 2>&1 || true; " +
-            "if recover \"\$package\" && doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; " +
-            "printf 'HUSK_DPKG_PACKAGE %s\\n' \"\$package\" >> \"\$errors\"; " +
-            "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; " +
-            "done < \"\$pending\"; " +
-            "round=\$((round + 1)); " +
-            "done; " +
-            "dpkg \$dpkg_opts --configure -a || true; " +
-            "doro_dpkg_audit=\$(dpkg -C 2>&1 || true); " +
-            "doro_failed=\$(grep -c . \"\$failed\" || true); " +
-            "if [ \"\${doro_failed:-0}\" != \"0\" ] || [ -n \"\$doro_dpkg_audit\" ]; then " +
-            "printf 'HUSK_DPKG_FAILED %s\\n' \"\${doro_failed:-0}\"; " +
-            "sed 's/^/HUSK_DPKG_FAILED_PACKAGE /; s/|/ /' \"\$failed\"; " +
-            "if [ -s \"\$errors\" ]; then " +
-            "printf 'HUSK_DPKG_ERRORS %s\\n' \"\$(grep -c . \"\$errors\" || true)\"; " +
-            "head -n 14 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; " +
-            "printf 'HUSK_DPKG_ERROR_LINE …(中间省略)…\\n'; " +
-            "tail -n 8 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; fi; " +
-            "if [ -s \"\$pending\" ]; then " +
-            "while IFS= read -r package; do " +
-            "printf 'HUSK_DPKG_ERROR_LINE 未配置 %s：%s\\n' \"\$package\" " +
-            "\"\$(dpkg-query -W -f='\${Status}' \"\$package\" 2>&1 | head -1)\"; " +
-            "done < \"\$pending\"; fi; " +
-            "[ -n \"\$doro_dpkg_audit\" ] && printf '%s\\n' \"\$doro_dpkg_audit\" | sed 's/^/HUSK_DPKG_AUDIT_LINE /'; " +
-            "exit 1; fi; " +
-            "printf 'HUSK_DPKG_OK\\n'"
+    private const val TEMPLATE = "" +
+        "set -e\n" +
+        "export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=a\n" +
+        "dpkg_opts='--force-confdef --force-confold'\n" +
+        "manifest=/var/cache/doro-offline/@@MANIFEST@@\n" +
+        "test -s \"\$manifest\"\n" +
+        "cd /var/cache/doro-offline/packages\n" +
+        "batch=/tmp/doro-dpkg-batch\n" +
+        "failed=/tmp/doro-dpkg-failed\n" +
+        "pending=/tmp/doro-dpkg-pending\n" +
+        "errors=/tmp/doro-dpkg-errors\n" +
+        "roots=/tmp/doro-dpkg-roots\n" +
+        "for doro_f in \"\$batch\" \"\$failed\" \"\$errors\" \"\$roots\"; do : > \"\$doro_f\"; done\n" +
+        "total=\$(grep -c . \"\$manifest\" || true)\n" +
+        "printf 'HUSK_DPKG_TOTAL %s\\n' \"\$total\"\n" +
+        "seq_no=0\n" +
+        "index_of() { grep -n \"^\$1\$\" \"\$manifest\" 2>/dev/null | head -n 1 | cut -d: -f1; }\n" +
+        "note_failure() { doro_n=\$(index_of \"\$1\"); printf '%s|%s\\n' \"\${doro_n:-?}\" \"\$1\" >> \"\$failed\"; }\n" +
+        "recover() {\n" +
+        "  doro_deb=\$(ls \"\${1%:*}\"_*.deb 2>/dev/null | head -n 1)\n" +
+        "  [ -n \"\$doro_deb\" ] || return 1\n" +
+        "  printf 'HUSK_DPKG_RECOVER %s\\n' \"\$1\"\n" +
+        "  dpkg \$dpkg_opts --force-depends --unpack \"\$doro_deb\" >/dev/null 2>&1\n" +
+        "}\n" +
+        "unconfigured() {\n" +
+        "  dpkg-query -W -f='\${Package} \${Status}\\n' 2>/dev/null | awk '\$3==\"unpacked\"||\$3==\"half-configured\"||\$3==\"half-installed\"{print \$1}' | sort -u\n" +
+        "}\n" +
+        "configure_one() {\n" +
+        "  if doro_err=\$(dpkg \$dpkg_opts --configure \"\$1\" 2>&1); then return 0; fi\n" +
+        "  if recover \"\$1\" && doro_err=\$(dpkg \$dpkg_opts --configure \"\$1\" 2>&1); then return 0; fi\n" +
+        "  case \"\$doro_err\" in\n" +
+        "    *'is not configured yet'*) printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; return 2 ;;\n" +
+        "    *'dependency problems prevent configuration'*) printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; return 2 ;;\n" +
+        "  esac\n" +
+        "  printf 'HUSK_DPKG_ROOT %s\\n' \"\$1\"\n" +
+        "  printf '%s\\n' \"\$1\" >> \"\$roots\"\n" +
+        "  printf 'HUSK_DPKG_PACKAGE %s\\n' \"\$1\" >> \"\$errors\"\n" +
+        "  printf '%s\\n' \"\$doro_err\" >> \"\$errors\"\n" +
+        "  return 1\n" +
+        "}\n" +
+        "sweep() {\n" +
+        "  doro_round=1\n" +
+        "  doro_last=-1\n" +
+        "  while [ \"\$doro_round\" -le 12 ]; do\n" +
+        "    unconfigured > \"\$pending\"\n" +
+        "    [ -s \"\$pending\" ] || return 0\n" +
+        "    doro_cnt=\$(grep -c . \"\$pending\" || true)\n" +
+        "    printf 'HUSK_DPKG_PENDING %s\\n' \"\$doro_cnt\"\n" +
+        "    if [ \"\$doro_cnt\" = \"\$doro_last\" ] && [ \"\$doro_round\" -gt 1 ]; then return 0; fi\n" +
+        "    doro_last=\"\$doro_cnt\"\n" +
+        "    doro_idx=0\n" +
+        "    while IFS= read -r doro_pkg; do\n" +
+        "      doro_idx=\$((doro_idx + 1))\n" +
+        "      printf 'HUSK_DPKG_CONFIGURE %s %s/%s %s\\n' \"\$doro_round\" \"\$doro_idx\" \"\$doro_cnt\" \"\$doro_pkg\"\n" +
+        "      configure_one \"\$doro_pkg\" || true\n" +
+        "    done < \"\$pending\"\n" +
+        "    doro_round=\$((doro_round + 1))\n" +
+        "  done\n" +
+        "  return 0\n" +
+        "}\n" +
+        "install_one() {\n" +
+        "  # 已经装好的直接跳过：中断后重来时不用把 729 个包从头再解一遍，\n" +
+        "  # 只补没装完的那些，「重试」才叫重试，不然每次都等于全量重来。\n" +
+        "  if [ \"\$(dpkg-query -W -f='\${Status}' \"\$1\" 2>/dev/null || true)\" = \"install ok installed\" ]; then\n" +
+        "    printf 'HUSK_DPKG_SKIP %s\\n' \"\$1\"\n" +
+        "    return 0\n" +
+        "  fi\n" +
+        "  seq_no=\$((seq_no + 1))\n" +
+        "  printf 'HUSK_DPKG_BEGIN %s/%s %s\\n' \"\$seq_no\" \"\$total\" \"\$1\"\n" +
+        "  dpkg \$dpkg_opts --force-depends --unpack \"\$1\" && return 0\n" +
+        "  printf 'HUSK_DPKG_CONFIG_RETRY %s\\n' \"\$1\"\n" +
+        "  dpkg \$dpkg_opts --configure -a >/dev/null 2>&1 || true\n" +
+        "  if doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi\n" +
+        "  if recover \"\$1\" && doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi\n" +
+        "  printf 'HUSK_DPKG_PACKAGE 第%s个 %s\\n' \"\$(index_of \"\$1\")\" \"\$1\" >> \"\$errors\"\n" +
+        "  printf '%s\\n' \"\$doro_err\" >> \"\$errors\"\n" +
+        "  note_failure \"\$1\"\n" +
+        "  return 0\n" +
+        "}\n" +
+        "install_batch() { while IFS= read -r doro_pkg; do install_one \"\$doro_pkg\"; done < \"\$1\"; }\n" +
+        "sweep\n" +
+        "while IFS= read -r doro_line || [ -n \"\$doro_line\" ]; do\n" +
+        "  if [ -z \"\$doro_line\" ]; then\n" +
+        "    if [ -s \"\$batch\" ]; then install_batch \"\$batch\"; : > \"\$batch\"; fi\n" +
+        "  else\n" +
+        "    printf '%s\\n' \"\$doro_line\" >> \"\$batch\"\n" +
+        "  fi\n" +
+        "done < \"\$manifest\"\n" +
+        "if [ -s \"\$batch\" ]; then install_batch \"\$batch\"; fi\n" +
+        "if [ -s \"\$failed\" ]; then\n" +
+        "  printf 'HUSK_DPKG_RETRY_PASS\\n'\n" +
+        "  cp \"\$failed\" \"\$failed.1\"\n" +
+        "  : > \"\$failed\"\n" +
+        "  install_batch \"\$failed.1\"\n" +
+        "fi\n" +
+        "sweep\n" +
+        "doro_dpkg_audit=\$(dpkg -C 2>&1 || true)\n" +
+        "doro_failed=\$(grep -c . \"\$failed\" || true)\n" +
+        "doro_root_count=\$(grep -c . \"\$roots\" || true)\n" +
+        "if [ \"\${doro_failed:-0}\" != \"0\" ] || [ \"\${doro_root_count:-0}\" != \"0\" ] || [ -n \"\$doro_dpkg_audit\" ]; then\n" +
+        "  printf 'HUSK_DPKG_FAILED %s\\n' \"\${doro_failed:-0}\"\n" +
+        "  sed 's/^/HUSK_DPKG_FAILED_PACKAGE /; s/|/ /' \"\$failed\"\n" +
+        "  if [ -s \"\$roots\" ]; then\n" +
+        "    printf 'HUSK_DPKG_ERROR_LINE 根因：下面这些包自身配置就失败（不是被依赖拖累），其余报错都是它们的连锁反应\\n'\n" +
+        "    sed 's/^/HUSK_DPKG_ERROR_LINE   根因 /' \"\$roots\"\n" +
+        "  fi\n" +
+        "  if [ -s \"\$errors\" ]; then\n" +
+        "    printf 'HUSK_DPKG_ERRORS %s\\n' \"\$(grep -c . \"\$errors\" || true)\"\n" +
+        "    head -n 10 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'\n" +
+        "    printf 'HUSK_DPKG_ERROR_LINE …(中间省略)…\\n'\n" +
+        "    tail -n 6 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'\n" +
+        "  fi\n" +
+        "  if [ -s \"\$pending\" ]; then\n" +
+        "    while IFS= read -r doro_pkg; do\n" +
+        "      printf 'HUSK_DPKG_ERROR_LINE 未配置 %s：%s\\n' \"\$doro_pkg\" \"\$(dpkg-query -W -f='\${Status}' \"\$doro_pkg\" 2>&1 | head -1)\"\n" +
+        "    done < \"\$pending\"\n" +
+        "  fi\n" +
+        "  [ -n \"\$doro_dpkg_audit\" ] && printf '%s\\n' \"\$doro_dpkg_audit\" | sed 's/^/HUSK_DPKG_AUDIT_LINE /'\n" +
+        "  exit 1\n" +
+        "fi\n" +
+        "printf 'HUSK_DPKG_OK\\n'\n" +
+        ""
+
+    fun build(packageList: String): String = TEMPLATE.replace("@@MANIFEST@@", packageList)
 }

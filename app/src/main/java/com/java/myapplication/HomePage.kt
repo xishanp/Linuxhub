@@ -90,6 +90,8 @@ private data class HomeNetworkState(
 internal fun HomePage(
     username: String,
     config: ContainerConfig?,
+    initIssue: String? = null,
+    onOpenRepair: () -> Unit = {},
     onOpenDesktop: () -> Unit,
     onOpenFileTransfer: () -> Unit,
     onOpenUsb: () -> Unit,
@@ -160,6 +162,29 @@ internal fun HomePage(
         ) {
             item {
                 HomeHeader()
+            }
+
+            if (initIssue != null) {
+                item {
+                    LiquidGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        strength = 0.56f,
+                        rimAlpha = 0.54f,
+                        elevation = 7.dp,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
+                            HomeServiceRow(
+                                title = "未完成初始化",
+                                value = "点进去看原因",
+                                detail = initIssue.replace('\n', ' ').take(90),
+                                icon = { HomeSettingsGlyph(it) },
+                                warning = true,
+                                onClick = onOpenRepair,
+                            )
+                        }
+                    }
+                }
             }
 
             if (wide) {

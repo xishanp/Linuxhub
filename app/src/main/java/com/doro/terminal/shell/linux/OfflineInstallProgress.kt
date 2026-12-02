@@ -46,6 +46,16 @@ internal object OfflineInstallProgress {
         }
         if (line.startsWith("HUSK_DPKG_CONFIGURE ")) {
             val rest = line.removePrefix("HUSK_DPKG_CONFIGURE ").trim()
+            // 新格式：`12/729 pkg`（收尾逐包配置，界面要能说「第几个」）。
+            val seq = sequencedBegin.find(rest)
+            if (seq != null && seq.groupValues[3].isNotBlank()) {
+                return OfflineInstallAction(
+                    packageName = seq.groupValues[3].trim(),
+                    phase = OfflineInstallAction.Phase.CONFIGURING,
+                    index = seq.groupValues[1].toIntOrNull(),
+                    total = seq.groupValues[2].toIntOrNull(),
+                )
+            }
             val name = sequencedConfigure.find(rest)?.groupValues?.get(1) ?: rest
             return OfflineInstallAction(name.trim(), OfflineInstallAction.Phase.CONFIGURING)
         }

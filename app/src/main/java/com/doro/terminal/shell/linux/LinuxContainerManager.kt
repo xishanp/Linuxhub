@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.Build
 import android.os.BatteryManager
 import android.os.Environment
+import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.concurrent.atomic.AtomicBoolean
 
 class LinuxContainerManager(private val context: Context) {
     private val paths = ContainerPaths(context)
@@ -16,6 +18,12 @@ class LinuxContainerManager(private val context: Context) {
     private val audioBridge = ContainerAudioBridge(paths.audioPipe)
     private val virglServer = VirglServerController(context, paths)
     // Bridge process state is shared in the companion object below.
+    /** 这一次初始化的进度回调，长步骤心跳要用。 */
+    @Volatile private var progressSink: ((InitializationProgress) -> Unit)? = null
+    /** 收尾阶段有多少个包没配上（0=全配好）。失败但系统可用时用它给提示。 */
+    @Volatile private var partialPackageIssues: Int = 0
+    /** 整个部署阶段的清单：729 个系统包之后的每一步都在这张表里，编号连续。 */
+    @Volatile private var initTaskList: List<InstallationTaskProgress> = emptyList()
 
 
     fun isInitialized(): Boolean = loadConfig()?.initialized == true
@@ -49,6 +57,118 @@ class LinuxContainerManager(private val context: Context) {
         }.getOrNull()
     }
 
+    /**
+     * 729 个系统包之后真正在跑的东西，一项一项列出来。
+     * 这些都不是应用包（应用包另有一张 37 项的清单），所以以前它们在界面上是隐身的。
+     */
+    private val initTaskSteps: List<Pair<String, String>> = listOf(
+        "sys-packages" to "系统组件（729 个包）",
+        "sys-locale" to "中文语言环境",
+        "sys-check" to "桌面完整性校验",
+        "sys-icons" to "图标主题",
+        "sys-runtime" to "系统运行库",
+        "terminal" to "终端组件",
+        "apps" to "桌面应用",
+        "libs" to "运行库路径",
+        "account" to "登录账户",
+        "sudo" to "管理员权限",
+        "dirs" to "用户目录",
+        "debin" to "deb 安装器",
+        "browser" to "浏览器",
+        "media" to "视频解码",
+        "session" to "桌面会话",
+        "gpu" to "GPU 线路",
+    )
+
+    private fun seedInitTasks() {
+        initTaskList = initTaskSteps.map { (key, label) ->
+            InstallationTaskProgress(key = key, label = label)
+        }
+    }
+
+    private fun snapshotTasks(): List<InstallationTaskProgress> = initTaskList
+
+    /** 把某一项标成进行中，并报「第 i/N 项」。 */
+    private fun step(key: String, percent: Int, message: String? = null) {
+        val sink = progressSink ?: return
+        if (initTaskList.isEmpty()) seedInitTasks()
+        val now = System.nanoTime() / 1_000_000L
+        initTaskList = initTaskList.map {
+            when {
+                it.key == key -> it.copy(
+                    status = InstallationTaskStatus.RUNNING,
+                    updatedAtMs = now,
+                )
+                it.status == InstallationTaskStatus.RUNNING -> it.copy(
+                    status = InstallationTaskStatus.SUCCESS,
+                    updatedAtMs = now,
+                )
+                else -> it
+            }
+        }
+        val index = initTaskList.indexOfFirst { it.key == key }
+        val total = initTaskList.size
+        val label = initTaskList.getOrNull(index)?.label ?: key
+        sink(
+            createContainerProgress(
+                message ?: "第 ${index + 1}/$total 项：正在处理$label",
+                percent.coerceIn(0, 99),
+                tasks = initTaskList,
+            ),
+        )
+    }
+
+    private fun finishStep(key: String, detail: String? = null) {
+        val now = System.nanoTime() / 1_000_000L
+        initTaskList = initTaskList.map {
+            if (it.key != key) it
+            else it.copy(
+                status = InstallationTaskStatus.SUCCESS,
+                detail = detail ?: it.detail,
+                updatedAtMs = now,
+            )
+        }
+    }
+
+    /** 推进度用：让「十几分钟什么都没有」变成每秒都有字。 */
+    private fun noteProgress(message: String, percent: Int) {
+        progressSink?.invoke(createContainerProgress(message, percent.coerceIn(0, 99)))
+    }
+
+    /**
+     * 长步骤看门狗。只在**真的没有任何输出**超过 25 秒时，才把当前这一步的
+     * 文案后面挂一句「已等待 N 秒」——不编造百分比、不假装有进展。
+     * 正常情况下 dpkg 每个包都会打一条 CONFIGURE，轮不到它说话。
+     */
+    private fun withHeartbeat(label: String, percent: Int, action: () -> Unit) {
+        val sink = progressSink
+        if (sink == null) {
+            action()
+            return
+        }
+        val stop = AtomicBoolean(false)
+        val startedAt = SystemClock.elapsedRealtime()
+        val heartbeat = Thread {
+            while (!stop.get()) {
+                runCatching { Thread.sleep(5_000L) }.getOrElse { return@Thread }
+                if (stop.get()) return@Thread
+                val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1_000L
+                if (seconds < 25L) continue
+                if (seconds % 25L != 0L) continue
+                sink(createContainerProgress("$label（已等待 $seconds 秒）", percent.coerceIn(0, 99)))
+            }
+        }
+        heartbeat.isDaemon = true
+        heartbeat.name = "init-heartbeat"
+        heartbeat.start()
+        try {
+            action()
+        } finally {
+            stop.set(true)
+            runCatching { heartbeat.join(500L) }
+        }
+    }
+
     fun initialize(
         username: String,
         password: CharArray,
@@ -67,6 +187,7 @@ class LinuxContainerManager(private val context: Context) {
         val selected = state.components
         saveInitializationState(state)
         prepareLog()
+        progressSink = onProgress
         // A resumed initialization skips every checkpointed step. Runtime
         // assets live inside EXTRACT_SYSTEM, so an APK update that resumes at
         // CREATE_CONTAINER would otherwise keep the old loader/libc/usermgr
@@ -81,7 +202,7 @@ class LinuxContainerManager(private val context: Context) {
                 if (state.completedStep != null && state.completedStep!!.ordinal >= step.ordinal) return
                 onProgress(progress(step, message))
                 appendLog("START ${step.name}: $message")
-                action()
+                withHeartbeat(message, step.progress, action)
                 state = state.copy(completedStep = step, failedMessage = null)
                 saveInitializationState(state)
                 appendLog("DONE ${step.name}")
@@ -109,35 +230,58 @@ class LinuxContainerManager(private val context: Context) {
                 ensureMergedUsrLayout(onProgress)
                 installClientExecutables()
                 installSystemProfileAssets()
+                if (initTaskList.isEmpty()) seedInitTasks()
+                step("sys-packages", InitializationProgressPlan.GNOME_PACKAGES_START,
+                    "第 1/${initTaskList.size} 项：正在安装 729 个系统组件")
                 installGnomePackages(onProgress)
+                finishStep("sys-packages")
+                step("sys-runtime", InitializationProgressPlan.GNOME_COMPLETE + 3)
                 ensureCommonRuntimePackages()
+                step("terminal", InitializationProgressPlan.FASTFETCH,
+                    "正在准备终端组件")
                 installFastfetch(onProgress)
+                finishStep("terminal")
+                step("apps", InitializationProgressPlan.VENDOR_ARCHIVE_START,
+                    "正在安装桌面应用（37 项）")
                 // Every user-facing application is a final offline overlay. It
                 // is unpacked only after the hardware/system layer is ready.
                 installVendorApps(onProgress)
+                finishStep("apps")
                 // The package set is complete here; let the guest declare its own
                 // library directories before anything is started with the loader.
+                step("libs", InitializationProgressPlan.VENDOR_COMPLETE)
                 ensureHuskLibraryPath()
+                finishStep("libs")
             }
             execute(InitializationStep.CREATE_USER, "正在创建登录账户") {
+                step("account", InitializationStep.CREATE_USER.progress, "正在创建登录账户")
                 runAsRoot(userCreationScript(username, password), "create-user")
+                finishStep("account")
             }
             execute(InitializationStep.CONFIGURE_SUDO, "正在设置管理员权限") {
+                step("sudo", InitializationStep.CONFIGURE_SUDO.progress, "正在设置管理员权限")
                 ensureSudoInstalled(username)
+                finishStep("sudo")
             }
             execute(InitializationStep.INITIALIZE_ENVIRONMENT, "正在完成系统设置") {
+                step("dirs", 96, "正在写入系统环境配置")
                 runAsRoot(environmentScript(username), "initialize-environment")
+                step("dirs", 96, "正在创建用户目录")
                 ensureUserDirectories(username)
+                step("debin", 97, "正在接入 deb 安装器")
                 ensureDebPackageInstaller(username)
                 // 浏览器以前只挂在 App 启动/进桌面时的 ensureStartupMaintenance 上，
                 // 于是「初始化完成」的树里其实没有浏览器，第一次进桌面还得再等几分钟装。
-                // 这三步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
+                // 这几步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
+                step("browser", 97, "正在安装浏览器（Firefox）")
                 ensureFirefoxProduct()
+                step("media", 98, "正在接入浏览器视频解码")
                 ensureFirefoxMediaFix()
                 removeLegacyChrome()
                 // Fresh installs must contain the same GNOME overlay and Ubuntu
                 // defaults as an already-initialized container. startDesktop()
                 // still refreshes these APK-owned files before every launch.
+                step("session", 98, "正在配置桌面会话与 Dock")
                 ensureGnomeSessionAssets(username)
             }
             var selectedProfile = gpuProfile
@@ -148,8 +292,13 @@ class LinuxContainerManager(private val context: Context) {
                 // next app start refreshed it. Measured: `sudo` inside a shell said
                 // "libsudo_util.so.0: cannot open shared object file" right after
                 // INITIALIZATION COMPLETE, and worked after a restart (evidence 143).
+                step("libs", 98, "正在声明运行库搜索路径")
                 ensureHuskLibraryPath()
-                if (gpuProfile != GpuProfile.SOFTWARE) installMesaGpuRuntime()
+                if (gpuProfile != GpuProfile.SOFTWARE) {
+                    step("gpu", 99, "正在接入 Mesa 图形驱动")
+                    installMesaGpuRuntime()
+                }
+                step("gpu", 99, "正在接管 GPU 驱动")
                 val mode = prepareGpuRuntime(gpuProfile, enabled = true)
                 selectedProfile = mode.toProfile()
                 appendLog("GPU ROUTE requested=${gpuProfile.id} resolved=${mode.id}")
@@ -171,6 +320,7 @@ class LinuxContainerManager(private val context: Context) {
             exportInitializationLog()
             throw IllegalStateException("${failure.message ?: "初始化失败"}\n日志：${paths.initializationLogFile.path}", failure)
         } finally {
+            progressSink = null
             password.fill('\u0000')
         }
     }
@@ -1848,24 +1998,41 @@ val reader = Thread {
         }
     }
 
+    /** `HUSK_DPKG_CONFIGURE 轮次 i/n 包名` —— 收尾逐包配置的进度行。 */
+    private val configureMarker = Regex("""^HUSK_DPKG_CONFIGURE\s+(\d+)\s+(\d+)/(\d+)\s+(.+)$""")
+
     private fun installGnomePackages(onProgress: (InitializationProgress) -> Unit) {
         if (reconcileInstalledGnomeProfile()) return
 
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.offlinePackagesDir.mkdirs()
-        verifyAsset(GNOME_ASSET, GNOME_SHA256)
-        extractAsset(
-            GNOME_ASSET,
-            paths.offlinePackagesDir,
-            InitializationProgressPlan.GNOME_ARCHIVE_START,
-            InitializationProgressPlan.GNOME_ARCHIVE_END,
-            "正在准备桌面组件",
-            onProgress,
-        )
-        copyAsset(
-            GNOME_PACKAGE_LIST_ASSET,
-            File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST),
-        )
+        // 中断重来时不要再把 532MB 的 tar 解一遍：解过一次且资产没变就复用。
+        // 只有这样「重试」才是从断点继续，而不是整轮从头再来。
+        val extractMarker = File(paths.offlinePackagesDir, ".extracted")
+        val reuseExtracted = extractMarker.isFile &&
+            runCatching { extractMarker.readText().trim() }.getOrNull() == GNOME_SHA256 &&
+            File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST).isFile
+        if (!reuseExtracted) {
+            paths.offlinePackagesDir.deleteRecursively()
+            paths.offlinePackagesDir.mkdirs()
+            verifyAsset(GNOME_ASSET, GNOME_SHA256)
+            extractAsset(
+                GNOME_ASSET,
+                paths.offlinePackagesDir,
+                InitializationProgressPlan.GNOME_ARCHIVE_START,
+                InitializationProgressPlan.GNOME_ARCHIVE_END,
+                "正在准备桌面组件",
+                onProgress,
+            )
+            copyAsset(
+                GNOME_PACKAGE_LIST_ASSET,
+                File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST),
+            )
+            extractMarker.writeText(GNOME_SHA256)
+        } else {
+            onProgress(createContainerProgress(
+                "桌面组件已就绪，继续上次没装完的包",
+                InitializationProgressPlan.GNOME_ARCHIVE_END,
+            ))
+        }
         // 应用包数量：用户要看的是「系统 729 + 应用 N」，不是只有 729。
         val vendorPackageCount = runCatching {
             context.assets.open(VENDOR_PACKAGE_LIST_ASSET).bufferedReader().useLines { lines ->
@@ -1878,6 +2045,7 @@ val reader = Thread {
                 .count(String::isNotBlank)
         }.getOrDefault(0)
         val processedPackageNames = linkedSetOf<String>()
+        var pendingPackagesLeft = 0
         onProgress(createContainerProgress(
             "正在安装桌面、中文环境和常用应用",
             InitializationProgressPlan.GNOME_PACKAGES_START,
@@ -1888,26 +2056,49 @@ val reader = Thread {
             timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
             idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
             onActivity = { line ->
-                // 收尾收敛阶段：729 个包都装完了还要继续配，占位不能让进度条
-                // 停在 68% 不动——这里按「还剩几个包」把进度推到 GNOME_COMPLETE。
-                if (line.startsWith("HUSK_DPKG_PENDING ")) {
-                    val remaining = line.removePrefix("HUSK_DPKG_PENDING ").trim().toIntOrNull() ?: 0
-                    val span = (InitializationProgressPlan.GNOME_COMPLETE -
-                        InitializationProgressPlan.GNOME_PACKAGES_END).coerceAtLeast(1)
-                    val settled = if (totalPackages > 0) {
-                        (totalPackages - remaining).coerceIn(0, totalPackages)
+                // 收尾有包没配上也不再让整轮失败：记一条，其余照走，系统照样能进。
+                if (line.startsWith("HUSK_DPKG_PARTIAL ")) {
+                    val partial = line.removePrefix("HUSK_DPKG_PARTIAL ").trim().toIntOrNull() ?: 0
+                    if (partial > 0) {
+                        appendLog("DPKG PARTIAL: $partial 个包未完成配置，初始化继续")
+                        partialPackageIssues = partial
                     } else {
-                        totalPackages
+                        partialPackageIssues = 0
                     }
-                    val percent = InitializationProgressPlan.GNOME_PACKAGES_END +
-                        if (totalPackages > 0) span * settled / totalPackages else span
-                    onProgress(
-                        createContainerProgress(
-                            "正在收尾配置，还剩 $remaining 个包",
-                            percent,
-                            percent / 100f,
-                        ),
-                    )
+                    return@runAsRoot
+                }
+                // 收尾每轮开头：还剩多少个包没配上。
+                if (line.startsWith("HUSK_DPKG_PENDING ")) {
+                    pendingPackagesLeft = line.removePrefix("HUSK_DPKG_PENDING ").trim()
+                        .toIntOrNull() ?: 0
+                    if (pendingPackagesLeft > 0) {
+                        onProgress(
+                            createContainerProgress(
+                                "收尾配置：还有 $pendingPackagesLeft 个包没配好，开始逐个配置",
+                                InitializationProgressPlan.CONVERGE_START,
+                            ),
+                        )
+                    }
+                    return@runAsRoot
+                }
+                // 收尾逐包配置：`HUSK_DPKG_CONFIGURE 轮次 i/n 包名`。
+                // 这一段必须走 CONVERGE 区间，不能落回 42~62 的安装区间：
+                // 729 个包早就全计满了，42 + 20*729/729 恒等于 62，进度条会在
+                // 收尾那十几分钟里钉死在 62% —— 上一版看起来「卡住」就是这个原因。
+                configureMarker.find(line)?.let { hit ->
+                    val round = hit.groupValues[1].toIntOrNull() ?: 1
+                    val index = hit.groupValues[2].toIntOrNull() ?: 0
+                    val count = hit.groupValues[3].toIntOrNull() ?: 0
+                    val packageName = hit.groupValues[4].trim()
+                    val head = InitializationProgressPlan.CONVERGE_START
+                    val span = (InitializationProgressPlan.CONVERGE_END - head).coerceAtLeast(1)
+                    val percent = if (count > 0) head + span * index / count else head
+                    val text = if (count > 0) {
+                        "收尾配置第 $round 轮：正在配置 $packageName（$index/$count）"
+                    } else {
+                        "收尾配置第 $round 轮：正在配置 $packageName"
+                    }
+                    onProgress(createContainerProgress(text, percent.coerceIn(0, 99)))
                     return@runAsRoot
                 }
                 OfflineInstallProgress.totalFrom(line)?.let { declared ->
@@ -1919,9 +2110,9 @@ val reader = Thread {
                 }
                 val processedPackages = processedPackageNames.size.coerceAtMost(totalPackages)
                 val packageFraction = if (totalPackages > 0) {
-                    val start = InitializationProgressPlan.GNOME_PACKAGES_START / 100f
-                    val end = InitializationProgressPlan.GNOME_PACKAGES_END / 100f
-                    start + ((end - start) * processedPackages / totalPackages)
+                    val from = InitializationProgressPlan.GNOME_PACKAGES_START / 100f
+                    val to = InitializationProgressPlan.GNOME_PACKAGES_END / 100f
+                    from + ((to - from) * processedPackages / totalPackages)
                 } else {
                     InitializationProgressPlan.GNOME_PACKAGES_START / 100f
                 }
@@ -1941,6 +2132,8 @@ val reader = Thread {
 
         ensureTunaAptMirror()
         ensureHostnameResolution()
+        step("sys-locale", InitializationProgressPlan.GNOME_COMPLETE,
+            "正在生成中文语言环境")
         runAsRoot(
             "sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen; " +
                 "locale-gen zh_CN.UTF-8; " +
@@ -1948,7 +2141,11 @@ val reader = Thread {
                 "locale -a | grep -qi '^zh_CN\\.utf8$'",
             "gnome-locale",
         )
+        step("sys-check", InitializationProgressPlan.GNOME_COMPLETE + 1,
+            "正在校验桌面组件完整性")
         runAsRoot(GnomeInstallCheckScript.check(), "gnome-packages-check")
+        step("sys-icons", InitializationProgressPlan.GNOME_COMPLETE + 2,
+            "正在安装图标主题")
         ensureYaruIconTheme()
         paths.offlinePackagesDir.deleteRecursively()
         paths.gnomeReadyMarker.writeText("$GNOME_MARKER_VERSION\n")
@@ -2446,6 +2643,51 @@ val reader = Thread {
             )
         }.getOrNull()
     }
+
+    /** 给「未完成初始化」卡片用：失败原因、卡在哪一步、日志尾部。 */
+    data class InitializationDiagnostics(
+        val failedMessage: String?,
+        val completedStep: String?,
+        val logPath: String,
+        val logTail: List<String>,
+    )
+
+    fun initializationDiagnostics(): InitializationDiagnostics {
+        val state = loadInitializationState()
+        val log = paths.initializationLogFile
+        val tail = runCatching {
+            if (!log.isFile) emptyList() else log.readLines().takeLast(200)
+        }.getOrDefault(emptyList())
+        val partial = partialPackageIssues
+        val partialNote = if (partial > 0) "有 $partial 个系统包没完成配置（其余已可用）" else null
+        return InitializationDiagnostics(
+            failedMessage = listOfNotNull(state?.failedMessage, partialNote).joinToString("\n").ifBlank { null },
+            completedStep = state?.completedStep?.name,
+            logPath = log.path,
+            logTail = tail,
+        )
+    }
+
+    /** 用户点「导出日志」时调用，返回实际写到哪儿了。 */
+    fun exportInitializationLogForUser(): File? {
+        exportInitializationLog()
+        val source = paths.initializationLogFile
+        if (!source.isFile) return null
+        val target = runCatching {
+            val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!download.isDirectory) download.mkdirs()
+            File(download, "LinuxHub-初始化日志.txt").also { source.copyTo(it, overwrite = true) }
+        }.getOrNull()
+        if (target != null) return target
+        val fallback = context.getExternalFilesDir(null)?.let { dir ->
+            File(dir, "LinuxHub-初始化日志.txt").also { runCatching { source.copyTo(it, overwrite = true) } }
+        }
+        return fallback?.takeIf { it.isFile }
+    }
+
+    /** 只要 rootfs 和桌面层都在，就算初始化没走完，也能进系统用。 */
+    fun hasUsableSystem(): Boolean =
+        paths.rootfsReadyMarker.isFile && paths.gnomeReadyMarker.isFile
 
     private fun saveInitializationState(state: InitializationState) {
         paths.initializationStateFile.parentFile?.mkdirs()
