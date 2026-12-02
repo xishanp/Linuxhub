@@ -29,6 +29,8 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 - Full GNOME desktop, Dock, application grid, desktop icons, workspaces and window management.
 - Touch, touchpad, direct touch, external mouse, hardware keyboard and on-screen keyboard.
+- 二级页面的系统返回键统一回主页：文件传输、修复、USB / 局域网远程桌面之前没人接管返回键，按一下会直接结束应用落到安卓桌面；传输浏览页里按「当前这一步」逐级退（对话框 → 选中 → 上一层目录 → 列表）。
+- 声音不再拖累画面：音频搬运从 0.25 s 整块改成约 23 ms 一片，工作线程提到音频级优先级，AudioTrack 缓冲 0.5 s → 0.25 s；PulseAudio 的写阻塞不再忽快忽慢，播放器的音频时钟稳定，「一开声音视频就一阵一阵」消失。
 - 触摸板成为桌面默认输入语义（`touchMode` 默认 `1`）：相对指针，滑动手感与笔记本一致；想用「点哪指哪」的人在设置里切回模拟触摸，已改过的偏好不受影响。
 - Multi-tab terminal, tap-anywhere keyboard activation, and a stable tab strip.
 - Dual-pane Android ↔ Linux file transfer with multi-select, copy, move, back, forward, new folder and refresh.
