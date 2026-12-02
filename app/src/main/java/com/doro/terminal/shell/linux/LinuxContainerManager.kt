@@ -58,25 +58,18 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
-     * 729 个系统包之后真正在跑的东西，一项一项列出来。
-     * 这些都不是应用包（应用包另有一张 37 项的清单），所以以前它们在界面上是隐身的。
+     * 装机现在真正在跑的五件事。
+     *
+     * 换整包镜像之前这里是 16 项：其中十来项是「解包 → 逐包 dpkg → 校验 → 图标
+     * → 运行库」这些已经消失的步骤，留着只会让界面出现一堆「一秒过」的假进度。
+     * 现在时间几乎全部花在第一项（解包 1.4 GB），其余四项都是秒级，所以清单就按
+     * 真实耗时排，不再为了「看起来做了很多」凑条数。
      */
     private val initTaskSteps: List<Pair<String, String>> = listOf(
-        "sys-packages" to "系统组件（729 个包）",
-        "sys-locale" to "中文语言环境",
-        "sys-check" to "桌面完整性校验",
-        "sys-icons" to "图标主题",
-        "sys-runtime" to "系统运行库",
-        "terminal" to "终端组件",
-        "apps" to "桌面应用",
-        "libs" to "运行库路径",
+        "image" to "系统镜像解包",
+        "env" to "桌面环境与桌面应用",
         "account" to "登录账户",
         "sudo" to "管理员权限",
-        "dirs" to "用户目录",
-        "debin" to "deb 安装器",
-        "browser" to "浏览器",
-        "media" to "视频解码",
-        "session" to "桌面会话",
         "gpu" to "GPU 线路",
     )
 
@@ -192,6 +185,10 @@ class LinuxContainerManager(private val context: Context) {
                 .format(java.util.Date(File(context.packageCodePath).lastModified()))
         }.getOrDefault("?"))
         progressSink = onProgress
+        // 清单要在第一秒就出现：以前它是在 CREATE_CONTAINER 里才 seed，
+        // 于是解包的那两分钟界面上是空的，只有一行百分比。
+        initTaskList = emptyList()
+        seedInitTasks()
         // A resumed initialization skips every checkpointed step. Runtime
         // assets live inside EXTRACT_SYSTEM, so an APK update that resumes at
         // CREATE_CONTAINER would otherwise keep the old loader/libc/usermgr
@@ -212,7 +209,8 @@ class LinuxContainerManager(private val context: Context) {
                 appendLog("DONE ${step.name}")
             }
 
-            execute(InitializationStep.EXTRACT_SYSTEM, "正在释放系统镜像") {
+            execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像") {
+                step("image", 12, "正在解包系统镜像（1.4 GB）")
                 if (!paths.rootfsReadyMarker.isFile) {
                     paths.rootfsDir.deleteRecursively()
                     // 整包镜像：Ubuntu + GNOME + 桌面应用 + 两套 GPU 驱动一次解开，
@@ -223,15 +221,32 @@ class LinuxContainerManager(private val context: Context) {
                         context.assets.openFd(SYSTEM_IMAGE_ASSET).length
                     }.getOrDefault(-1L)
                     appendLog("SYSTEM_IMAGE start bytes=$imageBytes")
+                    val startedAt = System.nanoTime()
                     context.assets.open(SYSTEM_IMAGE_ASSET).use { stream ->
                         TarGzExtractor.extract(
                             stream,
                             paths.rootfsDir,
                             totalBytes = imageBytes,
                         ) { percent ->
+                            val usedSeconds = (System.nanoTime() - startedAt) / 1_000_000_000L
+                            val elapsed = if (usedSeconds >= 60) {
+                                "${usedSeconds / 60} 分 ${usedSeconds % 60} 秒"
+                            } else {
+                                "$usedSeconds 秒"
+                            }
+                            initTaskList = initTaskList.map {
+                                if (it.key == "image") {
+                                    it.copy(detail = "已解包 $percent% · 已用 $elapsed")
+                                } else {
+                                    it
+                                }
+                            }
                             onProgress(InitializationProgress(
                                 step = InitializationStep.EXTRACT_SYSTEM,
-                                message = "正在释放系统镜像 $percent%",
+                                message = "正在解包系统镜像 $percent% · 已用 $elapsed",
+                                // 12 → 78：解包占整轮的大头，进度条要跟着它走
+                                percent = 12 + percent * 66 / 100,
+                                tasks = snapshotTasks(),
                             ))
                         }
                     }
@@ -242,34 +257,21 @@ class LinuxContainerManager(private val context: Context) {
                 if (gpuProfile != GpuProfile.SOFTWARE) {
                     installMesaGpuRuntime()
                 }
+                finishStep("image")
             }
-            execute(InitializationStep.CREATE_CONTAINER, "正在准备桌面和常用应用") {
+            execute(InitializationStep.CREATE_CONTAINER, "正在接入桌面环境") {
+                step("env", 80, "正在接入桌面环境与桌面应用")
                 writeContainerFiles()
                 ensureMergedUsrLayout(onProgress)
                 installClientExecutables()
                 installSystemProfileAssets()
-                if (initTaskList.isEmpty()) seedInitTasks()
-                step("sys-packages", InitializationProgressPlan.GNOME_PACKAGES_START,
-                    "第 1/${initTaskList.size} 项：系统组件随镜像就位")
+                // 下面几项现在只是核对镜像自带的完成标记、补最小运行库，不跑 dpkg。
                 installGnomePackages(onProgress)
-                finishStep("sys-packages")
-                step("sys-runtime", InitializationProgressPlan.GNOME_COMPLETE + 3)
-                ensureCommonRuntimePackages()
-                step("terminal", InitializationProgressPlan.FASTFETCH,
-                    "正在准备终端组件")
-                installFastfetch(onProgress)
-                finishStep("terminal")
-                step("apps", InitializationProgressPlan.VENDOR_ARCHIVE_START,
-                    "桌面应用随镜像就位（37 项）")
-                // Every user-facing application is a final offline overlay. It
-                // is unpacked only after the hardware/system layer is ready.
                 installVendorApps(onProgress)
-                finishStep("apps")
-                // The package set is complete here; let the guest declare its own
-                // library directories before anything is started with the loader.
-                step("libs", InitializationProgressPlan.VENDOR_COMPLETE)
+                ensureCommonRuntimePackages()
+                installFastfetch(onProgress)
                 ensureHuskLibraryPath()
-                finishStep("libs")
+                finishStep("env")
             }
             execute(InitializationStep.CREATE_USER, "正在创建登录账户") {
                 step("account", InitializationStep.CREATE_USER.progress, "正在创建登录账户")
@@ -282,24 +284,24 @@ class LinuxContainerManager(private val context: Context) {
                 finishStep("sudo")
             }
             execute(InitializationStep.INITIALIZE_ENVIRONMENT, "正在完成系统设置") {
-                step("dirs", 96, "正在写入系统环境配置")
+                noteProgress("正在写入系统环境配置", 96)
                 runAsRoot(environmentScript(username), "initialize-environment")
-                step("dirs", 96, "正在创建用户目录")
+                noteProgress("正在创建用户目录", 96)
                 ensureUserDirectories(username)
-                step("debin", 97, "正在接入 deb 安装器")
+                noteProgress("正在接入 deb 安装器", 96)
                 ensureDebPackageInstaller(username)
                 // 浏览器以前只挂在 App 启动/进桌面时的 ensureStartupMaintenance 上，
                 // 于是「初始化完成」的树里其实没有浏览器，第一次进桌面还得再等几分钟装。
                 // 这几步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
-                step("browser", 97, "正在安装浏览器（Firefox）")
+                noteProgress("正在准备浏览器（Firefox）", 97)
                 ensureFirefoxProduct()
-                step("media", 98, "正在接入浏览器视频解码")
+                noteProgress("正在接入浏览器视频解码", 97)
                 ensureFirefoxMediaFix()
                 removeLegacyChrome()
                 // Fresh installs must contain the same GNOME overlay and Ubuntu
                 // defaults as an already-initialized container. startDesktop()
                 // still refreshes these APK-owned files before every launch.
-                step("session", 98, "正在配置桌面会话与 Dock")
+                noteProgress("正在配置桌面会话与 Dock", 98)
                 ensureGnomeSessionAssets(username)
             }
             var selectedProfile = gpuProfile
@@ -310,16 +312,17 @@ class LinuxContainerManager(private val context: Context) {
                 // next app start refreshed it. Measured: `sudo` inside a shell said
                 // "libsudo_util.so.0: cannot open shared object file" right after
                 // INITIALIZATION COMPLETE, and worked after a restart (evidence 143).
-                step("libs", 98, "正在声明运行库搜索路径")
+                noteProgress("正在声明运行库搜索路径", 98)
                 ensureHuskLibraryPath()
                 if (gpuProfile != GpuProfile.SOFTWARE) {
-                    step("gpu", 99, "正在接入 Mesa 图形驱动")
+                    noteProgress("正在接入 Mesa 图形驱动", 98)
                     installMesaGpuRuntime()
                 }
                 step("gpu", 99, "正在接管 GPU 驱动")
                 val mode = prepareGpuRuntime(gpuProfile, enabled = true)
                 selectedProfile = mode.toProfile()
-                appendLog("GPU ROUTE requested=${gpuProfile.id} resolved=${mode.id}")
+                appendLog("GPU_ROUTE requested=${gpuProfile.id} resolved=${mode.id}")
+                finishStep("gpu", detail = "已启用 ${mode.id}")
             }
             if (selectedProfile == GpuProfile.AUTO) {
                 selectedProfile = DeviceGpuProbe.detect(paths.rootfsDir).toProfile()

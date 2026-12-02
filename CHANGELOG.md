@@ -12,6 +12,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 删除旧路径：729 个 deb 逐包 `dpkg -i --unpack` + 逐轮 configure（任一包失败砍断整轮，真机实测卡在 729/729 二十分钟），连同 `OfflineInstallScript`、bootstrap 安装器、`gnome/vendor/bootstrap` 三个归档一起移除。
 - 镜像里两套驱动同时存在，线路仍由 `DeviceGpuProbe` / `HuskRuntime.writeGpuEnv()` 按设备身份与 `/dev/kgsl-3d0`、`/dev/mali0` 在开机时选择：高通走 Turnip，天玑走 PanVK，互不影响。
 - `TarGzExtractor` 支持 PAX / GNU 长文件名（整机镜像里必然有超过 ustar 256 字节的路径），并流式拷贝大文件。
+- 初始化界面按真实耗时收敛：清单从 16 项（多数是已消失的 dpkg 步骤，一秒过）改成 5 项——系统镜像解包 / 桌面环境与桌面应用 / 登录账户 / 管理员权限 / GPU 线路；解包那一项实时显示「已解包 N% · 已用 M 秒」，进度条 12→78 跟着解包走，不再出现假的「729 个包」进度。
 - 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
 
 
