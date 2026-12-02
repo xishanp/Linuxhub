@@ -56,9 +56,13 @@ object OfflineInstallScript {
         "  return 1\n" +
         "}\n" +
         "sweep() {\n" +
+        "  # 第一步交给 dpkg 自己按依赖拓扑排一遍 —— 这是 Ubuntu 安装器的标准做法，\n" +
+        "  # 一次就能把 729 个包的配置链走完，比我们按包名瞎试快得多、也可靠得多。\n" +
+        "  printf 'HUSK_DPKG_PENDING %s\\n' \"\$(unconfigured | grep -c . || true)\"\n" +
+        "  dpkg \$dpkg_opts --configure -a >/dev/null 2>&1 || true\n" +
         "  doro_round=1\n" +
         "  doro_last=-1\n" +
-        "  while [ \"\$doro_round\" -le 12 ]; do\n" +
+        "  while [ \"\$doro_round\" -le 6 ]; do\n" +
         "    unconfigured > \"\$pending\"\n" +
         "    [ -s \"\$pending\" ] || return 0\n" +
         "    doro_cnt=\$(grep -c . \"\$pending\" || true)\n" +

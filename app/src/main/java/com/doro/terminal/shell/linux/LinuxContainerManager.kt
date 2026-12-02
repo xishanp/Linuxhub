@@ -2172,8 +2172,14 @@ val reader = Thread {
         step("sys-icons", InitializationProgressPlan.GNOME_COMPLETE + 2,
             "正在安装图标主题")
         ensureYaruIconTheme()
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.gnomeReadyMarker.writeText("$GNOME_MARKER_VERSION\n")
+        // 只有全部配置完成才写「桌面层就绪」标记并清掉离线包。
+        // 有包没配上时保留现场：重试能直接续跑，而不是把已经解好的 532MB 再解一遍。
+        if (partialPackageIssues > 0) {
+            appendLog("GNOME 未全部配置完成（$partialPackageIssues 个包），保留离线包以便续跑")
+        } else {
+            paths.offlinePackagesDir.deleteRecursively()
+            paths.gnomeReadyMarker.writeText("$GNOME_MARKER_VERSION\n")
+        }
     }
 
     /**
