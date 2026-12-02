@@ -21,6 +21,13 @@ internal object OfflineInstallProgress {
     )
 
     fun parse(line: String): OfflineInstallAction? {
+        // 收尾收敛阶段逐包 configure，界面要能看出「还在动、在动哪个包」。
+        if (line.startsWith("HUSK_DPKG_CONFIGURE ")) {
+            return OfflineInstallAction(
+                line.removePrefix("HUSK_DPKG_CONFIGURE ").trim(),
+                OfflineInstallAction.Phase.CONFIGURING,
+            )
+        }
         val match = packageAction.find(line) ?: return null
         val action = match.groupValues[1]
         val packageName = match.groupValues[2]

@@ -65,14 +65,19 @@ object OfflineInstallScript {
             "install_batch \"\$failed.1\"; fi; " +
             // 收敛循环：按 dpkg 自己的审计结论挑出还没配置的包逐个配置，
             // 最多 3 轮（一个包的 postinst 常常要等它的依赖这轮才配好）。
-            "doro_audit=''; round=1; " +
-            "while [ \"\$round\" -le 3 ]; do " +
+            "doro_audit=''; round=1; doro_last=-1; " +
+            "while [ \"\$round\" -le 6 ]; do " +
             "dpkg \$dpkg_opts --configure -a || true; " +
             "doro_audit=\$(dpkg -C 2>&1 || true); " +
             "[ -z \"\$doro_audit\" ] && break; " +
             "printf '%s\\n' \"\$doro_audit\" | sed -n 's/^ *\\([a-z0-9][a-z0-9+.-]*\\)[: ].*/\\1/p' | sort -u > \"\$pending\"; " +
             "[ -s \"\$pending\" ] || break; " +
+            // 收敛期间界面必须能看出在动，否则「729 个跑完了到底还在干什么」——
+            // 每个待配置包都打一条，进度页会显示「正在完成配置 xxx」。
+            "doro_now=\$(grep -c . \"\$pending\" || true); " +
+            "[ \"\$doro_now\" = \"\$doro_last\" ] && break; doro_last=\"\$doro_now\"; " +
             "while IFS= read -r package; do " +
+            "printf 'HUSK_DPKG_CONFIGURE %s\\n' \"\$package\"; " +
             "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then :; else " +
             "printf 'HUSK_DPKG_PACKAGE %s\\n' \"\$package\" >> \"\$errors\"; " +
             "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; fi; " +
@@ -86,7 +91,15 @@ object OfflineInstallScript {
             "sed 's/^/HUSK_DPKG_FAILED_PACKAGE /' \"\$failed\"; " +
             "if [ -s \"\$errors\" ]; then " +
             "printf 'HUSK_DPKG_ERRORS %s\\n' \"\$(grep -c . \"\$errors\" || true)\"; " +
-            "tail -n 24 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; fi; " +
+            // 第一个失败才是根因，其余多是它的下游；头尾各给一段。
+            "head -n 14 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; " +
+            "printf 'HUSK_DPKG_ERROR_LINE …(中间省略)…\\n'; " +
+            "tail -n 8 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; fi; " +
+            "if [ -s \"\$pending\" ]; then " +
+            "while IFS= read -r package; do " +
+            "printf 'HUSK_DPKG_ERROR_LINE 未配置 %s：%s\\n' \"\$package\" " +
+            "\"\$(dpkg-query -W -f='\${Status}' \"\$package\" 2>&1 | head -1)\"; " +
+            "done < \"\$pending\"; fi; " +
             "[ -n \"\$doro_dpkg_audit\" ] && printf '%s\\n' \"\$doro_dpkg_audit\" | sed 's/^/HUSK_DPKG_AUDIT_LINE /'; " +
             "exit 1; fi; " +
             "printf 'HUSK_DPKG_OK\\n'"

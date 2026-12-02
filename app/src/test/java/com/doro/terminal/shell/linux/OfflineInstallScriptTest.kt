@@ -87,6 +87,22 @@ class OfflineInstallScriptTest {
         assertTrue(script.contains("errors=/tmp/doro-dpkg-errors"))
     }
 
+    /**
+     * 729 个包解包完之后的收尾阶段必须可见：每个待配置包打一条
+     * HUSK_DPKG_CONFIGURE，进度页才有「正在完成配置 xxx」；同时收敛轮数
+     * 提到 6 轮、无进展即停，避免在原地空转。
+     */
+    @Test
+    fun reportsConvergenceProgressAndBoundsRounds() {
+        val script = OfflineInstallScript.build("gnome-packages.txt")
+        assertTrue(script.contains("printf 'HUSK_DPKG_CONFIGURE %s\\n'"))
+        assertTrue(script.contains("round\" -le 6"))
+        assertTrue(script.contains("doro_now=\$(grep -c . \"\$pending\" || true)"))
+        // 失败信息要能给出第一个失败（根因）和最后的残留状态
+        assertTrue(script.contains("head -n 14 \"\$errors\""))
+        assertTrue(script.contains("未配置 %s：%s"))
+    }
+
     @Test
     fun convergesHalfConfiguredPackagesBeforeFailing() {
         val script = OfflineInstallScript.build("gnome-packages.txt")
