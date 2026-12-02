@@ -563,7 +563,7 @@ private fun SetupApp(
                 page = SetupPage.COMPLETE
             },
             { message ->
-                error = message
+                error = "$message\n构建：${apkBuildStamp(context)}"
                 // 系统层/桌面层已经可用就让人进去用，报错挂到首页的「未完成初始化」上；
                 // 真的什么都没落盘才退回账号页。
                 if (terminalManager.hasUsableSystem()) {
@@ -732,6 +732,7 @@ private fun SetupApp(
             SetupPage.ACCOUNT -> AccountPage(
                 initialUsername = username,
                 error = error,
+                onExportLog = { terminalManager.exportInitializationLogForUser()?.path },
                 onStart = { user, pass ->
                     startInitialization(user, pass)
                 }
@@ -1148,12 +1149,14 @@ private fun WelcomePage(onContinue: () -> Unit) {
 private fun AccountPage(
     initialUsername: String,
     error: String?,
+    onExportLog: () -> String? = { null },
     onStart: (String, String) -> Unit
 ) {
     var username by remember { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+    var exportMsg by remember { mutableStateOf<String?>(null) }
 
     PageFrame(currentStep = 1) {
         Text("创建 Linux 用户", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
@@ -1191,10 +1194,26 @@ private fun AccountPage(
         if (shownError != null) {
             Spacer(Modifier.height(12.dp))
             Text(shownError, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                InlineGlassAction(
+                    text = "打包日志",
+                    onClick = { exportMsg = onExportLog() ?: "导出失败：没有找到日志文件" },
+                    color = Accent,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    exportMsg ?: "把日志导到「下载」目录，方便直接发出来",
+                    color = MainText.copy(alpha = 0.65f),
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.weight(1f))
         PrimaryButton(
-            text = "下一步",
+            text = if (shownError != null) "继续初始化" else "下一步",
             onClick = {
                 localError = when {
                     !LinuxAccount.isValidUsername(username) -> "用户名格式无效"
@@ -1847,3 +1866,9 @@ private fun InitializationRepairPage(
         }
     }
 }
+
+/** APK 自己的构建时间，用来确认手机上跑的是哪一版。 */
+private fun apkBuildStamp(context: Context): String = runCatching {
+    val stamp = java.io.File(context.packageCodePath).lastModified()
+    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(stamp))
+}.getOrDefault("未知")

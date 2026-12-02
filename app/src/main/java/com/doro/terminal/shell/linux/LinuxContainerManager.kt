@@ -187,6 +187,10 @@ class LinuxContainerManager(private val context: Context) {
         val selected = state.components
         saveInitializationState(state)
         prepareLog()
+        appendLog("BUILD apk-mtime=" + runCatching {
+            java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                .format(java.util.Date(File(context.packageCodePath).lastModified()))
+        }.getOrDefault("?"))
         progressSink = onProgress
         // A resumed initialization skips every checkpointed step. Runtime
         // assets live inside EXTRACT_SYSTEM, so an APK update that resumes at
@@ -1808,18 +1812,22 @@ val reader = Thread {
         if (failedPackages.isEmpty() && auditLines.isEmpty() && errorLines.isEmpty()) {
             return lines.takeLast(FAILURE_TAIL_LINES).joinToString("\n")
         }
+        // 界面上只放「根因 + 少量样本」，全量内容在导出的日志里。
         val summary = buildList {
-            if (failedPackages.isNotEmpty()) {
-                add("没装上的包（${failedPackages.size}）：")
-                addAll(failedPackages.map { "  $it" })
-            }
             if (errorLines.isNotEmpty()) {
-                add("dpkg 报错：")
-                addAll(errorLines.map { "  $it" })
+                add("根因 / dpkg 报错：")
+                addAll(errorLines.take(12).map { "  $it" })
+                if (errorLines.size > 12) add("  …还有 ${errorLines.size - 12} 行，见打包日志")
+            }
+            if (failedPackages.isNotEmpty()) {
+                add("没装上的包（共 ${failedPackages.size} 个）：")
+                addAll(failedPackages.take(10).map { "  $it" })
+                if (failedPackages.size > 10) add("  …还有 ${failedPackages.size - 10} 个")
             }
             if (auditLines.isNotEmpty()) {
-                add("dpkg 审计：")
-                addAll(auditLines.map { "  $it" })
+                add("仍未配置的包（共 ${auditLines.size} 行）：")
+                addAll(auditLines.take(8).map { "  $it" })
+                if (auditLines.size > 8) add("  …还有 ${auditLines.size - 8} 行，见打包日志")
             }
         }
         return summary.joinToString("\n")
