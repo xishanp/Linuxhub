@@ -543,6 +543,20 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         navigate(target, parent)
     }
 
+    // 系统返回键按「当前这一步」倒着退：新文件夹对话框 → 选中/待粘贴 → 上一层目录
+    // → 退出浏览回传输列表。这层不接管的话，返回键会一路退到安卓桌面。
+    BackHandler {
+        when {
+            creatingFolder -> creatingFolder = false
+            selection.isNotEmpty() || carried != null -> {
+                selection = emptySet()
+                carried = null
+            }
+            dirOf(side).absolutePath != rootOf(side).absolutePath -> goUp(side)
+            else -> onBack()
+        }
+    }
+
     fun toggle(name: String, on: PaneSide) {
         if (carried != null) return
         side = on
