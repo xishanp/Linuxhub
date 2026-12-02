@@ -3,6 +3,10 @@ package com.doro.terminal.shell.linux
 internal data class OfflineInstallAction(
     val packageName: String,
     val phase: Phase,
+    /** 这条包在整层清单里的序号；收尾配置阶段没有序号，为 null。 */
+    val index: Int? = null,
+    /** 这一层的包总数；只有 BEGIN 行带。 */
+    val total: Int? = null,
 ) {
     enum class Phase { INSTALLING, CONFIGURING, REFRESHING }
 
@@ -19,14 +23,31 @@ internal object OfflineInstallProgress {
     private val packageAction = Regex(
         """^\s*(Unpacking|Setting up|Processing triggers for)\s+([^\s(]+).*""",
     )
+    private val sequencedBegin = Regex("""^(\d+)/(\d+)\s+(.+)$""")
+    private val sequencedConfigure = Regex("""^收尾\s+(.+)$""")
 
     fun parse(line: String): OfflineInstallAction? {
-        // 收尾收敛阶段逐包 configure，界面要能看出「还在动、在动哪个包」。
+        if (line.startsWith("HUSK_DPKG_PENDING ")) return null
+        // 我们自己打的行：`HUSK_DPKG_BEGIN 12/729 xxx.deb`、`HUSK_DPKG_CONFIGURE 收尾 pkg`。
+        // 带上序号，界面才能回答「这是第几个、后面还有几个」。
+        if (line.startsWith("HUSK_DPKG_BEGIN ")) {
+            val rest = line.removePrefix("HUSK_DPKG_BEGIN ").trim()
+            val seq = sequencedBegin.find(rest)
+            return if (seq != null) {
+                OfflineInstallAction(
+                    packageName = seq.groupValues[3].trim(),
+                    phase = OfflineInstallAction.Phase.INSTALLING,
+                    index = seq.groupValues[1].toIntOrNull(),
+                    total = seq.groupValues[2].toIntOrNull(),
+                )
+            } else {
+                OfflineInstallAction(rest, OfflineInstallAction.Phase.INSTALLING)
+            }
+        }
         if (line.startsWith("HUSK_DPKG_CONFIGURE ")) {
-            return OfflineInstallAction(
-                line.removePrefix("HUSK_DPKG_CONFIGURE ").trim(),
-                OfflineInstallAction.Phase.CONFIGURING,
-            )
+            val rest = line.removePrefix("HUSK_DPKG_CONFIGURE ").trim()
+            val name = sequencedConfigure.find(rest)?.groupValues?.get(1) ?: rest
+            return OfflineInstallAction(name.trim(), OfflineInstallAction.Phase.CONFIGURING)
         }
         val match = packageAction.find(line) ?: return null
         val action = match.groupValues[1]
@@ -37,6 +58,11 @@ internal object OfflineInstallProgress {
             else -> OfflineInstallAction.Phase.REFRESHING
         }
         return OfflineInstallAction(packageName, phase)
+    }
+
+    fun totalFrom(line: String): Int? {
+        if (!line.startsWith("HUSK_DPKG_TOTAL ")) return null
+        return line.removePrefix("HUSK_DPKG_TOTAL ").trim().toIntOrNull()
     }
 
     fun message(
@@ -51,7 +77,15 @@ internal object OfflineInstallProgress {
             null -> "正在配置桌面和系统组件"
         }
         val packageName = action?.packageName?.let { " $it" }.orEmpty()
-        val counter = if (totalPackages > 0) "（$processedPackages/$totalPackages）" else ""
+        val seq = action?.index?.let { index ->
+            val of = action.total ?: totalPackages
+            "（第 $index/$of 个）"
+        }
+        val counter = if (seq == null && totalPackages > 0) {
+            "（$processedPackages/$totalPackages）"
+        } else {
+            seq.orEmpty()
+        }
         return "$prefix$packageName$counter"
     }
 }

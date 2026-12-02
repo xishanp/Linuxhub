@@ -95,12 +95,34 @@ class OfflineInstallScriptTest {
     @Test
     fun reportsConvergenceProgressAndBoundsRounds() {
         val script = OfflineInstallScript.build("gnome-packages.txt")
-        assertTrue(script.contains("printf 'HUSK_DPKG_CONFIGURE %s\\n'"))
+        assertTrue(script.contains("printf 'HUSK_DPKG_CONFIGURE 收尾 %s\\n'"))
         assertTrue(script.contains("round\" -le 6"))
         assertTrue(script.contains("doro_now=\$(grep -c . \"\$pending\" || true)"))
         // 失败信息要能给出第一个失败（根因）和最后的残留状态
         assertTrue(script.contains("head -n 14 \"\$errors\""))
         assertTrue(script.contains("未配置 %s：%s"))
+    }
+
+    /**
+     * 真机第二次失败：adwaita-icon-theme depends on ubuntu-mono，而 ubuntu-mono
+     * 「not configured yet」——上一轮中断留下的半配置包单靠 --configure 救不回来。
+     * 脚本必须能把它的 .deb 重新铺一遍再配置，并且每轮报「还剩几个包」。
+     */
+    @Test
+    fun recoversHalfConfiguredPackagesFromTheirDeb() {
+        val script = OfflineInstallScript.build("gnome-packages.txt")
+        assertTrue(script.contains("recover()"))
+        assertTrue(script.contains("HUSK_DPKG_RECOVER"))
+        assertTrue(script.contains("--force-depends --unpack \"\$doro_deb\""))
+        assertTrue(script.contains("HUSK_DPKG_PENDING"))
+    }
+
+    /** 半配置包 purge 重装这条最后兜底：只对卡住的那个包生效。 */
+    @Test
+    fun purgesAndReinstallsTheSingleStuckPackage() {
+        val script = OfflineInstallScript.build("gnome-packages.txt")
+        assertTrue(script.contains("HUSK_DPKG_PURGE"))
+        assertTrue(script.contains("dpkg --purge --force-all \"\$package\""))
     }
 
     @Test

@@ -629,6 +629,23 @@ class LinuxContainerManager(private val context: Context) {
         requestedProfile: GpuProfile,
         enabled: Boolean = true,
     ): GpuRenderMode {
+        // 高通这条路线只能靠纸面判断（手上没有高通机），所以把判定依据写进日志：
+        // 设备标识、/dev/kgsl-3d0 是否可读写、Turnip/KGSL 驱动是否齐。
+        // 一眼就能看出是「没有 kgsl 权限所以退回软件渲染」还是别的原因。
+        runCatching {
+            val identity = DeviceGpuProbe.hardwareIdentity()
+            val kgsl = DeviceGpuProbe.isUsableKgslDevice(java.io.File("/dev/kgsl-3d0"))
+            val mali = DeviceGpuProbe.isUsableMaliDevice(java.io.File("/dev/mali0"))
+            val drivers = listOf(
+                "usr/lib/aarch64-linux-gnu/dri/kgsl_dri.so",
+                "usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so",
+                "usr/share/vulkan/icd.d/freedreno_icd.aarch64.json",
+            ).all { java.io.File(paths.rootfsDir, it).isFile }
+            appendLog(
+                "GPU PROBE identity=[$identity] kgsl_rw=$kgsl mali_rw=$mali " +
+                    "qualcomm_drivers=$drivers requested=${requestedProfile.id}"
+            )
+        }
         val requestedMode = if (enabled) {
             DeviceGpuProbe.resolve(requestedProfile, paths.rootfsDir)
         } else {
@@ -1849,7 +1866,13 @@ val reader = Thread {
             GNOME_PACKAGE_LIST_ASSET,
             File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST),
         )
-        val totalPackages = runCatching {
+        // 应用包数量：用户要看的是「系统 729 + 应用 N」，不是只有 729。
+        val vendorPackageCount = runCatching {
+            context.assets.open(VENDOR_PACKAGE_LIST_ASSET).bufferedReader().useLines { lines ->
+                lines.count { it.isNotBlank() }
+            }
+        }.getOrDefault(0)
+        var totalPackages = runCatching {
             File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST)
                 .readLines()
                 .count(String::isNotBlank)
@@ -1865,6 +1888,31 @@ val reader = Thread {
             timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
             idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
             onActivity = { line ->
+                // 收尾收敛阶段：729 个包都装完了还要继续配，占位不能让进度条
+                // 停在 68% 不动——这里按「还剩几个包」把进度推到 GNOME_COMPLETE。
+                if (line.startsWith("HUSK_DPKG_PENDING ")) {
+                    val remaining = line.removePrefix("HUSK_DPKG_PENDING ").trim().toIntOrNull() ?: 0
+                    val span = (InitializationProgressPlan.GNOME_COMPLETE -
+                        InitializationProgressPlan.GNOME_PACKAGES_END).coerceAtLeast(1)
+                    val settled = if (totalPackages > 0) {
+                        (totalPackages - remaining).coerceIn(0, totalPackages)
+                    } else {
+                        totalPackages
+                    }
+                    val percent = InitializationProgressPlan.GNOME_PACKAGES_END +
+                        if (totalPackages > 0) span * settled / totalPackages else span
+                    onProgress(
+                        createContainerProgress(
+                            "正在收尾配置，还剩 $remaining 个包",
+                            percent,
+                            percent / 100f,
+                        ),
+                    )
+                    return@runAsRoot
+                }
+                OfflineInstallProgress.totalFrom(line)?.let { declared ->
+                    if (declared > 0) totalPackages = declared
+                }
                 val action = OfflineInstallProgress.parse(line)
                 if (action?.countsAsProcessedPackage == true) {
                     processedPackageNames += action.packageKey
@@ -1887,7 +1935,7 @@ val reader = Thread {
             },
         )
         onProgress(createContainerProgress(
-            "正在完成桌面组件",
+            "桌面组件已就绪（$totalPackages 个系统包），接下来安装 $vendorPackageCount 个应用包",
             InitializationProgressPlan.GNOME_COMPLETE,
         ))
 

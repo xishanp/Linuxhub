@@ -11,17 +11,15 @@ package com.doro.terminal.shell.linux
  *     最后统一重试 + 审计。
  *  2. 失败时只打印「哪些包没装上 + `dpkg -C` 的审计结论」，不再把几千行
  *     “Preparing to unpack …” 当错误信息丢给界面。
- *  3. 2026-12-02：真正把「顺序」问题解决掉。
- *     · 之前用 `dpkg --unpack` 逐个解包，dpkg 会在解包阶段就校验 Pre-Depends，
- *       而离线清单是按包名排序的（`python3-minimal` 排在 `python3.12-minimal`
- *       之后但还没被 configure），于是 predep 不满足 → 整个依赖链塌掉，
- *       最后停在 tecla / bluez / colord / aptdaemon 一堆「half configured」。
- *     · 现在解包阶段统一加 `--force-depends`：只负责把文件铺进去，不在这里
- *       校验依赖；依赖顺序交给收尾的 `dpkg --configure -a`，dpkg 自己会按
- *       依赖拓扑排序配置，这才是正确的先后。
- *     · 收尾按 `dpkg -C` 的结论逐个 `--configure <包>`，最多收敛 3 轮。
- *     · 每个失败包的 dpkg 原始报错写进 `/tmp/doro-dpkg-errors`，失败时按行
- *       输出（`HUSK_DPKG_ERROR_LINE`），界面能看到「为什么没装上」。
+ *  3. 2026-12-02：把「顺序」交回 dpkg。解包统一 `--force-depends --unpack`
+ *     （只铺文件、不判 Pre-Depends），依赖顺序由收尾的 `dpkg --configure -a`
+ *     按拓扑排序配置；收尾再按 `dpkg -C` 逐包收敛。
+ *  4. 2026-12-02：收敛阶段能救「半配置」的包。真机上出现过
+ *     `adwaita-icon-theme depends on ubuntu-mono; however: Package ubuntu-mono
+ *     is not configured yet` 这种链式卡死：某个包在上一轮中断里留下半配置状态，
+ *     单靠 `--configure` 永远配不上，就把它的 .deb 重新铺一遍再配置。
+ *     同时每轮打一条 `HUSK_DPKG_PENDING <n>`，界面能显示「还剩几个包」，
+ *     进度条不会在 729/729 处一动不动。
  */
 object OfflineInstallScript {
     fun build(packageList: String): String =
@@ -34,20 +32,30 @@ object OfflineInstallScript {
             "batch=/tmp/doro-dpkg-batch; failed=/tmp/doro-dpkg-failed; " +
             "pending=/tmp/doro-dpkg-pending; errors=/tmp/doro-dpkg-errors; " +
             ": > \"\$batch\"; : > \"\$failed\"; : > \"\$errors\"; " +
-            // 上一轮中断/覆盖安装留下的「已解包未配置」包先配置掉，否则它们会
-            // 一直挡着依赖它们的包。
+            // 全量计数：界面要能显示「第几个 / 共几个」，不是只有 729。
+            "total=\$(grep -c . \"\$manifest\" || true); " +
+            "printf 'HUSK_DPKG_TOTAL %s\\n' \"\$total\"; " +
+            "seq_no=0; " +
+            "index_of() { grep -n \"^\$1\\$\" \"\$manifest\" 2>/dev/null | head -n 1 | cut -d: -f1; }; " +
+            "note_failure() { n=\$(index_of \"\$1\"); printf '%s|%s\\n' \"\${n:-?}\" \"\$1\" >> \"\$failed\"; }; " +
+            "recover() { " +
+            "doro_deb=\$(ls \"\${1%:*}\"_*.deb 2>/dev/null | head -n 1); " +
+            "[ -n \"\$doro_deb\" ] || return 1; " +
+            "printf 'HUSK_DPKG_RECOVER %s\\n' \"\$1\"; " +
+            "dpkg \$dpkg_opts --force-depends --unpack \"\$doro_deb\" >/dev/null 2>&1; }; " +
+            // 上一轮中断/覆盖安装留下的「已解包未配置」包先配置掉。
             "dpkg \$dpkg_opts --configure -a || true; " +
             "install_one() { " +
-            "printf 'HUSK_DPKG_BEGIN %s\\n' \"\$1\"; " +
-            // 只铺文件，不管依赖顺序：离线清单是按包名排的，在 unpack 阶段校验
-            // Pre-Depends 必然误伤；顺序交给最后的 --configure -a。
+            "seq_no=\$((seq_no + 1)); " +
+            "printf 'HUSK_DPKG_BEGIN %s/%s %s\\n' \"\$seq_no\" \"\$total\" \"\$1\"; " +
             "dpkg \$dpkg_opts --force-depends --unpack \"\$1\" && return 0; " +
             "printf 'HUSK_DPKG_CONFIG_RETRY %s\\n' \"\$1\"; " +
             "dpkg \$dpkg_opts --configure -a || true; " +
             "if doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi; " +
-            "printf 'HUSK_DPKG_PACKAGE %s\\n' \"\$1\" >> \"\$errors\"; " +
+            "if recover \"\$1\" && doro_err=\$(dpkg \$dpkg_opts --force-depends --unpack \"\$1\" 2>&1); then return 0; fi; " +
+            "printf 'HUSK_DPKG_PACKAGE 第%s个 %s\\n' \"\$(index_of \"\$1\")\" \"\$1\" >> \"\$errors\"; " +
             "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; " +
-            "printf '%s\\n' \"\$1\" >> \"\$failed\"; " +
+            "note_failure \"\$1\"; " +
             "return 0; }; " +
             "install_batch() { " +
             "while IFS= read -r package; do install_one \"\$package\"; done < \"\$1\"; }; " +
@@ -57,14 +65,11 @@ object OfflineInstallScript {
             "else printf '%s\\n' \"\$package\" >> \"\$batch\"; fi; " +
             "done < \"\$manifest\"; " +
             "if [ -s \"\$batch\" ]; then install_batch \"\$batch\"; fi; " +
-            // 失败过一轮的包在这里统一再试一次：此时前面的包都已 unpack 完，
-            // 之前被依赖顺序挡住的包通常这一轮就过去了。
             "if [ -s \"\$failed\" ]; then " +
             "printf 'HUSK_DPKG_RETRY_PASS\\n'; " +
             "cp \"\$failed\" \"\$failed.1\"; : > \"\$failed\"; " +
             "install_batch \"\$failed.1\"; fi; " +
-            // 收敛循环：按 dpkg 自己的审计结论挑出还没配置的包逐个配置，
-            // 最多 3 轮（一个包的 postinst 常常要等它的依赖这轮才配好）。
+            // 收敛循环：dpkg -C 里剩下的包逐个处理，最多 6 轮、包数不再减少就停。
             "doro_audit=''; round=1; doro_last=-1; " +
             "while [ \"\$round\" -le 6 ]; do " +
             "dpkg \$dpkg_opts --configure -a || true; " +
@@ -72,26 +77,32 @@ object OfflineInstallScript {
             "[ -z \"\$doro_audit\" ] && break; " +
             "printf '%s\\n' \"\$doro_audit\" | sed -n 's/^ *\\([a-z0-9][a-z0-9+.-]*\\)[: ].*/\\1/p' | sort -u > \"\$pending\"; " +
             "[ -s \"\$pending\" ] || break; " +
-            // 收敛期间界面必须能看出在动，否则「729 个跑完了到底还在干什么」——
-            // 每个待配置包都打一条，进度页会显示「正在完成配置 xxx」。
             "doro_now=\$(grep -c . \"\$pending\" || true); " +
+            "printf 'HUSK_DPKG_PENDING %s\\n' \"\$doro_now\"; " +
             "[ \"\$doro_now\" = \"\$doro_last\" ] && break; doro_last=\"\$doro_now\"; " +
             "while IFS= read -r package; do " +
-            "printf 'HUSK_DPKG_CONFIGURE %s\\n' \"\$package\"; " +
-            "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then :; else " +
+            "printf 'HUSK_DPKG_CONFIGURE 收尾 %s\\n' \"\$package\"; " +
+            "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; " +
+            // 半配置状态救不回来时，把它的 deb 重新铺一遍再配置一次；
+            // 还不行就先 purge 掉（--force-all，只针对这个包）再从 deb 装回来。
+            "if recover \"\$package\"; then " +
+            "if doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; fi; " +
+            "printf 'HUSK_DPKG_PURGE %s\\n' \"\$package\"; " +
+            "dpkg --purge --force-all \"\$package\" >/dev/null 2>&1 || true; " +
+            "if recover \"\$package\" && doro_err=\$(dpkg \$dpkg_opts --configure \"\$package\" 2>&1); then continue; fi; " +
             "printf 'HUSK_DPKG_PACKAGE %s\\n' \"\$package\" >> \"\$errors\"; " +
-            "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; fi; " +
+            "printf '%s\\n' \"\$doro_err\" >> \"\$errors\"; " +
             "done < \"\$pending\"; " +
             "round=\$((round + 1)); " +
             "done; " +
+            "dpkg \$dpkg_opts --configure -a || true; " +
             "doro_dpkg_audit=\$(dpkg -C 2>&1 || true); " +
             "doro_failed=\$(grep -c . \"\$failed\" || true); " +
             "if [ \"\${doro_failed:-0}\" != \"0\" ] || [ -n \"\$doro_dpkg_audit\" ]; then " +
             "printf 'HUSK_DPKG_FAILED %s\\n' \"\${doro_failed:-0}\"; " +
-            "sed 's/^/HUSK_DPKG_FAILED_PACKAGE /' \"\$failed\"; " +
+            "sed 's/^/HUSK_DPKG_FAILED_PACKAGE /; s/|/ /' \"\$failed\"; " +
             "if [ -s \"\$errors\" ]; then " +
             "printf 'HUSK_DPKG_ERRORS %s\\n' \"\$(grep -c . \"\$errors\" || true)\"; " +
-            // 第一个失败才是根因，其余多是它的下游；头尾各给一段。
             "head -n 14 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; " +
             "printf 'HUSK_DPKG_ERROR_LINE …(中间省略)…\\n'; " +
             "tail -n 8 \"\$errors\" | sed 's/^/HUSK_DPKG_ERROR_LINE /'; fi; " +
