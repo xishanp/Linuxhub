@@ -1285,7 +1285,7 @@ private fun InstallingPage(
         Text("正在部署系统", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(20.dp))
         Text(
-            "完整 Ubuntu 桌面通常需要约 5–10 分钟。应用会逐项安装，列表可以上下滑动。",
+            "系统以整包镜像解压，通常 2–3 分钟。下面会逐项显示进度，列表可以上下滑动。",
             color = MainText,
             fontSize = 17.sp,
             lineHeight = 27.sp,

@@ -133,9 +133,16 @@ class LinuxContainerManager(private val context: Context) {
      * 文案后面挂一句「已等待 N 秒」——不编造百分比、不假装有进展。
      * 正常情况下 dpkg 每个包都会打一条 CONFIGURE，轮不到它说话。
      */
-    private fun withHeartbeat(label: String, percent: Int, action: () -> Unit) {
+    private fun withHeartbeat(
+        label: String,
+        percent: Int,
+        action: () -> Unit,
+        quiet: Boolean = false,
+    ) {
         val sink = progressSink
-        if (sink == null) {
+        // quiet：这一步自己会持续报进度（整包解包），心跳再插一句
+        // 「已等待 N 秒」只会把「已解包 43%」盖掉，看起来像卡住。
+        if (sink == null || quiet) {
             action()
             return
         }
@@ -199,17 +206,22 @@ class LinuxContainerManager(private val context: Context) {
         }
 
         try {
-            fun execute(step: InitializationStep, message: String, action: () -> Unit) {
+            fun execute(
+                step: InitializationStep,
+                message: String,
+                quiet: Boolean = false,
+                action: () -> Unit,
+            ) {
                 if (state.completedStep != null && state.completedStep!!.ordinal >= step.ordinal) return
                 onProgress(progress(step, message))
                 appendLog("START ${step.name}: $message")
-                withHeartbeat(message, step.progress, action)
+                withHeartbeat(message, step.progress, action, quiet = quiet)
                 state = state.copy(completedStep = step, failedMessage = null)
                 saveInitializationState(state)
                 appendLog("DONE ${step.name}")
             }
 
-            execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像") {
+            execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像", quiet = true) {
                 step("image", 12, "正在解包系统镜像（1.4 GB）")
                 if (!paths.rootfsReadyMarker.isFile) {
                     paths.rootfsDir.deleteRecursively()
@@ -234,9 +246,13 @@ class LinuxContainerManager(private val context: Context) {
                             } else {
                                 "$usedSeconds 秒"
                             }
+                            val nowMs = System.nanoTime() / 1_000_000L
                             initTaskList = initTaskList.map {
                                 if (it.key == "image") {
-                                    it.copy(detail = "已解包 $percent% · 已用 $elapsed")
+                                    it.copy(
+                                        detail = "已解包 $percent% · 已用 $elapsed",
+                                        updatedAtMs = nowMs,
+                                    )
                                 } else {
                                     it
                                 }
@@ -1969,7 +1985,7 @@ val reader = Thread {
         appendLog("SYS_PACKAGES in-image marker=${runCatching { paths.gnomeReadyMarker.readText().trim() }.getOrNull() ?: "?"}")
         onProgress(createContainerProgress(
             "系统组件已随镜像就位",
-            InitializationProgressPlan.GNOME_PACKAGES_END,
+            81,
         ))
     }
 
@@ -2047,7 +2063,7 @@ val reader = Thread {
             }.isSuccess) return
         onProgress(createContainerProgress(
             "正在准备终端",
-            InitializationProgressPlan.FASTFETCH,
+            82,
         ))
         val packageFile = File(paths.rootfsDir, "tmp/$FASTFETCH_FILE")
         packageFile.parentFile?.mkdirs()
@@ -2072,7 +2088,7 @@ val reader = Thread {
         }
         onProgress(createContainerProgress(
             "桌面应用已随镜像就位",
-            InitializationProgressPlan.VENDOR_COMPLETE,
+            83,
         ))
     }
 
@@ -2116,7 +2132,7 @@ val reader = Thread {
     ) {
         onProgress?.invoke(createContainerProgress(
             "正在检查 Ubuntu 系统加载器",
-            InitializationProgressPlan.LOADER_CHECK,
+            80,
         ))
         val moved = MergedUsrLayout.repair(paths.rootfsDir)
         if (moved > 0) appendLog("MERGED_USR repaired entries=$moved")

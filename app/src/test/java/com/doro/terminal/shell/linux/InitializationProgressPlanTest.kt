@@ -4,39 +4,35 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * 装机现在的进度模型：整包解包占大头（EXTRACT_SYSTEM 内部 12→78），
+ * 后面几步都是秒级。这个测试守住两条不能再犯的事：
+ * 1. 步骤百分比只能往前走；
+ * 2. 解包那一段必须落在 EXTRACT 与 CREATE_CONTAINER 之间，否则进度条会倒退。
+ */
 class InitializationProgressPlanTest {
     @Test
-    fun containerProgressNeverMovesBackwards() {
-        val points = listOf(
-            InitializationStep.CREATE_CONTAINER.progress,
-            InitializationProgressPlan.LOADER_CHECK,
-            InitializationProgressPlan.GNOME_ARCHIVE_START,
-            InitializationProgressPlan.GNOME_ARCHIVE_END,
-            InitializationProgressPlan.GNOME_PACKAGES_START,
-            InitializationProgressPlan.GNOME_PACKAGES_END,
-            InitializationProgressPlan.GNOME_COMPLETE,
-            InitializationProgressPlan.FASTFETCH,
-            InitializationProgressPlan.VENDOR_ARCHIVE_START,
-            InitializationProgressPlan.VENDOR_ARCHIVE_END,
-            InitializationProgressPlan.VENDOR_TASKS_START,
-            InitializationProgressPlan.VENDOR_TASKS_END,
-            InitializationProgressPlan.VENDOR_COMPLETE,
+    fun setupStepsOnlyMoveForward() {
+        val steps = listOf(
+            InitializationStep.EXTRACT_SYSTEM,
+            InitializationStep.CREATE_CONTAINER,
+            InitializationStep.CREATE_USER,
+            InitializationStep.CONFIGURE_SUDO,
+            InitializationStep.INITIALIZE_ENVIRONMENT,
+            InitializationStep.SAVE_CONFIGURATION,
         )
-
-        assertEquals(points.sorted(), points)
-        assertTrue(InitializationProgressPlan.VENDOR_COMPLETE < InitializationStep.CREATE_USER.progress)
+        val percents = steps.map { it.progress }
+        assertEquals(percents.sorted(), percents)
+        assertEquals("同一百分比不能出现两次", percents.distinct(), percents)
+        assertTrue(percents.last() < 100)
     }
 
     @Test
-    fun remainingSetupStepsAlwaysMoveForward() {
-        val remaining = listOf(
-            InitializationStep.CREATE_USER.progress,
-            InitializationStep.CONFIGURE_SUDO.progress,
-            InitializationStep.INITIALIZE_ENVIRONMENT.progress,
-            InitializationStep.SAVE_CONFIGURATION.progress,
-        )
-
-        assertEquals(remaining.sorted(), remaining)
-        assertTrue(remaining.last() < 100)
+    fun imageUnpackBandFitsInsideExtractStep() {
+        // LinuxContainerManager 里解包的映射是 percent = 12 + raw * 66 / 100
+        val lowest = 12
+        val highest = 12 + 66
+        assertTrue(lowest >= InitializationStep.EXTRACT_SYSTEM.progress)
+        assertTrue(highest < InitializationStep.CREATE_CONTAINER.progress)
     }
 }

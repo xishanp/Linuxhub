@@ -40,31 +40,10 @@ data class ContainerConfig(
     val initialized: Boolean = true
 )
 
-/**
- * One monotonic percentage range for the whole initialization flow. Container
- * work owns 35-82, then account/system setup fills the remaining range.
- */
-internal object InitializationProgressPlan {
-    const val LOADER_CHECK = 36
-    const val GNOME_ARCHIVE_START = 36
-    const val GNOME_ARCHIVE_END = 42
-    const val GNOME_PACKAGES_START = 42
-    const val GNOME_PACKAGES_END = 62
-    const val GNOME_COMPLETE = 63
-    /** 收尾收敛（729 个装完之后还要配置十几分钟）单独占一段，进度条必须走。 */
-    const val CONVERGE_START = 63
-    const val CONVERGE_END = 74
-    const val FASTFETCH = 75
-    const val VENDOR_ARCHIVE_START = 76
-    const val VENDOR_ARCHIVE_END = 80
-    const val VENDOR_TASKS_START = 80
-    const val VENDOR_TASKS_END = 88
-    const val VENDOR_COMPLETE = 88
-}
-
 enum class InitializationStep(val progress: Int) {
     EXTRACT_SYSTEM(10),
-    CREATE_CONTAINER(35),
+    // 解包占整轮 12→78，后面这一步从 80 起，进度模型和真实耗时一致
+    CREATE_CONTAINER(80),
     CREATE_USER(90),
     CONFIGURE_SUDO(93),
     INITIALIZE_ENVIRONMENT(96),
