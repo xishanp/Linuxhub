@@ -97,7 +97,8 @@ start_pipewire() {
     LD_PRELOAD="$V4L2_PRELOAD" \
     pipewire -c "$CONFIG" >"$PIPE_LOG" 2>&1 &
     _pid=$!
-    printf '%s\n' "$_pid" > "$PIPE_PID"
+    mkdir -p "$STATE" 2>/dev/null || true
+    printf '%s\n' "$_pid" > "$PIPE_PID" || { say "cannot write $PIPE_PID"; kill "$_pid" 2>/dev/null || true; return 1; }
 
     _try=0
     while [ "$_try" -lt 50 ]; do
@@ -133,7 +134,8 @@ start_wireplumber() {
     WIREPLUMBER_DATA_DIR="$WP_DATA_DIR" \
     wireplumber -c "$WP_CONFIG" >"$WP_LOG" 2>&1 &
     _pid=$!
-    printf '%s\n' "$_pid" > "$WP_PID"
+    mkdir -p "$STATE" 2>/dev/null || true
+    printf '%s\n' "$_pid" > "$WP_PID" || { say "cannot write $WP_PID"; kill "$_pid" 2>/dev/null || true; return 1; }
 
     _try=0
     while [ "$_try" -lt 50 ]; do

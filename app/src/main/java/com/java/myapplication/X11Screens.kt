@@ -587,7 +587,7 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                             .padding(horizontal = 22.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("返回 LinuxHub", color = Color.White)
+                        Text("返回 LinuxHub", color = Color(0xFF15161A))
                     }
                 }
             }

@@ -3,7 +3,6 @@ package com.doro.terminal.shell.linux
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -14,10 +13,10 @@ import android.util.Log
 import java.io.File
 
 /**
- * Starts the hardware helper for the debug-only `.husk` test host.
+ * Starts the native hardware helper (`husk-bridges`) that backs the guest's
+ * camera / microphone / speaker / sensors / GNSS.
  *
- * The published app has no such helper and therefore takes the early return.
- * The helper inherits the `.husk` UID, so Camera2, AAudio, the NDK sensor
+ * The helper inherits the host app UID, so Camera2, AAudio, the NDK sensor
  * manager and the Android location service see exactly the permissions the
  * user granted to the host app; it does not gain privileges of its own.
  */
@@ -36,16 +35,16 @@ object HuskBridgeController {
     @Volatile private var locationThread: Thread? = null
 
     fun status(context: Context): Status {
-        val available = context.applicationContext.packageName.endsWith(".husk") &&
-            context.applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        // The hardware helper (`husk-bridges`) ships in every build and runs
+        // under the same app UID, so the published app uses Camera2 / AAudio /
+        // sensors / location with exactly the permissions the user granted —
+        // it gains no privilege of its own.
+        val available = File(context.filesDir, "linux/runtime/husk-bridges").exists() ||
+            File(context.filesDir, "linux/distributions/ubuntu-24.04/rootfs").isDirectory
         return Status(
             available = available,
-            running = available && process?.isAlive == true,
-            logPath = if (available) {
-                File(context.filesDir, "linux/logs/husk-bridges.log").absolutePath
-            } else {
-                null
-            },
+            running = process?.isAlive == true,
+            logPath = File(context.filesDir, "linux/logs/husk-bridges.log").absolutePath,
         )
     }
 
@@ -67,10 +66,8 @@ object HuskBridgeController {
 
     fun ensureStarted(context: Context) {
         val app = context.applicationContext
-        if (!app.packageName.endsWith(".husk") ||
-            app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
-        ) return
-
+        // Runs in the published app too: the helper is bundled, inherits this
+        // app's UID, and only reaches hardware the user has already allowed.
         synchronized(this) {
             ensureLocationThread(app)
             val current = process
@@ -95,7 +92,10 @@ object HuskBridgeController {
                     .apply {
                         environment()["HUSK_FILES"] = files.absolutePath
                         environment()["HUSK_ROOTFS"] = rootfs.absolutePath
-                        environment()["HUSK_PARENT_PID"] = android.os.Process.myPid().toString()
+                        // 不传 HUSK_PARENT_PID：厂商「应用速启」会在用户无感时换掉
+                        // 进程（同一 UI 换 pid），helper 记录的原父 pid 随即消失，
+                        // 于是自检「父进程没了」→ exit(0)，相机/音频随手就没。
+                        // 生命周期改由 pruneStaleHelpers() 在下次启动时按 UID 收尸。
                     }
                     .start()
                 if (!started.isAlive) error("硬件桥进程启动后立即退出")

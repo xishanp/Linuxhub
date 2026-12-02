@@ -1539,6 +1539,7 @@ class LinuxContainerManager(private val context: Context) {
 
     fun stopDesktopSession() {
         val config = loadConfig() ?: return
+        killStaleGuestProcesses()
         runCatching {
             runAsRoot(
                 GnomeDesktopCompatibility.stopScript(config.username),
@@ -1549,11 +1550,67 @@ class LinuxContainerManager(private val context: Context) {
         }.onFailure { appendLog("WARN GNOME stop failed: ${it.message}") }
     }
 
+    /**
+     * 上一次会话被强杀（划掉后台、App 崩、装新包）之后，guest 进程会被 init 收养活下来，
+     * 继续占着抽象的 session bus（`linuxhub-session-bus-<scope>-<user>`）。新会话的
+     * dbus-daemon 绑不上，GNOME 一启动就以**退出码 1**结束；此后每次进桌面都是同一个错，
+     * 只有重启 App 才偶尔躲过。会话脚本里的 `pkill -u <user>` 拦不住它们：guest 的 uid 是
+     * shim 假造的，真实进程 uid 是 Android 应用 uid。
+     *
+     * 这里按「命令行里带本安装的 libld.so」来认，只杀自己这一套容器，不碰别的安装。
+     */
+    private val SESSION_PROC_NAMES = setOf(
+        "gnome-shell", "gnome-session-binary", "gnome-session",
+        "Xwayland", "Xorg", "mutter", "dbus-daemon", "dbus-broker",
+        "pipewire", "wireplumber", "pulseaudio", "polkitd",
+        "husk-media-session",
+    )
+
+    private fun killStaleGuestProcesses() {
+        val marker = husk.loader.absolutePath
+        if (marker.isEmpty()) return
+        val self = android.os.Process.myPid()
+        var killed = 0
+        runCatching {
+            File("/proc").listFiles()?.forEach { dir ->
+                val pid = dir.name.toIntOrNull() ?: return@forEach
+                if (pid == self) return@forEach
+                val cmdline = runCatching {
+                    File(dir, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
+                }.getOrNull() ?: return@forEach
+                if (!cmdline.contains(marker)) return@forEach
+                // Guest 进程的 argv[0] 永远是 libld.so，真实程序名在 `--argv0 <prog>`
+                // 后面。必须解析这一项，否则 dbus-daemon / polkitd / gnome-shell
+                // 一律匹配不上（这正是残留会话 bus 让新会话以退出码 1 结束的原因）。
+                // 只清理会话类进程——绝不能按 libld.so 一律杀，那会误杀用户开着的终端
+                // （它的 --argv0 是 bash / sh / zsh，不在白名单里）。
+                val tokens = cmdline.split('\u0000')
+                val a0 = tokens.indexOfFirst { it == "--argv0" }
+                val prog = if (a0 >= 0 && a0 + 1 < tokens.size) {
+                    tokens[a0 + 1]
+                } else {
+                    tokens.firstOrNull().orEmpty()
+                }
+                val name = prog.trim().substringAfterLast('/')
+                val isSessionProc = SESSION_PROC_NAMES.contains(name) ||
+                    name.startsWith("gsd-") ||
+                    name.startsWith("xdg-desktop-portal")
+                if (!isSessionProc) return@forEach
+                if (runCatching { android.os.Process.sendSignal(pid, 9) }.isSuccess) killed++
+            }
+        }
+        if (killed > 0) {
+            appendLog("DESKTOP_STAGE 清理上一轮残留 guest 进程 $killed 个")
+            Thread.sleep(300)
+        }
+    }
+
     fun startDesktop(
         display: String,
         gpuAcceleration: Boolean = true,
     ): Process {
         appendLog("DESKTOP_STAGE begin backend=wd display=$display gpu=$gpuAcceleration")
+        killStaleGuestProcesses()
         val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
         appendLog("DESKTOP_STAGE packages-ready")
         // Keep the client and server in lockstep after an APK update.  The
@@ -1590,6 +1647,14 @@ class LinuxContainerManager(private val context: Context) {
         runCatching { audioBridge.start() }
             .onFailure { appendLog("WARN audio bridge unavailable: ${it.message}") }
 
+        // 会话脚本在 `set -e` 下运行，任何一条铺垫命令（mkdir/chmod/sed 之类）
+        // 在 shim 下偶发失败都会把整个会话带走，界面就显示“退出码 1”，而
+        // gnome-shell 根本没起来。去掉 `set -e`：关键步骤本来就显式 `exit 1`，
+        // 其余非关键命令失败不再致命。同时由宿主（真实 uid）预建运行时目录，
+        // 避免 `mkdir -p pulse` 在 shim 下偶发建不出来导致后续 chmod 失败。
+        val runtimeDir = File(paths.rootfsDir, "tmp/runtime-husk")
+        File(runtimeDir, "pulse").mkdirs()
+        File(runtimeDir, "husk-media").mkdirs()
         val script = "printf 'stage=session-user\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             "export DORO_DESKTOP_TERMINAL=1; " +
             GnomeDesktopCompatibility.sessionScript(
@@ -1597,7 +1662,7 @@ class LinuxContainerManager(private val context: Context) {
                 config.username,
                 gpuCapability,
                 busScope = context.packageName.substringAfterLast('.'),
-            )
+            ).replace("set -e; ", "").replace("set -e;", "")
         val startSession = "printf 'stage=outer-root\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             GnomeDesktopCompatibility.systemServicesScript() + "; " +
             "printf 'stage=before-su\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
