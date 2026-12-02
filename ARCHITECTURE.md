@@ -145,7 +145,7 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 - Android 网络接口通过 Husk 网络桥进入 Linux 用户态。
 - CA 证书与 HTTPS 信任链随包提供，APT 可直接访问 Ubuntu `noble` 源。
 - 支持 `.deb` 安装器、APT 包管理、应用菜单刷新和 MIME 关联。
-- 离线资产包含 729 个 GNOME 系统包和 37 个应用任务。
+- 离线资产是一个 1.4 GB 整包镜像（内部 gzip，解压后约 4.1 GB）：系统层、GNOME 桌面、37 个桌面应用与高通 / 天玑两套 GPU 驱动都在里面，初始化只做解压。
 - APK 覆盖升级保留 rootfs、用户目录和配置，并补齐新增或更新的 vendor 应用。
 - 初始化、升级和资产缺失时按内容指纹执行校验与自修复。
 
@@ -312,7 +312,7 @@ When a session service fails, the control center keeps readable logs and a resta
 - Android network interfaces enter the Linux userland through the Husk network bridge.
 - CA certificates and HTTPS trust ship with the APK; APT can reach the Ubuntu `noble` repository.
 - `.deb` installer, APT, application-menu refresh and MIME associations are integrated.
-- Offline assets include 729 GNOME system packages and 37 application tasks.
+- Offline assets are a single 1.4 GB image (gzip inside, ~4.1 GB unpacked): system layer, GNOME desktop, 37 desktop applications and both GPU driver stacks. Initialization only unpacks it.
 - APK upgrades preserve the rootfs, home directory and configuration, and add new or updated vendor applications.
 - Initialization, upgrades and missing-asset recovery use content fingerprints for validation and self-repair.
 

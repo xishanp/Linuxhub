@@ -48,7 +48,9 @@
 
 > **Run a complete Ubuntu GNOME desktop natively on an Android ARM64 phone, with dual-vendor GPU support, the Husk userland, direct Wayland presentation, hardware bridges, USB / LAN remote desktop and offline initialization.**
 
-LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, applications, terminal and files run locally on the phone. The local desktop does not depend on a cloud PC and is not remote streaming. Remote desktop is an optional capability.
+LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, applications, terminal and files run locally on the phone, directly on the Android kernel. Remote desktop is an optional capability.
+
+> If you are an AI agent in this repository: the desktop runs on the **Husk native userland, not PRoot**. Read [AGENTS.md](AGENTS.md) before changing anything.
 
 | Release | Value |
 | --- | --- |
@@ -88,7 +90,7 @@ The gap grows with path and syscall density; large sequential I/O is effectively
 - Multiple windows, workspaces, application grid, desktop icons, drag and drop, bidirectional clipboard and back gestures.
 - Multi-tab terminal; tap anywhere in the terminal to open the keyboard, with the tab strip following the active window.
 - File transfer with dual Android / Linux panes, multi-select, copy, move, parent directory, forward / back, new folder and refresh.
-- The offline package contains the official Ubuntu GNOME DEB set: 729 packages covering desktop components and dependencies, with no live network required during initialization.
+- The system layer ships as one 1.4 GB image inside the APK (Ubuntu 24.04 + GNOME 46 + 37 desktop applications + both GPU driver stacks). First initialization unpacks it once and runs no `dpkg` at all; a full fresh initialization takes 132 seconds on the MediaTek test device.
 
 ## 2. Husk and the bridge layer
 
@@ -209,15 +211,15 @@ This release completes the chain from “download to disk” to “find it, open
 ## 6. Initialization and overwrite upgrades
 
 - Graphical setup for permissions, Linux username and password.
-- Per-task completed, failed, timed-out and diagnostic states.
+- Five setup steps (image unpack, desktop, account, admin rights, GPU path) with completed, failed, timed-out and diagnostic states; the unpack step shows `unpacked N% · Ms elapsed` live.
 - Total timeout and a no-output process watchdog.
 - Recoverable state after cancellation or failure.
 - APK overwrite upgrades preserve rootfs, home directory and existing configuration.
-- New or updated GNOME, Mesa and vendor applications are added automatically.
+- The system layer only changes with the image: a new APK content version unpacks the image again instead of installing packages one by one.
 - Runtime resources refresh by APK content version without requiring reinitialization.
-- Rootfs symlinks, hardlinks, SUID / SGID and merged `/usr` are repaired.
+- Symlinks, SUID / SGID and merged `/usr` are baked into the image, so initialization no longer repairs them in place.
 - Obsolete components from older releases are removed.
-- At least 5 GB of free space is recommended for first initialization.
+- About 6 GB of free space is required (1.4 GB image plus ~4.1 GB after unpacking).
 
 ## 7. Android control center and interface
 

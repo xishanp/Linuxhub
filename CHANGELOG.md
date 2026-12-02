@@ -29,6 +29,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 - Full GNOME desktop, Dock, application grid, desktop icons, workspaces and window management.
 - Touch, touchpad, direct touch, external mouse, hardware keyboard and on-screen keyboard.
+- 触摸板成为桌面默认输入语义（`touchMode` 默认 `1`）：相对指针，滑动手感与笔记本一致；想用「点哪指哪」的人在设置里切回模拟触摸，已改过的偏好不受影响。
 - Multi-tab terminal, tap-anywhere keyboard activation, and a stable tab strip.
 - Dual-pane Android ↔ Linux file transfer with multi-select, copy, move, back, forward, new folder and refresh.
 - Bidirectional clipboard and desktop drag-and-drop.
@@ -45,7 +46,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 - Android network bridge, shared storage, XDG user directories and CA trust store.
 - APT, `.deb` installer, application-menu refresh and MIME associations.
-- Offline payload includes 729 GNOME system packages and 37 application tasks.
+- Offline payload is a single 1.4 GB image (gzip inside, ~4.1 GB unpacked) holding the system layer, GNOME 46, 37 desktop applications and both GPU driver stacks.
 - APK upgrades preserve rootfs, home directory and configuration and reconcile new vendor assets.
 - Initialization task visibility, failure reasons, watchdog handling and content-fingerprint self-repair.
 - Root access for guest administration through the supported `su` path.
