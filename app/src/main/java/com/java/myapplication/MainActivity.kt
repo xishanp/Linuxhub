@@ -623,10 +623,18 @@ private fun SetupApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 主页下面的二级页面都要吃掉系统返回键，回到主页。
+    // 之前漏了文件传输、修复和两种远程桌面：它们是纯 Compose 页面，内部没有
+    // BackHandler，SwipeBack 只管手势，于是按返回键会直接结束 Activity，落到
+    // 安卓桌面。桌面（LOCAL_DESKTOP）自己管返回（默认呼出软键盘），不在这里列。
     BackHandler(
         enabled = page == SetupPage.SETTINGS ||
             page == SetupPage.TERMINAL ||
-            page == SetupPage.ABOUT
+            page == SetupPage.ABOUT ||
+            page == SetupPage.FILE_TRANSFER ||
+            page == SetupPage.REPAIR ||
+            page == SetupPage.USB_DESKTOP ||
+            page == SetupPage.LAN_DESKTOP
     ) {
         page = SetupPage.HOME
     }
