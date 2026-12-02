@@ -2046,6 +2046,9 @@ val reader = Thread {
         }.getOrDefault(0)
         val processedPackageNames = linkedSetOf<String>()
         var pendingPackagesLeft = 0
+        // 进入收尾（729 个解包完）之后，dpkg 自己吐的 "Setting up xxx" 一律不再当进度行：
+        // 它只带 729/729 和老百分比，会把进度条压回 62，看起来永远卡住。
+        var converging = false
         onProgress(createContainerProgress(
             "正在安装桌面、中文环境和常用应用",
             InitializationProgressPlan.GNOME_PACKAGES_START,
@@ -2057,6 +2060,12 @@ val reader = Thread {
             idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
             onActivity = { line ->
                 // 收尾有包没配上也不再让整轮失败：记一条，其余照走，系统照样能进。
+                if (line.startsWith("HUSK_DPKG_PENDING ") ||
+                    line.startsWith("HUSK_DPKG_CONFIGURE ") ||
+                    line.startsWith("HUSK_DPKG_PARTIAL ")
+                ) {
+                    converging = true
+                }
                 if (line.startsWith("HUSK_DPKG_PARTIAL ")) {
                     val partial = line.removePrefix("HUSK_DPKG_PARTIAL ").trim().toIntOrNull() ?: 0
                     if (partial > 0) {
@@ -2076,6 +2085,7 @@ val reader = Thread {
                             createContainerProgress(
                                 "收尾配置：还有 $pendingPackagesLeft 个包没配好，开始逐个配置",
                                 InitializationProgressPlan.CONVERGE_START,
+                                tasks = snapshotTasks(),
                             ),
                         )
                     }
@@ -2098,9 +2108,15 @@ val reader = Thread {
                     } else {
                         "收尾配置第 $round 轮：正在配置 $packageName"
                     }
-                    onProgress(createContainerProgress(text, percent.coerceIn(0, 99)))
+                    onProgress(createContainerProgress(
+                        text,
+                        percent.coerceIn(0, 99),
+                        tasks = snapshotTasks(),
+                    ))
                     return@runAsRoot
                 }
+                // 收尾阶段的原始 dpkg 输出直接忽略，只认我们自己的 CONFIGURE 行。
+                if (converging) return@runAsRoot
                 OfflineInstallProgress.totalFrom(line)?.let { declared ->
                     if (declared > 0) totalPackages = declared
                 }
@@ -2121,6 +2137,7 @@ val reader = Thread {
                         OfflineInstallProgress.message(action, totalPackages, processedPackages),
                         (packageFraction * 100f).toInt(),
                         packageFraction,
+                        snapshotTasks(),
                     ),
                 )
             },
@@ -2581,8 +2598,15 @@ val reader = Thread {
         message: String,
         percent: Int,
         fraction: Float? = null,
-        tasks: List<InstallationTaskProgress> = emptyList(),
-    ) = InitializationProgress(InitializationStep.CREATE_CONTAINER, message, percent, fraction, tasks)
+        tasks: List<InstallationTaskProgress>? = null,
+    ) = InitializationProgress(
+        InitializationStep.CREATE_CONTAINER,
+        message,
+        percent,
+        fraction,
+        // 默认带上部署清单：任何一条进度更新都不能让 16 项列表在界面上消失。
+        tasks ?: snapshotTasks(),
+    )
 
     private fun ensureMergedUsrLayout(
         onProgress: ((InitializationProgress) -> Unit)? = null,
