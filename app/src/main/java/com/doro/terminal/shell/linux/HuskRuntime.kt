@@ -41,9 +41,9 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-49-statx-vendor-20261202"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-50-syscall-sudo-20261202"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
-        private const val LIBC_PATCHED_SHA256 = "32d4d3f9501a2c717cf2246a2df1a898f1361b49e0576614461d70fc94774b56"
+        private const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
          * 我们自己构建的 mutter 46.2（带 WD/Anland 后端）产物。
          *

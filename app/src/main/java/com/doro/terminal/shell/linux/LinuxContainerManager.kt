@@ -540,7 +540,9 @@ class LinuxContainerManager(private val context: Context) {
         val mimeApps = File(home, ".config/mimeapps.list")
         mimeApps.parentFile?.mkdirs()
         val original = if (mimeApps.isFile) mimeApps.readText() else ""
-        val repaired = DesktopCompatibility.ensureDebMimeAssociations(original)
+        val repaired = DesktopCompatibility.ensureFirefoxDefaultBrowser(
+            DesktopCompatibility.ensureDebMimeAssociations(original),
+        )
         if (repaired != original) mimeApps.writeText(repaired)
         mimeApps.setReadable(true, false)
         mimeApps.setWritable(true, true)
@@ -1178,7 +1180,9 @@ class LinuxContainerManager(private val context: Context) {
             }
             val mimeApps = File(home, ".config/mimeapps.list")
             val originalMimeApps = if (mimeApps.isFile) mimeApps.readText() else ""
-            val repairedMimeApps = DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps)
+            val repairedMimeApps = DesktopCompatibility.ensureFirefoxDefaultBrowser(
+                DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps),
+            )
             if (repairedMimeApps != originalMimeApps) mimeApps.writeText(repairedMimeApps)
             File(home, "Desktop").mkdirs()
         }
@@ -2333,9 +2337,9 @@ val reader = Thread {
          * 两套 GPU 驱动，一次解压即完成系统层安装，装机阶段不跑 dpkg。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1487824965L
+        private const val SYSTEM_IMAGE_SIZE = 1544142248L
         private const val SYSTEM_IMAGE_SHA256 =
-            "2c58f0b92d58260554a330a9d082f9eb4f496fe23ce47c5d6071981cce364311"
+            "97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =

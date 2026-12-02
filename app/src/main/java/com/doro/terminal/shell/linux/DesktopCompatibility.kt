@@ -149,12 +149,32 @@ internal object DesktopCompatibility {
     fun setDesktopActionExec(content: String, action: String, command: String): String =
         setDesktopSectionKey(content, "Desktop Action $action", "Exec", command)
 
-    fun ensureDebMimeAssociations(content: String): String {
-        val associations = linkedMapOf(
+    fun ensureDebMimeAssociations(content: String): String = applyMimeDefaults(
+        content,
+        linkedMapOf(
             "application/vnd.debian.binary-package" to "linuxhub-deb-installer.desktop;",
             "application/x-deb" to "linuxhub-deb-installer.desktop;",
             "application/x-debian-package" to "linuxhub-deb-installer.desktop;",
-        )
+        ),
+    )
+
+    /**
+     * 火狐是产品默认浏览器，但用户在 GNOME「默认应用」里改完后，重启会话又会被
+     * 顶掉（顶层 mimeapps.list 的副本、第三方安装器、gnome-control-center 都会动它）。
+     * 每次会话启动把 http/https/html 这四类显式钉回 firefox.desktop，写的是同一份
+     * 用户级 mimeapps.list，GNOME 设置里看到的也就是这个结果。
+     */
+    fun ensureFirefoxDefaultBrowser(content: String): String = applyMimeDefaults(
+        content,
+        linkedMapOf(
+            "text/html" to "firefox.desktop;",
+            "application/xhtml+xml" to "firefox.desktop;",
+            "x-scheme-handler/http" to "firefox.desktop;",
+            "x-scheme-handler/https" to "firefox.desktop;",
+        ),
+    )
+
+    private fun applyMimeDefaults(content: String, associations: Map<String, String>): String {
         val lines = content.lines().toMutableList()
         var section = lines.indexOf("[Default Applications]")
         if (section < 0) {
