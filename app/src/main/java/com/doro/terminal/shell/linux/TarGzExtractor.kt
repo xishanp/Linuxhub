@@ -129,22 +129,52 @@ object TarGzExtractor {
         ) GZIPInputStream(buffered) else buffered
         archive.use { tar ->
             val header = ByteArray(BLOCK)
+            // PAX（typeflag 'x'）和 GNU 长名（'L'/'K'）携带的是「下一条」的真实路径。
+            // 整机镜像里一定有超过 ustar 100+155 字节的名字，忽略这些头会把长路径
+            // 截断成别的文件名，解压出来的树就和打包前不一致。
+            var paxPath: String? = null
+            var paxLink: String? = null
+            var longName: String? = null
+            var longLink: String? = null
+            var declaredSize: Long? = null
             while (readBlock(tar, header)) {
                 if (header.all { it == 0.toByte() }) break
-                val name = text(header, 0, 100)
-                val prefix = text(header, 345, 155)
-                val relative = if (prefix.isEmpty()) name else "$prefix/$name"
                 val type = header[156].toInt().toChar()
                 val size = octal(header, 124, 12)
-                val mode = octal(header, 100, 8).toInt()
+                val padding = (BLOCK - size % BLOCK) % BLOCK
                 if (type == 'x' || type == 'g' || type == 'L' || type == 'K') {
-                    skipFully(tar, size)
-                    skipFully(tar, (BLOCK - size % BLOCK) % BLOCK)
+                    val payload = readPayload(tar, size)
+                    skipFully(tar, padding)
+                    when (type) {
+                        'x' -> {
+                            val records = parsePaxRecords(payload)
+                            records["path"]?.let { paxPath = it }
+                            records["linkpath"]?.let { paxLink = it }
+                            records["size"]?.let { declaredSize = it.toLongOrNull() }
+                        }
+                        'L' -> longName = payload.trimEnd('\u0000')
+                        'K' -> longLink = payload.trimEnd('\u0000')
+                    }
                     continue
                 }
+                val headerName = text(header, 0, 100)
+                val prefix = text(header, 345, 155)
+                val effectiveName = longName ?: paxPath ?: headerName
+                val relative = if (longName != null || paxPath != null) {
+                    effectiveName
+                } else if (prefix.isEmpty()) headerName else "$prefix/$headerName"
+                val effectiveLink = longLink ?: paxLink ?: text(header, 157, 100)
+                longName = null
+                longLink = null
+                paxPath = null
+                paxLink = null
+                val mode = octal(header, 100, 8).toInt()
                 check(!relative.split('/').any { it.startsWith("PaxHeaders") || it == "PaxHeaders" }) {
                     "归档包含非法PAX路径：$relative"
                 }
+                val entrySize = declaredSize ?: size
+                declaredSize = null
+                check(entrySize >= 0) { "RootFS 条目大小异常：$relative" }
                 val output = safeTarget(destination, relative)
                 when (type) {
                     '5' -> {
@@ -157,7 +187,7 @@ object TarGzExtractor {
                     '2' -> {
                         output.parentFile?.mkdirs()
                         removeExistingEntry(output)
-                        val linkTarget = text(header, 157, 100)
+                        val linkTarget = effectiveLink
                         try {
                             linkOperations.symbolicLink(linkTarget, output)
                         } catch (error: Exception) {
@@ -166,28 +196,28 @@ object TarGzExtractor {
                                 error,
                             )
                         }
-                        skipFully(tar, size)
+                        skipFully(tar, entrySize)
                     }
                     '1' -> {
                         output.parentFile?.mkdirs()
                         removeExistingEntry(output)
-                        val target = safeTarget(destination, text(header, 157, 100))
+                        val target = safeTarget(destination, effectiveLink)
                         runCatching { linkOperations.hardLink(target, output) }
                             .getOrElse {
                                 check(target.isFile) { "RootFS硬链接目标不存在：${target.path}" }
                                 target.inputStream().use { input -> output.outputStream().use(input::copyTo) }
                             }
                         setMode(output, mode)
-                        skipFully(tar, size)
+                        skipFully(tar, entrySize)
                     }
                     else -> {
                         output.parentFile?.mkdirs()
                         removeExistingEntry(output)
-                        output.outputStream().buffered().use { copyExactly(tar, it, size) }
+                        output.outputStream().buffered().use { copyExactly(tar, it, entrySize) }
                         setMode(output, mode)
                     }
                 }
-                skipFully(tar, (BLOCK - size % BLOCK) % BLOCK)
+                skipFully(tar, (BLOCK - entrySize % BLOCK) % BLOCK)
             }
             // Apply directory modes only after all children exist. Some rootfs
             // directories are read-only, so applying their mode during the walk
@@ -273,6 +303,37 @@ object TarGzExtractor {
         val nioPath = path.toPath()
         if (!Files.exists(nioPath, LinkOption.NOFOLLOW_LINKS)) return
         if (!Files.isDirectory(nioPath, LinkOption.NOFOLLOW_LINKS)) removeExistingEntry(path)
+    }
+
+    /** 整条读走一个 PAX/GNU 扩展头载荷（大小写在头部，可能超过一屏）。 */
+    private fun readPayload(input: InputStream, size: Long): String {
+        if (size <= 0L) return ""
+        check(size <= 1L shl 20) { "RootFS 扩展头异常：$size 字节" }
+        val buffer = ByteArray(size.toInt())
+        var offset = 0
+        while (offset < buffer.size) {
+            val count = input.read(buffer, offset, buffer.size - offset)
+            check(count >= 0) { "RootFS 包不完整" }
+            offset += count
+        }
+        return buffer.toString(Charsets.UTF_8)
+    }
+
+    /** PAX 记录格式：`<长度> <键>=<值>\n`。 */
+    private fun parsePaxRecords(payload: String): Map<String, String> {
+        val records = mutableMapOf<String, String>()
+        var index = 0
+        while (index < payload.length) {
+            val space = payload.indexOf(' ', index)
+            if (space < 0) break
+            val length = payload.substring(index, space).trim().toIntOrNull() ?: break
+            if (length <= 0 || index + length > payload.length) break
+            val record = payload.substring(space + 1, index + length).trimEnd('\n')
+            val equals = record.indexOf('=')
+            if (equals > 0) records[record.substring(0, equals)] = record.substring(equals + 1)
+            index += length
+        }
+        return records
     }
 
     private fun readBlock(input: InputStream, data: ByteArray): Boolean {

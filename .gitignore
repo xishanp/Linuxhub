@@ -54,3 +54,6 @@ local.properties
 /.workbuddy/
 *.orig
 .DS_Store
+
+# 整机系统镜像（1.4GB）当构建产物，不进 git
+/app/src/main/assets/offline/rootfs-*

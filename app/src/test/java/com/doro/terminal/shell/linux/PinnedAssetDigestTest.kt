@@ -17,7 +17,7 @@ class PinnedAssetDigestTest {
     @Test
     fun everyPinnedAssetMatchesItsDigest() {
         val pinned = LinuxContainerManager.pinnedAssetDigests()
-        assertTrue("pinned asset list is suspiciously short", pinned.size >= 16)
+        assertTrue("pinned asset list is suspiciously short", pinned.size >= 12)
         pinned.forEach { (asset, expected) ->
             val file = File("src/main/assets/$asset")
             assertTrue("missing asset: $asset", file.isFile)

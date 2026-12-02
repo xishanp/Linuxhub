@@ -212,31 +212,45 @@ class LinuxContainerManager(private val context: Context) {
                 appendLog("DONE ${step.name}")
             }
 
-            execute(InitializationStep.EXTRACT_SYSTEM, "正在准备系统文件") {
+            execute(InitializationStep.EXTRACT_SYSTEM, "正在释放系统镜像") {
                 if (!paths.rootfsReadyMarker.isFile) {
                     paths.rootfsDir.deleteRecursively()
-                    verifyAsset(ROOTFS_ASSET, ROOTFS_SHA256)
-                    context.assets.open(ROOTFS_ASSET).use { TarGzExtractor.extract(it, paths.rootfsDir) }
-                    File(paths.rootfsDir, "etc/dpkg/dpkg.cfg.d/PaxHeaders").deleteRecursively()
-                    File(paths.rootfsDir, "etc/dpkg/dpkg.cfg.d/PaxHeaders.0").deleteRecursively()
-                    val x11Share = File(paths.rootfsDir, "usr/share/X11")
-                    verifyAsset(XKB_ASSET, XKB_SHA256)
-                    context.assets.open(XKB_ASSET).use { TarGzExtractor.extract(it, x11Share) }
-                    paths.rootfsReadyMarker.writeText("ubuntu-24.04\n")
+                    // 整包镜像：Ubuntu + GNOME + 桌面应用 + 两套 GPU 驱动一次解开，
+                    // 装机阶段不再跑任何 dpkg（逐包装 729 个包要 20 分钟，且任何
+                    // 一个包配置失败都会把整轮砍断）。
+                    verifyAsset(SYSTEM_IMAGE_ASSET, SYSTEM_IMAGE_SHA256)
+                    val imageBytes = runCatching {
+                        context.assets.openFd(SYSTEM_IMAGE_ASSET).length
+                    }.getOrDefault(-1L)
+                    appendLog("SYSTEM_IMAGE start bytes=$imageBytes")
+                    context.assets.open(SYSTEM_IMAGE_ASSET).use { stream ->
+                        TarGzExtractor.extract(
+                            stream,
+                            paths.rootfsDir,
+                            totalBytes = imageBytes,
+                        ) { percent ->
+                            onProgress(InitializationProgress(
+                                step = InitializationStep.EXTRACT_SYSTEM,
+                                message = "正在释放系统镜像 $percent%",
+                            ))
+                        }
+                    }
+                    appendLog("SYSTEM_IMAGE extracted")
+                    paths.rootfsReadyMarker.writeText("ubuntu-24.04-gnome\n")
                 }
                 installRuntime()
                 if (gpuProfile != GpuProfile.SOFTWARE) {
                     installMesaGpuRuntime()
                 }
             }
-            execute(InitializationStep.CREATE_CONTAINER, "正在安装桌面和常用应用") {
+            execute(InitializationStep.CREATE_CONTAINER, "正在准备桌面和常用应用") {
                 writeContainerFiles()
                 ensureMergedUsrLayout(onProgress)
                 installClientExecutables()
                 installSystemProfileAssets()
                 if (initTaskList.isEmpty()) seedInitTasks()
                 step("sys-packages", InitializationProgressPlan.GNOME_PACKAGES_START,
-                    "第 1/${initTaskList.size} 项：正在安装 729 个系统组件")
+                    "第 1/${initTaskList.size} 项：系统组件随镜像就位")
                 installGnomePackages(onProgress)
                 finishStep("sys-packages")
                 step("sys-runtime", InitializationProgressPlan.GNOME_COMPLETE + 3)
@@ -246,7 +260,7 @@ class LinuxContainerManager(private val context: Context) {
                 installFastfetch(onProgress)
                 finishStep("terminal")
                 step("apps", InitializationProgressPlan.VENDOR_ARCHIVE_START,
-                    "正在安装桌面应用（37 项）")
+                    "桌面应用随镜像就位（37 项）")
                 // Every user-facing application is a final offline overlay. It
                 // is unpacked only after the hardware/system layer is ready.
                 installVendorApps(onProgress)
@@ -416,7 +430,6 @@ class LinuxContainerManager(private val context: Context) {
             if (startupMaintenanceRevision == revision) return
             ensureTrustedCertificates()
             ensureCommonRuntimePackages()
-            ensureInstalledPackages()
             ensureFetchScript()
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
@@ -438,72 +451,6 @@ class LinuxContainerManager(private val context: Context) {
             }
             ensureTerminalProfile(username)
             startupMaintenanceRevision = revision
-        }
-    }
-
-    /**
-     * Package assets are versioned by content, not by an install-step name. An APK update
-     * can therefore replace a stale rootfs without silently keeping packages from an older
-     * bundle. The two installers are idempotent and only touch the container when their
-     * content marker is missing or different.
-     */
-    private fun ensureInstalledPackages() {
-        if (!paths.rootfsReadyMarker.isFile) return
-        synchronized(startupMaintenanceLock) {
-            installGnomePackages {}
-            ensureVendorAppsInstalled()
-        }
-    }
-
-    /**
-     * Android package updates preserve the container. A new APK can therefore
-     * carry a newer vendor overlay while the old container still has the old
-     * marker. A successful overlay installation already runs the full vendor
-     * verification before writing this content-addressed marker; repeating that
-     * check on every desktop launch only adds PRoot startup latency.
-     */
-    private fun ensureVendorAppsInstalled() {
-        val installed = runCatching {
-            paths.vendorAppsReadyMarker.readText().trim()
-        }.getOrNull()
-        if (VendorAppsUpgradePolicy.requiresInstall(installed, VENDOR_APPS_SHA256)) {
-            installVendorApps {}
-        } else {
-            appendLog("VENDOR_APPS marker-ready")
-        }
-    }
-
-    private fun ensureVendorRuntimeRepair() {
-        if (!paths.rootfsReadyMarker.isFile) return
-        val installedMarker = runCatching {
-            paths.vendorRuntimeRepairMarker.readText().trim()
-        }.getOrNull()
-        if (!VendorAppsUpgradePolicy.requiresRuntimeRepair(
-                installedMarker,
-                VENDOR_APPS_SHA256,
-            )
-        ) return
-        synchronized(vendorRuntimeRepairLock) {
-            val current = runCatching {
-                paths.vendorRuntimeRepairMarker.readText().trim()
-            }.getOrNull()
-            if (!VendorAppsUpgradePolicy.requiresRuntimeRepair(current, VENDOR_APPS_SHA256)) {
-                return
-            }
-            runCatching {
-                runAsRoot(
-                    VendorRuntimeRepair.script(),
-                    "vendor-runtime-repair",
-                    timeoutMs = COMMAND_TIMEOUT_MS,
-                    idleTimeoutMs = COMMAND_IDLE_TIMEOUT_MS,
-                )
-            }.onSuccess {
-                paths.vendorRuntimeRepairMarker.writeText(
-                    "${VendorAppsUpgradePolicy.runtimeRepairMarker(VENDOR_APPS_SHA256)}\n",
-                )
-            }.onFailure {
-                appendLog("WARN vendor runtime repair failed: ${it.message}")
-            }
         }
     }
 
@@ -1585,8 +1532,6 @@ class LinuxContainerManager(private val context: Context) {
     ): Process {
         appendLog("DESKTOP_STAGE begin backend=wd display=$display gpu=$gpuAcceleration")
         val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
-        ensureInstalledPackages()
-        ensureVendorRuntimeRepair()
         appendLog("DESKTOP_STAGE packages-ready")
         // Keep the client and server in lockstep after an APK update.  The
         // bridge is part of the global application environment, not a
@@ -2006,186 +1951,25 @@ val reader = Thread {
         }
     }
 
-    /** `HUSK_DPKG_CONFIGURE 轮次 i/n 包名` —— 收尾逐包配置的进度行。 */
-    private val configureMarker = Regex("""^HUSK_DPKG_CONFIGURE\s+(\d+)\s+(\d+)/(\d+)\s+(.+)$""")
-
+    /**
+     * 0.0.39 起系统层是整包镜像：EXTRACT_SYSTEM 解压一次，系统包、桌面、应用就
+     * 已经全在盘上，这里不再跑任何 dpkg。
+     *
+     * 函数和调用点保留，是因为部署清单里的 sys-packages 需要明确的开始/结束事件；
+     * 真正的校验落在镜像自带的完成标记上——标记不在就说明镜像不完整，直接报错，
+     * 不回退到逐包安装（那条路正是 12-01 卡在 729/729 二十分钟的原因）。
+     */
     private fun installGnomePackages(onProgress: (InitializationProgress) -> Unit) {
-        if (reconcileInstalledGnomeProfile()) return
-
-        // 中断重来时不要再把 532MB 的 tar 解一遍：解过一次且资产没变就复用。
-        // 只有这样「重试」才是从断点继续，而不是整轮从头再来。
-        val extractMarker = File(paths.offlinePackagesDir, ".extracted")
-        val reuseExtracted = extractMarker.isFile &&
-            runCatching { extractMarker.readText().trim() }.getOrNull() == GNOME_SHA256 &&
-            File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST).isFile
-        if (!reuseExtracted) {
-            paths.offlinePackagesDir.deleteRecursively()
-            paths.offlinePackagesDir.mkdirs()
-            verifyAsset(GNOME_ASSET, GNOME_SHA256)
-            extractAsset(
-                GNOME_ASSET,
-                paths.offlinePackagesDir,
-                InitializationProgressPlan.GNOME_ARCHIVE_START,
-                InitializationProgressPlan.GNOME_ARCHIVE_END,
-                "正在准备桌面组件",
-                onProgress,
-            )
-            copyAsset(
-                GNOME_PACKAGE_LIST_ASSET,
-                File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST),
-            )
-            extractMarker.writeText(GNOME_SHA256)
-        } else {
-            onProgress(createContainerProgress(
-                "桌面组件已就绪，继续上次没装完的包",
-                InitializationProgressPlan.GNOME_ARCHIVE_END,
-            ))
+        check(paths.gnomeReadyMarker.isFile) {
+            "系统镜像不完整：缺少 ${paths.gnomeReadyMarker.name}，请重新初始化"
         }
-        // 应用包数量：用户要看的是「系统 729 + 应用 N」，不是只有 729。
-        val vendorPackageCount = runCatching {
-            context.assets.open(VENDOR_PACKAGE_LIST_ASSET).bufferedReader().useLines { lines ->
-                lines.count { it.isNotBlank() }
-            }
-        }.getOrDefault(0)
-        var totalPackages = runCatching {
-            File(paths.offlinePackagesDir, GNOME_PACKAGE_LIST)
-                .readLines()
-                .count(String::isNotBlank)
-        }.getOrDefault(0)
-        val processedPackageNames = linkedSetOf<String>()
-        var pendingPackagesLeft = 0
-        // 进入收尾（729 个解包完）之后，dpkg 自己吐的 "Setting up xxx" 一律不再当进度行：
-        // 它只带 729/729 和老百分比，会把进度条压回 62，看起来永远卡住。
-        var converging = false
+        appendLog("SYS_PACKAGES in-image marker=${runCatching { paths.gnomeReadyMarker.readText().trim() }.getOrNull() ?: "?"}")
         onProgress(createContainerProgress(
-            "正在安装桌面、中文环境和常用应用",
-            InitializationProgressPlan.GNOME_PACKAGES_START,
+            "系统组件已随镜像就位",
+            InitializationProgressPlan.GNOME_PACKAGES_END,
         ))
-        runAsRoot(
-            OfflineInstallScript.build(GNOME_PACKAGE_LIST),
-            "gnome-packages",
-            timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-            idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-            onActivity = { line ->
-                // 收尾有包没配上也不再让整轮失败：记一条，其余照走，系统照样能进。
-                if (line.startsWith("HUSK_DPKG_PENDING ") ||
-                    line.startsWith("HUSK_DPKG_CONFIGURE ") ||
-                    line.startsWith("HUSK_DPKG_PARTIAL ")
-                ) {
-                    converging = true
-                }
-                if (line.startsWith("HUSK_DPKG_PARTIAL ")) {
-                    val partial = line.removePrefix("HUSK_DPKG_PARTIAL ").trim().toIntOrNull() ?: 0
-                    if (partial > 0) {
-                        appendLog("DPKG PARTIAL: $partial 个包未完成配置，初始化继续")
-                        partialPackageIssues = partial
-                    } else {
-                        partialPackageIssues = 0
-                    }
-                    return@runAsRoot
-                }
-                // 收尾每轮开头：还剩多少个包没配上。
-                if (line.startsWith("HUSK_DPKG_PENDING ")) {
-                    pendingPackagesLeft = line.removePrefix("HUSK_DPKG_PENDING ").trim()
-                        .toIntOrNull() ?: 0
-                    if (pendingPackagesLeft > 0) {
-                        onProgress(
-                            createContainerProgress(
-                                "收尾配置：还有 $pendingPackagesLeft 个包没配好，开始逐个配置",
-                                InitializationProgressPlan.CONVERGE_START,
-                                tasks = snapshotTasks(),
-                            ),
-                        )
-                    }
-                    return@runAsRoot
-                }
-                // 收尾逐包配置：`HUSK_DPKG_CONFIGURE 轮次 i/n 包名`。
-                // 这一段必须走 CONVERGE 区间，不能落回 42~62 的安装区间：
-                // 729 个包早就全计满了，42 + 20*729/729 恒等于 62，进度条会在
-                // 收尾那十几分钟里钉死在 62% —— 上一版看起来「卡住」就是这个原因。
-                configureMarker.find(line)?.let { hit ->
-                    val round = hit.groupValues[1].toIntOrNull() ?: 1
-                    val index = hit.groupValues[2].toIntOrNull() ?: 0
-                    val count = hit.groupValues[3].toIntOrNull() ?: 0
-                    val packageName = hit.groupValues[4].trim()
-                    val head = InitializationProgressPlan.CONVERGE_START
-                    val span = (InitializationProgressPlan.CONVERGE_END - head).coerceAtLeast(1)
-                    val percent = if (count > 0) head + span * index / count else head
-                    val text = if (count > 0) {
-                        "收尾配置第 $round 轮：正在配置 $packageName（$index/$count）"
-                    } else {
-                        "收尾配置第 $round 轮：正在配置 $packageName"
-                    }
-                    onProgress(createContainerProgress(
-                        text,
-                        percent.coerceIn(0, 99),
-                        tasks = snapshotTasks(),
-                    ))
-                    return@runAsRoot
-                }
-                // 收尾阶段的原始 dpkg 输出直接忽略，只认我们自己的 CONFIGURE 行。
-                if (converging) return@runAsRoot
-                OfflineInstallProgress.totalFrom(line)?.let { declared ->
-                    if (declared > 0) totalPackages = declared
-                }
-                val action = OfflineInstallProgress.parse(line)
-                if (action?.countsAsProcessedPackage == true) {
-                    processedPackageNames += action.packageKey
-                }
-                val processedPackages = processedPackageNames.size.coerceAtMost(totalPackages)
-                val packageFraction = if (totalPackages > 0) {
-                    val from = InitializationProgressPlan.GNOME_PACKAGES_START / 100f
-                    val to = InitializationProgressPlan.GNOME_PACKAGES_END / 100f
-                    from + ((to - from) * processedPackages / totalPackages)
-                } else {
-                    InitializationProgressPlan.GNOME_PACKAGES_START / 100f
-                }
-                onProgress(
-                    createContainerProgress(
-                        OfflineInstallProgress.message(action, totalPackages, processedPackages),
-                        (packageFraction * 100f).toInt(),
-                        packageFraction,
-                        snapshotTasks(),
-                    ),
-                )
-            },
-        )
-        onProgress(createContainerProgress(
-            "桌面组件已就绪（$totalPackages 个系统包），接下来安装 $vendorPackageCount 个应用包",
-            InitializationProgressPlan.GNOME_COMPLETE,
-        ))
-
-        ensureTunaAptMirror()
-        ensureHostnameResolution()
-        step("sys-locale", InitializationProgressPlan.GNOME_COMPLETE,
-            "正在生成中文语言环境")
-        runAsRoot(
-            "sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen; " +
-                "locale-gen zh_CN.UTF-8; " +
-                "update-locale LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LC_ALL=zh_CN.UTF-8; " +
-                "locale -a | grep -qi '^zh_CN\\.utf8$'",
-            "gnome-locale",
-        )
-        step("sys-check", InitializationProgressPlan.GNOME_COMPLETE + 1,
-            "正在校验桌面组件完整性")
-        runAsRoot(GnomeInstallCheckScript.check(), "gnome-packages-check")
-        step("sys-icons", InitializationProgressPlan.GNOME_COMPLETE + 2,
-            "正在安装图标主题")
-        ensureYaruIconTheme()
-        // 只有全部配置完成才写「桌面层就绪」标记并清掉离线包。
-        // 有包没配上时保留现场：重试能直接续跑，而不是把已经解好的 532MB 再解一遍。
-        if (partialPackageIssues > 0) {
-            appendLog("GNOME 未全部配置完成（$partialPackageIssues 个包），保留离线包以便续跑")
-        } else {
-            paths.offlinePackagesDir.deleteRecursively()
-            paths.gnomeReadyMarker.writeText("$GNOME_MARKER_VERSION\n")
-        }
     }
 
-    /**
-     * Desktop assets are versioned independently from the installed package set.
-     * A changed APK asset must not reinstall every package in an existing desktop.
-     */
     private fun reconcileInstalledGnomeProfile(): Boolean {
         val installedVersion = runCatching {
             paths.gnomeReadyMarker.readText().trim()
@@ -2224,30 +2008,10 @@ val reader = Thread {
             return
         }
 
-        val packageFile = File(paths.rootfsDir, "tmp/$YARU_THEME_ICON_PACKAGE_FILE")
-        packageFile.parentFile?.mkdirs()
-        context.assets.open(GNOME_ASSET).use { input ->
-            TarGzExtractor.extractEntry(
-                source = input,
-                destination = packageFile,
-                entryName = "packages/$YARU_THEME_ICON_PACKAGE_FILE",
-                totalBytes = GNOME_ASSET_SIZE,
-            )
+        // 图标主题随整包镜像一起装好；这里不再从离线归档里抠 .deb 现场安装。
+        check(false) {
+            "系统镜像不完整：Yaru 图标主题缺失（$YARU_THEME_ICON_PACKAGE_FILE），请重新初始化"
         }
-        try {
-            runAsRoot(
-                "export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=a; " +
-                    "dpkg --force-confdef --force-confold -i /tmp/$YARU_THEME_ICON_PACKAGE_FILE; " +
-                    "dpkg --force-confdef --force-confold --configure -a; " +
-                    "test -z \"\$(dpkg -C 2>&1)\"",
-                "yaru-theme-icon",
-                timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-                idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-            )
-        } finally {
-            packageFile.delete()
-        }
-        ensureYaruAppGridIcon()
     }
 
     private fun ensureYaruAppGridIcon() {
@@ -2262,64 +2026,6 @@ val reader = Thread {
             timeoutMs = 60_000L,
             idleTimeoutMs = 30_000L,
         )
-    }
-
-    /** Legacy 1.x bootstrap installer retained for source-level rollback. */
-    private fun installBootstrapPackages(onProgress: (InitializationProgress) -> Unit) {
-        val installedVersion = runCatching {
-            paths.bootstrapReadyMarker.readText().trim()
-        }.getOrNull()
-        if (installedVersion == BOOTSTRAP_MARKER_VERSION) return
-
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.offlinePackagesDir.mkdirs()
-        verifyAsset(BOOTSTRAP_ASSET, BOOTSTRAP_SHA256)
-        extractAsset(
-            BOOTSTRAP_ASSET,
-            paths.offlinePackagesDir,
-            35,
-            44,
-            "正在准备应用组件",
-            onProgress
-        )
-        copyAsset(
-            BOOTSTRAP_PACKAGE_LIST_ASSET,
-            File(paths.offlinePackagesDir, BOOTSTRAP_PACKAGE_LIST)
-        )
-        onProgress(createContainerProgress("正在安装桌面和常用应用", 44))
-        runAsRoot(
-            OfflineInstallScript.build(BOOTSTRAP_PACKAGE_LIST),
-            "bootstrap-packages",
-            timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-            idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-            onActivity = { line ->
-                onProgress(createContainerProgress("正在配置应用组件", 44))
-            }
-        )
-
-        ensureTunaAptMirror()
-        ensureHostnameResolution()
-        runAsRoot(
-            "sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen; " +
-                "locale-gen zh_CN.UTF-8; " +
-                "update-locale LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LC_ALL=zh_CN.UTF-8; " +
-                "locale -a | grep -qi '^zh_CN\\.utf8$'",
-            "chinese-locale"
-        )
-        runAsRoot(
-            "command -v sudo curl file less zip unzip bzip2 perl vim top killall ifconfig " +
-                "aria2c strace sl dig ping traceroute whois socat nc glxinfo vulkaninfo " +
-                "startxfce4 fcitx5 thunar mousepad xfce4-terminal plank bluetoothctl nmcli >/dev/null; " +
-                "test -f /usr/share/applications/thunar.desktop; " +
-                "test -f /usr/share/applications/xfce4-terminal.desktop; " +
-                "test -f /usr/lib/aarch64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so; " +
-                "/usr/lib/aarch64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache; " +
-                "grep -q 'libpixbufloader-svg.so' /usr/lib/aarch64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache; " +
-                "test -z \"\$(dpkg -C 2>&1)\"",
-            "bootstrap-packages-check"
-        )
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.bootstrapReadyMarker.writeText("$BOOTSTRAP_MARKER_VERSION\n")
     }
 
     private fun verifyGpuRuntime() {
@@ -2353,238 +2059,19 @@ val reader = Thread {
         paths.fastfetchReadyMarker.writeText("fastfetch-2.66.0\n")
     }
 
+    /**
+     * 桌面应用（37 个）和它们的运行库同样在整包镜像里。这里只核对镜像自带的
+     * 完成标记，不再解压 vendor 离线包、不再逐包 dpkg。
+     */
     private fun installVendorApps(onProgress: (InitializationProgress) -> Unit) {
-        val installedVersion = runCatching { paths.vendorAppsReadyMarker.readText().trim() }.getOrNull()
-        if (!VendorAppsUpgradePolicy.requiresInstall(installedVersion, VENDOR_APPS_SHA256)) return
-        appendLog("VENDOR_APPS migration-start previous=${installedVersion ?: "none"}")
-        paths.vendorRuntimeRepairMarker.delete()
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.offlinePackagesDir.mkdirs()
-        verifyAsset(VENDOR_APPS_ASSET, VENDOR_APPS_SHA256)
-        extractAsset(
-            VENDOR_APPS_ASSET,
-            paths.offlinePackagesDir,
-            InitializationProgressPlan.VENDOR_ARCHIVE_START,
-            InitializationProgressPlan.VENDOR_ARCHIVE_END,
-            "正在解压桌面应用离线包",
-            onProgress,
-        )
-        copyAsset(
-            VENDOR_PACKAGE_LIST_ASSET,
-            File(paths.offlinePackagesDir, VENDOR_PACKAGE_LIST),
-        )
-        val applicationTasks = VendorAppTasks.parse(
-            File(paths.offlinePackagesDir, VENDOR_APP_TASKS_FILE).readText(),
-        )
-        val dependencyFiles = VendorAppTasks.parseDependencies(
-            File(paths.offlinePackagesDir, VENDOR_DEPENDENCIES_FILE).readText(),
-        )
-        var tasks = buildList {
-            add(
-                InstallationTaskProgress(
-                    key = VENDOR_DEPENDENCY_TASK_KEY,
-                    label = "应用共享运行库",
-                    detail = "${dependencyFiles.size} 个组件",
-                    idleTimeoutSeconds = (OFFLINE_INSTALL_IDLE_TIMEOUT_MS / 1_000L).toInt(),
-                ),
-            )
-            addAll(
-                applicationTasks.map {
-                    InstallationTaskProgress(
-                        key = it.key,
-                        label = it.label,
-                        detail = if (it.packageFiles.size == 1) {
-                            it.packageFiles.single()
-                        } else {
-                            "${it.packageFiles.size} 个安装包"
-                        },
-                    )
-                },
-            )
-            add(
-                InstallationTaskProgress(
-                    key = VENDOR_REFRESH_TASK_KEY,
-                    label = "刷新应用菜单和系统缓存",
-                    detail = "图标、桌面入口、MIME 与字体",
-                ),
-            )
-            add(
-                InstallationTaskProgress(
-                    key = VENDOR_VERIFY_TASK_KEY,
-                    label = "桌面应用完整性校验",
-                    detail = "检查可执行文件、运行库和桌面入口",
-                ),
-            )
+        check(paths.vendorAppsReadyMarker.isFile) {
+            "系统镜像不完整：缺少 ${paths.vendorAppsReadyMarker.name}，请重新初始化"
         }
-        var completedTasks = 0
-        var activeTaskKey: String? = null
-        val failures = mutableListOf<String>()
-
-        fun publishTasks(message: String? = null) {
-            val start = InitializationProgressPlan.VENDOR_TASKS_START / 100f
-            val end = InitializationProgressPlan.VENDOR_TASKS_END / 100f
-            val fraction = start + ((end - start) * completedTasks / tasks.size.coerceAtLeast(1))
-            onProgress(
-                createContainerProgress(
-                    message ?: "正在部署应用（$completedTasks/${tasks.size}）",
-                    (fraction * 100f).toInt(),
-                    fraction,
-                    tasks,
-                ),
-            )
-        }
-
-        fun updateTask(
-            key: String,
-            status: InstallationTaskStatus,
-            detail: String,
-        ) {
-            tasks = tasks.map { task ->
-                if (task.key == key) {
-                    task.copy(
-                        status = status,
-                        detail = detail,
-                        updatedAtMs = System.nanoTime() / 1_000_000L,
-                    )
-                } else {
-                    task
-                }
-            }
-            activeTaskKey = key.takeIf { status == InstallationTaskStatus.RUNNING }
-            publishTasks()
-        }
-
-        fun installTask(
-            task: InstallationTaskProgress,
-            script: String,
-            timeoutMs: Long,
-            idleTimeoutMs: Long,
-        ) {
-            ensureMergedUsrLayout(onProgress = null)
-            updateTask(
-                task.key,
-                InstallationTaskStatus.RUNNING,
-                "${task.detail.ifBlank { "准备执行" }}，看门狗已启动",
-            )
-            try {
-                runAsRoot(
-                    script,
-                    "vendor-${task.key}",
-                    timeoutMs = timeoutMs,
-                    idleTimeoutMs = idleTimeoutMs,
-                    onActivity = { line ->
-                        if (activeTaskKey == task.key && line.isNotBlank()) {
-                            updateTask(
-                                task.key,
-                                InstallationTaskStatus.RUNNING,
-                                line.trim().take(72),
-                            )
-                        }
-                    },
-                )
-                updateTask(task.key, InstallationTaskStatus.SUCCESS, "安装完成")
-            } catch (error: Throwable) {
-                val message = error.message.orEmpty().ifBlank { "未知安装错误" }
-                val timedOut = message.contains("超时") || message.contains("无输出")
-                val failureDetail = summarizeInstallFailure(message, timedOut)
-                updateTask(
-                    task.key,
-                    if (timedOut) InstallationTaskStatus.TIMEOUT else InstallationTaskStatus.FAILED,
-                    failureDetail,
-                )
-                failures += "${task.label}：$failureDetail"
-            } finally {
-                completedTasks++
-                publishTasks()
-            }
-        }
-
-        val systemTaskCount = tasks.size - applicationTasks.size
-        publishTasks(
-            "准备部署 ${tasks.size} 个任务（${applicationTasks.size} 个应用 + ${systemTaskCount} 个系统步骤）",
-        )
-        val dependencyTask = tasks.first { it.key == VENDOR_DEPENDENCY_TASK_KEY }
-        installTask(
-            dependencyTask,
-            vendorExtractScript(dependencyFiles),
-            timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-            idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-        )
-        applicationTasks.forEach { publishedTask ->
-            val task = tasks.first { it.key == publishedTask.key }
-            installTask(
-                task,
-                vendorExtractScript(publishedTask.packageFiles),
-                timeoutMs = VENDOR_APP_TIMEOUT_MS,
-                idleTimeoutMs = VENDOR_APP_IDLE_TIMEOUT_MS,
-            )
-        }
-        ensureMergedUsrLayout(onProgress = null)
-        installTask(
-            tasks.first { it.key == VENDOR_REFRESH_TASK_KEY },
-            vendorRefreshScript(),
-            timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-            idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-        )
-        installTask(
-            tasks.first { it.key == VENDOR_VERIFY_TASK_KEY },
-            VendorAppsCheckScript.check(),
-            timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
-            idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
-        )
-        if (failures.isNotEmpty()) {
-            publishTasks("应用部署失败 ${failures.size} 项")
-            throw IllegalStateException(
-                "应用部署未完成（${failures.size} 项）：\n${failures.joinToString("\n")}",
-            )
-        }
-        val completedFraction = InitializationProgressPlan.VENDOR_COMPLETE / 100f
         onProgress(createContainerProgress(
-            "全部应用部署完成",
+            "桌面应用已随镜像就位",
             InitializationProgressPlan.VENDOR_COMPLETE,
-            completedFraction,
-            tasks,
         ))
-        paths.offlinePackagesDir.deleteRecursively()
-        paths.vendorAppsReadyMarker.writeText(
-            "${VendorAppsUpgradePolicy.marker(VENDOR_APPS_SHA256)}\n",
-        )
-        appendLog("VENDOR_APPS migration-complete")
     }
-
-    private fun vendorExtractScript(files: List<String>): String = buildString {
-        append("set -eu; ")
-        append("tar --help 2>/dev/null | grep -q -- '--keep-directory-symlink' || ")
-        append("{ printf '系统 tar 不支持合并 /usr 安全解包\\n' >&2; exit 1; }; ")
-        files.forEach { file ->
-            append("printf '展开 %s\\n' ")
-            append(shell(file.removeSuffix(".deb")))
-            append("; /usr/bin/dpkg-deb --fsys-tarfile ")
-            append(shell("$OFFLINE_PACKAGES_PATH/$file"))
-            append(" | tar --keep-directory-symlink --same-owner -xpf - -C /; ")
-        }
-    }
-
-    private fun vendorRefreshScript(): String =
-        "set -eu; " +
-
-            "test -x /usr/local/bin/doro-refresh-launchers || " +
-            "{ printf '缺少统一桌面入口修补器\n' >&2; exit 1; }; " +
-            "/usr/local/bin/doro-refresh-launchers; " +
-            "mkdir -p /etc/ca-certificates /etc/ssl/certs; " +
-            "find /usr/share/ca-certificates -type f -name '*.crt' | " +
-            "sed 's#^/usr/share/ca-certificates/##' | LC_ALL=C sort > /etc/ca-certificates.conf; " +
-            "test -s /etc/ca-certificates.conf; " +
-            "command -v update-ca-certificates >/dev/null 2>&1 || { printf '缺少 update-ca-certificates\\n' >&2; exit 1; }; " +
-            "update-ca-certificates --fresh; " +
-            "test -s /etc/ssl/certs/ca-certificates.crt; " +
-            "command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || :; " +
-            "command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || :; " +
-            "command -v glib-compile-schemas >/dev/null 2>&1 && glib-compile-schemas /usr/share/glib-2.0/schemas || :; " +
-            "command -v update-mime-database >/dev/null 2>&1 && update-mime-database /usr/share/mime || :; " +
-            "command -v gdk-pixbuf-query-loaders >/dev/null 2>&1 && gdk-pixbuf-query-loaders > /usr/lib/aarch64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache 2>/dev/null || :; " +
-            "command -v fc-cache >/dev/null 2>&1 && fc-cache -fs >/dev/null 2>&1 || :; " +
-            VendorRuntimeRepair.script()
 
     private fun extractAsset(
         asset: String,
@@ -2595,9 +2082,8 @@ val reader = Thread {
         onProgress: (InitializationProgress) -> Unit
     ) {
         val assetSize = when (asset) {
-            GNOME_ASSET -> GNOME_ASSET_SIZE
-            BOOTSTRAP_ASSET -> BOOTSTRAP_ASSET_SIZE
-            VENDOR_APPS_ASSET -> VENDOR_APPS_ASSET_SIZE
+            SYSTEM_IMAGE_ASSET -> SYSTEM_IMAGE_SIZE
+            MESA_GPU_ASSET -> MESA_GPU_ASSET_SIZE
             else -> 0L
         }
         context.assets.open(asset).use { input ->
@@ -2823,16 +2309,14 @@ val reader = Thread {
         private val desktopProfileLock = Any()
         private val vendorRuntimeRepairLock = Any()
         @Volatile private var startupMaintenanceRevision: String? = null
-        private const val ROOTFS_ASSET = "rootfs/ubuntu-base-24.04.4-base-arm64.tar"
-        private const val XKB_ASSET = "x11/xkb-data.tar"
-        private const val ROOTFS_SHA256 = "f92e577b04b0d751aaf44c6e40bd772aa834ce2b7bf7b695799f44fecf943d46"
-        private const val XKB_SHA256 = "02dde5c8c2e7b234c6900f7ed645c993cd0f8b78cb63ba500337bd9cc27de257"
-        private const val GNOME_ASSET = "offline/gnome-24.04-arm64.tar"
-        private const val GNOME_ASSET_SIZE = 532357120L
-        private const val GNOME_SHA256 =
-            "62c4d9e6a1560faf0e0adaa00c7780cde9bb14ce42909811adfbf1444edd6ba4"
-        private const val GNOME_PACKAGE_LIST_ASSET = "offline/gnome-packages.txt"
-        private const val GNOME_PACKAGE_LIST = "gnome-packages.txt"
+        /**
+         * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 + Turnip/PanVK
+         * 两套 GPU 驱动，一次解压即完成系统层安装，装机阶段不跑 dpkg。
+         */
+        private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
+        private const val SYSTEM_IMAGE_SIZE = 1487824965L
+        private const val SYSTEM_IMAGE_SHA256 =
+            "2c58f0b92d58260554a330a9d082f9eb4f496fe23ce47c5d6071981cce364311"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -2861,25 +2345,6 @@ val reader = Thread {
         private const val SUDO_PACKAGE_SHA256 =
             "e42a9bce73cbe70b287661738f4bcc365cad1243e8d127412ba751471c928d3d"
         private const val SUDO_ACCESS_MARKER_VERSION = "standard-setuid-v1"
-        private const val BOOTSTRAP_ASSET = "offline/bootstrap-arm64.tar"
-        private const val BOOTSTRAP_ASSET_SIZE = 349450240L
-        private const val BOOTSTRAP_SHA256 =
-            "7418eba8bd67c1f2062d53b823ab82d6b88766e1e95f76a7b2412f3ceace5152"
-        private val BOOTSTRAP_MARKER_VERSION = "bootstrap-$BOOTSTRAP_SHA256"
-        private const val BOOTSTRAP_PACKAGE_LIST_ASSET = "offline/bootstrap-packages.txt"
-        private const val BOOTSTRAP_PACKAGE_LIST = "bootstrap-packages.txt"
-        private const val VENDOR_APPS_ASSET = "offline/vendor-apps-arm64.tar"
-        private const val VENDOR_APPS_ASSET_SIZE = 267600509L
-        private const val VENDOR_PACKAGE_LIST_ASSET = "offline/vendor-packages.txt"
-        private const val VENDOR_PACKAGE_LIST = "vendor-packages.txt"
-        private const val VENDOR_APP_TASKS_FILE = "vendor-app-tasks.tsv"
-        private const val VENDOR_DEPENDENCIES_FILE = "vendor-dependencies.txt"
-        private const val VENDOR_DEPENDENCY_TASK_KEY = "dependencies"
-        private const val VENDOR_REFRESH_TASK_KEY = "refresh"
-        private const val VENDOR_VERIFY_TASK_KEY = "verify"
-        private const val OFFLINE_PACKAGES_PATH = "/var/cache/doro-offline/packages"
-        private const val VENDOR_APPS_SHA256 =
-            "b50e6e1819d41eee8a43dec5cfdb9853973b73217728b794b888c9cd439b5148"
         private const val DEB_INSTALLER_ASSETS_VERSION = "deb-installer-assets-v2"
         private const val USER_DIRECTORIES_VERSION = "linuxhub-user-directories-v1"
         private const val MESA_GPU_ASSET = "offline/mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar"
@@ -2933,11 +2398,7 @@ val reader = Thread {
          * VENDOR_APPS_SHA256 还是旧的，初始化走到 vendor 层直接校验失败）。
          */
         internal fun pinnedAssetDigests(): List<Pair<String, String>> = listOf(
-            ROOTFS_ASSET to ROOTFS_SHA256,
-            XKB_ASSET to XKB_SHA256,
-            GNOME_ASSET to GNOME_SHA256,
-            BOOTSTRAP_ASSET to BOOTSTRAP_SHA256,
-            VENDOR_APPS_ASSET to VENDOR_APPS_SHA256,
+            SYSTEM_IMAGE_ASSET to SYSTEM_IMAGE_SHA256,
             MESA_GPU_ASSET to MESA_GPU_SHA256,
             COMMON_LIBATOMIC_ASSET to COMMON_LIBATOMIC_SHA256,
             COMMON_XZ_ASSET to COMMON_XZ_SHA256,

@@ -6,6 +6,15 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 ## [2.0.0-myth-zeus] - 2026-12-01
 
+### 安装方式（2026-12-02 改）
+
+- 首次初始化改成**整包镜像**：Ubuntu 24.04 + GNOME 46 + 37 个桌面应用 + Turnip/PanVK 两套 GPU 驱动打成一个 1.4 GB 镜像（`offline/rootfs-gnome-arm64.bin`，内部 gzip），解压一次即完成系统层，装机阶段不再执行任何 dpkg。
+- 删除旧路径：729 个 deb 逐包 `dpkg -i --unpack` + 逐轮 configure（任一包失败砍断整轮，真机实测卡在 729/729 二十分钟），连同 `OfflineInstallScript`、bootstrap 安装器、`gnome/vendor/bootstrap` 三个归档一起移除。
+- 镜像里两套驱动同时存在，线路仍由 `DeviceGpuProbe` / `HuskRuntime.writeGpuEnv()` 按设备身份与 `/dev/kgsl-3d0`、`/dev/mali0` 在开机时选择：高通走 Turnip，天玑走 PanVK，互不影响。
+- `TarGzExtractor` 支持 PAX / GNU 长文件名（整机镜像里必然有超过 ustar 256 字节的路径），并流式拷贝大文件。
+- 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
+
+
 ### Runtime and display
 
 - Husk native glibc userland replaces the PRoot desktop path; the Linux userland runs as the Android application process on the Android kernel.
