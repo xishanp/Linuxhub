@@ -74,7 +74,7 @@ fun TerminalSettingsPage() {
     val context = LocalContext.current
     val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
     val displayMode = rememberStringPreference(prefs, "displayResolutionMode", "native")
-    val touchMode = rememberStringPreference(prefs, "touchMode", "2")
+    val touchMode = rememberStringPreference(prefs, "touchMode", "1")
     val availability = settingsAvailability(displayMode, touchMode)
 
     // 图形路线由设备能力探测决定，不由用户选择。换机型、换 ROM 后自动跟着变，

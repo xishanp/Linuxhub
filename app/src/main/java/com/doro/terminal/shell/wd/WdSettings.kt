@@ -30,7 +30,7 @@ object WdSettings {
     const val KEEP_SCREEN_ON = "keepScreenOn"                  // 默认 true
 
     // ---- 指针输入 ----
-    const val TOUCH_MODE = "touchMode"                         // 1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 2
+    const val TOUCH_MODE = "touchMode"                         // 1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 1
     const val SCALE_TOUCHPAD = "scaleTouchpad"                 // 默认 true
     const val STYLUS_IS_MOUSE = "stylusIsMouse"                // 默认 false
     const val POINTER_CAPTURE = "pointerCapture"               // 默认 false
@@ -69,8 +69,14 @@ object WdSettings {
     fun displayStretch(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(DISPLAY_STRETCH, false)
 
+    /**
+     * 默认「触摸板」：手机是触摸板语义，不是把屏幕当画板。
+     * 模拟触摸（"2"）是绝对定位，手指点哪指针就跳哪，落点永远跟着手指走，
+     * 和笔记本触摸板的手感完全不同——真机上就是「点哪指哪 + 光标乱跳」。
+     * 想用绝对定位的用户仍然可以在设置里切回 "2"。
+     */
     fun touchMode(prefs: SharedPreferences): String =
-        prefs.getString(TOUCH_MODE, "2") ?: "2"
+        prefs.getString(TOUCH_MODE, "1") ?: "1"
 
     fun scaleTouchpad(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(SCALE_TOUCHPAD, true)
