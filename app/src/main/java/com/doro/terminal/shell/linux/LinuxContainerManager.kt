@@ -484,6 +484,24 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
+     * 目录必须是 0755、文件 0644/0755。
+     *
+     * Android 的 umask 是 077，`mkdirs()` 建出来是 0700 —— 容器里就是 root:root 0700，
+     * 桌面用户（uid 1000）连目录都进不去，`claude` 报的是「找不到文件」，很难往权限上想。
+     * 这里每次都顺手归位一次，旧容器不用重新初始化也能修好。
+     */
+    private fun clampClaudePermissions(dir: File, binary: File) {
+        if (dir.isDirectory) runCatching { Os.chmod(dir.path, 493) } // 0755
+        listOf(binary, File(dir, CLAUDE_CODE_BINARY_NAME)).forEach { file ->
+            if (file.isFile) runCatching { Os.chmod(file.path, 493) } // 0755
+        }
+        listOf("LICENSE.md", "README.md", "package.json").forEach { name ->
+            val file = File(dir, name)
+            if (file.isFile) runCatching { Os.chmod(file.path, 420) } // 0644
+        }
+    }
+
+    /**
      * 内置 Claude Code CLI（stable = 2.1.332 的 linux-arm64 原生二进制）。
      *
      * 它不是 npm 上的 JS 包，而是 bun 编好的 aarch64 ELF：解到 /opt/claude-code/
@@ -499,7 +517,12 @@ class LinuxContainerManager(private val context: Context) {
         val binary = File(installDir, "claude")
         val marker = paths.claudeCodeReadyMarker
         val ready = binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile
-        if (ready) return
+        if (ready) {
+            // 已经装好也要体检：第一版把目录建成了 0700（Android 的 umask 是 077），
+            // 普通用户进不去 /opt/claude-code，claude 直接「目录不存在」。
+            clampClaudePermissions(installDir, binary)
+            return
+        }
         synchronized(claudeCodeLock) {
             if (binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile) return
             runCatching {
@@ -534,7 +557,7 @@ class LinuxContainerManager(private val context: Context) {
                     }
                     // 0755：与 rootfs 里其它系统文件一样由容器 root 持有、所有人可读可执行，
                     // 桌面用户 husk 直接跑，不需要任何提权、也不碰 root 账户本身。
-                    runCatching { Os.chmod(installed.path, 493) }
+                    clampClaudePermissions(installDir, installed)
                     val link = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
                     link.parentFile?.mkdirs()
                     // 先删旧链接：上一个包留下的可能是悬空符号链接，exists() 看不出来。

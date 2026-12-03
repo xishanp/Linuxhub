@@ -16,6 +16,12 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
 
 
+### 修复（2026-12-03 晚）
+
+- **Claude Code 装好了但普通用户进不去**：`/opt/claude-code` 被 `mkdirs()` 建成 `0700`（Android 的 umask 是 077），容器里就是 `root:root 0700`，桌面用户连目录都进不了。现在目录归 0755、可执行 0755、随附文档 0644，旧容器每次启动也会自动归位一次（不用重新初始化）。
+  说明口径：**不是「程序放错目录」**——Bun 打包的独立 ELF 放 `/opt/claude-code` 是合法的，问题只在部署后的权限位（以及启动时 `/tmp/claude-*` 的 EEXIST→ENOENT，目前未定位）。
+- **远程桌面「一直等待首帧」**：`LinuxHubDesktopSession.start()` 只是「发起」，guest 合成器和 WD 环要过一会儿才存在；旧代码立刻建编码器并挂远程 Surface，接管失败时只打一行日志就继续等，于是永远等不到帧。现在先等 guest 桌面真的 running（最多 90 s），接管失败改成抛错走既有重启节奏重试，日志里能看到具体原因。
+
 ### 已知限制（发行说明要带上）
 
 - **进入远程桌面后，不能直接再回本地桌面**：远程会话会接管显示后端，切回本地画面会黑屏，需要结束 App 再打开。

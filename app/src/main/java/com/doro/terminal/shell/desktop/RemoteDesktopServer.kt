@@ -279,6 +279,15 @@ class RemoteDesktopServer private constructor(context: Context) {
                     preferredFps
                 }
                 val profile = RemoteVideoProfilePolicy.forSize(width, height, effectiveFps)
+                /* LinuxHubDesktopSession.start() 是「发起」而不是「就绪」：guest 的
+                 * 合成器与 WD 环要再等一会儿才存在。以前这里立刻建编码器、立刻挂
+                 * 远程 Surface，环还没起就静默失败，于是网页永远「等待首帧」。
+                 * 先等桌面真的跑起来，再挂。 */
+                if (!waitForGuestDesktop()) {
+                    appendLog("远程：guest 桌面 90 s 内未就绪，暂不挂远程 Surface")
+                    Thread.sleep(1_500)
+                    continue
+                }
                 encoder = RemoteH264Encoder(
                     width = width,
                     height = height,
@@ -316,6 +325,25 @@ class RemoteDesktopServer private constructor(context: Context) {
             }
             if (running.get()) Thread.sleep(1_500)
         }
+    }
+
+    /** 轮询直到 guest 桌面会话真的在跑（最多 90 s，每 0.5 s 一次）。 */
+    private fun waitForGuestDesktop(): Boolean {
+        val deadline = System.currentTimeMillis() + 90_000L
+        var announced = false
+        while (running.get() && System.currentTimeMillis() < deadline) {
+            val status = LinuxHubDesktopSession.status(appContext)
+            if (status.running) {
+                if (announced) appendLog("远程：guest 桌面已就绪 ${status.width}x${status.height}")
+                return true
+            }
+            if (!announced) {
+                appendLog("远程：等待 guest 桌面就绪…")
+                announced = true
+            }
+            Thread.sleep(500L)
+        }
+        return LinuxHubDesktopSession.status(appContext).running
     }
 
     /**
