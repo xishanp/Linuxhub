@@ -177,7 +177,15 @@ internal object GnomeDesktopCompatibility {
             "export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh; " +
             "else export LANG=C.UTF-8 LC_ALL=C.UTF-8; unset LANGUAGE; fi; " +
             "export XDG_RUNTIME_DIR=${quote(runtimeDir)}; " +
-            "mkdir -p \"\$XDG_RUNTIME_DIR\"; chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
+            // 宿主（真实 uid = root）会先预建 /tmp/runtime-<user>/{pulse,husk-media}，
+            // 于是这个目录的属主是 **uid 0**。而 guest 的桌面用户是 husk(1000)：
+            //   - PulseAudio 直接拒绝启动：XDG_RUNTIME_DIR ... 不属于本进程 (uid 1000)
+            //   - Wayland socket 就在这个目录里，husk 打不开 → 新起的应用
+            //     "Gtk-WARNING: Failed to open display" → 转圈 → 无声无窗口
+            // 桌面自己没事是因为它在目录还能用的时候就已经起来了。属主必须归桌面用户。
+            "mkdir -p \"\$XDG_RUNTIME_DIR\"; " +
+            "chown -R ${quote("$username:$username")} \"\$XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
+            "chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
             "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games; " +
             "export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu XDG_SESSION_TYPE=x11 DESKTOP_SESSION=ubuntu; " +
             "export GNOME_SHELL_SESSION_MODE=$SHELL_MODE; " +
@@ -270,7 +278,9 @@ internal object GnomeDesktopCompatibility {
             "printf 'stage=exec-shell display=%s runtime=%s gpu=%s\\n' " +
             "\"\$DISPLAY\" \"\$XDG_RUNTIME_DIR\" \"\$doro_gpu_mode\" " +
             ">>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
-            "mkdir -p \"\$XDG_RUNTIME_DIR/pulse\"; chmod 700 \"\$XDG_RUNTIME_DIR/pulse\"; " +
+            "mkdir -p \"\$XDG_RUNTIME_DIR/pulse\"; " +
+            "chown -R ${quote("$username:$username")} \"\$XDG_RUNTIME_DIR/pulse\" 2>/dev/null || true; " +
+            "chmod 700 \"\$XDG_RUNTIME_DIR/pulse\"; " +
             "doro_pulse_config=\"\$XDG_RUNTIME_DIR/pulseaudio.pa\"; " +
             "sed \"s|@PULSE_SOCKET@|\$XDG_RUNTIME_DIR/pulse/native|g\" " +
             "/usr/local/share/linuxhub/pulseaudio.pa > \"\$doro_pulse_config\" 2>/dev/null || true; " +
@@ -307,6 +317,14 @@ internal object GnomeDesktopCompatibility {
             "--log-target=file:/tmp/doro-pulseaudio.log --log-time=yes " +
             "-nF \"\$doro_pulse_config\" >/dev/null 2>&1 || true; " +
             "sleep 0.2; " +
+            // pulse 起没起来、sink 有没有建出来，以前全靠 `|| true` 吞掉，界面上
+            // 只有「设置里看不到设备」这一个症状。这里落一份可读的状态文件，
+            // 失败时把 pulse 自己的日志尾巴一起带上，下次一眼就能定位。
+            "{ sleep 3; if pactl list short sinks 2>/dev/null | grep -q doro_android; " +
+            "then printf 'audio_status=ok\\n' >>/tmp/doro-audio-status.log; " +
+            "else printf 'audio_status=no_sink\\n' >>/tmp/doro-audio-status.log; " +
+            "tail -5 /tmp/doro-pulseaudio.log >>/tmp/doro-audio-status.log 2>/dev/null || true; " +
+            "fi; } & " +
             "exec /usr/bin/gnome-shell --x11 --replace " +
             "--mode=$SHELL_MODE >/tmp/doro-gnome-shell.log 2>&1"
     }
