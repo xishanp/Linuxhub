@@ -20,6 +20,12 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 - **Claude Code 装好了但普通用户进不去**：`/opt/claude-code` 被 `mkdirs()` 建成 `0700`（Android 的 umask 是 077），容器里就是 `root:root 0700`，桌面用户连目录都进不了。现在目录归 0755、可执行 0755、随附文档 0644，旧容器每次启动也会自动归位一次（不用重新初始化）。
   说明口径：**不是「程序放错目录」**——Bun 打包的独立 ELF 放 `/opt/claude-code` 是合法的，问题只在部署后的权限位（以及启动时 `/tmp/claude-*` 的 EEXIST→ENOENT，目前未定位）。
+- **`/tmp` 补成 1777**：rootfs 镜像的 tar 列表里**没有 `./tmp`**（2026-12-03 核实），它一直是运行时被谁顺手建出来的——
+  谁先建、用什么 umask 建，就决定了后来的模式与归属，这是「一会儿能用一会儿不能用」这类现象的来源。
+  现在初始化与每次进桌面都会把 `/tmp` 补成 1777（只补目录本身，不动已有内容）。
+- **所有会话统一注入 `XDG_RUNTIME_DIR=/tmp/runtime-<user>`**（POSIX 约定：0700、属于当前用户），
+  终端入口在 guest 内 `mkdir` + `chown` + `chmod 700` 后 `exec bash -l`。缺了它，程序会退回共享 `/tmp`，
+  然后卡在「那个名字到底是谁的」上。
 - **`/tmp/claude-<uid>` 的 EEXIST→ENOENT：还没修，不要当成权限问题。** 现场实测该目录是 `qwer:qwer 0700`（就是调用者自己的目录，完全正常），删了重建仍然复现；换 `TMPDIR` 变成 ENOENT；而 `claude --version` 正常 —— 所以 exec / loader / glibc 都是好的，问题在「建目录 → 立刻 stat」这两步的语义上。定位命令见 husk 仓库 `runtime-probe server-parity dir-errno`。
 
 ### DNS（2026-12-03 晚）

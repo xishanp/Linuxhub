@@ -904,11 +904,23 @@ class LinuxContainerManager(private val context: Context) {
         // screen. Deploy the APT/.deb compatibility files before the shell can
         // run its first package command. This is only a small asset copy; it
         // must never wait on startup maintenance or package locks.
+        ensureGuestTmp()
         ensureDebPackageInstaller(config.username)
         installRuntime()
         // Husk reports only the guest's primary group (evidence 129), so the
         // "cannot find name for group ID" repair proot needed is gone with it.
-        val script = "exec /bin/bash -l"
+        //
+        // XDG_RUNTIME_DIR 是 POSIX 约定：一个 0700、属于当前用户的运行时目录。
+        // 不少程序（PipeWire/dbus/各类 CLI）会优先拿它当私有临时区，缺了才退回共享
+        // 的 /tmp，然后卡在「/tmp 里那个名字到底是谁的」上。这里在 guest 内建好并
+        // chown —— chown 走 shim 的假身份表，之后 stat 才会把它报成该用户。
+        val runtimeDir = "/tmp/runtime-${config.username}"
+        val script =
+            "export XDG_RUNTIME_DIR=${runtimeDir}; " +
+                "mkdir -p \"\$XDG_RUNTIME_DIR\"; " +
+                "chown -R ${config.username}:${config.username} \"\$XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
+                "chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
+                "exec /bin/bash -l"
         return runtimeCommand(config.username, "/bin/sh", "-c", script)
     }
 
@@ -924,8 +936,13 @@ class LinuxContainerManager(private val context: Context) {
         )
     }
 
-    fun loginEnvironment(): Map<String, String> =
-        husk.bootstrapEnvironment() + ("TERM" to "xterm-256color")
+    fun loginEnvironment(): Map<String, String> {
+        val user = runCatching { loadConfig()?.username }.getOrNull() ?: "husk"
+        return husk.bootstrapEnvironment() + mapOf(
+            "TERM" to "xterm-256color",
+            "XDG_RUNTIME_DIR" to "/tmp/runtime-$user",
+        )
+    }
 
     fun sessionWorkingDirectory(): String = paths.rootfsDir.path
 
@@ -940,6 +957,7 @@ class LinuxContainerManager(private val context: Context) {
      * 环境下，公网 DNS 直接不通，而手机自己那条路是通的。
      */
     private fun ensureNetworkConfig() {
+        ensureGuestTmp()
         writeResolvConfIfOurs()
         File(paths.rootfsDir, "etc/gai.conf").apply {
             parentFile?.mkdirs()
@@ -960,6 +978,22 @@ class LinuxContainerManager(private val context: Context) {
                     "Acquire::https::Timeout \"20\";\n"
             )
         }
+    }
+
+    /**
+     * 把 `/tmp` 补成 POSIX 的 1777。
+     *
+     * rootfs 镜像的 tar 列表里**没有 `./tmp` 这一项**（2026-12-03 核过），它一直是
+     * 运行时被谁顺手建出来的：谁先建、以什么 umask 建，就决定了后来的模式与归属。
+     * 这就是「一会儿能用、一会儿不能用」这类现象的来源。
+     *
+     * 只补目录本身，不动任何已有内容；rootfs 还没解包时直接跳过。
+     */
+    private fun ensureGuestTmp() {
+        if (!paths.rootfsDir.isDirectory) return
+        val tmp = File(paths.rootfsDir, "tmp")
+        if (!tmp.isDirectory) runCatching { tmp.mkdirs() }
+        runCatching { Os.chmod(tmp.path, 1023) } // 01777
     }
 
     /** 我们自己上次写进去的内容；用来分辨「文件被用户改过」，改过就不动它。 */
