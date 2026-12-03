@@ -975,6 +975,8 @@ class LinuxContainerManager(private val context: Context) {
      * 只改权限位、不删任何数据：非破坏性，也不会打断另一个终端里正在跑的进程。
      */
     private fun ensureGuestTmpHygiene() {
+        // rootfs 还没解包时不要在这里建目录：会在解包前造出一棵半成品树。
+        if (!paths.rootfsDir.isDirectory) return
         val tmp = File(paths.rootfsDir, "tmp")
         if (!tmp.isDirectory) runCatching { tmp.mkdirs() }
         runCatching { Os.chmod(tmp.path, 1023) } // 01777
