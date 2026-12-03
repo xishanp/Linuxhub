@@ -904,7 +904,6 @@ class LinuxContainerManager(private val context: Context) {
         // screen. Deploy the APT/.deb compatibility files before the shell can
         // run its first package command. This is only a small asset copy; it
         // must never wait on startup maintenance or package locks.
-        ensureGuestTmpHygiene()
         ensureDebPackageInstaller(config.username)
         installRuntime()
         // Husk reports only the guest's primary group (evidence 129), so the
@@ -941,7 +940,6 @@ class LinuxContainerManager(private val context: Context) {
      * 环境下，公网 DNS 直接不通，而手机自己那条路是通的。
      */
     private fun ensureNetworkConfig() {
-        ensureGuestTmpHygiene()
         writeResolvConfIfOurs()
         File(paths.rootfsDir, "etc/gai.conf").apply {
             parentFile?.mkdirs()
@@ -961,31 +959,6 @@ class LinuxContainerManager(private val context: Context) {
                     "Acquire::http::Timeout \"20\";\n" +
                     "Acquire::https::Timeout \"20\";\n"
             )
-        }
-    }
-
-    /**
-     * `/tmp` 的权限位卫生。
-     *
-     * 磁盘上所有文件其实属于同一个真实 uid（App 自己），所谓「root 建的目录」在
-     * guest 眼里是 owner 显示成 0、mode 0700。于是以 husk 身份跑的进程一做
-     * `mkdir ${TMPDIR}/claude-<uid>` 就拿到 EEXIST，接着去用它又拿到 ENOENT。
-     * `/opt/claude-code` 那次是同一个病、同一个治法。
-     *
-     * 只改权限位、不删任何数据：非破坏性，也不会打断另一个终端里正在跑的进程。
-     */
-    private fun ensureGuestTmpHygiene() {
-        // rootfs 还没解包时不要在这里建目录：会在解包前造出一棵半成品树。
-        if (!paths.rootfsDir.isDirectory) return
-        val tmp = File(paths.rootfsDir, "tmp")
-        if (!tmp.isDirectory) runCatching { tmp.mkdirs() }
-        runCatching { Os.chmod(tmp.path, 1023) } // 01777
-        runCatching {
-            tmp.listFiles()?.forEach { entry ->
-                if (entry.isDirectory && entry.name.startsWith("claude-")) {
-                    runCatching { Os.chmod(entry.path, 493) } // 0755
-                }
-            }
         }
     }
 
