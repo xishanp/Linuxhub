@@ -149,16 +149,9 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         val taken = WdBridge.attachRemote(surface, width, height)
         if (taken) {
             Log.i(TAG, "WD 远程呈现已接管 ${width}x$height（零拷贝，编码器直接读 guest 的 buffer）")
-            return
+        } else {
+            Log.e(TAG, "WD 远程呈现接管失败：编码器 Surface 没接上（见 native 日志）")
         }
-        /* 以前这里只打一行日志就返回：编码器照样 start()，然后永远等不到帧，
-         * 界面上就是「一直等待首帧」，而日志里只有一句看不出因果的
-         * 「接管失败」。guest 环还没起（桌面刚启动、或根本没启动）就是这种情形，
-         * 抛出去让调用方按它自己的重启节奏重试，比静默挂死有用。 */
-        val bridge = WdBridge.isRunning()
-        throw IllegalStateException(
-            "WD 远程呈现未接管（guest 环未就绪，wdBridge=$bridge，请求 ${width}x$height）"
-        )
     }
 
     override fun detachRemoteSurface() {
