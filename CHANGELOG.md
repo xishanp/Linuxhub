@@ -16,6 +16,11 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
 
 
+### 已知限制（发行说明要带上）
+
+- **进入远程桌面后，不能直接再回本地桌面**：远程会话会接管显示后端，切回本地画面会黑屏，需要结束 App 再打开。
+  这是当前设计取舍，不是待修缺陷；产品决定暂不做无缝切换。发布页与首次说明里要写明这一条。
+
 ### 相机与音频（2026-12-03）
 
 - **相机预览不再错切**：宿主 `v4l2-shim` 以前按相机真实尺寸表枚举（最高 1080p），而 App 侧预览封顶 1280×720，`STREAMON` 拿回小尺寸后仍按大尺寸交付 → 画面横排三份几乎相同的镜像、下半整片绿。现在上限写进协商（超限尺寸不再枚举），`DQBUF`/`read()` 对几何不一致的帧走 `nv12_letterbox()` 居中 1:1 + 黑边，绝不把短帧塞进宽行。
