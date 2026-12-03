@@ -29,6 +29,7 @@ local.properties
 /app/src/main/assets/offline/factory-apps-arm64.tar
 /app/src/main/assets/offline/vendor-apps-arm64.tar
 /app/src/main/assets/offline/firefox/*.tar.xz
+/app/src/main/assets/offline/claude/*.tgz
 /app/src/main/assets/offline/core-dev-arm64.tar
 /app/src/main/assets/rootfs/ubuntu-base-24.04.4-base-arm64.tar
 /app/src/main/assets/rootfs/ubuntu-base-26.04.1-base-arm64.tar.gz

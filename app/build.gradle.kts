@@ -98,7 +98,7 @@ android {
         // 系统镜像内部已经是 gzip。它故意不叫 .gz：aapt 会把 *.gz 资源在打包时
         // 「自动解开」并去掉后缀（实测 1.4GB 镜像被打成 4.1GB 的裸 tar），
         // 所以用 .bin 存放，这里声明不压缩，原样进 APK。
-        noCompress += listOf("tar", "bin")
+        noCompress += listOf("tar", "bin", "tgz")
         // Preserve retained research assets on disk without shipping every
         // incompatible runtime in the 24.04 APK. The 26.04 and legacy
         // bootstrap artifacts remain available to their own source routes.

@@ -306,6 +306,8 @@ class LinuxContainerManager(private val context: Context) {
                 ensureUserDirectories(username)
                 noteProgress("正在接入 deb 安装器", 96)
                 ensureDebPackageInstaller(username)
+                noteProgress("正在内置 Claude Code CLI", 96)
+                ensureClaudeCodeCli()
                 // 浏览器以前只挂在 App 启动/进桌面时的 ensureStartupMaintenance 上，
                 // 于是「初始化完成」的树里其实没有浏览器，第一次进桌面还得再等几分钟装。
                 // 这几步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
@@ -375,6 +377,8 @@ class LinuxContainerManager(private val context: Context) {
         // APK-owned installer assets are plain file copies and must not depend
         // on slower package maintenance succeeding first.
         ensureDebPackageInstaller(config.username)
+        // 附带工具，随时可补：不进 startupMaintenance 的 revision 缓存，装失败也不会卡住桌面。
+        ensureClaudeCodeCli()
         ensureStartupMaintenance(config.username)
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
@@ -471,6 +475,75 @@ class LinuxContainerManager(private val context: Context) {
             }
             ensureTerminalProfile(username)
             startupMaintenanceRevision = revision
+        }
+    }
+
+    /**
+     * 内置 Claude Code CLI（stable = 2.1.332 的 linux-arm64 原生二进制）。
+     *
+     * 它不是 npm 上的 JS 包，而是 bun 编好的 aarch64 ELF：解到 /opt/claude-code/
+     * 再在 /usr/local/bin 挂一个 claude，直接 exec 就行，不需要 node，也不走
+     * npm/apt 那条链（那条链要先过 node-babel7 和 update-alternatives，坏一环
+     * 就装不上，2026-12-02 现场正是卡在这里）。
+     *
+     * 幂等、可覆盖升级：标记和二进制大小都对上就跳过；解包失败只记日志，
+     * 绝不因为「附带工具」把初始化或进桌面拖垮。
+     */
+    private fun ensureClaudeCodeCli() {
+        val installDir = File(paths.rootfsDir, "opt/claude-code")
+        val binary = File(installDir, "claude")
+        val marker = paths.claudeCodeReadyMarker
+        val ready = binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile
+        if (ready) return
+        synchronized(claudeCodeLock) {
+            if (binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile) return
+            runCatching {
+                verifyAsset(CLAUDE_CODE_ASSET, CLAUDE_CODE_SHA256)
+                val staging = File(paths.rootfsDir, "opt/.claude-code-staging")
+                staging.deleteRecursively()
+                check(staging.mkdirs()) { "无法创建 Claude Code 解包目录" }
+                try {
+                    // 384 MB 解包要十几秒：按 10% 报进度，别让初始化在 96% 看起来卡死。
+                    var reportedPercent = -1
+                    context.assets.open(CLAUDE_CODE_ASSET).use { input ->
+                        TarGzExtractor.extract(input, staging, CLAUDE_CODE_ASSET_SIZE) { archivePercent ->
+                            if (archivePercent != reportedPercent && archivePercent % 10 == 0) {
+                                reportedPercent = archivePercent
+                                noteProgress("正在内置 Claude Code CLI $archivePercent%", 96)
+                            }
+                        }
+                    }
+                    val payload = File(staging, "package/claude")
+                    check(payload.isFile && payload.length() == CLAUDE_CODE_BINARY_SIZE) {
+                        "Claude Code 解包不完整"
+                    }
+                    installDir.deleteRecursively()
+                    check(installDir.mkdirs()) { "无法创建 /opt/claude-code" }
+                    val installed = File(installDir, CLAUDE_CODE_BINARY_NAME)
+                    check(payload.renameTo(installed)) { "Claude Code 落地失败" }
+                    listOf("LICENSE.md", "README.md", "package.json").forEach { name ->
+                        val source = File(staging, "package/$name")
+                        if (source.isFile) {
+                            runCatching { source.copyTo(File(installDir, name), overwrite = true) }
+                        }
+                    }
+                    // 0755：与 rootfs 里其它系统文件一样由容器 root 持有、所有人可读可执行，
+                    // 桌面用户 husk 直接跑，不需要任何提权、也不碰 root 账户本身。
+                    runCatching { Os.chmod(installed.path, 493) }
+                    val link = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
+                    link.parentFile?.mkdirs()
+                    // 先删旧链接：上一个包留下的可能是悬空符号链接，exists() 看不出来。
+                    runCatching { java.nio.file.Files.deleteIfExists(link.toPath()) }
+                    runCatching { Os.symlink(CLAUDE_CODE_INSTALL_PATH, link.path) }
+                        .onFailure { appendLog("WARN claude link failed: ${it.message}") }
+                    marker.writeText("$CLAUDE_CODE_VERSION\n$CLAUDE_CODE_SHA256\n")
+                    appendLog("CLAUDE_CODE installed $CLAUDE_CODE_VERSION at $CLAUDE_CODE_INSTALL_PATH")
+                } finally {
+                    staging.deleteRecursively()
+                }
+            }.onFailure {
+                appendLog("WARN claude-code install skipped: ${it.message}")
+            }
         }
     }
 
@@ -2439,6 +2512,7 @@ val reader = Thread {
         private val startupMaintenanceLock = Any()
         private val commonRuntimeLock = Any()
         private val installerAssetsLock = Any()
+        private val claudeCodeLock = Any()
         private val sudoInstallLock = Any()
         private val trustedCertificatesLock = Any()
         private val desktopProfileLock = Any()
@@ -2507,6 +2581,21 @@ val reader = Thread {
         private const val ZH_CN_TRANSLATIONS_ASSET_SIZE = 839680L
         private const val FETCH_SCRIPT_ASSET = "desktop/doro-fetch.sh"
         private const val FASTFETCH_FILE = "fastfetch-linux-aarch64.deb"
+        // 内置 Claude Code CLI。这是 npm 上 @anthropic-ai/claude-code-linux-arm64
+        // 的 stable（2.1.332）原生二进制，bun 编好的 aarch64 ELF，直接 exec，
+        // 不需要 node、也不走 npm/apt 那条链——那条链要先过 node-babel7 和
+        // update-alternatives，坏一环就装不上（2026-12-02 现场就卡在这里）。
+        private const val CLAUDE_CODE_FILE = "claude-code-linux-arm64-2.1.332.tgz"
+        private const val CLAUDE_CODE_ASSET = "offline/claude/$CLAUDE_CODE_FILE"
+        private const val CLAUDE_CODE_SHA256 =
+            "171a15f1192f411094f606a6602d11617e20d69984733ded2a79e85d9f5cc236"
+        private const val CLAUDE_CODE_ASSET_SIZE = 183973219L
+        private const val CLAUDE_CODE_BINARY_SIZE = 385475840L
+        private const val CLAUDE_CODE_VERSION = "2.1.332"
+        private const val CLAUDE_CODE_INSTALL_DIR = "/opt/claude-code"
+        private const val CLAUDE_CODE_BINARY_NAME = "claude"
+        private const val CLAUDE_CODE_INSTALL_PATH = "$CLAUDE_CODE_INSTALL_DIR/$CLAUDE_CODE_BINARY_NAME"
+        private const val CLAUDE_CODE_LINK_PATH = "/usr/local/bin/claude"
         private const val FASTFETCH_ASSET = "offline/fastfetch/$FASTFETCH_FILE"
         private const val FASTFETCH_SHA256 = "e809ecce6f409dec4857a527f9406628d168313d9f6d33a87b0c19c0535d78b0"
         private const val LIBRSVG_COMMON_FILE = "librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb"
@@ -2547,6 +2636,7 @@ val reader = Thread {
             COMMON_DISPLAY_INFO_ASSET to COMMON_DISPLAY_INFO_SHA256,
             SUDO_PACKAGE_ASSET to SUDO_PACKAGE_SHA256,
             FASTFETCH_ASSET to FASTFETCH_SHA256,
+            CLAUDE_CODE_ASSET to CLAUDE_CODE_SHA256,
             LIBRSVG_COMMON_ASSET to LIBRSVG_COMMON_SHA256,
             OPENSSL_ASSET to OPENSSL_SHA256,
             CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,

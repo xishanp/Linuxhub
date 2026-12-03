@@ -22,6 +22,7 @@ LinuxHub 2.0 使用两层离线部署：先展开 Ubuntu 24.04.4 base rootfs、G
 | `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | sudo compatibility package / sudo 兼容包 |
 | `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG rendering support / SVG 渲染支持 |
 | `common/libatomic1_14.2.0-4ubuntu2~24.04.1_arm64.deb` | Runtime library dependency / 运行时库依赖 |
+| `claude/claude-code-linux-arm64-2.1.332.tgz` | Claude Code CLI, native aarch64 binary (stable) / Claude Code 命令行，aarch64 原生二进制（stable） |
 
 ## GNOME package set / GNOME 包集合
 

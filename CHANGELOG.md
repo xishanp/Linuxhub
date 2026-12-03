@@ -16,6 +16,12 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
 
 
+### AI 工具
+
+- 内置 **Claude Code CLI 2.1.332**（npm `stable` 标签那一版，`@anthropic-ai/claude-code-linux-arm64` 的 aarch64 原生二进制）。初始化时解到 `/opt/claude-code/claude` 并链到 `/usr/local/bin/claude`，幂等、失败只记日志不阻断初始化；不经过 `apt` → `node-babel7` → `update-alternatives` 这条会崩的链，也不需要 Node。
+  它只是「装得上、一定能启动」：跑起来仍要网络和凭据（或自备 `base_url`），内置不解网络问题。体积代价：APK +175 MB（压缩包），容器内 +368 MB。
+  出处与校验见 `app/src/main/assets/offline/claude/PROVENANCE.md`。
+
 ### Runtime and display
 
 - Husk native glibc userland replaces the PRoot desktop path; the Linux userland runs as the Android application process on the Android kernel.
