@@ -15,7 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LinuxContainerManager(private val context: Context) {
     private val paths = ContainerPaths(context)
     private val husk = HuskRuntime(paths.rootfsDir, paths.baseDir)
-    private val audioBridge = ContainerAudioBridge(paths.audioPipe)
+    private val audioBridge = ContainerAudioBridge(
+        paths.audioPipe,
+        // 音频桥的统计写到容器里，用户可以自己在终端 `cat /tmp/doro-audio-bridge.log`
+        // 看到 underrun 和最长读间隔——「每隔几秒响一下」需要这个数才能定位。
+        File(paths.rootfsDir, "tmp/doro-audio-bridge.log"),
+    )
     private val virglServer = VirglServerController(context, paths)
     // Bridge process state is shared in the companion object below.
     /** 这一次初始化的进度回调，长步骤心跳要用。 */

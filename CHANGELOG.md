@@ -16,6 +16,11 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 真机 RMX3357（天玑 1200 / Mali-G77）两次全新初始化：**132 s** 与 **154 s**，均 `INITIALIZATION COMPLETE` 并进入桌面，HuskWD `present hb` 帧数递增、`stall=0 drop=0`。
 
 
+### 相机与音频（2026-12-03）
+
+- **相机预览不再错切**：宿主 `v4l2-shim` 以前按相机真实尺寸表枚举（最高 1080p），而 App 侧预览封顶 1280×720，`STREAMON` 拿回小尺寸后仍按大尺寸交付 → 画面横排三份几乎相同的镜像、下半整片绿。现在上限写进协商（超限尺寸不再枚举），`DQBUF`/`read()` 对几何不一致的帧走 `nv12_letterbox()` 居中 1:1 + 黑边，绝不把短帧塞进宽行。
+- **音频**：播放管道 FIFO 容量从默认 64 KiB（371 ms）申请到 512 KiB，guest 的写入突发不再被管道卡住；同时把 underrun 计数与最长读间隔写到容器内 `/tmp/doro-audio-bridge.log`（每 5 秒一行），「每隔几秒声音顿一下」可以直接读数定位。
+
 ### AI 工具
 
 - 内置 **Claude Code CLI 2.1.332**（npm `stable` 标签那一版，`@anthropic-ai/claude-code-linux-arm64` 的 aarch64 原生二进制）。初始化时解到 `/opt/claude-code/claude` 并链到 `/usr/local/bin/claude`，幂等、失败只记日志不阻断初始化；不经过 `apt` → `node-babel7` → `update-alternatives` 这条会崩的链，也不需要 Node。

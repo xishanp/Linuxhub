@@ -3,7 +3,9 @@ package com.doro.terminal.shell.linux
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -14,9 +16,22 @@ import java.io.FileInputStream
 import java.io.Closeable
 import java.io.IOException
 
-internal class ContainerAudioBridge(private val pipe: File) : Closeable {
+internal class ContainerAudioBridge(
+    private val pipe: File,
+    /**
+     * Where the playback telemetry goes. It lives inside the guest (`/tmp`), so
+     * the user can read it from a Linux terminal: periodic gaps were reported as
+     * "every few seconds the sound pauses", and an underrun counter plus the
+     * worst read gap tells us in one run whether the guest starved the track or
+     * the track starved itself.
+     */
+    private val logFile: File? = null,
+) : Closeable {
     @Volatile private var generation = 0L
     private var worker: Thread? = null
+    private val logLock = Any()
+    /** Kernel pipe capacity we managed to reserve (0 = default 64 KiB). */
+    @Volatile private var pipeCapacityBytes = 0
 
     @Synchronized
     fun start() {
@@ -30,6 +45,7 @@ internal class ContainerAudioBridge(private val pipe: File) : Closeable {
         } catch (error: ErrnoException) {
             if (error.errno != OsConstants.EEXIST) throw error
         }
+        enlargePipe()
         val workerGeneration = ++generation
         worker = Thread({ playLoop(workerGeneration) }, "doro-container-audio").apply {
             isDaemon = true
@@ -44,6 +60,42 @@ internal class ContainerAudioBridge(private val pipe: File) : Closeable {
         wakeBlockedReader()
         worker?.join(1_500L)
         worker = null
+    }
+
+    /**
+     * A 64 KiB FIFO holds 371 ms at 44.1 kHz stereo. That is the whole jitter
+     * budget between the guest's PulseAudio clock and AudioTrack: when the guest
+     * writes faster it blocks (a stall the listener hears as a hitch), when it
+     * falls behind the track starves. A bigger pipe costs nothing — PulseAudio
+     * still only queues what its own sink buffer holds — and gives the reader
+     * seconds of headroom. The kernel clamps to /proc/sys/fs/pipe-max-size.
+     */
+    private fun enlargePipe() {
+        val requested = 512 * 1024
+        var fd: FileDescriptor? = null
+        try {
+            fd = Os.open(pipe.path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK, 0)
+            val granted = Os.fcntlInt(fd, F_SETPIPE_SZ, requested)
+            if (granted > 0) {
+                pipeCapacityBytes = granted
+                appendLog("pipe capacity requested=$requested granted=$granted")
+            }
+        } catch (failure: ErrnoException) {
+            appendLog("pipe capacity change failed: errno=${failure.errno}")
+        } finally {
+            fd?.let { runCatching { Os.close(it) } }
+        }
+    }
+
+    private fun appendLog(line: String) {
+        val target = logFile ?: return
+        synchronized(logLock) {
+            runCatching {
+                target.parentFile?.mkdirs()
+                if (target.isFile && target.length() > MAX_LOG_BYTES) target.delete()
+                target.appendText("${System.currentTimeMillis()} $line\n")
+            }
+        }
     }
 
     private fun playLoop(workerGeneration: Long) {
@@ -78,6 +130,15 @@ internal class ContainerAudioBridge(private val pipe: File) : Closeable {
             // pulsesink 的时钟跟着跳。AudioTrack 自己的缓冲仍然给到 0.25 s 以上。
             val chunkBytes = 4096
             val buffer = ByteArray(chunkBytes)
+            var statReads = 0L
+            var statBytes = 0L
+            var statMaxGapMs = 0L
+            var statLastReadAt = 0L
+            var statReportedAt = SystemClock.elapsedRealtime()
+            appendLog(
+                "start rate=$sampleRate buffer=$minimum bytes chunk=$chunkBytes " +
+                    "pipe=$pipeCapacityBytes"
+            )
             try {
                 track.play()
                 while (isCurrent(workerGeneration)) {
@@ -86,6 +147,29 @@ internal class ContainerAudioBridge(private val pipe: File) : Closeable {
                         FileInputStream(pipe).use { input ->
                             while (isCurrent(workerGeneration)) {
                                 val count = input.read(buffer)
+                                val now = SystemClock.elapsedRealtime()
+                                if (count > 0) {
+                                    statReads += 1
+                                    statBytes += count
+                                    if (statLastReadAt != 0L) {
+                                        val gap = now - statLastReadAt
+                                        if (gap > statMaxGapMs) statMaxGapMs = gap
+                                    }
+                                    statLastReadAt = now
+                                }
+                                if (now - statReportedAt >= REPORT_INTERVAL_MS) {
+                                    statReportedAt = now
+                                    val underruns = if (Build.VERSION.SDK_INT >= 24) {
+                                        runCatching { track.underrunCount }.getOrDefault(-1)
+                                    } else {
+                                        -1
+                                    }
+                                    appendLog(
+                                        "stats reads=$statReads bytes=$statBytes " +
+                                            "max_gap_ms=$statMaxGapMs underruns=$underruns"
+                                    )
+                                    statMaxGapMs = 0L
+                                }
                                 if (count < 0) break
                                 var offset = 0
                                 while (offset < count && isCurrent(workerGeneration)) {
@@ -160,5 +244,9 @@ internal class ContainerAudioBridge(private val pipe: File) : Closeable {
     private companion object {
         private const val TAG = "LinuxHubAudio"
         private const val RETRY_DELAY_MS = 250L
+        /** `F_SETPIPE_SZ` from linux/fcntl.h (same value on arm64). */
+        private const val F_SETPIPE_SZ = 1031
+        private const val REPORT_INTERVAL_MS = 5_000L
+        private const val MAX_LOG_BYTES = 512L * 1024L
     }
 }
