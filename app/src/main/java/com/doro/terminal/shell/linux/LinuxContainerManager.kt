@@ -1303,17 +1303,14 @@ class LinuxContainerManager(private val context: Context) {
                     ?.forEach sourceLoop@ { source ->
                         val original = runCatching { source.readText() }.getOrNull()
                             ?: return@sourceLoop
-                        var desktop = DesktopCompatibility.patchDesktop(original)
-                        desktop = when (source.name) {
-                            "wechat.desktop" -> DesktopCompatibility.setDesktopEntryExec(
-                                desktop,
-                                "/usr/local/bin/doro-wechat %U",
-                            )
-                            else -> DesktopCompatibility.wrapApplicationWithGpu(
-                                desktop,
-                                source.name,
-                            )
-                        }
+                        // 微信不再单独走 doro-wechat。那个包装写死了两件东西——
+                        // `QT_QPA_PLATFORM=xcb`（桌面已经是 Wayland，X 根本不在）和
+                        // `/opt/wechat/wechat`（deb 换个安装路径就断）——它正是微信
+                        // 「转圈然后没了」的唯一原因。让它和别的应用一样走通用包装。
+                        val desktop = DesktopCompatibility.wrapApplicationWithGpu(
+                            DesktopCompatibility.patchDesktop(original),
+                            source.name,
+                        )
                         if (desktop != original) {
                             source.writeText(desktop)
                             launchersChanged = true
@@ -1456,12 +1453,23 @@ class LinuxContainerManager(private val context: Context) {
             )
             setExecutable(true, false)
         }
+        // 微信不再有任何"特殊对待"：不强制 QT_QPA_PLATFORM（桌面是 Wayland，
+        // 强制 xcb 等于让它去连一个不存在的 X，就是「转圈然后没了」的来源），
+        // 不写死 /opt/wechat/wechat，也不塞 --no-sandbox。
+        //
+        // 这个文件之所以还留着：老容器里 wechat.desktop 的 Exec 已经被上一版
+        // 改写成 `doro-wechat %U`，原始命令丢了，桌面项也回不去；留一个只负责
+        // 「找到真正的可执行文件并 exec」的壳，老条目才不会指向一个被删掉的路径。
+        // 新容器里它就是一次普通的 exec，和别的应用没有区别。
         File(bin, "doro-wechat").apply {
             writeText(
                 "#!/bin/sh\n" +
-                    "export PULSE_SERVER=unix:\${XDG_RUNTIME_DIR}/pulse/native\n" +
-                    "export QT_QPA_PLATFORM=xcb\n" +
-                    "exec /usr/local/bin/doro-gpu-run /opt/wechat/wechat --no-sandbox \"\$@\"\n"
+                    "for candidate in /opt/wechat/wechat /opt/weixin/weixin \\\n" +
+                    "                 /opt/wechat-universal/wechat-universal /usr/bin/wechat; do\n" +
+                    "  [ -x \"\$candidate\" ] && exec \"\$candidate\" \"\$@\"\n" +
+                    "done\n" +
+                    "echo \"doro-wechat: 找不到微信可执行文件\" >&2\n" +
+                    "exit 127\n"
             )
             setExecutable(true, false)
         }
