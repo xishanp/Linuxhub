@@ -1,6 +1,7 @@
 package com.doro.terminal.shell.linux
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.BatteryManager
 import android.os.Environment
@@ -928,13 +929,18 @@ class LinuxContainerManager(private val context: Context) {
 
     fun sessionWorkingDirectory(): String = paths.rootfsDir.path
 
+    /**
+     * DNS 用手机当前网络的系统服务器，取不到才兜底。
+     *
+     * 以前是硬编码 `223.5.5.5 / 119.29.29.29 / 8.8.8.8` 再加 `rotate`：国内 UDP/53
+     * 到 8.8.8.8 基本不通，rotate 又让 glibc 轮流从三个里挑开头，于是每三次解析就有
+     * 一次先去撞墙、白等 timeout 秒 —— 现场表现就是「下一会儿停一会儿，不知道卡在哪」。
+     *
+     * 系统 DNS 优先的理由不止是快：校园网/公司网封 53 出站、运营商劫持、CGNAT 这些
+     * 环境下，公网 DNS 直接不通，而手机自己那条路是通的。
+     */
     private fun ensureNetworkConfig() {
-        File(paths.rootfsDir, "etc/resolv.conf").writeText(
-            "nameserver 223.5.5.5\n" +
-                "nameserver 119.29.29.29\n" +
-                "nameserver 8.8.8.8\n" +
-                "options timeout:2 attempts:3 rotate\n"
-        )
+        writeResolvConfIfOurs()
         File(paths.rootfsDir, "etc/gai.conf").apply {
             parentFile?.mkdirs()
             writeText("precedence ::ffff:0:0/96  100\n")
@@ -955,6 +961,50 @@ class LinuxContainerManager(private val context: Context) {
             )
         }
     }
+
+    /** 我们自己上次写进去的内容；用来分辨「文件被用户改过」，改过就不动它。 */
+    private val resolvWrittenMarker by lazy { File(paths.baseDir, ".doro-resolv-written") }
+
+    private fun writeResolvConfIfOurs() {
+        val target = File(paths.rootfsDir, "etc/resolv.conf")
+        val desired = buildResolvConf()
+        val current = runCatching { target.readText() }.getOrNull()
+        // 上一次我们写的内容对不上当前文件 → 用户动过，尊重他，别每次进桌面都覆盖。
+        val lastOurs = runCatching { resolvWrittenMarker.readText() }.getOrNull()
+        if (current != null && lastOurs != null && current != lastOurs && current != desired) return
+        if (current == desired) {
+            runCatching { resolvWrittenMarker.parentFile?.mkdirs(); resolvWrittenMarker.writeText(desired) }
+            return
+        }
+        runCatching {
+            target.parentFile?.mkdirs()
+            target.writeText(desired)
+            resolvWrittenMarker.parentFile?.mkdirs()
+            resolvWrittenMarker.writeText(desired)
+        }
+    }
+
+    private fun buildResolvConf(): String {
+        val servers = systemDnsServers().take(2).ifEmpty {
+            listOf("223.5.5.5", "119.29.29.29")
+        }
+        return buildString {
+            servers.forEach { append("nameserver ").append(it).append('\n') }
+            // rotate 在这种「三个里有一个不通」的场合是纯负优化，去掉。
+            append("options timeout:3 attempts:2\n")
+        }
+    }
+
+    /** 当前活动网络的 DNS。guest 没有 IPv6 地址，AAAA 写进去也用不上，只取 IPv4。 */
+    private fun systemDnsServers(): List<String> = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        val network = cm.activeNetwork ?: return emptyList()
+        val props = cm.getLinkProperties(network) ?: return emptyList()
+        props.dnsServers
+            .mapNotNull { it.hostAddress }
+            .filter { !it.contains(':') }
+            .distinct()
+    }.getOrElse { emptyList() }
 
     /**
      * Starts the low-frequency PNG stream used by the browser remote display.
