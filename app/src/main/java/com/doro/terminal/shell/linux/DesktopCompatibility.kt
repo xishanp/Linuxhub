@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.linux
 
+import java.io.File
+
 internal object DesktopCompatibility {
     const val DEFAULT_WALLPAPER = "/usr/share/backgrounds/xfce/doro-ubuntu.png"
 
@@ -158,30 +160,27 @@ internal object DesktopCompatibility {
         ),
     )
 
-    /**
-     * 火狐是产品默认浏览器，但用户在 GNOME「默认应用」里改完后，重启会话又会被
-     * 顶掉（顶层 mimeapps.list 的副本、第三方安装器、gnome-control-center 都会动它）。
-     * 每次会话启动把 http/https/html 这四类显式钉回 firefox.desktop，写的是同一份
-     * 用户级 mimeapps.list，GNOME 设置里看到的也就是这个结果。
-     */
-    fun ensureFirefoxDefaultBrowser(content: String): String = applyMimeDefaults(
-        content,
-        linkedMapOf(
-            "text/html" to "firefox.desktop;",
-            "application/xhtml+xml" to "firefox.desktop;",
-            "x-scheme-handler/http" to "firefox.desktop;",
-            "x-scheme-handler/https" to "firefox.desktop;",
-        ),
-    )
+    // 默认浏览器相关的一切（自动补 firefox.desktop、清 userapp-*、生成
+    // mimeinfo.cache、判断"是不是浏览器"）已经全部删除。
+    //
+    // 那些东西每一版都在制造新的故障：删掉 GLib 生成的 userapp-Firefox-<hash>.desktop
+    // 会让浏览器认为"我不是默认"；把它归一化又会让抽屉里出现两个同名浏览器；
+    // 强改 mimeapps 则会覆盖用户自己的选择。默认浏览器归用户和桌面环境管，
+    // 产品只负责把 firefox.desktop 这份桌面项按软件包该有的样子装好。
 
-    private fun applyMimeDefaults(content: String, associations: Map<String, String>): String {
+    private fun applyMimeDefaults(
+        content: String,
+        associations: Map<String, String>,
+        overwrite: Boolean = true,
+        desktopExists: (String) -> Boolean = { true },
+    ): String {
         val lines = content.lines().toMutableList()
         var section = lines.indexOf("[Default Applications]")
         if (section < 0) {
             lines.addAll(0, listOf("[Default Applications]", ""))
             section = 0
         }
-        associations.forEach { (mime, desktop) ->
+        for ((mime, desktop) in associations) {
             val sectionEnd = lines.withIndex()
                 .drop(section + 1)
                 .firstOrNull { it.value.startsWith("[") && it.value.endsWith("]") }
@@ -190,6 +189,19 @@ internal object DesktopCompatibility {
                 lines[index].substringBefore('=').trim() == mime
             }
             if (existing != null) {
+                if (!overwrite) {
+                    val current = lines[existing].substringAfter('=', "").trim()
+                    val firstHandler = current.split(';').firstOrNull { it.isNotBlank() }?.trim()
+                    // 指向一个真装着、界面上看得见的 desktop → 这是用户自己的选择，别动。
+                    // userapp-*.desktop 例外，见 hiddenUserApp 的注释。
+                    // `userapp-Firefox-<hash>.desktop` 不能当坏值删掉：它是
+                    // Firefox 自己的 desktop id。删了它，浏览器就会说「我不是
+                    // 默认」——两边永远对不上账。文件在，就认它是用户/浏览器
+                    // 自己的选择；文件被删掉了（desktopExists=false）才补回来。
+                    if (firstHandler != null && desktopExists(firstHandler)) {
+                        continue
+                    }
+                }
                 lines[existing] = "$mime=$desktop"
             } else {
                 lines.add(section + 1, "$mime=$desktop")
@@ -220,15 +232,24 @@ internal object DesktopCompatibility {
      * Lorie/KGSL black-screen failure mode.
      */
     fun wrapApplicationWithGpu(content: String, name: String): String {
+        // **不再给 Exec 套任何包装。**
+        //
+        // 显示后端只剩 Wayland 一个，GPU 环境由会话一次性写进整棵进程树
+        // （`/etc/husk/gpu-env`），逐应用包一层 `doro-gpu-run` 是空转；而这层包装
+        // 制造过真实故障：同一个微信 deb，一键安装器装完跑不起来、`apt install`
+        // 装的却能跑（差别只在于装完有没有人改写桌面项）。
+        //
+        // 这里只负责去掉**旧前缀**（老容器条目会残留 `doro-gpu-run `），
+        // Exec 的语义一律保持软件包自带的样子。
         if (name in softwareOnlyDesktopIds) return content
-        return content.lineSequence().joinToString("\n") { originalLine ->
-            if (!originalLine.startsWith("Exec=")) return@joinToString originalLine
-            val command = originalLine.removePrefix("Exec=")
-            if (command.isBlank() || preWrappedApplications.any(command::startsWith)) {
-                originalLine
-            } else {
-                "Exec=$applicationWrapperPrefix$command"
+        val legacyPrefix = Regex("^/usr/local/bin/doro-gpu-run[ \t]+")
+        return content.lineSequence().joinToString("\n") { line ->
+            if (!line.startsWith("Exec=")) return@joinToString line
+            var command = line.removePrefix("Exec=")
+            while (legacyPrefix.containsMatchIn(command)) {
+                command = command.replace(legacyPrefix, "")
             }
+            "Exec=$command"
         }
     }
 

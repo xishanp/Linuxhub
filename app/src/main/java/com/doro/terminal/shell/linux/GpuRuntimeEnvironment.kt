@@ -46,10 +46,14 @@ internal object GpuRuntimeEnvironment {
      * GNOME 2.0 path. PanVK is inherited by the whole session; other hardware
      * modes stay application-scoped until their Mutter/X11 path is proven.
      */
-    fun gnomeSessionShell(mode: GpuRenderMode): String = when (mode) {
-        GpuRenderMode.PANVK -> panvkExports()
-        else -> gnomeSoftwareExports(mode)
-    }
+    fun gnomeSessionShell(mode: GpuRenderMode): String =
+        // `SAL_USE_VCLPLUGIN=gtk3` 以前由逐应用的 `doro-gpu-run` 包装设置，只给
+        // LibreOffice 用（原生 GTK3 后端，否则会落到需要 X11 的 gen 后端）。
+        // 包装层整体去掉之后改成会话级导出：只有 LibreOffice 会读它。
+        (when (mode) {
+            GpuRenderMode.PANVK -> panvkExports()
+            else -> gnomeSoftwareExports(mode)
+        }) + "export SAL_USE_VCLPLUGIN=gtk3; "
 
     fun profileScript(): String =
         "case \$- in *i*) ;; *) return 0 ;; esac\n" +
@@ -68,10 +72,4 @@ internal object GpuRuntimeEnvironment {
             "esac\n" +
             legacySoftwareExports().trimEnd().replace("; ", "\n").replace(";", "") + "\n"
 
-    /**
-     * The executable launcher lives in desktop/profile/doro-gpu-run.sh so its
-     * shell behavior and tiered PanVK/Zink/KGSL or virpipe/VirGL -> software
-     * fallback are testable.
-     */
-    val applicationLauncherAsset = "desktop/profile/doro-gpu-run.sh"
 }

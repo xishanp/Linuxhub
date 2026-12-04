@@ -1,6 +1,7 @@
 package com.doro.terminal.shell.linux
 
 import android.content.Context
+import com.doro.terminal.shell.apps.AndroidAppsToDesktop
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.BatteryManager
@@ -354,6 +355,14 @@ class LinuxContainerManager(private val context: Context) {
             return ContainerConfig(username = username, gpuProfile = selectedProfile).also {
                 saveConfig(it)
                 paths.initializationStateFile.delete()
+                // 初始化完就把安卓应用摆进抽屉：用户第一次进桌面之前就已经是齐的，
+                // 不用等桌面会话起来才补。失败只记一行，不影响初始化结果。
+                if (AndroidAppsToDesktop.isEnabled(context)) {
+                    runCatching {
+                        val result = AndroidAppsToDesktop.sync(context)
+                        appendLog("ANDROID_APPS count=${result.count} changed=${result.changed} ${result.error ?: ""}")
+                    }.onFailure { appendLog("ANDROID_APPS failed ${it.message}") }
+                }
                 appendLog("INITIALIZATION COMPLETE")
             }
         } catch (failure: Throwable) {
@@ -640,15 +649,20 @@ class LinuxContainerManager(private val context: Context) {
         val applications = File(paths.rootfsDir, "usr/share/applications").apply { mkdirs() }
         copyProfileAsset(desktopAsset, File(applications, desktopAsset.destination))
 
+        // 这里只登记「.deb 用我们的安装器打开」这一条 —— 那是产品功能。
+        // 浏览器默认值不再碰：任何"自动把它设成默认"的行为都会和用户自己的选择
+        // 打架（现场表现为 GIO 说 A、浏览器说 B、抽屉里还多一个同名条目）。
         val mimeApps = File(home, ".config/mimeapps.list")
         mimeApps.parentFile?.mkdirs()
         val original = if (mimeApps.isFile) mimeApps.readText() else ""
-        val repaired = DesktopCompatibility.ensureFirefoxDefaultBrowser(
-            DesktopCompatibility.ensureDebMimeAssociations(original),
-        )
+        val repaired = DesktopCompatibility.ensureDebMimeAssociations(original)
         if (repaired != original) mimeApps.writeText(repaired)
         mimeApps.setReadable(true, false)
-        mimeApps.setWritable(true, true)
+        mimeApps.setWritable(true, false)
+        mimeApps.parentFile?.let { dir ->
+            dir.setWritable(true, false)
+            dir.setExecutable(true, false)
+        }
 
         // Nautilus resolves the desktop handler through mimeinfo.cache. Refresh
         // only that lightweight index; do not rebuild package or icon caches.
@@ -917,9 +931,9 @@ class LinuxContainerManager(private val context: Context) {
         val runtimeDir = "/tmp/runtime-${config.username}"
         val script =
             "export XDG_RUNTIME_DIR=${runtimeDir}; " +
-                "mkdir -p \"\$XDG_RUNTIME_DIR\"; " +
-                "chown -R ${config.username}:${config.username} \"\$XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
-                "chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
+                "mkdir -p \"${'$'}XDG_RUNTIME_DIR\"; " +
+                "chown -R ${config.username}:${config.username} \"${'$'}XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
+                "chmod 700 \"${'$'}XDG_RUNTIME_DIR\"; " +
                 "exec /bin/bash -l"
         return runtimeCommand(config.username, "/bin/sh", "-c", script)
     }
@@ -1158,12 +1172,12 @@ class LinuxContainerManager(private val context: Context) {
             copyAsset(COMMON_DISPLAY_INFO_ASSET, displayInfoPack)
             try {
                 runAsRoot(
-                    "if ! dpkg-query -W -f='\${Status}' libatomic1 2>/dev/null | " +
+                    "if ! dpkg-query -W -f='${'$'}{Status}' libatomic1 2>/dev/null | " +
                         "grep -q 'install ok installed'; then " +
                         "dpkg --force-confdef --force-confold -i /tmp/$COMMON_LIBATOMIC_FILE; fi; " +
                         "if ! command -v xz >/dev/null 2>&1; then " +
                         "dpkg --force-confdef --force-confold -i /tmp/$COMMON_XZ_FILE; fi; " +
-                        "if ! dpkg-query -W -f='\${Status}' libdisplay-info1 2>/dev/null | " +
+                        "if ! dpkg-query -W -f='${'$'}{Status}' libdisplay-info1 2>/dev/null | " +
                         "grep -q 'install ok installed'; then " +
                         "dpkg --force-confdef --force-confold -i /tmp/$COMMON_DISPLAY_INFO_FILE; fi; " +
                         "ldconfig; " +
@@ -1266,7 +1280,7 @@ class LinuxContainerManager(private val context: Context) {
                     "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games\n" +
                     "export TERM=xterm-256color\n" +
                     "export COLORTERM=truecolor\n" +
-                    "export PS1='\\[\\e[1;32m\\]\\u@localhost\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ '\n"
+                    "export PS1='\\[\\e[1;32m\\]\\u@localhost\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\${'$'} '\n"
             )
         }
         content = bashrc.readText()
@@ -1283,7 +1297,7 @@ class LinuxContainerManager(private val context: Context) {
         }
         bashrc.appendText(
             "\n$bannerMarker\n" +
-                "if [ \"\$DORO_DESKTOP_TERMINAL\" != \"1\" ] && command -v fastfetch >/dev/null 2>&1; then\n" +
+                "if [ \"${'$'}DORO_DESKTOP_TERMINAL\" != \"1\" ] && command -v fastfetch >/dev/null 2>&1; then\n" +
                 "  doro-fetch\n" +
                 "fi\n" +
                 "$bannerEndMarker\n"
@@ -1404,11 +1418,74 @@ class LinuxContainerManager(private val context: Context) {
             }
             val mimeApps = File(home, ".config/mimeapps.list")
             val originalMimeApps = if (mimeApps.isFile) mimeApps.readText() else ""
-            val repairedMimeApps = DesktopCompatibility.ensureFirefoxDefaultBrowser(
-                DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps),
-            )
+            val repairedMimeApps = DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps)
             if (repairedMimeApps != originalMimeApps) mimeApps.writeText(repairedMimeApps)
             File(home, "Desktop").mkdirs()
+        }
+    }
+
+    /**
+     * 用户级/系统级的 desktop 入口是否真的存在。
+     *
+     * 只用来判断一条 mime 关联是不是「坏掉的」：指向一个根本没装的 .desktop 才修，
+     * 指向一个装着的（哪怕不是火狐）就当成用户自己的选择，不碰。
+     */
+    private fun desktopEntryExists(home: File, id: String): Boolean =
+        File(paths.rootfsDir, "usr/share/applications/$id").isFile ||
+            File(paths.rootfsDir, "usr/local/share/applications/$id").isFile ||
+            File(home, ".local/share/applications/$id").isFile ||
+            File(home, "Desktop/$id").isFile
+
+    /**
+     * 默认浏览器的收尾：删掉 GLib 生成的隐藏副本，并把这次归一化的结果写进
+     * guest 的 `/tmp/doro-mimeapps.log`。
+     *
+     * 「重启之后默认浏览器又被顶掉」这条抱怨缺的正是这个记录：只有先知道
+     * 重启那一刻 mime 指向谁、我们有没有动它，才能判断是用户的选择被覆盖，
+     * 还是那份关联本来就是个界面看不见的隐藏项（userapp-*.desktop）。
+     */
+    /**
+     * 清掉**我们自己造出来的**那份浏览器副本。
+     *
+     * 之前的补丁会把 GLib 生成的 `userapp-Firefox-<hash>.desktop` 内容改写成
+     * 和 `firefox.desktop` 一模一样，好让「设置 → 默认应用」能显示它。副作用是
+     * 抽屉里多出一个同名的浏览器条目，点它也没有任何区别。
+     *
+     * 这里的判据很窄：只删**内容与资产逐字相同**的那些 —— 那是我们写坏的；
+     * GLib 自己生成的副本带 `NoDisplay=true`、内容不同，一律不动。
+     * 同时把 mimeapps 里指向这些已删 id 的行摘掉，不补任何默认值。
+     */
+    private fun discardMangledBrowserCopies(home: File) {
+        val applications = File(home, ".local/share/applications")
+        if (!applications.isDirectory) return
+        val asset = runCatching {
+            context.assets.open("firefox/firefox.desktop").use { it.readBytes() }
+        }.getOrNull()?.toString(Charsets.UTF_8) ?: return
+        val mangled = applications.listFiles { file ->
+            file.isFile &&
+                file.name.startsWith("userapp-Firefox-") &&
+                file.name.endsWith(".desktop") &&
+                runCatching { file.readText() }.getOrNull() == asset
+        }.orEmpty()
+        if (mangled.isEmpty()) return
+        val names = mangled.map { it.name }.toSet()
+        mangled.forEach { runCatching { it.delete() } }
+        appendLog("browser-cleanup: discarded ${names.joinToString(",")}")
+        val mimeApps = File(home, ".config/mimeapps.list")
+        val current = runCatching { mimeApps.readText() }.getOrNull() ?: return
+        val cleaned = current.lines().joinToString("\n") { line ->
+            if (line.startsWith("[") || !line.contains('=')) return@joinToString line
+            val key = line.substringBefore('=')
+            val ids = line.substringAfter('=', "").split(';').map(String::trim).filter(String::isNotEmpty)
+            val kept = ids.filterNot { it in names }
+            if (kept.isEmpty()) "" else "$key=" + kept.joinToString(";") + ";"
+        }.lines().filter { it.isNotBlank() }.joinToString("\n") + "\n"
+        if (cleaned != current) {
+            runCatching {
+                mimeApps.writeText(cleaned)
+                mimeApps.setReadable(true, false)
+                mimeApps.setWritable(true, false)
+            }
         }
     }
 
@@ -1630,11 +1707,11 @@ class LinuxContainerManager(private val context: Context) {
         File(bin, "doro-battery-status").apply {
             writeText(
                 "#!/bin/sh\n" +
-                    "value=\$(cat /run/doro-audio/battery-capacity 2>/dev/null || echo --)\n" +
-                    "case \"\$value\" in ''|*[!0-9]*) icon=battery-missing-symbolic;; " +
+                    "value=${'$'}(cat /run/doro-audio/battery-capacity 2>/dev/null || echo --)\n" +
+                    "case \"${'$'}value\" in ''|*[!0-9]*) icon=battery-missing-symbolic;; " +
                     "[0-9]|1[0-9]) icon=battery-empty-symbolic;; 2[0-9]|3[0-9]) icon=battery-caution-symbolic;; " +
                     "4[0-9]|5[0-9]|6[0-9]|7[0-9]) icon=battery-good-symbolic;; *) icon=battery-full-symbolic;; esac\n" +
-                    "echo \"<icon>\$icon</icon><txt> \${value}%</txt><tool>电池电量：\${value}%</tool>\"\n"
+                    "echo \"<icon>${'$'}icon</icon><txt> ${'$'}{value}%</txt><tool>电池电量：${'$'}{value}%</tool>\"\n"
             )
             setExecutable(true, false)
         }
@@ -1651,7 +1728,7 @@ class LinuxContainerManager(private val context: Context) {
                 "#!/bin/sh\n" +
                     "for candidate in /opt/wechat/wechat /opt/weixin/weixin \\\n" +
                     "                 /opt/wechat-universal/wechat-universal /usr/bin/wechat; do\n" +
-                    "  [ -x \"\$candidate\" ] && exec \"\$candidate\" \"\$@\"\n" +
+                    "  [ -x \"${'$'}candidate\" ] && exec \"${'$'}candidate\" \"${'$'}@\"\n" +
                     "done\n" +
                     "echo \"doro-wechat: 找不到微信可执行文件\" >&2\n" +
                     "exit 127\n"
@@ -1753,7 +1830,7 @@ class LinuxContainerManager(private val context: Context) {
         if (marker.isFile) return
         runAsRoot(
             "export DEBIAN_FRONTEND=noninteractive; " +
-                "dpkg-query -W -f='\${Status}' spark-store 2>/dev/null | grep -q 'install ok installed' && " +
+                "dpkg-query -W -f='${'$'}{Status}' spark-store 2>/dev/null | grep -q 'install ok installed' && " +
                 "dpkg --purge --force-depends spark-store >/dev/null 2>&1 || true; " +
                 "rm -rf /opt/spark-store; " +
                 "rm -f /usr/share/applications/spark-store.desktop /usr/local/bin/doro-spark-store; " +
@@ -1865,6 +1942,7 @@ class LinuxContainerManager(private val context: Context) {
         // LinuxHub-owned launchers after every update so clicking an app in
         // GNOME uses the same wrapper that was verified from the terminal.
         installDesktopCompatibility()
+        discardMangledBrowserCopies(File(paths.rootfsDir, "home/${config.username}"))
         patchApplicationLaunchers(File(paths.rootfsDir, "home/${config.username}"))
         ensureGnomeSessionAssets(config.username)
         // The desktop and its hardware endpoints must share one app-owned
@@ -1925,7 +2003,7 @@ class LinuxContainerManager(private val context: Context) {
         installRuntime()
         ensureSudoInstalled(config.username)
         ensureStartupMaintenance(config.username)
-        val userCommand = "cd \"\$HOME\" 2>/dev/null || true; exec /bin/sh -lc ${shell(command)}"
+        val userCommand = "cd \"${'$'}HOME\" 2>/dev/null || true; exec /bin/sh -lc ${shell(command)}"
         val loginScript = userCommand
         val startedAt = System.nanoTime()
         val process = sessionProcess(config.username, "/bin/sh", "-c", loginScript)
@@ -2115,11 +2193,11 @@ val reader = Thread {
             "printf '%s ALL=(ALL:ALL) ALL\\n' ${shell(username)} > /etc/sudoers.d/${shell(username)}; " +
             // Ubuntu 自带的那段 "To run a command as administrator …" 每次开终端都打印一遍，
             // 用户要求去掉；顺手在初始化里幂等清掉（桌面里的终端也读同一个 bash.bashrc）。
-            "if [ -f /etc/bash.bashrc ]; then sed -i '/^# sudo hint\$/,/^fi\$/d' /etc/bash.bashrc; fi; " +
+            "if [ -f /etc/bash.bashrc ]; then sed -i '/^# sudo hint${'$'}/,/^fi${'$'}/d' /etc/bash.bashrc; fi; " +
             "chmod 440 /etc/sudoers.d/${shell(username)}; " +
-            "user_hash=\$(getent shadow ${shell(username)} | cut -d: -f2); " +
-            "root_hash=\$(getent shadow root | cut -d: -f2); " +
-            "case \"\$root_hash\" in ''|'*'|'!'*) [ -n \"\$user_hash\" ] && printf 'root:%s\\n' \"\$user_hash\" | chpasswd -e || exit 1;; esac; " +
+            "user_hash=${'$'}(getent shadow ${shell(username)} | cut -d: -f2); " +
+            "root_hash=${'$'}(getent shadow root | cut -d: -f2); " +
+            "case \"${'$'}root_hash\" in ''|'*'|'!'*) [ -n \"${'$'}user_hash\" ] && printf 'root:%s\\n' \"${'$'}user_hash\" | chpasswd -e || exit 1;; esac; " +
             "test -x /usr/bin/sudo; test -r /etc/sudoers.d/${shell(username)}"
 
     /** One entry point for every session: the Husk loader, nothing else. */
@@ -2315,7 +2393,7 @@ val reader = Thread {
     private fun ensureYaruIconTheme() {
         val ready = runCatching {
             runAsRoot(
-                "dpkg-query -W -f='\${Status}' yaru-theme-icon 2>/dev/null | " +
+                "dpkg-query -W -f='${'$'}{Status}' yaru-theme-icon 2>/dev/null | " +
                     "grep -qx 'install ok installed' && " +
                     "test -e /usr/share/icons/Yaru/index.theme",
                 "yaru-theme-check",
@@ -2468,8 +2546,8 @@ val reader = Thread {
             "ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && " +
             "printf '%s\\n' 'Asia/Shanghai' > /etc/timezone && " +
             "touch /home/${shell(username)}/.bashrc && " +
-            "grep -qF 'export PS1=\\u@ubuntu:\\w\\$ ' /home/${shell(username)}/.bashrc || " +
-            "printf '%s\\n' 'export PS1=\"\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]\\$ \"' >> /home/${shell(username)}/.bashrc; " +
+            "grep -qF 'export PS1=\\u@ubuntu:\\w\${'$'} ' /home/${shell(username)}/.bashrc || " +
+            "printf '%s\\n' 'export PS1=\"\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]\${'$'} \"' >> /home/${shell(username)}/.bashrc; " +
             "chown -R ${shell(username)}:${shell(username)} /home/${shell(username)}"
 
     fun loadInitializationState(): InitializationState? {

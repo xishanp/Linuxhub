@@ -63,14 +63,11 @@ rc=$?
 
 printf '\n'
 if [ "$rc" -eq 0 ]; then
-  # A package can add or replace launchers after the desktop session started.
-  # Refresh every entry through the same system-wide compatibility path instead
-  # of maintaining per-application patches.
-  if [ -x /usr/local/bin/doro-refresh-launchers ]; then
-    sudo /usr/local/bin/doro-refresh-launchers "$user_home" || {
-      printf '警告：桌面启动器兼容处理失败，应用仍然已经安装。\n' >&2
-    }
-  fi
+  # 这里**不再**改写任何 .desktop 的 Exec。
+  # 以前装完会跑一个"启动器刷新"脚本，把每个条目的 Exec 换成产品自己的包装命令，
+  # 微信还有一段特判，把 deb 自带的命令整个丢掉。桌面只剩 Wayland 一个后端、
+  # GPU 环境由会话整棵进程树继承之后，那层包装是空转，副作用却是
+  # 「同一个 deb，一键安装器装完跑不起来、apt 装完能跑」。装包就只是装包。
   printf '安装完成。\n'
 else
   printf '安装失败，退出码：%s\n请查看上方 apt 输出。\n' "$rc"

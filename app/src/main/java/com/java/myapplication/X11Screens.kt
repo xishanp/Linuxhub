@@ -1,5 +1,7 @@
 package com.java.myapplication
 
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
@@ -51,6 +53,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.DeviceGpuProbe
+import com.doro.terminal.shell.apps.AndroidAppsToDesktop
+import com.doro.terminal.shell.apps.GuestGuiApps
+import com.doro.terminal.shell.apps.AndroidAppBridge
+import com.doro.terminal.shell.apps.ShizukuBridge
+import com.doro.terminal.shell.desktop.GuestCursor
 import com.doro.terminal.shell.linux.GpuRenderMode
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
@@ -76,6 +83,11 @@ fun TerminalSettingsPage() {
     val displayMode = rememberStringPreference(prefs, "displayResolutionMode", "native")
     val touchMode = rememberStringPreference(prefs, "touchMode", "1")
     val availability = settingsAvailability(displayMode, touchMode)
+    var labsOpen by remember { mutableStateOf(false) }
+    if (labsOpen) {
+        LabsPage(onBack = { labsOpen = false })
+        return
+    }
 
     // 图形路线由设备能力探测决定，不由用户选择。换机型、换 ROM 后自动跟着变，
     // 不存在「选错了就黑屏」这种状态。高通和天玑共用这一个字段。
@@ -97,6 +109,9 @@ fun TerminalSettingsPage() {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
         ) {
+            SettingSection("实验室")
+            ActionSetting("实验室功能", "Shizuku · 自由窗口 · 安卓应用") { labsOpen = true }
+
             SettingSection("图形路线")
             val gpu = detectedGpu
             if (gpu == null) {
@@ -153,6 +168,258 @@ fun TerminalSettingsPage() {
             Spacer(Modifier.height(112.dp))
         }
     }
+    }
+}
+
+@Composable
+private fun ActionSetting(title: String, value: String, onClick: () -> Unit) {
+    LinuxHubPressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(title, color = XText, fontSize = 15.sp)
+            Text(value, color = XAccent, fontSize = 15.sp)
+        }
+    }
+}
+
+private fun shizukuText(state: ShizukuBridge.State): String = when (state) {
+    ShizukuBridge.State.READY -> "已连接 · 已授权"
+    ShizukuBridge.State.NO_PERMISSION -> "已连接 · 未授权"
+    ShizukuBridge.State.NOT_RUNNING -> "已安装 · 服务未启动"
+    ShizukuBridge.State.NOT_INSTALLED -> "未安装"
+}
+
+/**
+ * 实验室：一个入口，一个功能。
+ *
+ * 这里只放还没上主线、但已经能用清楚的东西。现在只有一项「原生 APK 应用」——
+ * 前置条件（Shizuku、自由窗口）全部收在这一项里面，不单独占位。
+ */
+@Composable
+private fun LabsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var appsOpen by remember { mutableStateOf(false) }
+    var supportOpen by remember { mutableStateOf(false) }
+    if (appsOpen) {
+        LabsNativeApkPage(onBack = { appsOpen = false })
+        return
+    }
+    if (supportOpen) {
+        LabsSupportPage(onBack = { supportOpen = false })
+        return
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
+            LinuxHubPageHeader("实验室")
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+            ) {
+                SettingSection("功能")
+                ActionSetting(
+                    "原生 APK 应用",
+                    if (AndroidAppsToDesktop.isEnabled(context)) "已开启" else "未开启",
+                ) { appsOpen = true }
+                ActionSetting("支持服务（实验）", "deb 应用 → 安卓快捷方式") { supportOpen = true }
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "把安卓应用放进「打开应用」抽屉，点开就是原生窗口。默认关闭，不写任何东西。",
+                    color = XText, fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(112.dp))
+            }
+        }
+    }
+}
+
+/**
+ * 实验室 · 原生 APK 应用。
+ *
+ * 一个功能，三段：窗口能力（Shizuku + 自由窗口）→ 读列表 → 写抽屉。
+ * 默认什么都不做；读不到应用列表就明确说读不到，不塞一半。
+ */
+@Composable
+private fun LabsNativeApkPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var shizuku by remember { mutableStateOf(ShizukuBridge.state(context)) }
+    var freeform by remember { mutableStateOf(ShizukuBridge.freeformEnabled(context)) }
+    var resizable by remember { mutableStateOf(ShizukuBridge.forceResizableEnabled(context)) }
+    var enabled by remember { mutableStateOf(AndroidAppsToDesktop.isEnabled(context)) }
+    var scanned by remember { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
+            LinuxHubPageHeader("原生 APK 应用")
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+            ) {
+                SettingSection("自检")
+                ActionSetting("运行自检", if (busy) "…" else "点这里") {
+                    if (busy) return@ActionSetting
+                    busy = true
+                    note = "自检中…"
+                    Thread {
+                        val text = ShizukuBridge.probeFreeform(context) +
+                            "\n应用列表：" + runCatching { AndroidAppBridge.list(context).size }
+                                .getOrDefault(0) + " 个"
+                        Handler(Looper.getMainLooper()).post {
+                            busy = false
+                            note = text
+                        }
+                    }.apply { isDaemon = true }.start()
+                }
+
+                SettingSection("① 窗口能力")
+                NoteSetting("Shizuku", shizukuText(shizuku))
+                ActionSetting(
+                    "授权 / 刷新",
+                    if (shizuku == ShizukuBridge.State.READY) "已授权" else "申请",
+                ) {
+                    if (shizuku != ShizukuBridge.State.READY) {
+                        ShizukuBridge.request()
+                        note = "已在 Shizuku 里发起授权，回来再点一次本行刷新"
+                    }
+                    shizuku = ShizukuBridge.state(context)
+                }
+                NoteSetting("自由窗口", if (freeform && resizable) "已开启" else "未开启")
+                ActionSetting("开启自由窗口", "重启后生效") {
+                    val ok = ShizukuBridge.setFreeform(context, true)
+                    freeform = ShizukuBridge.freeformEnabled(context)
+                    resizable = ShizukuBridge.forceResizableEnabled(context)
+                    note = if (ok) "已写入，重启一次生效" else "写入失败：需要 Shizuku 授权"
+                }
+
+                SettingSection("② 应用列表")
+                NoteSetting(
+                    "读取状态",
+                    when {
+                        scanned != null -> "已读取 $scanned 个"
+                        enabled -> "已开启"
+                        else -> "未读取"
+                    },
+                )
+                ActionSetting(
+                    "读取应用列表权限",
+                    if (busy) "读取中…" else "点击授权并扫描",
+                ) {
+                    if (busy) return@ActionSetting
+                    busy = true
+                    note = null
+                    Thread {
+                        val count = runCatching { AndroidAppBridge.list(context).size }.getOrDefault(0)
+                        val synced = if (count > 0) {
+                            AndroidAppsToDesktop.setEnabled(context, true)
+                            AndroidAppsToDesktop.sync(context)
+                        } else {
+                            null
+                        }
+                        Handler(Looper.getMainLooper()).post {
+                            busy = false
+                            scanned = count
+                            enabled = AndroidAppsToDesktop.isEnabled(context)
+                            note = if (count == 0) {
+                                "读不到应用列表：确认系统里没有限制本应用查询应用"
+                            } else {
+                                "已读到 $count 个应用" +
+                                    (synced?.error?.let { "；写入：$it" } ?: "；已写入「打开应用」")
+                            }
+                        }
+                    }.apply { isDaemon = true }.start()
+                }
+
+                SettingSection("③ 写入抽屉")
+                NoteSetting("当前", if (enabled) "已开启" else "未开启")
+                ActionSetting("关闭并清理", "撤回已写入的图标") {
+                    AndroidAppsToDesktop.setEnabled(context, false)
+                    enabled = false
+                    note = "已清理，抽屉回到原样"
+                }
+
+                note?.let {
+                    Spacer(Modifier.height(16.dp))
+                    Text(it, color = XAccent, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    "写入位置：~/.local/share/applications（「打开应用」网格读取的目录）。" +
+                        "点开图标会起真正的安卓应用窗口，不是嵌进桌面的镜像。",
+                    color = XText, fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(112.dp))
+            }
+        }
+    }
+}
+
+/**
+ * 实验室 · 支持服务（实验）。
+ *
+ * 目标：deb 装出来的应用能变成安卓桌面上的快捷方式，点开只起"最小链路"，
+ * 而不是整套 GNOME。
+ *
+ * 现在的进度说实话：**读取已经通了**（这里列的就是 guest 里真实的 .desktop），
+ * **快捷方式和最小链路还没接线**。所以这一页只做只读展示，不放假开关。
+ */
+@Composable
+private fun LabsSupportPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf<List<GuestGuiApps.Entry>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
+            LinuxHubPageHeader("支持服务")
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+            ) {
+                SettingSection("进度")
+                NoteSetting("读取已装应用", if (apps == null) "未读取" else "已读取 ${apps?.size} 个")
+                NoteSetting("安卓快捷方式", "未接线")
+                NoteSetting("最小链路启动", "未接线")
+
+                SettingSection("guest 里已装的图形应用")
+                ActionSetting("扫描", if (busy) "…" else "读取 .desktop") {
+                    if (busy) return@ActionSetting
+                    busy = true
+                    Thread {
+                        val result = GuestGuiApps.list(context)
+                        Handler(Looper.getMainLooper()).post {
+                            busy = false
+                            apps = result
+                        }
+                    }.apply { isDaemon = true }.start()
+                }
+                apps?.take(40)?.forEach { entry ->
+                    NoteSetting(entry.name, entry.source)
+                }
+                if (apps.isNullOrEmpty() && apps != null) {
+                    Text("没读到 .desktop：确认容器已初始化", color = XText, fontSize = 12.sp)
+                }
+
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    "下一步（还没做）：把选中的应用生成安卓桌面快捷方式，点开只起该应用所需的最小链路，" +
+                        "不启动完整 GNOME。页面上的项都是真实读取结果，没有假开关。",
+                    color = XText, fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(112.dp))
+            }
+        }
     }
 }
 

@@ -172,6 +172,18 @@ button:active{transform:scale(.96)}
       setStatus(`解码器输入失败：${error.message || error}`);
     }
   }
+  /*
+   * 宿主说 localCursor=true 时，指针交给浏览器本地画系统真光标：移动零延迟，
+   * 只有画面内容还有一圈回路延迟。宿主那边已经把 guest 光标换成透明主题，
+   * 所以不会出现两个箭头。
+   */
+  function handleText(raw){
+    let message;
+    try { message = JSON.parse(raw); } catch (_) { return; }
+    if (message.type === 'ui' && typeof message.localCursor === 'boolean') {
+      canvas.style.cursor = message.localCursor ? 'default' : 'none';
+    }
+  }
   function connect(){
     clearTimeout(retryTimer);
     if (!code) { login.classList.remove('hidden'); return; }
@@ -192,7 +204,7 @@ button:active{transform:scale(.96)}
       if (qualityMode === 'auto') sendViewport(); else sendQuality();
     };
     socket.onmessage = ev => {
-      if (typeof ev.data === 'string') return;
+      if (typeof ev.data === 'string') { handleText(ev.data); return; }
       handleBinary(ev.data);
     };
     socket.onerror = () => setStatus('连接失败');
@@ -281,12 +293,29 @@ button:active{transform:scale(.96)}
     connect();
   };
   codeInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') document.getElementById('enter').click(); });
+  /*
+   * 指针：按帧合并，不用 16ms 定时闸门。
+   * 16ms 会和屏幕刷新错拍（有时连发两条、有时跳掉一整帧），而且浏览器在 120Hz
+   * 触控采样下会一口气送来一串事件——原来只取 60Hz，等于把最细的移动丢掉。
+   * 现在取这一帧内最后一个真实点（getCoalescedEvents 的末位），一帧只发一条。
+   */
+  let pendingMove = null;
+  let moveFrame = 0;
+  function flushMove(){
+    moveFrame = 0;
+    if (!pendingMove) return;
+    send({type:'move', ...pendingMove});
+    pendingMove = null;
+  }
   canvas.addEventListener('pointermove', ev => {
-    const now = performance.now(); if (now - lastMove < 16) return; lastMove = now;
-    send({type:'move', ...point(ev)});
+    const events = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
+    pendingMove = point(events[events.length - 1] || ev);
+    if (!moveFrame) moveFrame = requestAnimationFrame(flushMove);
   });
   canvas.addEventListener('pointerdown', ev => {
     canvas.setPointerCapture?.(ev.pointerId); canvas.focus();
+    if (moveFrame) { cancelAnimationFrame(moveFrame); moveFrame = 0; }
+    pendingMove = null;
     send({type:'move', ...point(ev)});
     send({type:'button', button: ev.button + 1, pressed:true});
   });

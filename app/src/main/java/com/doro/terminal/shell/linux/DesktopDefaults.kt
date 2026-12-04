@@ -72,7 +72,6 @@ internal object DesktopDefaults {
     )
 
     val executableAssets = listOf(
-        ProfileAsset("$ASSET_ROOT/doro-gpu-run.sh", "doro-gpu-run", executable = true),
         ProfileAsset("$ASSET_ROOT/doro-start-plank.sh", "doro-start-plank", executable = true),
         ProfileAsset("$ASSET_ROOT/doro-user-label.sh", "doro-user-label", executable = true),
         ProfileAsset("$ASSET_ROOT/doro-battery-status.sh", "doro-battery-status", executable = true),
@@ -99,11 +98,6 @@ internal object DesktopDefaults {
         ProfileAsset(
             "$ASSET_ROOT/linuxhub-deb-installer.sh",
             "linuxhub-deb-installer",
-            executable = true,
-        ),
-        ProfileAsset(
-            "$ASSET_ROOT/doro-refresh-launchers.sh",
-            "doro-refresh-launchers",
             executable = true,
         ),
     )

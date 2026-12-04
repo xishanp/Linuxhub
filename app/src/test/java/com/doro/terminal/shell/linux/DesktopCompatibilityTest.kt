@@ -173,28 +173,11 @@ class DesktopCompatibilityTest {
         assertEquals(diagnostics, 0, validation.waitFor())
     }
 
-    @Test fun applicationLauncherOnlyPassesThroughTheSessionEnvironment() {
-        val launcher = java.io.File(
-            "src/main/assets/${GpuRuntimeEnvironment.applicationLauncherAsset}",
-        ).readText()
-        assertTrue(launcher.contains("unset LD_LIBRARY_PATH"))
-        assertTrue(launcher.contains("export DORO_GPU_RUNTIME=1"))
-        assertTrue(launcher.contains("exec \"\$@\""))
-        assertFalse(launcher.contains("MESA_LOADER_DRIVER_OVERRIDE"))
-        assertFalse(launcher.contains("doro-gpu-mode"))
-        assertFalse(launcher.contains("virgl"))
-        assertFalse(launcher.contains("glxinfo"))
-        val validation = ProcessBuilder("/bin/sh", "-n", "-c", launcher)
-            .redirectErrorStream(true)
-            .start()
-        val diagnostics = validation.inputStream.bufferedReader().readText()
-        assertEquals(diagnostics, 0, validation.waitFor())
-    }
-
-    @Test fun everyUserApplicationGetsTheHardwareLauncherExactlyOnce() {
+    @Test fun userApplicationsKeepTheirOwnCommandLine() {
+        // 统一之后不再给应用套启动器包装：deb 自带什么命令就执行什么命令。
         val launcher = DesktopCompatibility.patchDesktop("Exec=mousepad %U\n")
         val wrapped = DesktopCompatibility.wrapApplicationWithGpu(launcher, "mousepad.desktop")
-        assertEquals("Exec=/usr/local/bin/doro-gpu-run mousepad %U\n", wrapped)
+        assertEquals("Exec=mousepad %U\n", wrapped)
         assertEquals(wrapped, DesktopCompatibility.wrapApplicationWithGpu(wrapped, "mousepad.desktop"))
 
         val firefox = DesktopCompatibility.wrapApplicationWithGpu(
@@ -202,6 +185,13 @@ class DesktopCompatibilityTest {
             "firefox.desktop",
         )
         assertEquals("Exec=/usr/local/bin/doro-firefox %U", firefox)
+
+        // 老容器里残留的旧前缀必须被摘掉。
+        val legacy = DesktopCompatibility.wrapApplicationWithGpu(
+            "Exec=/usr/local/bin/doro-gpu-run /opt/wechat/wechat %U",
+            "wechat.desktop",
+        )
+        assertEquals("Exec=/opt/wechat/wechat %U", legacy)
     }
 
     @Test fun desktopShellComponentsStayOnSoftwareRendering() {

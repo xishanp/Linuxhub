@@ -41,7 +41,9 @@ import kotlin.math.roundToInt
  * Xlorie renders straight into MediaCodec's input Surface and the browser
  * decodes the resulting H.264 packets through WebCodecs.
  */
-private const val VIDEO_QUEUE_CAPACITY = 16
+/* 队列长度直接等于"停手之后画面还继续走多久"：16 帧在 60fps 下是 266ms，用户看到
+ * 的就是鼠标松开后指针还沿着轨迹慢慢挪——不是网络慢，是积压回放。压到 6 帧。 */
+private const val VIDEO_QUEUE_CAPACITY = 6
 private const val KEY_FRAME_REQUEST_INTERVAL_MS = 500L
 
 class RemoteDesktopServer private constructor(context: Context) {
@@ -254,6 +256,10 @@ class RemoteDesktopServer private constructor(context: Context) {
                 if (running.get()) appendLog("接受连接失败：${failure.message}")
                 break
             }
+            /* Nagle 会把首帧和后续小片攒到 40ms 再发一个包，直接吃掉我们所有
+             * 低延迟设计（WebCodecs + CBR + 无 B 帧 + ACK 流控）的收益。
+             * 这是整条链上唯一还没关掉的缓冲。 */
+            runCatching { client.tcpNoDelay = true }
             clients += client
             Thread({ handleClient(client) }, "linuxhub-remote-client").apply {
                 isDaemon = true
@@ -482,6 +488,15 @@ class RemoteDesktopServer private constructor(context: Context) {
                 "网页已连接，等待 H.264 关键帧"
             },
         )
+
+        /* 告诉页面用不用本地真光标。用真光标 = 系统指针，零延迟；这时 guest 的
+         * 光标已经被 GuestCursor 换成透明主题，不会出现两个箭头。 */
+        val localCursor = GuestCursor.localCursorEnabled(appContext)
+        runCatching {
+            val ui = JSONObject().put("type", "ui").put("localCursor", localCursor)
+                .toString().toByteArray(StandardCharsets.UTF_8)
+            synchronized(clientWriteLock) { writeWebSocketFrame(output, 0x1, ui) }
+        }
 
         val writer = Thread({
             try {

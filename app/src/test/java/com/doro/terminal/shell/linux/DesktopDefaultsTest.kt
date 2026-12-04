@@ -17,14 +17,6 @@ class DesktopDefaultsTest {
 
     private fun materialCss(): String = asset("${DesktopDefaults.ASSET_ROOT}/linuxhub-material.css")
 
-    @Test fun applicationLauncherDoesNotLeakGnomeShellLibraryPath() {
-        val launcher = asset("${DesktopDefaults.ASSET_ROOT}/doro-gpu-run.sh")
-        assertTrue(
-            "application launchers must not inherit GNOME Shell's private LD_LIBRARY_PATH",
-            launcher.contains("unset LD_LIBRARY_PATH"),
-        )
-    }
-
     @Test fun gtkSurfacesUseOneGraphitePalette() {
         val css = materialCss()
         assertTrue(css.contains("window.background:not(.xfce4-panel)"))
@@ -281,19 +273,18 @@ class DesktopDefaultsTest {
         val installer = asset("${DesktopDefaults.ASSET_ROOT}/linuxhub-deb-installer.sh")
         assertTrue(installer.contains("dpkg-deb -f"))
         assertTrue(installer.contains("sudo apt-get install -y \"${'$'}package\""))
-        assertTrue(installer.contains("/usr/local/bin/doro-refresh-launchers"))
         assertTrue(installer.contains("安装失败"))
-        val refresher = DesktopDefaults.executableAssets.single {
-            it.destination == "doro-refresh-launchers"
-        }
-        assertTrue(refresher.executable)
-        val refresherScript = asset(refresher.asset)
-        assertTrue(refresherScript.contains("/usr/local/bin/doro-gpu-run"))
-        assertTrue(refresherScript.contains("wechat.desktop"))
-        assertTrue(refresherScript.contains("firefox.desktop"))
-        assertTrue(refresherScript.contains("find \"${'$'}directory\""))
-        assertTrue(refresherScript.contains("home_root=${'$'}{DORO_HOME_ROOT:-/home}"))
-        assertTrue(refresherScript.contains("for user_home in \"${'$'}home_root\"/*"))
+        // 一键安装器 = 纯装包。装完**不许**再改写任何 .desktop 的 Exec：
+        // 那一步会把 deb 自带的启动命令换成 doro-gpu-run / doro-wechat，
+        // 现场表现就是「同一个 deb，一键安装器装完跑不起来、apt 装完能跑」。
+        assertFalse(installer.contains("doro-refresh-launchers"))
+        assertFalse(installer.contains("Exec="))
+        assertFalse(
+            "hook launchers must not be installed any more",
+            DesktopDefaults.executableAssets.any {
+                it.destination == "doro-refresh-launchers" || it.destination == "doro-gpu-run"
+            },
+        )
         // 0.0.39 起不再装 apt 的 DPkg::Post-Invoke 钩子：统一接口后 doro-gpu-run 只做
         // exec 直通，每次 apt 全盘扫启动器没有收益；老容器里那份配置由
         // installSystemProfileAssets 删除。这里守住「不再下发」这一条。
@@ -309,62 +300,6 @@ class DesktopDefaultsTest {
         assertTrue(DesktopDefaults.executableAssets.single {
             it.destination == "linuxhub-deb-installer"
         }.executable)
-    }
-
-    @Test fun refresherKeepsBrowserActionArguments() {
-        val root = Files.createTempDirectory("doro-refresher").toFile()
-        try {
-            val apps = File(root, "apps").apply { mkdirs() }
-            val bin = File(root, "bin").apply { mkdirs() }
-            File(bin, "id").apply {
-                writeText("#!/bin/sh\nif [ \"${'$'}{1:-}\" = \"-u\" ]; then echo 0; exit 0; fi\nexec /usr/bin/id \"${'$'}@\"\n")
-                setExecutable(true)
-            }
-            File(apps, "firefox.desktop").writeText(
-                """
-                [Desktop Entry]
-                Name=Firefox
-                Exec=/opt/firefox/firefox %U
-                Icon=firefox
-
-                [Desktop Action new-window]
-                Name=New Window
-                Exec=/opt/firefox/firefox
-
-                [Desktop Action new-private-window]
-                Name=New Incognito Window
-                Exec=/opt/firefox/firefox --incognito
-                """.trimIndent() + "\n",
-            )
-            val script = File("src/main/assets/${DesktopDefaults.ASSET_ROOT}/doro-refresh-launchers.sh")
-                .absoluteFile
-            val process = ProcessBuilder("/bin/sh", script.path).apply {
-                environment()["PATH"] = "${bin.path}:/usr/bin:/bin:/usr/sbin:/sbin"
-                environment()["DORO_APPLICATIONS_DIR"] = apps.path
-                environment()["DORO_HOME_ROOT"] = File(root, "home").path
-                redirectErrorStream(true)
-            }.start()
-            val output = process.inputStream.bufferedReader().readText()
-            assertEquals(output, 0, process.waitFor())
-            val updated = File(apps, "firefox.desktop").readText()
-            assertTrue(updated.contains("Exec=/usr/local/bin/doro-firefox %U"))
-            assertTrue(updated.contains("[Desktop Action new-window]\nName=New Window\nExec=/usr/local/bin/doro-firefox\n"))
-            assertTrue(updated.contains("Exec=/usr/local/bin/doro-firefox --incognito"))
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test fun gpuApplicationLauncherIsAnExecutableDesktopAsset() {
-        val launcher = DesktopDefaults.executableAssets.single { it.destination == "doro-gpu-run" }
-        assertTrue(launcher.executable)
-        val script = asset(launcher.asset)
-        assertTrue(script.contains("unset LD_LIBRARY_PATH"))
-        assertTrue(script.contains("SAL_USE_VCLPLUGIN=gtk3"))
-        assertTrue(script.contains("exec \"\$@\""))
-        assertFalse(script.contains("kgsl"))
-        assertFalse(script.contains("virgl"))
-        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE"))
     }
 
     @Test fun userLabelIsAnExecutableDesktopAsset() {

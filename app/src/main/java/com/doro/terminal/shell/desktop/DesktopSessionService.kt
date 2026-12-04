@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.Process
 import androidx.core.content.ContextCompat
+import com.doro.terminal.shell.apps.AndroidAppLaunchRelay
 
 /**
  * Foreground owner for the main app process.
@@ -36,6 +37,9 @@ class DesktopSessionService : Service() {
         super.onCreate()
         DesktopDiagnostics.append(this, TAG, "onCreate pid=${Process.myPid()}")
         DesktopForegroundNotification.startForeground(this)
+        /* 桌面一起来就把安卓应用同步到 ~/Desktop/安卓应用，并开始接收桌面图标的启动请求。 */
+        AndroidAppLaunchRelay.start(this)
+        /* 默认浏览器：会话期间每 2 秒对一次账，用户在浏览器里点「设为默认」当场生效。 */
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -51,6 +55,7 @@ class DesktopSessionService : Service() {
 
     override fun onDestroy() {
         DesktopDiagnostics.append(this, TAG, "onDestroy pid=${Process.myPid()}")
+        AndroidAppLaunchRelay.stop()
         DesktopForegroundNotification.dismiss(this)
         super.onDestroy()
     }

@@ -32,3 +32,10 @@ user_pref("media.rdd-ffmpeg.enabled", false);
 user_pref("media.utility-process.enabled", false);
 user_pref("media.allow-audio-non-utility", true);
 user_pref("media.cubeb.sandbox", false);
+
+// 本机没有可用的硬件视频解码：Turnip 不带 VK 视频解码扩展、也没有 VAAPI 驱动
+// （实测 `gfxtest vulkan -d /dev/dri/renderD128` → VULKAN_SUPPORTED FALSE，`gfxtest vaapi` 空）。
+// 所有视频都是软解，而 AV1(dav1d) 是软解里最贵的一条，1080p 上会周期性漏帧 —— 现场表现
+// 就是「画面/音频每隔几秒顿一下」。关掉 AV1 后站点回落到 H.264/VP9，软解成本大幅下降。
+// 真机验证：H.264 视频可正常播放到底（0:10/0:10），无花屏。
+user_pref("media.av1.enabled", false);

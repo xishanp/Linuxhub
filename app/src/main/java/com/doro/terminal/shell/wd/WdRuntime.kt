@@ -2,6 +2,7 @@ package com.doro.terminal.shell.wd
 
 import android.content.Context
 import android.util.Log
+import com.doro.terminal.shell.desktop.GuestCursor
 import android.view.Surface
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.x11.X11Runtime
@@ -148,6 +149,9 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
          * 一个环），detach 之后恢复。 */
         val taken = WdBridge.attachRemote(surface, width, height)
         if (taken) {
+            /* 光标交给浏览器本地画：guest 那边换成全透明光标主题，否则会出现两个指针。
+             * 走后台线程，别挡住编码链。 */
+            Thread { runCatching { GuestCursor.hide(appContext) } }.apply { isDaemon = true }.start()
             Log.i(TAG, "WD 远程呈现已接管 ${width}x$height（零拷贝，编码器直接读 guest 的 buffer）")
         } else {
             Log.e(TAG, "WD 远程呈现接管失败：编码器 Surface 没接上（见 native 日志）")
@@ -155,7 +159,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     override fun detachRemoteSurface() {
-        if (WdBridge.detachRemote()) Log.i(TAG, "WD 远程呈现已释放，回到本地 SurfaceView")
+        if (WdBridge.detachRemote()) {
+            Thread { runCatching { GuestCursor.restore(appContext) } }.apply { isDaemon = true }.start()
+            Log.i(TAG, "WD 远程呈现已释放，回到本地 SurfaceView")
+        }
     }
 
     /** 设置页的 prefs（与 X11 同一份键名，规则见 [WdGeometry]）。 */
