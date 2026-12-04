@@ -49,6 +49,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 #define MAX_COLLECT_BUFS 8
+#define MAX_PARKED_BUFS 6
 #define PIXEL_FORMAT_ABGR8888 1u
 /* BufferQueue is allocated as RGBX so SurfaceFlinger ignores alpha. The byte
  * layout is identical to ABGR8888; telling Clutter ABGR keeps its RGBA render
@@ -90,6 +91,15 @@ struct session {
     volatile int present_running;
     volatile unsigned long frames;
     volatile unsigned long stale_drops;
+    /* 认槽失败计数：只用来限流日志。60 行/秒会把 logcat 冲干净，
+     * 反而把真正有用的行（池子表、首帧）挤掉。 */
+    unsigned long long unknown_slots;
+    unsigned long long select_misses;
+    /* codec 的池子比协议上限（guest MAX_BUFS=8）大：多出来的槽我们认不出，
+     * 也交不进 guest。把它扣住不还（cancel/queue 都会让它重新回到轮转），
+     * codec 手里就一直剩那 8 块我们认得的。setBufferCount 压不动（返回 -22）。 */
+    ANativeWindowBuffer *parked[MAX_PARKED_BUFS];
+    int parked_n;
 
     ANativeWindow *window;
     /* 远程呈现目标（MediaCodec 的 input Surface）。非空时呈现线程改用它，
@@ -162,6 +172,156 @@ static void cleanup_dmabufs(struct session *s)
         s->raw_ino[i] = 0;
     }
     s->buf_count = 0;
+}
+
+
+/* ---- 编码器（零拷贝）池子 ---------------------------------------------------
+ *
+ * MediaCodec 的 input Surface 不是我们的队列，池子归 codec 管，而且**会重建**：
+ * 它收到第一帧（或我们改了 geometry / bufferCount）之后就换一批 graphic block，
+ * 之前摸到的 dma-buf fd 全部作废。原来的实现在枚举完立刻把 fd 交给 guest，
+ * 结果 guest 画进死内存、我们从 codec 队列里 dequeue 出来的块一个都认不出来：
+ *   dequeued an unknown slot (… 8 slots known) ×60/s，frames 永远是 3。
+ *
+ * 现在分两步：先把几帧"预热帧"喂进去让池子定下来，等一下，再枚举。
+ * 枚举用"绕回起点"判断池子大小，而不是猜一个固定值。
+ */
+
+static int buffer_identity(ANativeWindowBuffer *anb, int *out_fd,
+                           dev_t *out_dev, ino_t *out_ino)
+{
+    int raw_fd = pick_pixel_fd(anb->handle);
+    if (raw_fd < 0)
+        return -1;
+    *out_fd = raw_fd;
+    struct stat st;
+    if (fstat(raw_fd, &st) == 0) {
+        *out_dev = st.st_dev;
+        *out_ino = st.st_ino;
+    } else {
+        *out_dev = 0;
+        *out_ino = 0;
+    }
+    return 0;
+}
+
+/* 喂 4 帧垃圾进去，逼 C2 把池子建好并稳定下来。这些帧本来就要被丢掉：
+ * 编码链没有订阅者时会自己丢输入帧。 */
+static void warm_encoder_pool(struct session *s, ANativeWindow *win)
+{
+    int fed = 0;
+    for (int i = 0; i < 4; i++) {
+        ANativeWindowBuffer *anb = NULL;
+        int fence = -1;
+        if (s->anw.dequeueBuffer(win, &anb, &fence) != 0 || !anb) {
+            if (fence >= 0) close(fence);
+            break;
+        }
+        if (fence >= 0) close(fence);
+        s->anw.queueBuffer(win, anb, -1);
+        fed++;
+    }
+    LOGI("编码器池子预热：喂了 %d 帧，等它稳定", fed);
+    usleep(300 * 1000);
+}
+
+static int collect_encoder_dmabufs(struct session *s, ANativeWindow *win)
+{
+    int found = 0;
+    for (int attempt = 0; attempt < MAX_COLLECT_BUFS * 3 && found < MAX_COLLECT_BUFS; attempt++) {
+        ANativeWindowBuffer *anb = NULL;
+        int fence = -1;
+        if (s->anw.dequeueBuffer(win, &anb, &fence) != 0 || !anb) {
+            LOGE("编码器池子 dequeue 失败（第 %d 次）", attempt);
+            if (fence >= 0) close(fence);
+            break;
+        }
+        if (fence >= 0) close(fence);
+
+        int raw_fd = -1;
+        dev_t dev = 0;
+        ino_t ino = 0;
+        if (buffer_identity(anb, &raw_fd, &dev, &ino) != 0) {
+            LOGE("编码器 buffer 上没有可用 fd（第 %d 次）", attempt);
+            s->anw.cancelBuffer(win, anb, -1);
+            continue;
+        }
+
+        /* 绕回起点 = 整个池子走完了一遍。按 (dev,ino) 判重，codec 会重新包装
+         * handle 换 fd 号，按 fd 号判重会一直以为有新块。 */
+        bool seen = false;
+        for (int i = 0; i < found; i++) {
+            if (s->raw_dev[i] == dev && s->raw_ino[i] == ino) {
+                seen = true;
+                break;
+            }
+        }
+        s->anw.queueBuffer(win, anb, -1);
+        if (seen)
+            break;
+
+        int dup_fd = dup(raw_fd);
+        if (dup_fd < 0) {
+            LOGE("编码器 dma-buf dup 失败：%s", strerror(errno));
+            continue;
+        }
+        s->anbs[found] = anb;
+        s->raw_fds[found] = raw_fd;
+        s->raw_dev[found] = dev;
+        s->raw_ino[found] = ino;
+        s->fds[found] = dup_fd;
+        s->infos[found].stride = (uint32_t)anb->stride * 4u;
+        s->infos[found].width = (uint32_t)anb->width;
+        s->infos[found].height = (uint32_t)anb->height;
+        s->infos[found].format = PIXEL_FORMAT_ABGR8888;
+        s->infos[found].modifier = 0;
+        s->infos[found].offset = 0;
+        LOGI("  编码器 buf[%d] raw_fd=%d dev=%llu ino=%llu %dx%d stride=%d fmt=%d usage=0x%llx",
+             found, raw_fd, (unsigned long long)dev, (unsigned long long)ino,
+             anb->width, anb->height, anb->stride, anb->format,
+             (unsigned long long)anb->usage);
+        found++;
+    }
+    if (found < 1) {
+        s->buf_count = 0;
+        return -1;
+    }
+    s->buf_count = found;
+    LOGI("编码器池子枚举完成：%d 块", found);
+    if (found >= MAX_COLLECT_BUFS) {
+        /* 收满了说明可能还有多出来的块，再探一次：探到不认识的块就把它退回队列
+         * 并记一行，下一轮直接知道池子比协议上限大。 */
+        ANativeWindowBuffer *anb = NULL;
+        int fence = -1;
+        if (s->anw.dequeueBuffer(win, &anb, &fence) == 0 && anb) {
+            if (fence >= 0) close(fence);
+            int fd = -1;
+            dev_t dev = 0;
+            ino_t ino = 0;
+            bool known = false;
+            if (buffer_identity(anb, &fd, &dev, &ino) == 0) {
+                for (int i = 0; i < found; i++)
+                    if (s->raw_ino[i] == ino && s->raw_dev[i] == dev) known = true;
+            }
+            LOGW("池子探针：%s（fd=%d dev=%llu ino=%llu，已收 %d 块）",
+                 known ? "绕回已知块，池子就是这么大" : "还有额外块，池子比协议上限大",
+                 fd, (unsigned long long)dev, (unsigned long long)ino, found);
+            s->anw.queueBuffer(win, anb, -1);
+        }
+    }
+    return 0;
+}
+
+/* 认槽失败只打一次全表：一次就够定位，重复打会把 logcat 冲掉。 */
+static void dump_slot_table(struct session *s, int dequeued_fd, dev_t dev, ino_t ino)
+{
+    LOGE("认槽失败全表（%d 个已知，dequeue fd=%d dev=%llu ino=%llu）：",
+         s->buf_count, dequeued_fd, (unsigned long long)dev, (unsigned long long)ino);
+    for (int i = 0; i < s->buf_count; i++) {
+        LOGE("  [%d] fd=%d dev=%llu ino=%llu anb=%p",
+             i, s->raw_fds[i], (unsigned long long)s->raw_dev[i],
+             (unsigned long long)s->raw_ino[i], (void *)s->anbs[i]);
+    }
 }
 
 static int collect_dmabufs(struct session *s, ANativeWindow *win)
@@ -729,30 +889,60 @@ static void *present_main(void *arg)
         ANativeWindow_release(win);
         return NULL;
     }
-    ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
-                                     AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
-
     int min_undequeued = 0;
     if (s->anw.query(win, ANATIVEWINDOW_QUERY_MIN_UNDEQUEUED_BUFFERS,
                     &min_undequeued) != 0) {
         LOGE("query min_undequeued failed");
         min_undequeued = 1;
     }
-    /* BLASTBufferQueue owns the real slot count; setBufferCount(1) only returns
-     * another wrapper/fd from its existing pool. Keep at least the dequeued
-     * minimum plus two, and map every slot by its underlying dma-buf fd. */
-    int total = min_undequeued + 2;
-    if (total > MAX_COLLECT_BUFS)
-        total = MAX_COLLECT_BUFS;
-    if (total < 1)
-        total = 1;
-    LOGI("SurfaceView ring target=%d (min_undequeued=%d)", total, min_undequeued);
-    if (s->anw.setBufferCount(win, (size_t)total) != 0)
-        LOGW("ANativeWindow_setBufferCount(%d) failed; continuing", total);
-    s->buf_count = total;
-    if (collect_dmabufs(s, win) != 0) {
-        ANativeWindow_release(win);
-        return NULL;
+
+    if (target_kind == TARGET_ENCODER) {
+        /* 编码器 Surface 要两步，顺序错了就是黑屏或认槽全挂：
+         *   1. 先设 geometry 成 RGBA(XRGB)——不设的话 codec 的 BufferQueue 不是
+         *      guest 能直接渲染的布局，guest 接过去 import 完就掉线
+         *      （症状：frames=0 stall 一直涨 + "WD producer/render channel lost"）。
+         *   2. 这一步会触发 codec 重建 graphic block 池，所以必须**等它稳定**再枚举，
+         *      否则交给 guest 的 fd 全是死 fd（症状：unknown slot 刷屏、永不出帧）。
+         * bufferCount 不动：那个纯属和 codec 抢控制权。 */
+        LOGI("编码器 Surface：设 geometry=%dx%d XRGB，然后等池子稳定再枚举", screen_w, screen_h);
+        ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
+                                         AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
+        /* 池子必须压到协议上限（guest 侧 MAX_BUFS=8）。不压的话 codec 会多分
+         * 一块出来（实测 9 块，ino 连号），轮到那一块时我们永远认不出、也交不
+         * 给 guest，结果就是"出一帧然后永久卡住"。预热之后 codec 会因为排队帧
+         * 再长一次，所以预热后再压一次，然后才枚举。 */
+        if (s->anw.setBufferCount)
+            LOGI("编码器池子压到 %d 块（setBufferCount 预热前）=%d", MAX_COLLECT_BUFS,
+                 s->anw.setBufferCount(win, (size_t)MAX_COLLECT_BUFS));
+        warm_encoder_pool(s, win);
+        if (s->anw.setBufferCount) {
+            int rc = s->anw.setBufferCount(win, (size_t)MAX_COLLECT_BUFS);
+            LOGI("编码器池子压到 %d 块（setBufferCount 预热后）=%d", MAX_COLLECT_BUFS, rc);
+        }
+        usleep(150 * 1000);
+        if (collect_encoder_dmabufs(s, win) != 0) {
+            ANativeWindow_release(win);
+            return NULL;
+        }
+    } else {
+        ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
+                                         AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
+        /* BLASTBufferQueue owns the real slot count; setBufferCount(1) only returns
+         * another wrapper/fd from its existing pool. Keep at least the dequeued
+         * minimum plus two, and map every slot by its underlying dma-buf fd. */
+        int total = min_undequeued + 2;
+        if (total > MAX_COLLECT_BUFS)
+            total = MAX_COLLECT_BUFS;
+        if (total < 1)
+            total = 1;
+        LOGI("SurfaceView ring target=%d (min_undequeued=%d)", total, min_undequeued);
+        if (s->anw.setBufferCount(win, (size_t)total) != 0)
+            LOGW("ANativeWindow_setBufferCount(%d) failed; continuing", total);
+        s->buf_count = total;
+        if (collect_dmabufs(s, win) != 0) {
+            ANativeWindow_release(win);
+            return NULL;
+        }
     }
 
     display_ctx *ctx = NULL;
@@ -807,6 +997,9 @@ static void *present_main(void *arg)
                      hb_frames, hb_stall, hb_drop,
                      hb_frames ? (double)hb_guest_ns / (double)hb_frames / 1e6 : 0.0);
                 hb_guest_ns = 0;
+                /* 这是"这一秒"的计数，必须复位；不复位每行都打印生命周期累计值，
+                 * 会把"3 帧之后再没出过帧"看成一帧都没丢。 */
+                hb_frames = hb_stall = hb_drop = 0;
             }
             hb_last = hb_now;
         }
@@ -882,9 +1075,28 @@ static void *present_main(void *arg)
             }
         }
         if (idx < 0) {
-            LOGE("dequeued an unknown slot (fd=%d dev=%llu ino=%llu, %d slots known)",
-                 dequeued_fd, have_st ? (unsigned long long)stq.st_dev : 0ULL,
-                 have_st ? (unsigned long long)stq.st_ino : 0ULL, s->buf_count);
+            /* 限流：这条以前是 60 行/秒，几秒就把 512KB 的 logcat 冲干净，
+             * 连池子表和首帧行都留不下。第一次 + 每 300 次各打一行。 */
+            s->unknown_slots++;
+            if (s->unknown_slots == 1) {
+                dump_slot_table(s, dequeued_fd,
+                                have_st ? stq.st_dev : 0,
+                                have_st ? stq.st_ino : 0);
+            } else if ((s->unknown_slots % 300) == 0) {
+                LOGW("认槽仍失败 %llu 次（%d 个已知槽，dequeue fd=%d）",
+                     s->unknown_slots, s->buf_count, dequeued_fd);
+            }
+            if (s->parked_n < MAX_PARKED_BUFS) {
+                /* 扣住：不 cancel（cancel 会把它放回队列，下次还是它）、不 queue
+                 * （那会把没画过的内存当成一帧编码出去，就是绿屏）。 */
+                s->parked[s->parked_n++] = anb;
+                if (s->parked_n == 1 || (s->unknown_slots % 600) == 0) {
+                    LOGW("扣留第 %d 块多余槽（ino=%llu），codec 剩余可用槽=%d",
+                         s->parked_n, have_st ? (unsigned long long)stq.st_ino : 0ULL,
+                         s->buf_count);
+                }
+                continue;
+            }
             s->anw.cancelBuffer(win, anb, -1);
             usleep(16 * 1000);
             continue;
@@ -910,6 +1122,12 @@ static void *present_main(void *arg)
             s->anw.cancelBuffer(win, anb, -1);
             if (!s->running || !s->present_running)
                 break;
+            /* 一直停在 fallback = guest 那边没回 FDS_READY（producer 没接上）。
+             * 限流打一行，别把 buffer 冲掉。 */
+            if ((++s->select_misses % 120) == 1) {
+                LOGW("select 仍在 fallback：guest 没回 FDS_READY（第 %llu 次）",
+                     s->select_misses);
+            }
             usleep(16 * 1000);
             continue;
         }
@@ -990,6 +1208,14 @@ static void *present_main(void *arg)
     }
 
 out:
+    /* 扣留的槽是 dequeued 状态，释放 window 之前必须还回去，否则这一段 queue
+     * 就少了几块，下次接上会一直 dequeue 失败。 */
+    for (int i = 0; i < s->parked_n; i++) {
+        if (s->parked[i]) s->anw.cancelBuffer(win, s->parked[i], -1);
+        s->parked[i] = NULL;
+    }
+    s->parked_n = 0;
+
     /* 先停音频再断开 consumer：audio_main 还在用 consumer 的 audio fd。 */
     stop_audio_thread();
     pthread_mutex_lock(&g_lock);
@@ -1312,10 +1538,10 @@ static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
         LOGE("attachRemote: ANativeWindow_fromSurface 返回空");
         return JNI_FALSE;
     }
-    if (width > 0 && height > 0) {
-        ANativeWindow_setBuffersGeometry(candidate, width, height,
-                                         AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
-    }
+    /* 注意：这里绝不能对编码器 Surface 调 setBuffersGeometry / setBufferCount。
+     * 两个都会让 MediaCodec 重建它的 graphic block 池，present 线程随后枚举到的
+     * fd 就作废了——症状是"网页一直等待首帧"，logcat 里刷
+     * `dequeued an unknown slot (… N slots known)`。池子归 codec，我们只读。 */
     int w = ANativeWindow_getWidth(candidate);
     int h = ANativeWindow_getHeight(candidate);
     LOGI("远程 Surface %dx%d", w, h);
@@ -1326,11 +1552,7 @@ static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
         ANativeWindow_release(candidate);
         return JNI_FALSE;
     }
-    if (buffer_count > 0 && g.anw.setBufferCount) {
-        if (g.anw.setBufferCount(candidate, (size_t)buffer_count) != 0)
-            LOGW("编码器 Surface 不接受 setBufferCount(%d)，按它自己给的槽数用",
-                 (int)buffer_count);
-    }
+    (void)buffer_count;
     if (g.remote_window)
         ANativeWindow_release(g.remote_window);
     g.remote_window = candidate;
