@@ -11,10 +11,11 @@ LinuxHub 2.0 使用两层离线部署：先展开 Ubuntu 24.04.4 base rootfs、G
 | `gnome-packages.txt` | GNOME package manifest / GNOME 软件包清单 |
 | `bootstrap-arm64.tar` | Bootstrap packages and base runtime dependencies / 基础包与运行时依赖 |
 | `bootstrap-packages.txt` | Bootstrap package manifest / 基础包清单 |
-| `vendor-apps-arm64.tar` | Chrome, LibreOffice, Thunderbird, and other desktop applications / Chrome、LibreOffice、Thunderbird 等桌面应用 |
+| `vendor-apps-arm64.tar` | LibreOffice, Thunderbird, VSCode, Claude Desktop, Chromium, and their locked runtime dependencies / LibreOffice、Thunderbird、VSCode、Claude Desktop、Chromium 及其锁定运行库 |
 | `vendor-packages.txt` | Vendor application package manifest / vendor 应用清单 |
 | `vendor-dependencies.txt` | Vendor application dependency manifest / vendor 应用依赖清单 |
 | `vendor-app-tasks.tsv` | Content-addressed vendor application migration tasks / 按内容指纹执行的 vendor 应用迁移任务 |
+| `offline-vendor.lock.json` | Exact vendor DEB versions, SHA-256, dependency closure, and build inputs / vendor DEB 精确版本、SHA-256、依赖闭包与构建输入 |
 | `mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar` | Mesa 27, Zink / Turnip / VirGL / llvmpipe runtime / Mesa 27 与图形运行库 |
 | `certificates/openssl_3.0.13-0ubuntu3.16_arm64.deb` | Offline OpenSSL / 离线 OpenSSL |
 | `certificates/ca-certificates_20260601~24.04.1_all.deb` | Offline CA certificate bundle / 离线 CA 证书 |
@@ -23,6 +24,25 @@ LinuxHub 2.0 使用两层离线部署：先展开 Ubuntu 24.04.4 base rootfs、G
 | `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG rendering support / SVG 渲染支持 |
 | `common/libatomic1_14.2.0-4ubuntu2~24.04.1_arm64.deb` | Runtime library dependency / 运行时库依赖 |
 | `claude/claude-code-linux-arm64-2.1.332.tgz` | Claude Code CLI, native aarch64 binary (stable) / Claude Code 命令行，aarch64 原生二进制（stable） |
+
+### Electron / Chromium offline set
+
+`build_vendor_apps.py` 现已把以下精确 DEB 锁进 vendor 依赖闭包（2026-12-06）：
+
+- `code_1.149.0-1796167586_arm64.deb` — VSCode
+- `claude-desktop_18.35363.2_arm64.deb` — Claude Desktop
+- `chromium_150.0.7871.100-1~deb12u1_arm64.deb` + `chromium-common`
+- `libdav1d6_1.0.0-2+deb12u1_arm64.deb`、`libjpeg62-turbo_2.1.5-2_arm64.deb`
+
+这些包不依赖初始化现场 APT。构建命令（无旧 base tar 时）：
+
+```sh
+python3 tools/offline/build_vendor_apps.py --without-rootfs-status \
+  --mirror https://mirrors.ustc.edu.cn/ubuntu-ports
+```
+
+生成归档的摘要必须写回对应构建流程；当前候选归档为 859,781,671 字节，
+SHA-256 `dc62eb26c5d232008a8f7a027d04a44dac3616d4a1114003800bec90e0174967`。
 
 ## GNOME package set / GNOME 包集合
 

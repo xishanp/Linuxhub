@@ -32,3 +32,6 @@ remote-desktop	远程桌面	gnome-remote-desktop_46.3-0ubuntu1.2_arm64.deb
 orca	Orca 屏幕阅读器	orca_46.1-1ubuntu1_all.deb
 ubuntu-docs	Ubuntu 文档	ubuntu-docs_24.04.2_all.deb
 thunderbird	Thunderbird	thunderbird_140.7.1+build1-0ubuntu0.22.04.1_arm64.deb thunderbird-locale-zh-hans_140.7.1+build1-0ubuntu0.22.04.1_all.deb
+code	Visual Studio Code	code_1.149.0-1796167586_arm64.deb
+claude-desktop	Claude Desktop	claude-desktop_18.35363.2_arm64.deb
+chromium	Chromium	chromium_150.0.7871.100-1~deb12u1_arm64.deb

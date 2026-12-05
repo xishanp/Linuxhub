@@ -171,3 +171,43 @@ claude_url=486
 - `/proc/sys/fs/inotify/max_user_watches` 仍为 EACCES，VSCode 和 Claude 会打非致命 warning。
 - Claude 的 `[startup-perf] failed to save ... EPERM` 仍存在，未阻塞窗口、网络和登录页。
 - 以上验证证明当前安装态可用；全新初始化和 Chromium 包 vendor 仍按前文边界继续。
+
+
+## 七、离线 vendor 固化进度（追加）
+
+为让 VSCode、Claude Desktop、Chromium 不再依赖当前手机上的手工安装，已把它们
+加入离线 vendor 构建：
+
+```text
+application_roots=38
+vendor_packages=12
+resolved_packages=362
+application_tasks=37
+dependency_packages=319
+asset=app/src/main/assets/offline/vendor-apps-arm64.tar
+size=859781671
+sha256=dc62eb26c5d232008a8f7a027d04a44dac3616d4a1114003800bec90e0174967
+```
+
+构建脚本单测：
+
+```text
+Ran 4 tests
+OK
+```
+
+归档成员已逐个核对，包含：
+
+```text
+code_1.149.0-1796167586_arm64.deb
+claude-desktop_18.35363.2_arm64.deb
+chromium_150.0.7871.100-1~deb12u1_arm64.deb
+chromium-common_150.0.7871.100-1~deb12u1_arm64.deb
+libdav1d6_1.0.0-2+deb12u1_arm64.deb
+libjpeg62-turbo_2.1.5-2_arm64.deb
+```
+
+**仍未完成**：当前 LinuxHub 初始化只解包 `rootfs-gnome-arm64.bin`，不会现场安装
+`vendor-apps-arm64.tar`。因此必须用这批 vendor 输入重建系统镜像，更新
+`SYSTEM_IMAGE_SHA256` / `SYSTEM_IMAGE_SIZE`，再跑一次全新初始化，才能把
+“离线资产已包含三套应用”作为完成事实。

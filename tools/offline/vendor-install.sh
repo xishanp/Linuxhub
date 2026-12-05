@@ -30,8 +30,6 @@ while IFS= read -r package || [ -n "$package" ]; do
     dpkg-deb --fsys-tarfile "$deb" | tar --keep-directory-symlink --same-owner -xpf - -C /
 done < "$manifest"
 
-ln -sfn /opt/google/chrome/google-chrome /usr/local/bin/google-chrome
-
 # dpkg-deb -x does not run maintainer-script triggers, so refresh the shared
 # caches explicitly after every application file is present.
 mkdir -p /etc/ca-certificates /etc/ssl/certs

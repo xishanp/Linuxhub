@@ -4,12 +4,241 @@
   "system_lock": "tools/offline/offline-gnome.lock.json",
   "application_roots": "tools/offline/ubuntu-24.04-desktop-apps.txt",
   "application_root_count": 38,
-  "vendor_package_count": 6,
-  "package_count": 266,
-  "application_task_count": 34,
-  "dependency_package_count": 226,
+  "vendor_package_count": 12,
+  "package_count": 362,
+  "application_task_count": 37,
+  "dependency_package_count": 319,
   "install_strategy": "dpkg-deb-x-after-system",
   "packages": [
+    {
+      "package": "adduser",
+      "version": "3.137ubuntu1",
+      "architecture": "all",
+      "sha256": "542aff2395eb912a56833e11a78076342779689d8fede7adcf08d1d6b0d0cd8b",
+      "source": "repository",
+      "filename": "adduser_3.137ubuntu1_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "passwd",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libc6",
+      "version": "2.39-0ubuntu8.12",
+      "architecture": "arm64",
+      "sha256": "2578bc27d4e077f5e93c283d2502bc693c516d9590a20a27840b548a4d436820",
+      "source": "repository",
+      "filename": "libc6_2.39-0ubuntu8.12_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libgcc-s1",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libc6-lse",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "libffi8",
+      "version": "3.4.6-1build1",
+      "architecture": "arm64",
+      "sha256": "a4d4607144bc599328a913d7312761fd8f4a650d67c7d5058f1f3667d771d37c",
+      "source": "repository",
+      "filename": "libffi8_3.4.6-1build1_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libffi8ubuntu1",
+          "3.4.6-1build1"
+        ]
+      ]
+    },
+    {
+      "package": "libpcre2-8-0",
+      "version": "10.42-4ubuntu2.2",
+      "architecture": "arm64",
+      "sha256": "3209171ab2f528843351af0cb51fced4eab5b5f3456f3f2b025c40bec70bf7a0",
+      "source": "repository",
+      "filename": "libpcre2-8-0_10.42-4ubuntu2.2_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libselinux1",
+      "version": "3.5-2ubuntu2.1",
+      "architecture": "arm64",
+      "sha256": "56630c4f009754e76808bf755072e634f8785a4dfbc8b1445213149e682f1502",
+      "source": "repository",
+      "filename": "libselinux1_3.5-2ubuntu2.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libpcre2-8-0",
+            ">=",
+            "10.22"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "zlib1g",
+      "version": "1:1.3.dfsg-3.1ubuntu2.3",
+      "architecture": "arm64",
+      "sha256": "84536bcf440cf0f988899b24b6c7df32cb9ff9f0dfa97d5e7efcc2dc088d15dc",
+      "source": "repository",
+      "filename": "zlib1g_1.3.dfsg-3.1ubuntu2.3_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libz1",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "libglib2.0-0t64",
+      "version": "2.80.0-6ubuntu3.10",
+      "architecture": "arm64",
+      "sha256": "2bfe91a671013e938cdf228f87ea98123a93b328c0ab7654388c04a285e438b5",
+      "source": "repository",
+      "filename": "libglib2.0-0t64_2.80.0-6ubuntu3.10_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libffi8",
+            ">=",
+            "3.4"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.26.2"
+          ]
+        ],
+        [
+          [
+            "libpcre2-8-0",
+            ">=",
+            "10.22"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.2.2"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libgio-2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ],
+        [
+          "libglib-2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ],
+        [
+          "libglib2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ],
+        [
+          "libgmodule-2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ],
+        [
+          "libgobject-2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ],
+        [
+          "libgthread-2.0-0",
+          "2.80.0-6ubuntu3.10"
+        ]
+      ]
+    },
     {
       "package": "baobab",
       "version": "46.0-1build1",
@@ -79,12 +308,33 @@
       "provides": []
     },
     {
-      "package": "bsdextrautils",
-      "version": "2.39.3-9ubuntu6.6",
+      "package": "libsmartcols1",
+      "version": "2.39.3-9ubuntu6.7",
       "architecture": "arm64",
-      "sha256": "6e4703082471da5f0424ce52e71cf3b6639c623b47c81e5d26e749dbb3ab294c",
+      "sha256": "51a6ddc8fec6fe6896e2bd7ac1478d11be0143534d28ca7e4e9cb2023bd14b62",
       "source": "repository",
-      "filename": "bsdextrautils_2.39.3-9ubuntu6.6_arm64.deb",
+      "filename": "libsmartcols1_2.39.3-9ubuntu6.7_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "bsdextrautils",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "arm64",
+      "sha256": "5718399e6e651359c4f483ad8dc8048ea04edd2b54208c9823225d727acc14d7",
+      "source": "repository",
+      "filename": "bsdextrautils_2.39.3-9ubuntu6.7_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -107,6 +357,41 @@
             "libtinfo6",
             ">=",
             "6"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "bubblewrap",
+      "version": "0.9.0-1ubuntu0.3",
+      "architecture": "arm64",
+      "sha256": "dce3a2e5f0302eab717a64fe9c9411fe2d40469e2a7946e0f2ce1420a61025c3",
+      "source": "repository",
+      "filename": "bubblewrap_0.9.0-1ubuntu0.3_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
           ]
         ]
       ],
@@ -161,6 +446,50 @@
       ],
       "pre_depends": [],
       "provides": []
+    },
+    {
+      "package": "debconf",
+      "version": "1.5.86ubuntu1",
+      "architecture": "all",
+      "sha256": "bb390da466a7461bfc87aa3e6b7cd145dae84af3e26bf437f2c0c218ba226294",
+      "source": "repository",
+      "filename": "debconf_1.5.86ubuntu1_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [],
+      "pre_depends": [],
+      "provides": [
+        [
+          "debconf-2.0",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "libssl3t64",
+      "version": "3.0.13-0ubuntu3.18",
+      "architecture": "arm64",
+      "sha256": "c32cf1b23fd72bce119ddd73f742cbc988fab9cb72d183b6838f53e022eb0e61",
+      "source": "repository",
+      "filename": "libssl3t64_3.0.13-0ubuntu3.18_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libssl3",
+          "3.0.13-0ubuntu3.18"
+        ]
+      ]
     },
     {
       "package": "openssl",
@@ -488,6 +817,34 @@
       "provides": []
     },
     {
+      "package": "libudev1",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "538a9a233ac8b6355d9c4fa103e4dc5d00da08a96c61a5705f16e8ca4ac02410",
+      "source": "repository",
+      "filename": "libudev1_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "libclutter-1.0-0",
       "version": "1.26.4+git2779b932+dfsg-7build3",
       "architecture": "arm64",
@@ -649,6 +1006,97 @@
             "libxkbcommon0",
             ">=",
             "0.5.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libcap2-bin",
+      "version": "1:2.66-5ubuntu2.4",
+      "architecture": "arm64",
+      "sha256": "6c9cac86db2d4e0d7eebe8a79ceade3623ab91670a5a348a6efb7abed0abce06",
+      "source": "repository",
+      "filename": "libcap2-bin_2.66-5ubuntu2.4_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.63"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libgstreamer1.0-0",
+      "version": "1.24.2-1ubuntu0.2",
+      "architecture": "arm64",
+      "sha256": "9e5e87a395d8c01d08d06c92cc31f34bd98409b281f3d2f52afff098fb04ef48",
+      "source": "repository",
+      "filename": "libgstreamer1.0-0_1.24.2-1ubuntu0.2_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libdw1t64",
+            ">=",
+            "0.126"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "4.2"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libunwind8",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libcap2-bin",
+            null,
+            null
           ]
         ]
       ],
@@ -1291,6 +1739,1670 @@
       "provides": []
     },
     {
+      "package": "libxnvctrl0",
+      "version": "510.47.03-0ubuntu4.24.04.1",
+      "architecture": "arm64",
+      "sha256": "f16960c955ad6edea93f33310f3e3c5d1c29e0a503889a46a33e81185e7ddbe7",
+      "source": "repository",
+      "filename": "libxnvctrl0_510.47.03-0ubuntu4.24.04.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            ">=",
+            "2:1.4.99.1"
+          ]
+        ],
+        [
+          [
+            "libxext6",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libxcb-shape0",
+      "version": "1.15-1ubuntu2",
+      "architecture": "arm64",
+      "sha256": "678a611d3181c6bb72a9cd003d55e46a2491763f897c32e7712032635b62cc48",
+      "source": "repository",
+      "filename": "libxcb-shape0_1.15-1ubuntu2_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libxxf86dga1",
+      "version": "2:1.1.5-1build1",
+      "architecture": "arm64",
+      "sha256": "a1df443a9d70234b592a88e795c3a7220667f9e8b5b76aea1f6a0d9ecce9e807",
+      "source": "repository",
+      "filename": "libxxf86dga1_1.1.5-1build1_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            ">=",
+            "2:1.6.0"
+          ]
+        ],
+        [
+          [
+            "libxext6",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "x11-utils",
+      "version": "7.7+6build2",
+      "architecture": "arm64",
+      "sha256": "5f9bd7cca86bfa2fba30361593245b0e04180dc63a5b1e21dea95cbd9288fdfb",
+      "source": "repository",
+      "filename": "x11-utils_7.7+6build2_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libfontconfig1",
+            ">=",
+            "2.12.6"
+          ]
+        ],
+        [
+          [
+            "libgl1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libx11-xcb1",
+            ">=",
+            "2:1.8.7"
+          ]
+        ],
+        [
+          [
+            "libxaw7",
+            ">=",
+            "2:1.0.14"
+          ]
+        ],
+        [
+          [
+            "libxcb-shape0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            ">=",
+            "1.6"
+          ]
+        ],
+        [
+          [
+            "libxcomposite1",
+            ">=",
+            "1:0.4.5"
+          ]
+        ],
+        [
+          [
+            "libxext6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxft2",
+            ">>",
+            "2.1.1"
+          ]
+        ],
+        [
+          [
+            "libxi6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxinerama1",
+            ">=",
+            "2:1.1.4"
+          ]
+        ],
+        [
+          [
+            "libxkbfile1",
+            ">=",
+            "1:1.1.0"
+          ]
+        ],
+        [
+          [
+            "libxmu6",
+            ">=",
+            "2:1.1.3"
+          ]
+        ],
+        [
+          [
+            "libxmuu1",
+            ">=",
+            "2:1.1.3"
+          ]
+        ],
+        [
+          [
+            "libxrandr2",
+            ">=",
+            "2:1.2.0"
+          ]
+        ],
+        [
+          [
+            "libxrender1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxt6t64",
+            ">=",
+            "1:1.1.0"
+          ]
+        ],
+        [
+          [
+            "libxtst6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxv1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxxf86dga1",
+            ">=",
+            "2:1.1.5"
+          ]
+        ],
+        [
+          [
+            "libxxf86vm1",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "chromium-common",
+      "version": "150.0.7871.100-1~deb12u1",
+      "architecture": "arm64",
+      "sha256": "f22042b2a2578981c51d963652d37c83275892b106228cf55130c68b36666aa7",
+      "source": "vendor",
+      "filename": "chromium-common_150.0.7871.100-1~deb12u1_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "4.2"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxnvctrl0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.2.11.dfsg"
+          ]
+        ],
+        [
+          [
+            "x11-utils",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xdg-utils",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libdav1d6",
+      "version": "1.0.0-2+deb12u1",
+      "architecture": "arm64",
+      "sha256": "579c820b80ce3491143c411a342b3a222ce3a381c7c052e8c8501de5bace954f",
+      "source": "vendor",
+      "filename": "libdav1d6_1.0.0-2+deb12u1_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libdouble-conversion3",
+      "version": "3.3.0-1build1",
+      "architecture": "arm64",
+      "sha256": "de2513f24de7a48c807bc3ac36f9db6dbc18a3ae229bf0f2e62114a7d2c0dc7c",
+      "source": "repository",
+      "filename": "libdouble-conversion3_3.3.0-1build1_arm64.deb",
+      "suite": "noble",
+      "component": "universe",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "4.1.1"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libexpat1",
+      "version": "2.6.1-2ubuntu0.8",
+      "architecture": "arm64",
+      "sha256": "9f29f7479cb9c9eb730175864b7fdb776bbe68713a2303feb9167e859088a546",
+      "source": "repository",
+      "filename": "libexpat1_2.6.1-2ubuntu0.8_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libharfbuzz-subset0",
+      "version": "8.3.0-2build2",
+      "architecture": "arm64",
+      "sha256": "2e84bb4da1aaabd74eca66f04847a2b8c89acac349bb37aef2a1d6ba7d2770e1",
+      "source": "repository",
+      "filename": "libharfbuzz-subset0_8.3.0-2build2_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libharfbuzz0b",
+            ">=",
+            "2.2.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libjpeg62-turbo",
+      "version": "1:2.1.5-2",
+      "architecture": "arm64",
+      "sha256": "de66f186f3ff3c1d10c2e75ae056b019b3f7f091f51096a06cade48b2dea875b",
+      "source": "vendor",
+      "filename": "libjpeg62-turbo_2.1.5-2_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libjpeg62",
+          "1:2.1.5-2"
+        ]
+      ]
+    },
+    {
+      "package": "libminizip1t64",
+      "version": "1:1.3.dfsg-3.1ubuntu2.3",
+      "architecture": "arm64",
+      "sha256": "c2c97ae394ccbab1fd3800872a6c1097941d3c56fbb9670b67300a915cb5deb9",
+      "source": "repository",
+      "filename": "libminizip1t64_1.3.dfsg-3.1ubuntu2.3_arm64.deb",
+      "suite": "noble-security",
+      "component": "universe",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libminizip1",
+          "1:1.3.dfsg-3.1ubuntu2.3"
+        ]
+      ]
+    },
+    {
+      "package": "libopenh264-7",
+      "version": "2.4.1+dfsg-1",
+      "architecture": "arm64",
+      "sha256": "f52fec7317fedf0ce08ec7622ca62ce9ffa01aa76ca2f804e811d0b76b6f3941",
+      "source": "repository",
+      "filename": "libopenh264-7_2.4.1+dfsg-1_arm64.deb",
+      "suite": "noble",
+      "component": "universe",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "3.3.1"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "5"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libzstd1",
+      "version": "1.5.5+dfsg2-2build1.1",
+      "architecture": "arm64",
+      "sha256": "ea7d6e9fde577ea14dbf07fdfb74d6287eb09c6cba4a9d63abdcb87b0ec54bcc",
+      "source": "repository",
+      "filename": "libzstd1_1.5.5+dfsg2-2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "chromium",
+      "version": "150.0.7871.100-1~deb12u1",
+      "architecture": "arm64",
+      "sha256": "86498cb83d37852bdec2cf0ede07749af6474871ec5561ddd06b98a0ca308f12",
+      "source": "vendor",
+      "filename": "chromium_150.0.7871.100-1~deb12u1_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libasound2",
+            ">=",
+            "1.0.17"
+          ]
+        ],
+        [
+          [
+            "libatk-bridge2.0-0",
+            ">=",
+            "2.5.3"
+          ]
+        ],
+        [
+          [
+            "libatk1.0-0",
+            ">=",
+            "2.32.0"
+          ]
+        ],
+        [
+          [
+            "libatspi2.0-0",
+            ">=",
+            "2.9.90"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.35"
+          ]
+        ],
+        [
+          [
+            "libcairo2",
+            ">=",
+            "1.6.0"
+          ]
+        ],
+        [
+          [
+            "libcups2",
+            ">=",
+            "1.7.0"
+          ]
+        ],
+        [
+          [
+            "libdav1d6",
+            ">=",
+            "0.1.0"
+          ]
+        ],
+        [
+          [
+            "libdbus-1-3",
+            ">=",
+            "1.9.14"
+          ]
+        ],
+        [
+          [
+            "libdouble-conversion3",
+            ">=",
+            "2.0.0"
+          ]
+        ],
+        [
+          [
+            "libexpat1",
+            ">=",
+            "2.1~beta3"
+          ]
+        ],
+        [
+          [
+            "libflac12",
+            ">=",
+            "1.3.0"
+          ]
+        ],
+        [
+          [
+            "libfontconfig1",
+            ">=",
+            "2.12.6"
+          ]
+        ],
+        [
+          [
+            "libfreetype6",
+            ">=",
+            "2.10.1"
+          ]
+        ],
+        [
+          [
+            "libgbm1",
+            ">=",
+            "21.1.0"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "4.2"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0",
+            ">=",
+            "2.39.4"
+          ]
+        ],
+        [
+          [
+            "libharfbuzz-subset0",
+            ">=",
+            "6.0.0"
+          ]
+        ],
+        [
+          [
+            "libharfbuzz0b",
+            ">=",
+            "5.1.0"
+          ]
+        ],
+        [
+          [
+            "libjpeg62-turbo",
+            ">=",
+            "1:1.5.0"
+          ]
+        ],
+        [
+          [
+            "liblcms2-2",
+            ">=",
+            "2.2+git20110628"
+          ]
+        ],
+        [
+          [
+            "libminizip1",
+            ">=",
+            "1.1"
+          ]
+        ],
+        [
+          [
+            "libnspr4",
+            ">=",
+            "2:4.9-2~"
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            ">=",
+            "2:3.30"
+          ]
+        ],
+        [
+          [
+            "libopenh264-7",
+            ">=",
+            "2.3.1+dfsg"
+          ]
+        ],
+        [
+          [
+            "libopenjp2-7",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libopus0",
+            ">=",
+            "1.1"
+          ]
+        ],
+        [
+          [
+            "libpango-1.0-0",
+            ">=",
+            "1.14.0"
+          ]
+        ],
+        [
+          [
+            "libpulse0",
+            ">=",
+            "0.99.1"
+          ]
+        ],
+        [
+          [
+            "libudev1",
+            ">=",
+            "183"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            ">=",
+            "1.9.2"
+          ]
+        ],
+        [
+          [
+            "libxcomposite1",
+            ">=",
+            "1:0.4.5"
+          ]
+        ],
+        [
+          [
+            "libxdamage1",
+            ">=",
+            "1:1.1"
+          ]
+        ],
+        [
+          [
+            "libxext6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxfixes3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxkbcommon0",
+            ">=",
+            "0.5.0"
+          ]
+        ],
+        [
+          [
+            "libxnvctrl0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxrandr2",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libzstd1",
+            ">=",
+            "1.5.2"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.2.11.dfsg"
+          ]
+        ],
+        [
+          [
+            "libgtk-3-0",
+            null,
+            null
+          ],
+          [
+            "xdg-desktop-portal-backend",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "chromium-common",
+            "=",
+            "150.0.7871.100-1~deb12u1"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "gnome-www-browser",
+          null
+        ],
+        [
+          "www-browser",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "libuuid1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "arm64",
+      "sha256": "f414f9ddfced24c07a4c3a3c1042eea3deb48a932b15787b137d027334fe8989",
+      "source": "repository",
+      "filename": "libuuid1_2.39.3-9ubuntu6.7_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libuuid1t64",
+          "2.39.3-9ubuntu6.7"
+        ]
+      ]
+    },
+    {
+      "package": "claude-desktop",
+      "version": "18.35363.2",
+      "architecture": "arm64",
+      "sha256": "78c94bee0a4a305dccc7eaef58f746c52f2d3db9631105e335d509a6973915c9",
+      "source": "vendor",
+      "filename": "claude-desktop_18.35363.2_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "libgtk-3-0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libnotify4",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xdg-utils",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libatspi2.0-0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libdrm2",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libgbm1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxcb-dri3-0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libsecret-1-0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "kde-cli-tools",
+            null,
+            null
+          ],
+          [
+            "kde-runtime",
+            null,
+            null
+          ],
+          [
+            "trash-cli",
+            null,
+            null
+          ],
+          [
+            "libglib2.0-bin",
+            null,
+            null
+          ],
+          [
+            "gvfs",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libxtst6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libpipewire-0.3-0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xdg-desktop-portal",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xdg-desktop-portal-gtk",
+            null,
+            null
+          ],
+          [
+            "xdg-desktop-portal-gnome",
+            null,
+            null
+          ],
+          [
+            "xdg-desktop-portal-kde",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "code",
+      "version": "1.149.0-1796167586",
+      "architecture": "arm64",
+      "sha256": "f17218b7b90e88deabddf283e3969cc26c7d43e75a6e2bfb711adbc88e643e99",
+      "source": "vendor",
+      "filename": "code_1.149.0-1796167586_arm64.deb",
+      "suite": "vendor",
+      "component": "vendor",
+      "depends": [
+        [
+          [
+            "ca-certificates",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libasound2",
+            ">=",
+            "1.0.17"
+          ]
+        ],
+        [
+          [
+            "libatk-bridge2.0-0",
+            ">=",
+            "2.5.3"
+          ]
+        ],
+        [
+          [
+            "libatk1.0-0",
+            ">=",
+            "2.11.90"
+          ]
+        ],
+        [
+          [
+            "libatspi2.0-0",
+            ">=",
+            "2.9.90"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.25"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.28"
+          ]
+        ],
+        [
+          [
+            "libcairo2",
+            ">=",
+            "1.6.0"
+          ]
+        ],
+        [
+          [
+            "libcups2",
+            ">=",
+            "1.6.0"
+          ]
+        ],
+        [
+          [
+            "libcurl3-gnutls",
+            null,
+            null
+          ],
+          [
+            "libcurl3-nss",
+            null,
+            null
+          ],
+          [
+            "libcurl4",
+            null,
+            null
+          ],
+          [
+            "libcurl3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libdbus-1-3",
+            ">=",
+            "1.9.14"
+          ]
+        ],
+        [
+          [
+            "libexpat1",
+            ">=",
+            "2.1~beta3"
+          ]
+        ],
+        [
+          [
+            "libgbm1",
+            ">=",
+            "17.1.0~rc2"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0",
+            ">=",
+            "2.39.4"
+          ]
+        ],
+        [
+          [
+            "libgtk-3-0",
+            ">=",
+            "3.9.10"
+          ]
+        ],
+        [
+          [
+            "libgtk-3-0",
+            ">=",
+            "3.9.10"
+          ],
+          [
+            "libgtk-4-1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libnspr4",
+            ">=",
+            "2:4.9-2~"
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            ">=",
+            "2:3.30"
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            ">=",
+            "3.26"
+          ]
+        ],
+        [
+          [
+            "libpango-1.0-0",
+            ">=",
+            "1.14.0"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "4.1.1"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "5"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "5.2"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "6"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "9"
+          ]
+        ],
+        [
+          [
+            "libudev1",
+            ">=",
+            "183"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            ">=",
+            "2:1.4.99.1"
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            ">=",
+            "1.9.2"
+          ]
+        ],
+        [
+          [
+            "libxcomposite1",
+            ">=",
+            "1:0.4.4-1"
+          ]
+        ],
+        [
+          [
+            "libxdamage1",
+            ">=",
+            "1:1.1"
+          ]
+        ],
+        [
+          [
+            "libxext6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxfixes3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxkbcommon0",
+            ">=",
+            "0.5.0"
+          ]
+        ],
+        [
+          [
+            "libxkbfile1",
+            ">=",
+            "1:1.1.0"
+          ]
+        ],
+        [
+          [
+            "libxrandr2",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xdg-utils",
+            ">=",
+            "1.0.2"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "visual-studio-code",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "libgpg-error0",
+      "version": "1.47-3build2.1",
+      "architecture": "arm64",
+      "sha256": "cb14ae76d098421ee58c0b6796ce836a9fd386fa4824894a029089062b485b09",
+      "source": "repository",
+      "filename": "libgpg-error0_1.47-3build2.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libgcrypt20",
+      "version": "1.10.3-2ubuntu0.2",
+      "architecture": "arm64",
+      "sha256": "ee18187ed456e97171adbbf116c9ddc303134e2dc4183d89dec44dcad75c80fe",
+      "source": "repository",
+      "filename": "libgcrypt20_1.10.3-2ubuntu0.2_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.27"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "liblz4-1",
+      "version": "1.9.4-1build1.1",
+      "architecture": "arm64",
+      "sha256": "65ab8cfe4aeb8205ef4f980500d2c8cb397cb49901ef12efad59f4ed7685cbe0",
+      "source": "repository",
+      "filename": "liblz4-1_1.9.4-1build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "liblzma5",
+      "version": "5.6.1+really5.4.5-1ubuntu0.4",
+      "architecture": "arm64",
+      "sha256": "a1b42103a0fcf3264c3a124cf20ed89d593b8e27dfb6e05e71a0fe7504da827b",
+      "source": "repository",
+      "filename": "liblzma5_5.6.1+really5.4.5-1ubuntu0.4_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libsystemd0",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "e31335e465b7663df4f50c1b639bfff01a704ab2a030a25169be9ba2f05f4780",
+      "source": "repository",
+      "filename": "libsystemd0_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "liblz4-1",
+            ">=",
+            "0.0~r122"
+          ]
+        ],
+        [
+          [
+            "liblzma5",
+            ">=",
+            "5.1.1alpha+20120614"
+          ]
+        ],
+        [
+          [
+            "libzstd1",
+            ">=",
+            "1.5.5"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "dbus-daemon",
+      "version": "1.14.10-4ubuntu4.1",
+      "architecture": "arm64",
+      "sha256": "619c216342a7487091e8fcd2f81859eb8ca23121fdeed53ac8c67a9459b17dc3",
+      "source": "repository",
+      "filename": "dbus-daemon_1.14.10-4ubuntu4.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "dbus-bin",
+            "=",
+            "1.14.10-4ubuntu4.1"
+          ]
+        ],
+        [
+          [
+            "dbus-session-bus-common",
+            ">=",
+            "1.14.10-4ubuntu4.1"
+          ]
+        ],
+        [
+          [
+            "libapparmor1",
+            ">=",
+            "2.8.94"
+          ]
+        ],
+        [
+          [
+            "libaudit1",
+            ">=",
+            "1:2.2.1"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libcap-ng0",
+            ">=",
+            "0.7.9"
+          ]
+        ],
+        [
+          [
+            "libdbus-1-3",
+            "=",
+            "1.14.10-4ubuntu4.1"
+          ]
+        ],
+        [
+          [
+            "libexpat1",
+            ">=",
+            "2.1~beta3"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "dconf-service",
+      "version": "0.40.0-4ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "cedea3217af73fb89a41b6c06cb604f067f0ab6b0e107a3bef6a18234b207d3f",
+      "source": "repository",
+      "filename": "dconf-service_0.40.0-4ubuntu0.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "default-dbus-session-bus",
+            null,
+            null
+          ],
+          [
+            "dbus-session-bus",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libdconf1",
+            "=",
+            "0.40.0-4ubuntu0.1"
+          ]
+        ],
+        [
+          [
+            "procps",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "librsync2t64",
       "version": "2.3.4-1.1ubuntu2",
       "architecture": "arm64",
@@ -1364,6 +3476,53 @@
       ],
       "pre_depends": [],
       "provides": []
+    },
+    {
+      "package": "libcrypt1",
+      "version": "1:4.4.36-4build1",
+      "architecture": "arm64",
+      "sha256": "5cd73ba112507dabd8e43b528ca9f530719a370e014b8e3e797770e6e940cccf",
+      "source": "repository",
+      "filename": "libcrypt1_4.4.36-4build1_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libdb5.3t64",
+      "version": "5.3.28+dfsg2-7",
+      "architecture": "arm64",
+      "sha256": "b04d246b871e2e745538fa71ce2d1a127dfd65e7b1438bc6b8e2bb86538f519e",
+      "source": "repository",
+      "filename": "libdb5.3t64_5.3.28+dfsg2-7_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libdb5.3",
+          "5.3.28+dfsg2-7"
+        ]
+      ]
     },
     {
       "package": "libpython3.12-minimal",
@@ -1504,27 +3663,6 @@
             "libtinfo6",
             ">=",
             "6"
-          ]
-        ]
-      ],
-      "pre_depends": [],
-      "provides": []
-    },
-    {
-      "package": "libexpat1",
-      "version": "2.6.1-2ubuntu0.8",
-      "architecture": "arm64",
-      "sha256": "9f29f7479cb9c9eb730175864b7fdb776bbe68713a2303feb9167e859088a546",
-      "source": "repository",
-      "filename": "libexpat1_2.6.1-2ubuntu0.8_arm64.deb",
-      "suite": "noble-security",
-      "component": "main",
-      "depends": [
-        [
-          [
-            "libc6",
-            ">=",
-            "2.38"
           ]
         ]
       ],
@@ -1793,6 +3931,567 @@
             "libsoup-3.0-0",
             ">=",
             "3.0.3"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "gpgconf",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "b7b1bd7b81bc226444a60eb2175eb4801620d79ee1f33cebbef94b897c5b5a70",
+      "source": "repository",
+      "filename": "gpgconf_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "6.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "init-system-helpers",
+      "version": "1.66ubuntu1",
+      "architecture": "all",
+      "sha256": "8eb801f9ce084dab9bf4cbc3ec0ee5ac75516a4cc1f25e3f92298c632e75b700",
+      "source": "repository",
+      "filename": "init-system-helpers_1.66ubuntu1_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libgmp10",
+      "version": "2:6.3.0+dfsg-2ubuntu6.1",
+      "architecture": "arm64",
+      "sha256": "5a783429ec1a29fb74a9a59c1699579dd9742bd35722280b9ce10e1f3916b003",
+      "source": "repository",
+      "filename": "libgmp10_6.3.0+dfsg-2ubuntu6.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libnettle8t64",
+      "version": "3.9.1-2.2build1.1",
+      "architecture": "arm64",
+      "sha256": "c2943b87811fe1f35b7e67869810226652caf43a31bd32c8d3ce1b331700b008",
+      "source": "repository",
+      "filename": "libnettle8t64_3.9.1-2.2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libnettle8",
+          "3.9.1-2.2build1.1"
+        ]
+      ]
+    },
+    {
+      "package": "libhogweed6t64",
+      "version": "3.9.1-2.2build1.1",
+      "architecture": "arm64",
+      "sha256": "1c252dfe2c1e458c47c6e674285c043e7940555581574a96c49defae26126883",
+      "source": "repository",
+      "filename": "libhogweed6t64_3.9.1-2.2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libgmp10",
+            ">=",
+            "2:6.3.0+dfsg"
+          ]
+        ],
+        [
+          [
+            "libnettle8t64",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libhogweed6",
+          "3.9.1-2.2build1.1"
+        ]
+      ]
+    },
+    {
+      "package": "libunistring5",
+      "version": "1.1-2build1.1",
+      "architecture": "arm64",
+      "sha256": "faa0cea6bf19c57cace839f7184c070f2f0f4efc41258b39625b0ed988f68100",
+      "source": "repository",
+      "filename": "libunistring5_1.1-2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libidn2-0",
+      "version": "2.3.7-2build1.1",
+      "architecture": "arm64",
+      "sha256": "5d21e1ff26d44b762efc8f94df2e1e1944c1d288a29059b3cf5e76e3bfdf2968",
+      "source": "repository",
+      "filename": "libidn2-0_2.3.7-2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libunistring5",
+            ">=",
+            "1.1"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libtasn1-6",
+      "version": "4.19.0-3ubuntu0.24.04.2",
+      "architecture": "arm64",
+      "sha256": "6ba0aeb2649f462519fbff8080fc10585c7f368f2162622e526e77e95c98dc96",
+      "source": "repository",
+      "filename": "libtasn1-6_4.19.0-3ubuntu0.24.04.2_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libgnutls30t64",
+      "version": "3.8.3-1.1ubuntu3.6",
+      "architecture": "arm64",
+      "sha256": "18482c85067bcc8e2b3802d7c3bb87bd54acf4da228e760054e88ef1e125d80a",
+      "source": "repository",
+      "filename": "libgnutls30t64_3.8.3-1.1ubuntu3.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgmp10",
+            ">=",
+            "2:6.3.0+dfsg"
+          ]
+        ],
+        [
+          [
+            "libhogweed6t64",
+            ">=",
+            "3.6"
+          ]
+        ],
+        [
+          [
+            "libidn2-0",
+            ">=",
+            "2.0.0"
+          ]
+        ],
+        [
+          [
+            "libnettle8t64",
+            ">=",
+            "3.9~"
+          ]
+        ],
+        [
+          [
+            "libp11-kit0",
+            ">=",
+            "0.25.1"
+          ]
+        ],
+        [
+          [
+            "libtasn1-6",
+            ">=",
+            "4.14"
+          ]
+        ],
+        [
+          [
+            "libunistring5",
+            ">=",
+            "1.1"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libgnutls30",
+          "3.8.3-1.1ubuntu3.6"
+        ]
+      ]
+    },
+    {
+      "package": "dirmngr",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "722648c368457942ecd0cf2f2138102773a9a935c77e49bc4363e9f9adaf3d85",
+      "source": "repository",
+      "filename": "dirmngr_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "adduser",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "gpgconf",
+            "=",
+            "2.4.4-2ubuntu17.6"
+          ]
+        ],
+        [
+          [
+            "init-system-helpers",
+            ">=",
+            "1.52"
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libgnutls30t64",
+            ">=",
+            "3.8.1"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libksba8",
+            ">=",
+            "1.6.3"
+          ]
+        ],
+        [
+          [
+            "libldap2",
+            ">=",
+            "2.6.2"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libmd0",
+      "version": "1.1.0-2build1.1",
+      "architecture": "arm64",
+      "sha256": "c28583825f7191cdc8b6b71c6150e2cbfc29616d6570680e5284fabc19765ea5",
+      "source": "repository",
+      "filename": "libmd0_1.1.0-2build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.33"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libacl1",
+      "version": "2.3.2-1build1.1",
+      "architecture": "arm64",
+      "sha256": "ebc53ded654fcf4449df250cb563ff05f10d851e904e638f698dc7e921ffa47b",
+      "source": "repository",
+      "filename": "libacl1_2.3.2-1build1.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "tar",
+      "version": "1.35+dfsg-3ubuntu0.4",
+      "architecture": "arm64",
+      "sha256": "3302932e6125f1be306a9be67cf58a81f94911d92a99c9eeb0aff59c2c457fd7",
+      "source": "repository",
+      "filename": "tar_1.35+dfsg-3ubuntu0.4_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [],
+      "pre_depends": [
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ]
+      ],
+      "provides": []
+    },
+    {
+      "package": "dpkg",
+      "version": "1.22.6ubuntu6.6",
+      "architecture": "arm64",
+      "sha256": "c34117a1f62fe8a2026cfba7bde0ec3fedd5d39abad7515bdd45fffcec764288",
+      "source": "repository",
+      "filename": "dpkg_1.22.6ubuntu6.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "tar",
+            ">=",
+            "1.28-1"
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "libbz2-1.0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "liblzma5",
+            ">=",
+            "5.4.0"
+          ]
+        ],
+        [
+          [
+            "libmd0",
+            ">=",
+            "0.0.0"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libzstd1",
+            ">=",
+            "1.5.5"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
+          ]
+        ]
+      ],
+      "provides": []
+    },
+    {
+      "package": "eject",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "arm64",
+      "sha256": "5819bf714069e866241fd2398ee95c2cd4911cc3377f81e68fa0f625f7861e65",
+      "source": "repository",
+      "filename": "eject_2.39.3-9ubuntu6.7_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.24.2"
           ]
         ]
       ],
@@ -2253,6 +4952,27 @@
       "provides": []
     },
     {
+      "package": "x11-common",
+      "version": "1:7.7+23ubuntu3",
+      "architecture": "all",
+      "sha256": "b545fa5196dd7467ba3770d6ce575abcd7941071961ea9f7535a319d9d20fd46",
+      "source": "repository",
+      "filename": "x11-common_7.7+23ubuntu3_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "lsb-base",
+            ">=",
+            "1.3-9ubuntu2"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "xfonts-encodings",
       "version": "1:1.0.5-0ubuntu2",
       "architecture": "all",
@@ -2451,6 +5171,19 @@
           ]
         ]
       ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "sensible-utils",
+      "version": "0.0.22",
+      "architecture": "all",
+      "sha256": "410c29ff82c6916d14e235b511287e67a45cb78d509b19aab48608acdc941254",
+      "source": "repository",
+      "filename": "sensible-utils_0.0.22_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [],
       "pre_depends": [],
       "provides": []
     },
@@ -3483,6 +6216,135 @@
       ]
     },
     {
+      "package": "fuse3",
+      "version": "3.14.0-5build1",
+      "architecture": "arm64",
+      "sha256": "133c0e1c1fd0ce655b8f15c693f3ee6d2aeb22b2675512ccc6bef82de8a88d09",
+      "source": "repository",
+      "filename": "fuse3_3.14.0-5build1_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libfuse3-3",
+            "=",
+            "3.14.0-5build1"
+          ]
+        ],
+        [
+          [
+            "adduser",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "mount",
+            ">=",
+            "2.19.1"
+          ]
+        ],
+        [
+          [
+            "sed",
+            ">=",
+            "4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "fuse",
+          "3.14.0-5build1"
+        ]
+      ]
+    },
+    {
+      "package": "libsigsegv2",
+      "version": "2.14-1ubuntu2",
+      "architecture": "arm64",
+      "sha256": "3648754f1fd3e39892b0c14cd38e2aea3e6b99da0865fffd2f7523d01c6df414",
+      "source": "repository",
+      "filename": "libsigsegv2_2.14-1ubuntu2_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "gawk",
+      "version": "1:5.2.1-2ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "36cb61a0e679cd6c67050940c12c5985455be291cf4c3117a02d2f4502e8c1c9",
+      "source": "repository",
+      "filename": "gawk_5.2.1-2ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [],
+      "pre_depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgmp10",
+            ">=",
+            "2:6.3.0+dfsg"
+          ]
+        ],
+        [
+          [
+            "libmpfr6",
+            ">=",
+            "3.1.3"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "6.0"
+          ]
+        ],
+        [
+          [
+            "libsigsegv2",
+            ">=",
+            "2.9"
+          ]
+        ]
+      ],
+      "provides": [
+        [
+          "awk",
+          null
+        ]
+      ]
+    },
+    {
       "package": "gir1.2-dee-1.0",
       "version": "1.2.7+17.10.20170616-7build5",
       "architecture": "arm64",
@@ -3673,12 +6535,12 @@
     },
     {
       "package": "gir1.2-rest-1.0",
-      "version": "0.9.1-6build3",
+      "version": "0.9.1-6+deb12u1build0.24.04.1",
       "architecture": "arm64",
-      "sha256": "9e45b58836ab1e92db62e2f22ab81de82140d85aa56de2ddc77d19a1ce602ca8",
+      "sha256": "c6cefc116edb9c0400d1797a1ae5c5f5774aa88766a6786fbf3259905766a2ff",
       "source": "repository",
-      "filename": "gir1.2-rest-1.0_0.9.1-6build3_arm64.deb",
-      "suite": "noble",
+      "filename": "gir1.2-rest-1.0_0.9.1-6+deb12u1build0.24.04.1_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -5028,6 +7890,1097 @@
       "provides": []
     },
     {
+      "package": "libcryptsetup12",
+      "version": "2:2.7.0-1ubuntu4.2",
+      "architecture": "arm64",
+      "sha256": "b54d9a76910dbe14699ec2b351e676437b9632fb801e11eea52ee8089b90fac2",
+      "source": "repository",
+      "filename": "libcryptsetup12_2.7.0-1ubuntu4.2_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libargon2-1",
+            ">=",
+            "0~20171227"
+          ]
+        ],
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.17.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libdevmapper1.02.1",
+            ">=",
+            "2:1.02.98"
+          ]
+        ],
+        [
+          [
+            "libjson-c5",
+            ">=",
+            "0.15"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "gpg",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "59dc23fb52d0cdc67786a7865031f021b5e056c2547f2c1a858a6cbba8b2ec25",
+      "source": "repository",
+      "filename": "gpg_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gpgconf",
+            "=",
+            "2.4.4-2ubuntu17.6"
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libbz2-1.0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.3"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "6.0"
+          ]
+        ],
+        [
+          [
+            "libsqlite3-0",
+            ">=",
+            "3.7.15"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libgpgme11t64",
+      "version": "1.18.0-4.1ubuntu4.1",
+      "architecture": "arm64",
+      "sha256": "62ab467a7cfd50916512ca42c1022076540bb11eb863e34353eaa0fba3ad9c13",
+      "source": "repository",
+      "filename": "libgpgme11t64_1.18.0-4.1ubuntu4.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gnupg",
+            ">=",
+            "2.1.21-4"
+          ],
+          [
+            "gpg",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.4.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.36"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libgpgme11",
+          "1.18.0-4.1ubuntu4.1"
+        ]
+      ]
+    },
+    {
+      "package": "libvolume-key1",
+      "version": "0.3.12-7build2",
+      "architecture": "arm64",
+      "sha256": "27a04687a255a996968cfc3b56ec62a5cbedcc896a08342cfa61427182c4fd14",
+      "source": "repository",
+      "filename": "libvolume-key1_0.3.12-7build2_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.16"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libcryptsetup12",
+            ">=",
+            "2:1.4"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.18.0"
+          ]
+        ],
+        [
+          [
+            "libgpgme11t64",
+            ">=",
+            "1.4.1"
+          ]
+        ],
+        [
+          [
+            "libnspr4",
+            ">=",
+            "2:4.9-2~"
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            ">=",
+            "2:3.13.4-2~"
+          ]
+        ],
+        [
+          [
+            "gnupg",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libblockdev-crypto3",
+      "version": "3.1.1-1ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "608782a7766a0071b2d808c5abf786a28dce608a438ffc1b9bf910a58953ef6b",
+      "source": "repository",
+      "filename": "libblockdev-crypto3_3.1.1-1ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.23.0"
+          ]
+        ],
+        [
+          [
+            "libblockdev-utils3",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libcryptsetup12",
+            ">=",
+            "2:2.4"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.42.2"
+          ]
+        ],
+        [
+          [
+            "libkeyutils1",
+            ">=",
+            "1.4"
+          ]
+        ],
+        [
+          [
+            "libnss3",
+            ">=",
+            "2:3.13.4-2~"
+          ]
+        ],
+        [
+          [
+            "libvolume-key1",
+            ">=",
+            "0.3.9"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libblockdev-fs3",
+      "version": "3.1.1-1ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "451dd45785a77e46a9ae5460a5bd62815a2c008905cea6619ddcdf99428ac3b5",
+      "source": "repository",
+      "filename": "libblockdev-fs3_3.1.1-1ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.24.2"
+          ]
+        ],
+        [
+          [
+            "libblockdev-utils3",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libext2fs2t64",
+            ">=",
+            "1.42.11"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.42.2"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.30.2"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libblockdev-swap3",
+      "version": "3.1.1-1ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "4a048a33570a124c5a9f106eb0db171b2e4cb00b539b38d345b51302b887e4ec",
+      "source": "repository",
+      "filename": "libblockdev-swap3_3.1.1-1ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.23.0"
+          ]
+        ],
+        [
+          [
+            "libblockdev-utils3",
+            ">=",
+            "2.14"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.42.2"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libfdisk1",
+      "version": "2.39.3-9ubuntu6.7",
+      "architecture": "arm64",
+      "sha256": "1a1c6a1e9d63b7c6190e6627ec21b7f23091c68367a958033d001eaf109f32bd",
+      "source": "repository",
+      "filename": "libfdisk1_2.39.3-9ubuntu6.7_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.24.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libseccomp2",
+      "version": "2.5.5-1ubuntu3.1",
+      "architecture": "arm64",
+      "sha256": "2feac77a129e336960734586ccdb16eefb040adfe7b662369549e41b82ba0a1b",
+      "source": "repository",
+      "filename": "libseccomp2_2.5.5-1ubuntu3.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libsystemd-shared",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "92cd24909f28d7351b43a6dc82cdb79f4aafa100f9f18a70dc6ec1a1cf242b3f",
+      "source": "repository",
+      "filename": "libsystemd-shared_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libapparmor1",
+            ">=",
+            "2.13"
+          ]
+        ],
+        [
+          [
+            "libaudit1",
+            ">=",
+            "1:2.2.1"
+          ]
+        ],
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.30.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.39"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libcrypt1",
+            ">=",
+            "1:4.4.0"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libkmod2",
+            ">=",
+            "15"
+          ]
+        ],
+        [
+          [
+            "liblz4-1",
+            ">=",
+            "0.0~r130"
+          ]
+        ],
+        [
+          [
+            "liblzma5",
+            ">=",
+            "5.1.1alpha+20120614"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.30"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "libseccomp2",
+            ">=",
+            "2.4.1"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ],
+        [
+          [
+            "libzstd1",
+            ">=",
+            "1.5.5"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "systemd",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "b4ef745720b1612e20d9f9a80548605bca248383f33dc5a86a8a9326f4e33fdd",
+      "source": "repository",
+      "filename": "systemd_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libapparmor1",
+            ">=",
+            "2.13"
+          ]
+        ],
+        [
+          [
+            "libaudit1",
+            ">=",
+            "1:2.2.1"
+          ]
+        ],
+        [
+          [
+            "libcryptsetup12",
+            ">=",
+            "2:2.4"
+          ]
+        ],
+        [
+          [
+            "libfdisk1",
+            ">=",
+            "2.33"
+          ]
+        ],
+        [
+          [
+            "libkmod2",
+            ">=",
+            "15"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "libseccomp2",
+            ">=",
+            "2.3.1"
+          ]
+        ],
+        [
+          [
+            "libsystemd-shared",
+            "=",
+            "255.4-1ubuntu8.19"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            "=",
+            "255.4-1ubuntu8.19"
+          ]
+        ],
+        [
+          [
+            "systemd-dev",
+            ">=",
+            "255.4-1ubuntu8.19"
+          ]
+        ],
+        [
+          [
+            "mount",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.30.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.39"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "liblz4-1",
+            ">=",
+            "0.0~r122"
+          ]
+        ],
+        [
+          [
+            "liblzma5",
+            ">=",
+            "5.1.1alpha+20120614"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.30"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ],
+        [
+          [
+            "libzstd1",
+            ">=",
+            "1.5.5"
+          ]
+        ]
+      ],
+      "provides": [
+        [
+          "systemd-repart",
+          "255.4-1ubuntu8.19"
+        ],
+        [
+          "systemd-sysusers",
+          "255.4-1ubuntu8.19"
+        ],
+        [
+          "systemd-tmpfiles",
+          "255.4-1ubuntu8.19"
+        ]
+      ]
+    },
+    {
+      "package": "udev",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "45c77efc9a7ef8bde3942b7faeea82d450d3515e246ae3d6ad9bc9b092830ac0",
+      "source": "repository",
+      "filename": "udev_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.37.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libkmod2",
+            ">=",
+            "15"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "systemd",
+            null,
+            null
+          ],
+          [
+            "systemd-standalone-sysusers",
+            null,
+            null
+          ],
+          [
+            "systemd-sysusers",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libudev1",
+            "=",
+            "255.4-1ubuntu8.19"
+          ]
+        ],
+        [
+          [
+            "systemd-dev",
+            ">=",
+            "255.4-1ubuntu8.19"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "udisks2",
+      "version": "2.10.1-6ubuntu1.5",
+      "architecture": "arm64",
+      "sha256": "cd895dddfe5beb76a8270845674bea409e1290e27d279168504ba0e5085b88b9",
+      "source": "repository",
+      "filename": "udisks2_2.10.1-6ubuntu1.5_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libudisks2-0",
+            "=",
+            "2.10.1-6ubuntu1.5"
+          ]
+        ],
+        [
+          [
+            "libblockdev-crypto3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-fs3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-loop3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-mdraid3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-nvme3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-part3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libblockdev-swap3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "dbus",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "parted",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "udev",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libatasmart4",
+            ">=",
+            "0.13"
+          ]
+        ],
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.16"
+          ]
+        ],
+        [
+          [
+            "libblockdev-utils3",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libblockdev3",
+            ">=",
+            "3.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libgudev-1.0-0",
+            ">=",
+            "212"
+          ]
+        ],
+        [
+          [
+            "libmount1",
+            ">=",
+            "2.30"
+          ]
+        ],
+        [
+          [
+            "libpolkit-agent-1-0",
+            ">=",
+            "0.102"
+          ]
+        ],
+        [
+          [
+            "libpolkit-gobject-1-0",
+            ">=",
+            "0.102"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            ">=",
+            "209"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "gnome-disk-utility",
       "version": "46.0-1ubuntu3",
       "architecture": "arm64",
@@ -5683,12 +9636,68 @@
       "provides": []
     },
     {
-      "package": "libwinpr3-3",
-      "version": "3.32.2+dfsg-0ubuntu0.24.04.1",
+      "package": "libkrb5-3",
+      "version": "1.20.1-6ubuntu2.12",
       "architecture": "arm64",
-      "sha256": "fe3e6e5c90f63f5333e03e232ecdb24844aa986a5fdb06d52b1c93c57aa463aa",
+      "sha256": "606a14a1ae216d02c4e1bdb326547ed3f2742a035fbed3924a23e89125f1cfdc",
       "source": "repository",
-      "filename": "libwinpr3-3_3.32.2+dfsg-0ubuntu0.24.04.1_arm64.deb",
+      "filename": "libkrb5-3_1.20.1-6ubuntu2.12_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libkrb5support0",
+            "=",
+            "1.20.1-6ubuntu2.12"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcom-err2",
+            ">=",
+            "1.43.9"
+          ]
+        ],
+        [
+          [
+            "libk5crypto3",
+            ">=",
+            "1.20"
+          ]
+        ],
+        [
+          [
+            "libkeyutils1",
+            ">=",
+            "1.5.9"
+          ]
+        ],
+        [
+          [
+            "libssl3t64",
+            ">=",
+            "3.0.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libwinpr3-3",
+      "version": "3.33.1+dfsg-0ubuntu0.24.04.1",
+      "architecture": "arm64",
+      "sha256": "9847d442ea8270d2230744147d6de9472de9d3e5e4566b3954d1d422d788a207",
+      "source": "repository",
+      "filename": "libwinpr3-3_3.33.1+dfsg-0ubuntu0.24.04.1_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -5740,6 +9749,13 @@
             ">=",
             "3.0.0"
           ]
+        ],
+        [
+          [
+            "libsystemd0",
+            null,
+            null
+          ]
         ]
       ],
       "pre_depends": [],
@@ -5747,11 +9763,11 @@
     },
     {
       "package": "libfreerdp3-3",
-      "version": "3.32.2+dfsg-0ubuntu0.24.04.1",
+      "version": "3.33.1+dfsg-0ubuntu0.24.04.1",
       "architecture": "arm64",
-      "sha256": "ca95bae2ff9a69c1016200d05357c5a78de850fbaef0ccecd6ff9b614b7015f8",
+      "sha256": "7e6a72bf4fd85830afe5d6db03f3a550a0eac953fc77e4a9f447a3de399f1060",
       "source": "repository",
-      "filename": "libfreerdp3-3_3.32.2+dfsg-0ubuntu0.24.04.1_arm64.deb",
+      "filename": "libfreerdp3-3_3.33.1+dfsg-0ubuntu0.24.04.1_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -5787,7 +9803,7 @@
           [
             "libwinpr3-3",
             "=",
-            "3.32.2+dfsg-0ubuntu0.24.04.1"
+            "3.33.1+dfsg-0ubuntu0.24.04.1"
           ]
         ],
         [
@@ -5817,11 +9833,11 @@
     },
     {
       "package": "libfreerdp-server3-3",
-      "version": "3.32.2+dfsg-0ubuntu0.24.04.1",
+      "version": "3.33.1+dfsg-0ubuntu0.24.04.1",
       "architecture": "arm64",
-      "sha256": "40b94d5f94751284d63010d39c74aad9fff0eee24eb88485cdf3c733caacf88a",
+      "sha256": "6200898135ae20de22143e3dd3b964c0ed4d0f2e7244a52659e0032fec38d51a",
       "source": "repository",
-      "filename": "libfreerdp-server3-3_3.32.2+dfsg-0ubuntu0.24.04.1_arm64.deb",
+      "filename": "libfreerdp-server3-3_3.33.1+dfsg-0ubuntu0.24.04.1_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -5836,14 +9852,14 @@
           [
             "libfreerdp3-3",
             "=",
-            "3.32.2+dfsg-0ubuntu0.24.04.1"
+            "3.33.1+dfsg-0ubuntu0.24.04.1"
           ]
         ],
         [
           [
             "libwinpr3-3",
             ">=",
-            "3.31.0"
+            "3.33.0"
           ]
         ]
       ],
@@ -7689,6 +11705,305 @@
       "provides": []
     },
     {
+      "package": "pinentry-gnome3",
+      "version": "1.2.1-3ubuntu5",
+      "architecture": "arm64",
+      "sha256": "b56e975d786db8134f0ccdeb1de38e58162ba25f9f4dd2026ebc7d8be8fb0aed",
+      "source": "repository",
+      "filename": "pinentry-gnome3_1.2.1-3ubuntu5_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gcr",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.1.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcr-base-3-1",
+            ">=",
+            "3.8.0"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.26.0"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.16"
+          ]
+        ],
+        [
+          [
+            "libncursesw6",
+            ">=",
+            "6"
+          ]
+        ],
+        [
+          [
+            "libsecret-1-0",
+            ">=",
+            "0.7"
+          ]
+        ],
+        [
+          [
+            "libtinfo6",
+            ">=",
+            "6"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "pinentry",
+          null
+        ],
+        [
+          "pinentry-x11",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "gpg-agent",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "bd63797c0f64d838c3e9feb47fd6ea41addbe333a2f6172c364035be0bff857a",
+      "source": "repository",
+      "filename": "gpg-agent_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gpgconf",
+            "=",
+            "2.4.4-2ubuntu17.6"
+          ]
+        ],
+        [
+          [
+            "pinentry-curses",
+            null,
+            null
+          ],
+          [
+            "pinentry",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "init-system-helpers",
+            ">=",
+            "1.52"
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.1"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.3"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "gnupg-agent",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "gpgsm",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "240530daee555b274f3f4fc0e0eaeacc514dc18c61077f28d0dd64531cc27903",
+      "source": "repository",
+      "filename": "gpgsm_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gpgconf",
+            "=",
+            "2.4.4-2ubuntu17.6"
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.3"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libksba8",
+            ">=",
+            "1.6.3"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "6.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "gpgv",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "38b5965d0eba9d75ea1c946127f3df8ef66cf0b26801df766ef1c9c481b2bb15",
+      "source": "repository",
+      "filename": "gpgv_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libbz2-1.0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "libgom-1.0-0t64",
       "version": "0.5.0-1",
       "architecture": "arm64",
@@ -8075,11 +12390,11 @@
     },
     {
       "package": "gstreamer1.0-gtk3",
-      "version": "1.24.2-1ubuntu1.8",
+      "version": "1.24.2-1ubuntu1.10",
       "architecture": "arm64",
-      "sha256": "21a7a326dbd176432c5d60f61bf0d052b1eb60e07cb8fa96e2aa705b91b79b87",
+      "sha256": "71a3ca6b9fc09174d74cf436f8cd7a68f7ac5a450149475f7a6ed9eee4f01f9c",
       "source": "repository",
-      "filename": "gstreamer1.0-gtk3_1.24.2-1ubuntu1.8_arm64.deb",
+      "filename": "gstreamer1.0-gtk3_1.24.2-1ubuntu1.10_arm64.deb",
       "suite": "noble-security",
       "component": "main",
       "depends": [
@@ -8140,6 +12455,177 @@
           null
         ]
       ]
+    },
+    {
+      "package": "iproute2",
+      "version": "6.1.0-1ubuntu6.4",
+      "architecture": "arm64",
+      "sha256": "5cc0bfac0a176309c10c6ef2796c550c6a0ecfc53b9f428b4a632b4f4a2ce8df",
+      "source": "repository",
+      "filename": "iproute2_6.1.0-1ubuntu6.4_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "debconf",
+            ">=",
+            "0.5"
+          ],
+          [
+            "debconf-2.0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libbpf1",
+            ">=",
+            "1:0.6.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libdb5.3t64",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libelf1t64",
+            ">=",
+            "0.131"
+          ]
+        ],
+        [
+          [
+            "libmnl0",
+            ">=",
+            "1.0.3-4~"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libxtables12",
+            ">=",
+            "1.6.0+snapshot20161117"
+          ]
+        ],
+        [
+          [
+            "libcap2-bin",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "arpd",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "keyboxd",
+      "version": "2.4.4-2ubuntu17.6",
+      "architecture": "arm64",
+      "sha256": "33bfd8018afa1fb499723c598ec2507b15eeaa076db1024c9ee7e1fb5bd8fb24",
+      "source": "repository",
+      "filename": "keyboxd_2.4.4-2ubuntu17.6_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "gpgconf",
+            "=",
+            "2.4.4-2ubuntu17.6"
+          ]
+        ],
+        [
+          [
+            "init-system-helpers",
+            ">=",
+            "1.52"
+          ]
+        ],
+        [
+          [
+            "libassuan0",
+            ">=",
+            "2.5.1"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libgcrypt20",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libgpg-error0",
+            ">=",
+            "1.46"
+          ]
+        ],
+        [
+          [
+            "libksba8",
+            ">=",
+            "1.6.3"
+          ]
+        ],
+        [
+          [
+            "libnpth0t64",
+            ">=",
+            "0.90"
+          ]
+        ],
+        [
+          [
+            "libsqlite3-0",
+            ">=",
+            "3.14.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
     },
     {
       "package": "librevenge-0.0-0",
@@ -8345,12 +12831,12 @@
     },
     {
       "package": "libboost-thread1.83.0",
-      "version": "1.83.0-2.1ubuntu3.2",
+      "version": "1.83.0-2.1ubuntu3.3",
       "architecture": "arm64",
-      "sha256": "6bea94ae8e15280e976e39ca686de2007faa605540932f7b7af3f63e050ac0ad",
+      "sha256": "23940f42051036b57da0749f1bd3f2e7b687d1d8d7e1b0d874d041d0ed75dc23",
       "source": "repository",
-      "filename": "libboost-thread1.83.0_1.83.0-2.1ubuntu3.2_arm64.deb",
-      "suite": "noble-updates",
+      "filename": "libboost-thread1.83.0_1.83.0-2.1ubuntu3.3_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -8380,12 +12866,12 @@
     },
     {
       "package": "libboost-locale1.83.0",
-      "version": "1.83.0-2.1ubuntu3.2",
+      "version": "1.83.0-2.1ubuntu3.3",
       "architecture": "arm64",
-      "sha256": "4830eda8a68db4c80d0768d84172de33b05bff33952a38af898b9a350c56e083",
+      "sha256": "69ca7ad99f94b6f4e5437bfcfbd089e076f7a86c3247b69483199f0ede82f812",
       "source": "repository",
-      "filename": "libboost-locale1.83.0_1.83.0-2.1ubuntu3.2_arm64.deb",
-      "suite": "noble-updates",
+      "filename": "libboost-locale1.83.0_1.83.0-2.1ubuntu3.3_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -8850,12 +13336,12 @@
     },
     {
       "package": "libeot0",
-      "version": "0.01-5build3",
+      "version": "0.01-5+deb13u1build0.24.04.1",
       "architecture": "arm64",
-      "sha256": "fd787ec0b672440d0c35cdf08a8321991154330a94dfec1735794f68743c548e",
+      "sha256": "c335a2b092121b83d96fbd4f618a84003012825edb469b4f2c5306b60b0c8ce0",
       "source": "repository",
-      "filename": "libeot0_0.01-5build3_arm64.deb",
-      "suite": "noble",
+      "filename": "libeot0_0.01-5+deb13u1build0.24.04.1_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -9099,12 +13585,12 @@
     },
     {
       "package": "libgpgmepp6t64",
-      "version": "1.18.0-4.1ubuntu4",
+      "version": "1.18.0-4.1ubuntu4.1",
       "architecture": "arm64",
-      "sha256": "67a3f038746ce14c474685d3aed9eebdcadc6e4010924175c97e17f709de6835",
+      "sha256": "c8e406a50bfd649b9f620addd0fa7a2edfec799ecc386011f10beef56371e2ce",
       "source": "repository",
-      "filename": "libgpgmepp6t64_1.18.0-4.1ubuntu4_arm64.deb",
-      "suite": "noble",
+      "filename": "libgpgmepp6t64_1.18.0-4.1ubuntu4.1_arm64.deb",
+      "suite": "noble-security",
       "component": "main",
       "depends": [
         [
@@ -9140,9 +13626,58 @@
       "provides": [
         [
           "libgpgmepp6",
-          "1.18.0-4.1ubuntu4"
+          "1.18.0-4.1ubuntu4.1"
         ]
       ]
+    },
+    {
+      "package": "libgssapi-krb5-2",
+      "version": "1.20.1-6ubuntu2.12",
+      "architecture": "arm64",
+      "sha256": "5e44d0198cac575e4b21bc95a43a91194749ae5717d4934b64f6e3aa1695dd16",
+      "source": "repository",
+      "filename": "libgssapi-krb5-2_1.20.1-6ubuntu2.12_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libkrb5-3",
+            "=",
+            "1.20.1-6ubuntu2.12"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcom-err2",
+            ">=",
+            "1.43.9"
+          ]
+        ],
+        [
+          [
+            "libk5crypto3",
+            ">=",
+            "1.20"
+          ]
+        ],
+        [
+          [
+            "libkrb5support0",
+            "=",
+            "1.20.1-6ubuntu2.12"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
     },
     {
       "package": "libisofs6t64",
@@ -9661,6 +14196,163 @@
       ],
       "pre_depends": [],
       "provides": []
+    },
+    {
+      "package": "systemd-sysv",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "7b0d3aa177273c482aa1f3fa7b04c46cd37e825265feb0b62df8eb130b9947b5",
+      "source": "repository",
+      "filename": "systemd-sysv_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "systemd",
+            "=",
+            "255.4-1ubuntu8.19"
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "systemd",
+            null,
+            null
+          ]
+        ]
+      ],
+      "provides": []
+    },
+    {
+      "package": "libpam-systemd",
+      "version": "255.4-1ubuntu8.19",
+      "architecture": "arm64",
+      "sha256": "a70647c0db2ed19af3db266d181f13bb1afe9d514c9488e98d0b8a95864037e3",
+      "source": "repository",
+      "filename": "libpam-systemd_255.4-1ubuntu8.19_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.39"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "systemd",
+            "=",
+            "255.4-1ubuntu8.19"
+          ]
+        ],
+        [
+          [
+            "libpam-runtime",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "default-dbus-system-bus",
+            null,
+            null
+          ],
+          [
+            "dbus-system-bus",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "systemd-sysv",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "default-logind",
+          "255.4-1ubuntu8.19"
+        ],
+        [
+          "logind",
+          "255.4-1ubuntu8.19"
+        ]
+      ]
+    },
+    {
+      "package": "libparted2t64",
+      "version": "3.6-4build1",
+      "architecture": "arm64",
+      "sha256": "e497519ac5610358b1184f26bfff520615dbe26363ca1d4158d5d3264c4668ea",
+      "source": "repository",
+      "filename": "libparted2t64_3.6-4build1_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.17.2"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libdevmapper1.02.1",
+            ">=",
+            "2:1.02.97"
+          ]
+        ],
+        [
+          [
+            "libuuid1",
+            ">=",
+            "2.16"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libparted",
+          null
+        ],
+        [
+          "libparted2",
+          "3.6-4build1"
+        ]
+      ]
     },
     {
       "package": "libpipeline1",
@@ -13010,6 +17702,39 @@
       "provides": []
     },
     {
+      "package": "locales",
+      "version": "2.39-0ubuntu8.12",
+      "architecture": "all",
+      "sha256": "0047f997c3799818514d1d08fece7cf2614a61e5505678bcf0c9558587a85d1d",
+      "source": "repository",
+      "filename": "locales_2.39-0ubuntu8.12_all.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc-bin",
+            ">>",
+            "2.39"
+          ]
+        ],
+        [
+          [
+            "debconf",
+            ">=",
+            "0.5"
+          ],
+          [
+            "debconf-2.0",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
       "package": "libreoffice-l10n-zh-cn",
       "version": "4:24.2.7-0ubuntu0.24.04.7",
       "architecture": "all",
@@ -13253,6 +17978,237 @@
       "provides": []
     },
     {
+      "package": "samba-libs",
+      "version": "2:4.19.5+dfsg-4ubuntu9.9",
+      "architecture": "arm64",
+      "sha256": "f43df6f315de9dbda932246523c5366546716dce9dbc8fc25cd08ede011ce3a0",
+      "source": "repository",
+      "filename": "samba-libs_4.19.5+dfsg-4ubuntu9.9_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libacl1",
+            ">=",
+            "2.2.23"
+          ]
+        ],
+        [
+          [
+            "libavahi-client3",
+            ">=",
+            "0.6.16"
+          ]
+        ],
+        [
+          [
+            "libavahi-common3",
+            ">=",
+            "0.6.16"
+          ]
+        ],
+        [
+          [
+            "libbsd0",
+            ">=",
+            "0.5.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libgnutls30t64",
+            ">=",
+            "3.8.2"
+          ]
+        ],
+        [
+          [
+            "libicu74",
+            ">=",
+            "74.1-1~"
+          ]
+        ],
+        [
+          [
+            "libjansson4",
+            ">=",
+            "2.14"
+          ]
+        ],
+        [
+          [
+            "libkeyutils1",
+            ">=",
+            "1.5.9"
+          ]
+        ],
+        [
+          [
+            "libldap2",
+            ">=",
+            "2.6.2"
+          ]
+        ],
+        [
+          [
+            "libldb2",
+            "=",
+            "2:2.8.0+samba4.19.5+dfsg-4ubuntu9.9"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "libpopt0",
+            ">=",
+            "1.14"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libtalloc2",
+            ">=",
+            "2.4.1~"
+          ]
+        ],
+        [
+          [
+            "libtdb1",
+            ">=",
+            "1.4.9~"
+          ]
+        ],
+        [
+          [
+            "libtevent0t64",
+            ">=",
+            "0.15.0"
+          ]
+        ],
+        [
+          [
+            "libtirpc3t64",
+            ">=",
+            "1.0.2"
+          ]
+        ],
+        [
+          [
+            "libwbclient0",
+            ">=",
+            "2:4.5.0+dfsg"
+          ]
+        ],
+        [
+          [
+            "zlib1g",
+            ">=",
+            "1:1.1.4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libndr3",
+          "2:4.19.5+dfsg-4ubuntu9.9"
+        ],
+        [
+          "libsmbldap2",
+          "2:4.19.5+dfsg-4ubuntu9.9"
+        ]
+      ]
+    },
+    {
+      "package": "libsmbclient0",
+      "version": "2:4.19.5+dfsg-4ubuntu9.9",
+      "architecture": "arm64",
+      "sha256": "c15bd0e44c067519c2a1f05c5c69d262764bc2ab761705cee383f353c3e708d1",
+      "source": "repository",
+      "filename": "libsmbclient0_4.19.5+dfsg-4ubuntu9.9_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "samba-libs",
+            "=",
+            "2:4.19.5+dfsg-4ubuntu9.9"
+          ]
+        ],
+        [
+          [
+            "libbsd0",
+            ">=",
+            "0.0"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libndr3",
+            ">=",
+            "2:4.17.2"
+          ]
+        ],
+        [
+          [
+            "libtalloc2",
+            ">=",
+            "2.4.1~"
+          ]
+        ],
+        [
+          [
+            "libtevent0t64",
+            ">=",
+            "0.15.0"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": [
+        [
+          "libsmbclient",
+          "2:4.19.5+dfsg-4ubuntu9.9"
+        ]
+      ]
+    },
+    {
       "package": "libsodium23",
       "version": "1.0.18-1ubuntu0.24.04.1",
       "architecture": "arm64",
@@ -13295,6 +18251,41 @@
             "libglib2.0-0t64",
             ">=",
             "2.75.3"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "libtext-iconv-perl",
+      "version": "1.7-8build3",
+      "architecture": "arm64",
+      "sha256": "25e749dbe3331ec8c04dfde36cc3e24d4871a2f7a46dff4282d521973f4698b6",
+      "source": "repository",
+      "filename": "libtext-iconv-perl_1.7-8build3_arm64.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libc6",
+            ">=",
+            "2.17"
+          ]
+        ],
+        [
+          [
+            "perl-base",
+            ">=",
+            "5.38.2-3.2"
+          ]
+        ],
+        [
+          [
+            "perlapi-5.38.2",
+            null,
+            null
           ]
         ]
       ],
@@ -13626,6 +18617,339 @@
         [
           [
             "udev",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "xml-core",
+      "version": "0.19",
+      "architecture": "all",
+      "sha256": "0775fdd720d5ed81250da73a1d825a863be7a997122ae11077c89db37d82cb6d",
+      "source": "repository",
+      "filename": "xml-core_0.19_all.deb",
+      "suite": "noble",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "sed",
+            ">=",
+            "4.1.2-8"
+          ]
+        ],
+        [
+          [
+            "sgml-base",
+            ">=",
+            "1.28"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "polkitd",
+      "version": "124-2ubuntu1.24.04.4",
+      "architecture": "arm64",
+      "sha256": "0bcaa1b1459f726f2c409f15697a0262740e2d94468624695a65a6d867f61439",
+      "source": "repository",
+      "filename": "polkitd_124-2ubuntu1.24.04.4_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "adduser",
+            null,
+            null
+          ],
+          [
+            "systemd-sysusers",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "default-dbus-system-bus",
+            null,
+            null
+          ],
+          [
+            "dbus-system-bus",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "default-logind",
+            null,
+            null
+          ],
+          [
+            "logind",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "xml-core",
+            ">=",
+            "0.14"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libduktape207",
+            ">=",
+            "2.0.3"
+          ]
+        ],
+        [
+          [
+            "libexpat1",
+            ">=",
+            "2.0.1"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "libpolkit-agent-1-0",
+            "=",
+            "124-2ubuntu1.24.04.4"
+          ]
+        ],
+        [
+          [
+            "libpolkit-gobject-1-0",
+            "=",
+            "124-2ubuntu1.24.04.4"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            ">=",
+            "253"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "network-manager",
+      "version": "1.46.0-1ubuntu2.9",
+      "architecture": "arm64",
+      "sha256": "90b2b417ab5227e2101edfe72e087cac288366a5d93910a1288e3788af6c8ebd",
+      "source": "repository",
+      "filename": "network-manager_1.46.0-1ubuntu2.9_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libaudit1",
+            ">=",
+            "1:2.2.1"
+          ]
+        ],
+        [
+          [
+            "libbluetooth3",
+            ">=",
+            "4.91"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcurl3t64-gnutls",
+            ">=",
+            "7.24.0"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.68.0"
+          ]
+        ],
+        [
+          [
+            "libgnutls30t64",
+            ">=",
+            "3.7.2"
+          ]
+        ],
+        [
+          [
+            "libjansson4",
+            ">=",
+            "2.14"
+          ]
+        ],
+        [
+          [
+            "libmm-glib0",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libndp0",
+            ">=",
+            "1.2"
+          ]
+        ],
+        [
+          [
+            "libnetplan1",
+            ">=",
+            "1.0~"
+          ]
+        ],
+        [
+          [
+            "libnewt0.52",
+            ">=",
+            "0.52.24"
+          ]
+        ],
+        [
+          [
+            "libnm0",
+            "=",
+            "1.46.0-1ubuntu2.9"
+          ]
+        ],
+        [
+          [
+            "libpsl5t64",
+            ">=",
+            "0.13.0"
+          ]
+        ],
+        [
+          [
+            "libreadline8t64",
+            ">=",
+            "6.0"
+          ]
+        ],
+        [
+          [
+            "libselinux1",
+            ">=",
+            "3.1~"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            ">=",
+            "209"
+          ]
+        ],
+        [
+          [
+            "libteamdctl0",
+            ">=",
+            "1.9"
+          ]
+        ],
+        [
+          [
+            "libudev1",
+            ">=",
+            "183"
+          ]
+        ],
+        [
+          [
+            "netplan.io",
+            ">=",
+            "1.0~"
+          ]
+        ],
+        [
+          [
+            "python3-netplan",
+            ">=",
+            "1.0~"
+          ]
+        ],
+        [
+          [
+            "default-dbus-system-bus",
+            null,
+            null
+          ],
+          [
+            "dbus-system-bus",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "udev",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "adduser",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "polkitd",
+            null,
+            null
+          ],
+          [
+            "policykit-1",
             null,
             null
           ]
@@ -14058,6 +19382,426 @@
         [
           [
             "gsettings-desktop-schemas",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "perl-modules-5.38",
+      "version": "5.38.2-3.2ubuntu0.7",
+      "architecture": "all",
+      "sha256": "8d2652aa897458aa2482be38d1d0fb26745e87450ab5b620b33180ab0078190c",
+      "source": "repository",
+      "filename": "perl-modules-5.38_5.38.2-3.2ubuntu0.7_all.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "perl-base",
+            ">=",
+            "5.38.2-1"
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "dpkg",
+            ">=",
+            "1.17.17"
+          ]
+        ]
+      ],
+      "provides": [
+        [
+          "perl-modules",
+          null
+        ]
+      ]
+    },
+    {
+      "package": "pkexec",
+      "version": "124-2ubuntu1.24.04.4",
+      "architecture": "arm64",
+      "sha256": "615857892e2e214385a74037eb22a4bda4448cdad30c6120dec32a3baa06bd89",
+      "source": "repository",
+      "filename": "pkexec_124-2ubuntu1.24.04.4_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "polkitd",
+            "=",
+            "124-2ubuntu1.24.04.4"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.34"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.36.0"
+          ]
+        ],
+        [
+          [
+            "libpam0g",
+            ">=",
+            "0.99.7.1"
+          ]
+        ],
+        [
+          [
+            "libpolkit-agent-1-0",
+            "=",
+            "124-2ubuntu1.24.04.4"
+          ]
+        ],
+        [
+          [
+            "libpolkit-gobject-1-0",
+            "=",
+            "124-2ubuntu1.24.04.4"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "pulseaudio",
+      "version": "1:16.1+dfsg1-2ubuntu10.1",
+      "architecture": "arm64",
+      "sha256": "6d4c212c43fdeb9f0e50012601c6babbcd1a957443e0b9629e241c4ea6864c75",
+      "source": "repository",
+      "filename": "pulseaudio_16.1+dfsg1-2ubuntu10.1_arm64.deb",
+      "suite": "noble-updates",
+      "component": "universe",
+      "depends": [
+        [
+          [
+            "libapparmor1",
+            ">=",
+            "2.6~devel"
+          ]
+        ],
+        [
+          [
+            "libasound2t64",
+            ">=",
+            "1.2.1.1"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcap2",
+            ">=",
+            "1:2.10"
+          ]
+        ],
+        [
+          [
+            "libdbus-1-3",
+            ">=",
+            "1.9.14"
+          ]
+        ],
+        [
+          [
+            "libfftw3-single3",
+            ">=",
+            "3.3.10"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "3.3.1"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.32.0"
+          ]
+        ],
+        [
+          [
+            "libgstreamer-plugins-base1.0-0",
+            ">=",
+            "1.10.0"
+          ]
+        ],
+        [
+          [
+            "libgstreamer1.0-0",
+            ">=",
+            "1.14.0"
+          ]
+        ],
+        [
+          [
+            "libice6",
+            ">=",
+            "1:1.0.0"
+          ]
+        ],
+        [
+          [
+            "libltdl7",
+            ">=",
+            "2.4.7"
+          ]
+        ],
+        [
+          [
+            "liborc-0.4-0t64",
+            ">=",
+            "1:0.4.34"
+          ]
+        ],
+        [
+          [
+            "libpulse0",
+            "=",
+            "1:16.1+dfsg1-2ubuntu10.1"
+          ]
+        ],
+        [
+          [
+            "libsm6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libsnapd-glib-2-1",
+            ">=",
+            "1.49"
+          ]
+        ],
+        [
+          [
+            "libsndfile1",
+            ">=",
+            "1.0.20"
+          ]
+        ],
+        [
+          [
+            "libsoxr0",
+            ">=",
+            "0.1.1"
+          ]
+        ],
+        [
+          [
+            "libspeexdsp1",
+            ">=",
+            "1.2.1"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "11"
+          ]
+        ],
+        [
+          [
+            "libsystemd0",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libtdb1",
+            ">=",
+            "1.2.7+git20101214"
+          ]
+        ],
+        [
+          [
+            "libudev1",
+            ">=",
+            "183"
+          ]
+        ],
+        [
+          [
+            "libwebrtc-audio-processing1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libwrap0",
+            ">=",
+            "7.6-4~"
+          ]
+        ],
+        [
+          [
+            "libx11-6",
+            ">=",
+            "2:1.7.0"
+          ]
+        ],
+        [
+          [
+            "libx11-xcb1",
+            ">=",
+            "2:1.8.7"
+          ]
+        ],
+        [
+          [
+            "libxcb1",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libxtst6",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "adduser",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "lsb-base",
+            ">=",
+            "3.2-13"
+          ]
+        ],
+        [
+          [
+            "libasound2-plugins",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "pulseaudio-utils",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [
+        [
+          [
+            "init-system-helpers",
+            ">=",
+            "1.54~"
+          ]
+        ]
+      ],
+      "provides": []
+    },
+    {
+      "package": "python3-apt",
+      "version": "2.7.7ubuntu5.3",
+      "architecture": "arm64",
+      "sha256": "3a19b6a916f675d630a2c03b854fce829516e0635d2a9463b7490f01784f62a8",
+      "source": "repository",
+      "filename": "python3-apt_2.7.7ubuntu5.3_arm64.deb",
+      "suite": "noble-updates",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "python3",
+            "<<",
+            "3.13"
+          ]
+        ],
+        [
+          [
+            "python3",
+            ">=",
+            "3.12~"
+          ]
+        ],
+        [
+          [
+            "python3",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libapt-pkg6.0t64",
+            ">=",
+            "2.7.11"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.33"
+          ]
+        ],
+        [
+          [
+            "libgcc-s1",
+            ">=",
+            "3.3.1"
+          ]
+        ],
+        [
+          [
+            "libstdc++6",
+            ">=",
+            "13.1"
+          ]
+        ],
+        [
+          [
+            "python-apt-common",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "distro-info-data",
             null,
             null
           ]
@@ -15500,6 +21244,270 @@
         [
           [
             "gstreamer1.0-x",
+            null,
+            null
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "tracker-extract",
+      "version": "3.7.1-1ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "76b38e28776bce79f68f8869d67045669afb9447ee9bcf32c4b45bfdfe9a0d65",
+      "source": "repository",
+      "filename": "tracker-extract_3.7.1-1ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.16"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libcue2",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "libexempi8",
+            ">=",
+            "2.5.0"
+          ]
+        ],
+        [
+          [
+            "libexif12",
+            ">=",
+            "0.6.21-1~"
+          ]
+        ],
+        [
+          [
+            "libgexiv2-2",
+            ">=",
+            "0.6.1"
+          ]
+        ],
+        [
+          [
+            "libgif7",
+            ">=",
+            "5.1"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libgsf-1-114",
+            ">=",
+            "1.14.24"
+          ]
+        ],
+        [
+          [
+            "libgstreamer-plugins-base1.0-0",
+            ">=",
+            "1.20.0"
+          ]
+        ],
+        [
+          [
+            "libgstreamer1.0-0",
+            ">=",
+            "1.20.0"
+          ]
+        ],
+        [
+          [
+            "libgxps2t64",
+            ">=",
+            "0.2.1"
+          ]
+        ],
+        [
+          [
+            "libicu74",
+            ">=",
+            "74.1-1~"
+          ]
+        ],
+        [
+          [
+            "libjpeg8",
+            ">=",
+            "8c"
+          ]
+        ],
+        [
+          [
+            "libpng16-16t64",
+            ">=",
+            "1.6.2"
+          ]
+        ],
+        [
+          [
+            "libpoppler-glib8t64",
+            ">=",
+            "0.85.0"
+          ]
+        ],
+        [
+          [
+            "libseccomp2",
+            ">=",
+            "2.1.0"
+          ]
+        ],
+        [
+          [
+            "libtiff6",
+            ">=",
+            "4.0.3"
+          ]
+        ],
+        [
+          [
+            "libtotem-plparser18",
+            ">=",
+            "3.26.0"
+          ]
+        ],
+        [
+          [
+            "libtracker-sparql-3.0-0",
+            ">=",
+            "3.7~"
+          ]
+        ],
+        [
+          [
+            "libxml2",
+            ">=",
+            "2.7.4"
+          ]
+        ],
+        [
+          [
+            "dconf-gsettings-backend",
+            null,
+            null
+          ],
+          [
+            "gsettings-backend",
+            null,
+            null
+          ]
+        ],
+        [
+          [
+            "tracker",
+            ">=",
+            "3.7~"
+          ]
+        ]
+      ],
+      "pre_depends": [],
+      "provides": []
+    },
+    {
+      "package": "tracker-miner-fs",
+      "version": "3.7.1-1ubuntu0.1",
+      "architecture": "arm64",
+      "sha256": "a31926e2944ea043aa6ec49807cf3daf987e0de338a84577e462cbabee5025a7",
+      "source": "repository",
+      "filename": "tracker-miner-fs_3.7.1-1ubuntu0.1_arm64.deb",
+      "suite": "noble-security",
+      "component": "main",
+      "depends": [
+        [
+          [
+            "libblkid1",
+            ">=",
+            "2.16"
+          ]
+        ],
+        [
+          [
+            "libc6",
+            ">=",
+            "2.38"
+          ]
+        ],
+        [
+          [
+            "libglib2.0-0t64",
+            ">=",
+            "2.79.0"
+          ]
+        ],
+        [
+          [
+            "libgstreamer1.0-0",
+            ">=",
+            "1.20.0"
+          ]
+        ],
+        [
+          [
+            "libtracker-sparql-3.0-0",
+            ">=",
+            "3.7~beta"
+          ]
+        ],
+        [
+          [
+            "libupower-glib3",
+            ">=",
+            "0.99.0"
+          ]
+        ],
+        [
+          [
+            "init-system-helpers",
+            ">=",
+            "1.52"
+          ]
+        ],
+        [
+          [
+            "tracker",
+            ">=",
+            "3.7~"
+          ]
+        ],
+        [
+          [
+            "tracker-extract",
+            "=",
+            "3.7.1-1ubuntu0.1"
+          ]
+        ],
+        [
+          [
+            "procps",
             null,
             null
           ]

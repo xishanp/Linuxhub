@@ -220,6 +220,14 @@ def package_from_fields(fields: dict[str, str], *, suite: str, component: str) -
     )
 
 
+def refresh_indices() -> None:
+    """Drop cached Packages.gz files so the next load uses current mirrors."""
+    for target in INDEX_DIR.glob("*.gz"):
+        target.unlink()
+    for target in INDEX_DIR.glob("*.gz.part"):
+        target.unlink()
+
+
 def load_indices():
     packages: list[Package] = []
     for suite in SUITES:

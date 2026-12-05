@@ -48,6 +48,16 @@ VENDOR_PACKAGES = (
     "wget_1.21.4-1ubuntu4.5_arm64.deb",
     "thunderbird_140.7.1+build1-0ubuntu0.22.04.1_arm64.deb",
     "thunderbird-locale-zh-hans_140.7.1+build1-0ubuntu0.22.04.1_all.deb",
+    # Electron / Chromium desktop compatibility set. These packages are not in
+    # Ubuntu noble's package index (VSCode and Claude use their own repositories,
+    # Chromium is the official Debian arm64 build), so lock the exact DEBs that
+    # were verified on PLE110 instead of resolving moving upstream versions.
+    "code_1.149.0-1796167586_arm64.deb",
+    "claude-desktop_18.35363.2_arm64.deb",
+    "chromium_150.0.7871.100-1~deb12u1_arm64.deb",
+    "chromium-common_150.0.7871.100-1~deb12u1_arm64.deb",
+    "libdav1d6_1.0.0-2+deb12u1_arm64.deb",
+    "libjpeg62-turbo_2.1.5-2_arm64.deb",
 )
 
 
@@ -103,11 +113,17 @@ APP_GROUPS = (
         "thunderbird",
         "thunderbird-locale-zh-hans",
     )),
+    ("code", "Visual Studio Code", ("code",)),
+    ("claude-desktop", "Claude Desktop", ("claude-desktop",)),
+    ("chromium", "Chromium", ("chromium",)),
 )
 
 APPLICATION_VENDOR_ROOTS = {
     "thunderbird",
     "thunderbird-locale-zh-hans",
+    "code",
+    "claude-desktop",
+    "chromium",
 }
 
 
@@ -400,6 +416,16 @@ def main() -> None:
         action="store_true",
         help="resolve and write manifests only; do not rebuild the TAR",
     )
+    parser.add_argument(
+        "--without-rootfs-status",
+        action="store_true",
+        help="use only the locked system-package metadata, without reading the legacy base rootfs tar",
+    )
+    parser.add_argument(
+        "--refresh-indices",
+        action="store_true",
+        help="discard cached Ubuntu Packages.gz files before resolving versions",
+    )
     args = parser.parse_args()
     bootstrap.MIRROR = args.mirror.rstrip("/")
     bootstrap.FALLBACK_MIRRORS = [
@@ -407,6 +433,8 @@ def main() -> None:
     ]
 
     app_names = read_app_roots()
+    if args.refresh_indices:
+        bootstrap.refresh_indices()
     by_name, providers = bootstrap.load_indices()
     missing = [name for name in app_names if name not in by_name]
     if missing:
@@ -422,8 +450,11 @@ def main() -> None:
         roots[package.name] = package
         vendor_paths[package.name] = path
 
-    installed = bootstrap.read_rootfs_status()
-    installed.update(system_packages())
+    if args.without_rootfs_status:
+        installed = system_packages()
+    else:
+        installed = bootstrap.read_rootfs_status()
+        installed.update(system_packages())
     selected, dependencies, unresolved = bootstrap.resolve(
         roots, installed, by_name, providers
     )
