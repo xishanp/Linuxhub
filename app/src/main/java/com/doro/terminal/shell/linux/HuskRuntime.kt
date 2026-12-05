@@ -41,8 +41,8 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-63-p0stable-nocache-20261205"
-        private const val LOADER_SHA256 = "a73703ab8cce1b36f78db98a94665faa3eb4b57b3eae74353ef1bcefe05c3fb3"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-64-p0stable-nocache-syscall-errno-20261205"
+        private const val LOADER_SHA256 = "56d97004dd9fc763933a4e93e5ac898675f8fdf10045a5de43b63d5859304d55"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
