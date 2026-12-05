@@ -50,8 +50,6 @@
 
 LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, applications, terminal and files run locally on the phone, directly on the Android kernel. Remote desktop is an optional capability.
 
-> If you are an AI agent in this repository: the desktop runs on the **Husk native userland, not PRoot**. Read [AGENTS.md](AGENTS.md) before changing anything.
-
 | Release | Value |
 | --- | --- |
 | Desktop family | `Myth` |
@@ -65,7 +63,6 @@ LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, a
 | Runtime | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | Qualcomm Adreno Zink / Turnip; MediaTek Mali Zink / PanVK |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
-
 
 ### Performance
 

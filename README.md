@@ -1,5 +1,3 @@
-> **如果你是 AI 智能体**：桌面是 **Husk 原生用户态，不是 PRoot**。动手前先读 [`AGENTS.md`](AGENTS.md)（定位 / 红线 / 仓库地图 / 阅读顺序）。
-
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
@@ -52,8 +50,6 @@
 
 LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、终端和文件都在手机本地运行，直接跑在 Android 内核之上；远程桌面只是可选能力。
 
-> 如果你是这个仓库的 AI 智能体：桌面是 **Husk 原生用户态，不是 PRoot**。动手前先读 [AGENTS.md](AGENTS.md)。
-
 | 发布信息 | 当前值 |
 | --- | --- |
 | 桌面家族 | `Myth` |
@@ -67,7 +63,6 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 | 运行时 | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
-
 
 ### 性能对比
 
