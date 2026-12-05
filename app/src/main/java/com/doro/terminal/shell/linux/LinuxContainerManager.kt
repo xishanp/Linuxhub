@@ -93,7 +93,10 @@ class LinuxContainerManager(private val context: Context) {
     private val initTaskSteps: List<Pair<String, String>> = listOf(
         "image" to "系统镜像解包",
         "env" to "桌面环境与桌面应用",
+        // 顺序必须和 initialize() 里 execute() 的真实执行顺序一致：
+        // image → env → account → claude → sudo → gpu
         "account" to "登录账户",
+        "claude" to "Claude Code CLI",
         "sudo" to "管理员权限",
         "gpu" to "GPU 线路",
     )
