@@ -9,11 +9,13 @@
 #   printf '%s\n' 'long command' | scripts/guest-exec.sh
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EXT=/sdcard/Android/data/com.linuxhub.myth/files
 CMD="$EXT/linuxhub-guest-exec.sh"
 OUT="$EXT/linuxhub-guest-exec.out"
 RC="$EXT/linuxhub-guest-exec.rc"
 TRIGGER="$EXT/linuxhub-selfcheck.run"
+WRAPPER="$EXT/linuxhub-selfcheck.sh"
 TIMEOUT_SEC="${GUEST_EXEC_TIMEOUT:-300}"
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
@@ -35,8 +37,12 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK" 2>/dev/null || true; rm -f "$TMP"' EXIT
 
+# Publish the session-start hook before triggering it. This also makes the
+# channel survive a clean app-data reset, where Android removes the app's
+# external files directory.
+adb push "$ROOT/scripts/linuxhub-selfcheck-wrapper.sh" "$WRAPPER" >/dev/null
 adb push "$TMP" "$CMD" >/dev/null
-adb shell "chmod 755 '$CMD'; rm -f '$OUT' '$RC' '$TRIGGER'; touch '$TRIGGER'"
+adb shell "chmod 755 '$WRAPPER' '$CMD'; rm -f '$OUT' '$RC' '$TRIGGER'; touch '$TRIGGER'"
 
 deadline=$((SECONDS + TIMEOUT_SEC))
 while (( SECONDS < deadline )); do

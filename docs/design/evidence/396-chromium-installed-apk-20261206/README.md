@@ -274,3 +274,57 @@ size   3663139679 bytes
 
 当前安装态后端回归已通过。唯一发布门禁仍是：保留备份后删除旧容器，执行一次
 全新初始化，再用同一脚本复验镜像内置的三套应用。
+
+## 十、全新初始化的后端入口与安全门禁（2026-12-06）
+
+为了不再通过 Android UI 点击做全新初始化，`DiagnosticsActivity` 新增了受
+`android.permission.DUMP` 保护的 `initialize_container` 入口。它不提供“删除数据”
+能力，只会在 App 数据已经由外部清空后调用生产同一条
+`LinuxContainerManager.initialize()` 路径；输入、进度、结果和退出码均写文件：
+
+```text
+linuxhub-diagnostics-init.progress
+linuxhub-diagnostics-init.out
+linuxhub-diagnostics-init.rc
+```
+
+当前已初始化容器上做了反向安全测试，诊断入口会拒绝覆盖：
+
+```text
+INITIALIZE_FAIL
+java.lang.IllegalStateException: container already initialized; refusing to overwrite it
+rc=1
+```
+
+`scripts/guest-exec.sh` 现在会在每次执行前同步发布 session-start hook，因此干净
+数据目录或 `pm clear` 后无需再手工向 `/sdcard/Android/data/.../files` 放包装脚本。
+
+新增 `scripts/provision-from-scratch.sh`：
+
+```text
+默认拒绝执行
+只有 --yes-destroy-container 才允许 pm clear
+优先从环境读取密码，否则生成 0600 本地随机密码文件
+要求 pre-init home 备份存在
+最多等待初始化 1800 秒
+初始化后自动启动桌面、检查镜像 marker 和三套包、再跑 Electron 验收
+```
+
+诊断代码已编译进完整候选 APK：
+
+```text
+file   .cache/offline/Myth-Zeus-202-electron-diagnostics-full.apk
+size   3663139679 bytes
+sha256 ce79b45ddffbd729318f09dd048813f9923f06acc74afdb50c01d0701ddc85cb
+签名   APK Signature Scheme v2 verified
+rootfs sha256 0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5
+```
+
+设备仅剩约 5 GB，低于 Android 覆盖安装完整 3.4 GB 包所需阈值，首次完整包安装
+返回 `INSTALL_FAILED_INSUFFICIENT_STORAGE`。为继续验证代码路径且不删除用户数据，
+临时构建并安装了不含 rootfs/vendor 两个大资产的 384 MB 诊断薄包；现有已解包
+rootfs 保留，新后端入口和完整 Electron 验收再次通过。干净初始化时会先释放旧容器，
+届时安装上面的完整包，不依赖薄包做发布。
+
+**尚未执行**：真正的 `pm clear + 全新初始化`。这是唯一剩余发布门禁，必须得到用户
+对删除当前容器的明确同意后运行。
