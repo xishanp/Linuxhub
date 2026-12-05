@@ -207,7 +207,35 @@ libdav1d6_1.0.0-2+deb12u1_arm64.deb
 libjpeg62-turbo_2.1.5-2_arm64.deb
 ```
 
-**仍未完成**：当前 LinuxHub 初始化只解包 `rootfs-gnome-arm64.bin`，不会现场安装
-`vendor-apps-arm64.tar`。因此必须用这批 vendor 输入重建系统镜像，更新
-`SYSTEM_IMAGE_SHA256` / `SYSTEM_IMAGE_SIZE`，再跑一次全新初始化，才能把
-“离线资产已包含三套应用”作为完成事实。
+当时仍待完成的是用这批 vendor 输入重建系统镜像并更新
+`SYSTEM_IMAGE_SHA256` / `SYSTEM_IMAGE_SIZE`；该镜像重建已在第八节完成，剩余边界是
+删除旧容器后的全新初始化真机回归。
+
+## 八、三套应用进入系统镜像（2026-12-06）
+
+已从真机安装态重新捕获整包 rootfs，并用旧镜像中的干净 `/home/husk` 替换测试用户目录。
+初始化镜像现在直接包含：
+
+```text
+VSCode         1.149.0-1796167586
+Claude Desktop 18.35363.2
+Chromium       150.0.7871.100-1~deb12u1
+```
+
+归档事实：
+
+```text
+asset=app/src/main/assets/offline/rootfs-gnome-arm64.bin
+size=2400709559
+uncompressed_size=6778982400
+archive_entries=137997
+sha256=0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5
+marker=.doro-electron-apps-v1
+```
+
+主机验收已通过：tar/gzip 完整、三套应用可执行入口存在、VSCode/Claude/Chromium
+桌面入口存在、`dpkg` 状态均为 `install ok installed`、干净 home 基线存在；
+测试用 WeChat、QEMU 文件、调试符号、AAVMF、缓存的 `/opt/claude-code` 均未进入镜像。
+
+APK 内置资源已核对为同一 SHA-256；覆盖安装成功。**尚未完成**的是删除旧容器后的
+全新初始化真机回归。

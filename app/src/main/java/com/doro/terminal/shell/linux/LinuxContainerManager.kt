@@ -90,7 +90,7 @@ class LinuxContainerManager(private val context: Context) {
      *
      * 换整包镜像之前这里是 16 项：其中十来项是「解包 → 逐包 dpkg → 校验 → 图标
      * → 运行库」这些已经消失的步骤，留着只会让界面出现一堆「一秒过」的假进度。
-     * 现在时间几乎全部花在第一项（解包 1.4 GB），其余四项都是秒级，所以清单就按
+     * 现在时间几乎全部花在第一项（解包 2.4 GB），其余四项都是秒级，所以清单就按
      * 真实耗时排，不再为了「看起来做了很多」凑条数。
      */
     private val initTaskSteps: List<Pair<String, String>> = listOf(
@@ -253,7 +253,7 @@ class LinuxContainerManager(private val context: Context) {
             }
 
             execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像", quiet = true) {
-                step("image", 12, "正在解包系统镜像（1.4 GB）")
+                step("image", 12, "正在解包系统镜像（2.4 GB）")
                 if (!paths.rootfsReadyMarker.isFile) {
                     paths.rootfsDir.deleteRecursively()
                     // 整包镜像：Ubuntu + GNOME + 桌面应用 + 两套 GPU 驱动一次解开，
@@ -2785,6 +2785,20 @@ val reader = Thread {
         check(paths.vendorAppsReadyMarker.isFile) {
             "系统镜像不完整：缺少 ${paths.vendorAppsReadyMarker.name}，请重新初始化"
         }
+        check(paths.electronAppsReadyMarker.isFile) {
+            "系统镜像不完整：缺少 ${paths.electronAppsReadyMarker.name}，请重新初始化"
+        }
+        val required = listOf(
+            "usr/bin/code",
+            "usr/bin/claude-desktop",
+            "usr/bin/chromium",
+        )
+        val missing = required.filterNot { relative ->
+            runCatching { Os.lstat(File(paths.rootfsDir, relative).path) }.isSuccess
+        }
+        check(missing.isEmpty()) {
+            "系统镜像缺少 Electron/Chromium 应用：${missing.joinToString()}，请重新初始化"
+        }
         onProgress(createContainerProgress(
             "桌面应用已随镜像就位",
             83,
@@ -3028,13 +3042,14 @@ val reader = Thread {
         private val vendorRuntimeRepairLock = Any()
         @Volatile private var startupMaintenanceRevision: String? = null
         /**
-         * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 + Turnip/PanVK
-         * 两套 GPU 驱动，一次解压即完成系统层安装，装机阶段不跑 dpkg。
+         * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 +
+         * VSCode / Claude Desktop / Chromium + Turnip/PanVK 两套 GPU 驱动，
+         * 一次解压即完成系统层安装，装机阶段不跑 dpkg。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1544142248L
+        private const val SYSTEM_IMAGE_SIZE = 2400709559L
         private const val SYSTEM_IMAGE_SHA256 =
-            "97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758"
+            "0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =

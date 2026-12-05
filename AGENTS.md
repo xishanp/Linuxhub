@@ -34,7 +34,7 @@
 
 ## 3. 红线（不许动，除非任务本身就是改它）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 1.4 GB，内部 gzip，解压约 4.1 GB。
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 2.4 GB，内部 gzip，解压约 6.8 GB；已含 VSCode、Claude Desktop、Chromium。
   **初始化只解压，不执行任何 `dpkg`**。要加包就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
 - 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 202 / Myth-Zeus`。
 - Husk 0.0.39 运行时版本号。

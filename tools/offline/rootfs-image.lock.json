@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
+  "sha256": "0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5",
+  "size": 2400709559,
+  "uncompressed_size": 6778982400,
+  "archive_entries": 137997,
+  "capture_script": "tools/offline/capture-rootfs-image.sh",
+  "base_image_sha256": "97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758",
+  "included_apps": {
+    "code": "1.149.0-1796167586",
+    "claude-desktop": "18.35363.2",
+    "chromium": "150.0.7871.100-1~deb12u1",
+    "chromium-common": "150.0.7871.100-1~deb12u1"
+  },
+  "markers": [
+    ".doro-rootfs-ready",
+    ".doro-vendor-apps-ready",
+    ".doro-electron-apps-v1"
+  ],
+  "required_entries": [
+    "./usr/bin/code",
+    "./usr/bin/claude-desktop",
+    "./usr/bin/chromium",
+    "./usr/share/applications/com.microsoft.VSCode.desktop",
+    "./usr/share/applications/com.anthropic.Claude.desktop",
+    "./usr/share/applications/chromium.desktop",
+    "./var/lib/dpkg/status",
+    "./.doro-vendor-apps-ready",
+    "./.doro-electron-apps-v1",
+    "home/husk/.profile"
+  ],
+  "excluded_runtime_state": [
+    "/tmp",
+    "/run",
+    "/home/husk (replaced with clean base-image home)",
+    "/opt/claude-code (installed later from the Claude Code asset)",
+    "/opt/wechat",
+    "/opt/etest",
+    "/opt/e28",
+    "/usr/lib/debug",
+    "/usr/share/AAVMF",
+    "/var/cache",
+    "/var/log"
+  ]
+}

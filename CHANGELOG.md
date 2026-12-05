@@ -8,7 +8,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 ### 安装方式（2026-12-02 改）
 
-- 首次初始化改成**整包镜像**：Ubuntu 24.04 + GNOME 46 + 37 个桌面应用 + Turnip/PanVK 两套 GPU 驱动打成一个 1.4 GB 镜像（`offline/rootfs-gnome-arm64.bin`，内部 gzip），解压一次即完成系统层，装机阶段不再执行任何 dpkg。
+- 首次初始化改成**整包镜像**：Ubuntu 24.04 + GNOME 46 + 37 个桌面应用 + Turnip/PanVK 两套 GPU 驱动打成一个整包镜像（2026-12-06 起为 2.4 GB，并含 VSCode / Claude Desktop / Chromium）（`offline/rootfs-gnome-arm64.bin`，内部 gzip），解压一次即完成系统层，装机阶段不再执行任何 dpkg。
 - 删除旧路径：729 个 deb 逐包 `dpkg -i --unpack` + 逐轮 configure（任一包失败砍断整轮，真机实测卡在 729/729 二十分钟），连同 `OfflineInstallScript`、bootstrap 安装器、`gnome/vendor/bootstrap` 三个归档一起移除。
 - 镜像里两套驱动同时存在，线路仍由 `DeviceGpuProbe` / `HuskRuntime.writeGpuEnv()` 按设备身份与 `/dev/kgsl-3d0`、`/dev/mali0` 在开机时选择：高通走 Turnip，天玑走 PanVK，互不影响。
 - `TarGzExtractor` 支持 PAX / GNU 长文件名（整机镜像里必然有超过 ustar 256 字节的路径），并流式拷贝大文件。
@@ -80,7 +80,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 - Android network bridge, shared storage, XDG user directories and CA trust store.
 - APT, `.deb` installer, application-menu refresh and MIME associations.
-- Offline payload is a single 1.4 GB image (gzip inside, ~4.1 GB unpacked) holding the system layer, GNOME 46, 37 desktop applications and both GPU driver stacks.
+- Offline payload is a single 2.4 GB gzip image (~6.8 GB unpacked) holding the system layer, GNOME 46, 37 desktop applications, VSCode, Claude Desktop, Chromium and both GPU driver stacks.
 - APK upgrades preserve rootfs, home directory and configuration and reconcile new vendor assets.
 - Initialization task visibility, failure reasons, watchdog handling and content-fingerprint self-repair.
 - Root access for guest administration through the supported `su` path.
@@ -240,6 +240,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - PLE110 真机、默认 exec-policy、不手写 `--no-sandbox`：Chromium 150 headless 连续 5/5 `RC=0` 且 DOM 输出成功；真实 Wayland 窗口的页面 JS、中文标题和正文均通过。
 - 新 APK / 新 loader 上重新回归 VSCode 1.149.0：默认 exec-policy 自动注入 Wayland/no-sandbox，编辑器插入并保存成功，集成终端真实启动 `dash` 并写出标记；VSCode 主日志无 SIGSEGV/SIGTRAP/code 11。
 - 新 APK / 新 loader 上重新回归 Claude Desktop 18.35363.2：真实 Wayland 窗口进入 `Claude for Linux` / `Get started`，日志加载 `https://claude.ai`；调试端口被应用自身安全策略拒绝，不是兼容层故障。
-- 离线 vendor 构建加入 VSCode、Claude Desktop、Chromium 及 Debian 兼容库；依赖解析为 362 个包、37 个应用任务，生成 859,781,671 字节的 `vendor-apps-arm64.tar`（SHA-256 `dc62eb26…`）。仍未把该归档重建进 `rootfs-gnome-arm64.bin`，所以全新初始化暂不能据此宣称已包含三套应用。
-- 当前仍是兼容层中间态：Debian Chromium 尚未 vendor 进初始化镜像；真实网络网页、登录态、多标签、输入法、剪贴板、文件选择器、GPU 路径仍待验证；全新初始化与 Chromium 包固化仍需继续。
+- 离线 vendor 构建加入 VSCode、Claude Desktop、Chromium 及 Debian 兼容库；依赖解析为 362 个包、37 个应用任务，生成 859,781,671 字节的 `vendor-apps-arm64.tar`（SHA-256 `dc62eb26…`）。
+- 已重建整包系统镜像：`rootfs-gnome-arm64.bin` 现在直接包含 VSCode 1.149.0、Claude Desktop 18.35363.2、Chromium 150.0.7871.100，并带 `.doro-electron-apps-v1` 标记。镜像 2,400,709,559 字节，解压 6,778,982,400 字节，SHA-256 `0e58f83d…`；初始化只解压镜像，不现场安装这三套应用。
+- 当前仍未完成的是全新初始化真机回归；真实网络网页、登录态、多标签、输入法、剪贴板、文件选择器、GPU 路径也仍需逐项验证。
 - 现场证据：`docs/design/evidence/396-chromium-installed-apk-20261206/README.md`。

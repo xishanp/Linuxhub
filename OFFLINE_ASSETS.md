@@ -11,6 +11,7 @@ LinuxHub 2.0 使用两层离线部署：先展开 Ubuntu 24.04.4 base rootfs、G
 | `gnome-packages.txt` | GNOME package manifest / GNOME 软件包清单 |
 | `bootstrap-arm64.tar` | Bootstrap packages and base runtime dependencies / 基础包与运行时依赖 |
 | `bootstrap-packages.txt` | Bootstrap package manifest / 基础包清单 |
+| `rootfs-gnome-arm64.bin` | Complete initialization image with Ubuntu 24.04, GNOME, desktop apps, VSCode, Claude Desktop, Chromium and GPU drivers / 包含 Ubuntu、GNOME、桌面应用、VSCode、Claude Desktop、Chromium 与 GPU 驱动的整包初始化镜像 |
 | `vendor-apps-arm64.tar` | LibreOffice, Thunderbird, VSCode, Claude Desktop, Chromium, and their locked runtime dependencies / LibreOffice、Thunderbird、VSCode、Claude Desktop、Chromium 及其锁定运行库 |
 | `vendor-packages.txt` | Vendor application package manifest / vendor 应用清单 |
 | `vendor-dependencies.txt` | Vendor application dependency manifest / vendor 应用依赖清单 |
@@ -41,8 +42,24 @@ python3 tools/offline/build_vendor_apps.py --without-rootfs-status \
   --mirror https://mirrors.ustc.edu.cn/ubuntu-ports
 ```
 
-生成归档的摘要必须写回对应构建流程；当前候选归档为 859,781,671 字节，
+生成归档的摘要必须写回对应构建流程；当前归档为 859,781,671 字节，
 SHA-256 `dc62eb26c5d232008a8f7a027d04a44dac3616d4a1114003800bec90e0174967`。
+
+### Initialization image / 初始化镜像
+
+`rootfs-gnome-arm64.bin` 已从真机验证态重新捕获，并由
+`tools/offline/rootfs-image.lock.json` 固定：
+
+```text
+size=2400709559
+uncompressed_size=6778982400
+sha256=0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5
+apps=VSCode 1.149.0 + Claude Desktop 18.35363.2 + Chromium 150.0.7871.100
+```
+
+捕获脚本为 `tools/offline/capture-rootfs-image.sh`。它会排除 `/tmp`、`/run`、
+浏览器登录态、测试安装的 WeChat/QEMU 文件、调试符号和 UEFI 固件，并用旧镜像中的
+干净 `/home/husk` 基线替换当前用户目录。
 
 ## GNOME package set / GNOME 包集合
 

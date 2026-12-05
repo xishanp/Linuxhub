@@ -16,6 +16,7 @@ class ContainerPaths(context: Context) {
     val sudoReadyMarker = File(rootfsDir, ".doro-sudo-ready-v2")
     val gnomeReadyMarker = File(rootfsDir, ".doro-gnome-46-ready")
     val vendorAppsReadyMarker = File(rootfsDir, ".doro-vendor-apps-ready")
+    val electronAppsReadyMarker = File(rootfsDir, ".doro-electron-apps-v1")
     val vendorRuntimeRepairMarker = File(rootfsDir, ".doro-vendor-runtime-repair-ready")
     val desktopInstallerAssetsMarker = File(rootfsDir, ".doro-deb-installer-assets-ready")
     val userDirectoriesMarker = File(rootfsDir, ".doro-user-directories-ready")
