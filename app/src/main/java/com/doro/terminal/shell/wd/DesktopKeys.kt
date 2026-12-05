@@ -26,6 +26,32 @@ internal object DesktopKeys {
 
     data class Stroke(val keyCode: Int, val pressed: Boolean)
 
+    /* ── evdev 单位（送 `WdKeyInput.sendRaw` 的路径专用）────────────────────
+     *
+     * 上面那套常量是 **Android KeyEvent 键码**，只对"造一个 KeyEvent 再让
+     * `WdKeyInput.send` 翻译"这条路有效。软键盘组合键路径（`WdModLocks` +
+     * `WdKeyInput.sendRaw`）是把键码**直接当 evdev** 发出去，两套单位混用就会把
+     * Ctrl 发成 evdev 113（= KEY_MUTE）——现场现象就是"锁了 Ctrl 按 c 只出来一个 c"。
+     */
+    const val EVDEV_SHIFT_LEFT = 42
+    const val EVDEV_CTRL_LEFT = 29
+    const val EVDEV_ALT_LEFT = 56
+
+    /** 与 [sequence] 完全同构，只是键码全部是 evdev（Linux input-event-codes.h）。 */
+    fun sequenceEvdev(keyCodeEvdev: Int, shift: Boolean, ctrl: Boolean, alt: Boolean): List<Stroke> {
+        val mods = ArrayList<Int>(3)
+        if (shift) mods += EVDEV_SHIFT_LEFT
+        if (ctrl) mods += EVDEV_CTRL_LEFT
+        if (alt) mods += EVDEV_ALT_LEFT
+
+        val out = ArrayList<Stroke>(mods.size * 2 + 2)
+        mods.forEach { out += Stroke(it, true) }
+        out += Stroke(keyCodeEvdev, true)
+        out += Stroke(keyCodeEvdev, false)
+        mods.asReversed().forEach { out += Stroke(it, false) }
+        return out
+    }
+
     /**
      * 一次按键 = 修饰键按下 → 主键按下/抬起 → 修饰键抬起（反序）。
      *

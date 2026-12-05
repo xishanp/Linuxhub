@@ -1022,6 +1022,7 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                         com.doro.terminal.shell.wd.WdModLocks.shift = it
                     },
                     onCtrlChanged = {
+                        android.util.Log.i("LinuxHubLocks", "键条点击 Ctrl -> $it")
                         keyBarCtrl = it
                         com.doro.terminal.shell.wd.WdModLocks.ctrl = it
                     },

@@ -3,6 +3,7 @@ package com.doro.terminal.shell.wd
 import android.content.Context
 import android.graphics.Color
 import android.text.InputType
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -22,6 +23,8 @@ import android.widget.FrameLayout
  * 这里的弹出由使用方负责（左滑），所以锚点常驻持有焦点 —— 输入法弹出后
  * 把文字交给当前焦点 editor，就是这里。画布是 Surface，抢走焦点就全丢。
  */
+private const val TAG_IME = "LinuxHubIME"
+
 internal class WdIme(
     private val runtime: WdRuntime,
     private val host: View,
@@ -51,6 +54,12 @@ internal class WdIme(
         @Volatile
         var anchorFocused: Boolean = false
 
+        /** 组合键按下/抬起要分时发送，不能占住输入法线程。 */
+        private val emitExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+                Thread(r, "wd-key-emit")
+            }
+
         /** 宿主画布。用来问系统「软键盘这会儿是不是真的在显示」。 */
         @Volatile
         private var hostView: View? = null
@@ -71,6 +80,8 @@ internal class WdIme(
 
         /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
+        private const val EVDEV_FORWARD_DEL = 111
+        private const val EVDEV_ENTER = 28
     }
 
     private val context: Context = host.context
@@ -101,6 +112,31 @@ internal class WdIme(
         hostView = host
     }
 
+    /**
+     * 逐条发按键，**每条之间隔 10ms**。
+     *
+     * 实测：同一批（微秒级连发）送进去时，guest 把 Ctrl↓ 和 C↓ 当成同一批处理，
+     * 修饰键状态来不及生效，结果只出来一个 `c`；而间隔 130ms 逐条发就能出 `^C`。
+     * 真实键盘也是这个节奏，所以这里补上间隔。
+     */
+    private fun emitStrokes(strokes: List<DesktopKeys.Stroke>) {
+        emitExecutor.execute {
+            // 修饰键与主键之间留 180ms：真机上 130ms 间隔能出 ^C，40ms 连发不出。
+            // 序列固定是 [修饰键↓…, 主键↓, 主键↑, 修饰键↑…]，所以主键↓ 的下标
+            // = (size - 2) / 2。
+            val keyDownIndex = ((strokes.size - 2) / 2).coerceAtLeast(0)
+            strokes.forEachIndexed { index, stroke ->
+                if (index > 0) {
+                    android.os.SystemClock.sleep(if (index == keyDownIndex) 180 else 80)
+                }
+                // 走**和键条按键完全相同**的那条路（WdKeyInput.send），不直接碰
+                // WdBridge：键条上 Ctrl+方向键/PgDn 是用户实测有效的，这里必须同源，
+                // 否则又变成"两条实现、只有一条对"。
+                WdKeyInput.sendRaw(runtime, stroke.keyCode, stroke.pressed)
+            }
+        }
+    }
+
     /** 输入法把文字交给当前焦点 editor；这里只提供接收点，不主动抢焦点。 */
     fun inputTarget(): View = hiddenInput
 
@@ -111,73 +147,179 @@ internal class WdIme(
     }
 
     /**
-     * 输入法 → guest。
+     * 输入法 → guest。**不认识是哪家输入法**，只按「字符」写分支。
      *
-     * 组字（拼音/候选）**一律不送进 guest**：以前是边打边把字母送过去、缩回再
-     * 发退格回删，所以 guest 里能看见拼音字母一闪一闪地进进出出（用户原话：
-     * "直接用本地的"）。正确语义是用宿主/手机自己的输入法组字，**确认之后**把
-     * 整段结果一次性刷进去。
+     * 任何软键盘（微信输入法 / Gboard / 搜狗 / 百度 / 讯飞 / 系统自带…）把字符交给
+     * 应用只有三条路，这里全部接管：
      *
-     * 但"绝不丢字"优先：有些输入法只走 setComposingText + finishComposingText，
-     * 不调 commitText，所以 finish 时把残留补发。
+     *   1. `commitText()`       —— 最终上屏（Gboard、多数 IME 走这条）
+     *   2. `setComposingText()` —— 组字过程中的每次增量（拼音/英文候选）
+     *   3. `sendKeyEvent()`     —— 微信输入法、讯飞等把英文当按键直出
+     *
+     * 第四条 `replaceText()`（API 30）由 BaseInputConnection 内部转成 1/2，自动覆盖。
+     *
+     * 之前只接管 1，于是"Gboard 能用、微信输入法不能"——那是按输入法写分支，
+     * 换台机器就废。现在锁着 Shift/Ctrl/Alt 时，字符 → evdev 键码 + 修饰键包一层；
+     * 没锁时照旧走文本通道（中文上屏靠它）。
      */
     private inner class Forwarding(target: View) : BaseInputConnection(target, false) {
-        private val composing = StringBuilder()
+        /** 无锁组字中的文本，用于增量补差（语义同上游 replaceText）。 */
+        private var composingText: String? = null
+
+        /** 有锁时已经当组合键发出去的文本，避免"组字已发 + commit 再发一遍"。 */
+        private var lockSent: String = ""
 
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-            val s = text?.toString().orEmpty()
-            composing.setLength(0)
-            WdIme.composing = false
-            send(s)
+            val next = text?.toString().orEmpty()
+            Log.i(TAG_IME, "commitText=\"${next.take(32)}\" len=${next.length} lock=${WdModLocks.any}")
+            if (next.isEmpty()) {
+                composingText = null
+                lockSent = ""
+                WdIme.composing = false
+                return true
+            }
+            if (WdModLocks.any) {
+                composingText = null
+                WdIme.composing = false
+                val tail = delta(next)
+                deliver(tail, "commit")
+                return true
+            }
+            replaceText(next, reuse = false)
             return true
         }
 
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-            // 只缓存在本地，不往 guest 塞任何字节。
-            composing.setLength(0)
-            composing.append(text?.toString().orEmpty())
-            WdIme.composing = composing.isNotEmpty()
+            val next = text?.toString().orEmpty()
+            Log.i(TAG_IME, "setComposing=\"${next.take(32)}\" lock=${WdModLocks.any}")
+            if (WdModLocks.any) {
+                composingText = null
+                WdIme.composing = false
+                val tail = delta(next)
+                deliver(tail, "composing")
+                return true
+            }
+            replaceText(next, reuse = true)
             return true
         }
 
         override fun finishComposingText(): Boolean {
-            if (composing.isNotEmpty()) {
-                send(composing.toString())
-                composing.setLength(0)
-            }
+            composingText = null
+            lockSent = ""
             WdIme.composing = false
             return true
         }
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
             repeat(beforeLength.coerceAtLeast(0)) { tapKey(EVDEV_BACKSPACE) }
+            repeat(afterLength.coerceAtLeast(0)) { tapKey(EVDEV_FORWARD_DEL) }
             return true
         }
 
-        override fun sendKeyEvent(event: KeyEvent): Boolean {
-            // 可打印字符**不能**从这儿走：输入法该用 commitText 给最终文本（中文
-            // 才有救），这里只放行控制键（退格/回车/Tab/方向/Esc/Delete…）。
-            if (event.isPrintingKey) return false
-            return WdKeyInput.send(runtime, event)
+        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
+            deleteSurroundingText(beforeLength, afterLength)
+
+        override fun performEditorAction(editorAction: Int): Boolean {
+            // 软键盘上的"回车 / 搜索 / 完成"
+            WdKeyInput.sendRaw(runtime, EVDEV_ENTER, true)
+            WdKeyInput.sendRaw(runtime, EVDEV_ENTER, false)
+            return true
         }
 
         /**
-         * 真·文本落点。
-         *
-         * 锁着 Shift/Ctrl/Alt 时（键盘条上点亮的那个），必须走**键码通道**才能带上
-         * 修饰键：锁 Ctrl 打 "c" → Ctrl↓ C↓ C↑ Ctrl↑，终端里就是 ^C。
-         * 没有锁就照旧走文本通道（中文、emoji、组合字符全靠它，anland 的 KEY
-         * 事件没有 unicode 字段，非 ASCII 没法走键码）。
+         * 输入法直接发按键事件。判定照 Termux:X11 `InputEventSender`：
+         * 可打印字符当**字符**处理，控制键当**键码**处理。
+         * 一律返回 true —— 否则输入法会再塞一遍文字，变成双份。
          */
-        private fun send(text: String) {
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            Log.i(
+                TAG_IME,
+                "sendKeyEvent kc=${event.keyCode} down=${event.action == KeyEvent.ACTION_DOWN} " +
+                    "uni=${event.unicodeChar} print=${event.isPrintingKey} " +
+                    "meta=${event.metaState} lock=${WdModLocks.any}",
+            )
+            if ((event.flags and KeyEvent.FLAG_CANCELED) != 0) return true
+            if (event.action == KeyEvent.ACTION_MULTIPLE) {
+                event.characters?.let { deliver(it, "multiple") }
+                return true
+            }
+            val ch = charOf(event)
+            if (ch != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) deliver(ch, "keyevent")
+                return true
+            }
+            WdKeyInput.sendRawEvent(runtime, event)
+            return true
+        }
+
+        /** 键事件 → 可打印字符；控制键返回 null（走键码）。 */
+        private fun charOf(e: KeyEvent): String? {
+            val unicode = e.unicodeChar
+            if (e.isPrintingKey) {
+                if (unicode > 0) return String(Character.toChars(unicode))
+                val kc = e.keyCode
+                return when {
+                    kc in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z ->
+                        ('a' + (kc - KeyEvent.KEYCODE_A)).toString()
+                    kc in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
+                        ('0' + (kc - KeyEvent.KEYCODE_0)).toString()
+                    kc == KeyEvent.KEYCODE_SPACE -> " "
+                    else -> null
+                }
+            }
+            if (e.keyCode == KeyEvent.KEYCODE_SPACE && unicode > 0) return " "
+            return null
+        }
+
+        /** 有锁时算出"还没发过"的那一段：组字("c")→commit("c") 不能发两遍。 */
+        private fun delta(next: String): String {
+            val tail = when {
+                next == lockSent -> ""
+                next.startsWith(lockSent) -> next.substring(lockSent.length)
+                else -> next
+            }
+            lockSent = next
+            return tail
+        }
+
+        /** 统一出口：有锁 → 组合键（evdev）；无锁 → 文本通道（中文靠它）。 */
+        private fun deliver(text: String, source: String) {
             if (text.isEmpty()) return
             if (WdModLocks.any) {
                 val strokes = WdModLocks.strokes(text)
+                Log.i(
+                    TAG_IME,
+                    "$source -> combo \"$text\" strokes=${strokes?.size ?: -1} " +
+                        "s=${WdModLocks.shift} c=${WdModLocks.ctrl} a=${WdModLocks.alt}",
+                )
                 if (strokes != null) {
-                    strokes.forEach { WdBridge.key(if (it.pressed) 0 else 1, it.keyCode) }
+                    emitStrokes(strokes)
                     return
                 }
+                // 中文等非 ASCII：键码通道表达不了，退回文本上屏
             }
+            Log.i(TAG_IME, "$source -> text \"${text.take(32)}\" lock=${WdModLocks.any}")
+            sendText(text)
+        }
+
+        /** 无锁组字增量：变长补尾巴、变短退格、整体替换（照上游 replaceText）。 */
+        private fun replaceText(newText: String, reuse: Boolean) {
+            val old = composingText.orEmpty()
+            if (old.isNotEmpty() && newText.isNotEmpty() &&
+                (old.startsWith(newText) || newText.startsWith(old))
+            ) {
+                repeat((old.length - newText.length).coerceAtLeast(0)) { tapKey(EVDEV_BACKSPACE) }
+                if (newText.length > old.length) sendText(newText.substring(old.length))
+            } else {
+                repeat(old.length) { tapKey(EVDEV_BACKSPACE) }
+                if (newText.isNotEmpty()) sendText(newText)
+            }
+            composingText = if (reuse) newText else null
+            WdIme.composing = reuse && newText.isNotEmpty()
+        }
+
+        private fun sendText(text: String) {
+            if (text.isEmpty()) return
             WdBridge.textInput(text.toByteArray(Charsets.UTF_8))
         }
     }

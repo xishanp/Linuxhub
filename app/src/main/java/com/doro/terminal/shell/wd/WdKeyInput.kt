@@ -206,6 +206,41 @@ internal object WdKeyInput {
         return true
     }
 
+    /**
+     * 直发：**跳过所有"要不要交给输入法"的守卫**，直接把一条键码送进 guest。
+     *
+     * 专供"键条修饰键 + 软键盘字符"这条组合路径（`WdIme` 里已把字符反查成键码）。
+     * 为什么必须绕开守卫：那条守卫的判据是"软键盘开着 + 可打印字符 → 交给输入法"，
+     * 而这里软键盘恰恰就是开着的（错误的前提），于是字母会被它吞掉，只剩修饰键
+     * 发出去 —— 表现就是"点 Ctrl 再按 c 只有 c，没有 ^C"。
+     */
+    fun sendRaw(runtime: WdRuntime, keyCode: Int, pressed: Boolean) {
+        if (keyCode <= 0) return
+        Log.i(TAG, "raw evdev=$keyCode down=$pressed")
+        runtime.keyEvdev(
+            if (pressed) WdBridge.Input.ACTION_DOWN else WdBridge.Input.ACTION_UP,
+            keyCode,
+        )
+    }
+
+    /**
+     * 由输入法桥（`WdIme`）调用：一条 KeyEvent 直接按 evdev 发出，**不经任何守卫**。
+     *
+     * 守卫里那条"软键盘开着 + 可打印字符 → 交给输入法"对软键盘本身就是错的前提
+     * （键就是从软键盘来的），所以控制键/带修饰键的键事件必须走这条。
+     */
+    fun sendRawEvent(runtime: WdRuntime, e: android.view.KeyEvent): Boolean {
+        val scancode = evdevKeyCode(e)
+        if (scancode <= 0) return false
+        val pressed = e.action == AndroidKeyEvent.ACTION_DOWN
+        Log.i(TAG, "raw-event evdev=$scancode android=${e.keyCode} down=$pressed")
+        runtime.keyEvdev(
+            if (pressed) WdBridge.Input.ACTION_DOWN else WdBridge.Input.ACTION_UP,
+            scancode,
+        )
+        return true
+    }
+
     fun send(runtime: WdRuntime, e: android.view.KeyEvent): Boolean {
         val keyCode = e.keyCode
         val pressed = e.action == AndroidKeyEvent.ACTION_DOWN

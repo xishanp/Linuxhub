@@ -13,9 +13,29 @@ package com.doro.terminal.shell.wd
  */
 internal object WdModLocks {
 
-    @Volatile var shift: Boolean = false
-    @Volatile var ctrl: Boolean = false
-    @Volatile var alt: Boolean = false
+    private const val TAG = "LinuxHubLocks"
+
+    // 每次变化都打一行日志：排查"点了 Ctrl 但没生效"时，先看这里到底有没有变。
+    @Volatile
+    var shift: Boolean = false
+        set(value) {
+            field = value
+            android.util.Log.i(TAG, "shift=$value")
+        }
+
+    @Volatile
+    var ctrl: Boolean = false
+        set(value) {
+            field = value
+            android.util.Log.i(TAG, "ctrl=$value")
+        }
+
+    @Volatile
+    var alt: Boolean = false
+        set(value) {
+            field = value
+            android.util.Log.i(TAG, "alt=$value")
+        }
 
     val any: Boolean get() = shift || ctrl || alt
 
@@ -39,8 +59,10 @@ internal object WdModLocks {
         val out = ArrayList<DesktopKeys.Stroke>(text.length * 4)
         for (c in text) {
             val hit = ASCII[c] ?: return null
-            out += DesktopKeys.sequence(
-                keyCode = hit.first,
+            // 必须用 evdev 版本：调用方 `WdIme.emitStrokes` → `WdKeyInput.sendRaw`
+            // 是"键码即 evdev"的直发路径。用 Android 键码版本会把 Ctrl 发成 evdev 113。
+            out += DesktopKeys.sequenceEvdev(
+                keyCodeEvdev = hit.first,
                 shift = shift || hit.second,
                 ctrl = ctrl,
                 alt = alt,

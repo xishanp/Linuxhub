@@ -136,8 +136,16 @@ internal object WdBridge {
     }
 
     fun key(action: Int, keycode: Int) {
-        if (loadResult.isFailure) return
-        runCatching { nativeKey(action, keycode) }
+        if (loadResult.isFailure) {
+            android.util.Log.w("LinuxHubWD", "key($action,$keycode) 丢弃：bridge 未加载")
+            return
+        }
+        val rc = runCatching { nativeKey(action, keycode) }
+            .getOrElse { -999 }
+        // 返回值非 0 = 没进事件队列（guest 侧收不到）。排查"键发出去了但没反应"就看这行。
+        if (rc != 0) {
+            android.util.Log.w("LinuxHubWD", "key($action,$keycode) push 失败 rc=$rc")
+        }
     }
 
     /** 只更新视口矩形（Surface 坐标系），不拆层、不重连。 */

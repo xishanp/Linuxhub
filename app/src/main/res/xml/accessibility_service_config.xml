@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  键盘拦截服务配置。
+
+  android:accessibilityFlags 必须**静态**声明 flagRequestFilterKeyEvents：
+  ColorOS 在"添加无障碍服务"那一刻就决定给不给这个包装按键过滤管道
+  （AccessibilityManagerServiceExtImpl: mSetInputFilterPkg / mIsInputFilterType），
+  事后再用 setServiceInfo() 补 flag 它不会重装——真机日志里就是
+  mIsInputFilterType=false，结果按键永远到不了 onKeyEvent，Ctrl+C 被输入法吃掉。
+-->
 <accessibility-service
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes=""
-    android:accessibilityFlags=""
+    android:accessibilityFlags="flagRequestFilterKeyEvents"
     android:canRetrieveWindowContent="false"
     android:packageNames="@null"
     android:canRequestFilterKeyEvents="true" />
