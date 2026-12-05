@@ -232,3 +232,11 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - Production Chrome Wayland integration is deferred to the next release.
 - AAC / MP4 packaging is deferred to the next release.
 - The Canvas 2D left-edge artifact under Wayland / Zink remains unresolved.
+
+### Chromium / Electron compatibility（2026-12-06，进行中）
+
+- 修复 Husk fake-root `access()` 的 fd 编号复用竞态：父目录 X 权限检查不再反查可能被并发复用的最终 fd，而是按规范化 guest 路径逐级检查。Chromium 启动阶段 `VariationsService::EnsureLocaleEquals()` 的 SIGTRAP 已消失。
+- 新 loader `553be72a…` 已打进 Release APK（资产 revision `husk-runtime-chromium-access-race-20261206`），覆盖安装后由 `HuskRuntime` 的 SHA-256 校验确认落盘。
+- PLE110 真机、默认 exec-policy、不手写 `--no-sandbox`：Chromium 150 headless 连续 5/5 `RC=0` 且 DOM 输出成功；真实 Wayland 窗口的页面 JS、中文标题和正文均通过。
+- 当前仍是兼容层中间态：Debian Chromium 尚未 vendor 进初始化镜像；真实网络网页、登录态、多标签、输入法、剪贴板、文件选择器、GPU 路径，以及 Claude Desktop / VSCode 的实际用户路径仍待验证。
+- 现场证据：`docs/design/evidence/396-chromium-installed-apk-20261206/README.md`。
