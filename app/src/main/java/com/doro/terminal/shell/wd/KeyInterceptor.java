@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 public class KeyInterceptor extends AccessibilityService {
     private static final String PREFS_NAME = "anland_settings";
     private static final String KEY_ACCESSIBILITY_ENABLED = "accessibility_key_intercept";
+    private static final String SERVICE_CLASS = "com.doro.terminal.shell.wd.KeyInterceptor";
 
     LinkedHashSet<Integer> pressedKeys = new LinkedHashSet<>();
 
@@ -32,11 +33,25 @@ public class KeyInterceptor extends AccessibilityService {
 
     public static void launch(Context ctx) {
         try {
-            String service = "com.linuxhub.myth.husk/com.doro.terminal.shell.wd.KeyInterceptor";
+            // 必须用当前装的包名：正式包是 com.linuxhub.myth，debug 才有 .husk 后缀。
+            // 以前写死 .husk，正式包上写进系统的组件根本不存在，键盘拦截永远起不来。
+            String service = ctx.getPackageName() + "/" + SERVICE_CLASS;
             String enabled = Settings.Secure.getString(ctx.getContentResolver(),
                     Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
 
-            if (enabled == null || enabled.isEmpty())
+            // 先剔掉同一个类但包名不对的历史条目（老版本写死过 .husk 后缀，
+            // 那条指向不存在的组件，会一直留在系统设置里）。
+            StringBuilder kept = new StringBuilder();
+            if (enabled != null) {
+                for (String part : enabled.split(":")) {
+                    if (part.isEmpty()) continue;
+                    if (part.endsWith("/" + SERVICE_CLASS) && !part.equals(service)) continue;
+                    if (kept.length() > 0) kept.append(':');
+                    kept.append(part);
+                }
+            }
+            enabled = kept.toString();
+            if (enabled.isEmpty())
                 enabled = service;
             else if (!enabled.contains(service))
                 enabled += ":" + service;

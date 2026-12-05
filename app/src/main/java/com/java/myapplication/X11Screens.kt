@@ -632,9 +632,16 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     var keyBarCtrl by remember { mutableStateOf(false) }
     var keyBarAlt by remember { mutableStateOf(false) }
     var keyBarRuntime by remember { mutableStateOf<com.doro.terminal.shell.wd.WdRuntime?>(null) }
+    // 修饰键锁存在 WdModLocks 里（键条、输入法、硬件键盘三条路共享同一份状态），
+    // keyBarShift 等只是给 UI 画选中态用的镜像。
     val sendDesktopKey: (Int) -> Unit = { code ->
         keyBarRuntime?.let { wd ->
-            DesktopKeys.sequence(code, keyBarShift, keyBarCtrl, keyBarAlt).forEach { stroke ->
+            DesktopKeys.sequence(
+                code,
+                com.doro.terminal.shell.wd.WdModLocks.shift,
+                com.doro.terminal.shell.wd.WdModLocks.ctrl,
+                com.doro.terminal.shell.wd.WdModLocks.alt,
+            ).forEach { stroke ->
                 WdKeyInput.send(
                     wd,
                     android.view.KeyEvent(
@@ -1010,12 +1017,28 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                     shiftLocked = keyBarShift,
                     ctrlLocked = keyBarCtrl,
                     altLocked = keyBarAlt,
-                    onShiftChanged = { keyBarShift = it },
-                    onCtrlChanged = { keyBarCtrl = it },
-                    onAltChanged = { keyBarAlt = it },
+                    onShiftChanged = {
+                        keyBarShift = it
+                        com.doro.terminal.shell.wd.WdModLocks.shift = it
+                    },
+                    onCtrlChanged = {
+                        keyBarCtrl = it
+                        com.doro.terminal.shell.wd.WdModLocks.ctrl = it
+                    },
+                    onAltChanged = {
+                        keyBarAlt = it
+                        com.doro.terminal.shell.wd.WdModLocks.alt = it
+                    },
                     onKey = sendDesktopKey,
                     onShowKeyboard = { showPhoneKeyboard() },
-                    onClose = { keyBarVisible = false },
+                    onClose = {
+                        keyBarVisible = false
+                        // 收条必须清锁：否则 Shift/Ctrl/Alt 会粘在后面的输入上。
+                        com.doro.terminal.shell.wd.WdModLocks.clear()
+                        keyBarShift = false
+                        keyBarCtrl = false
+                        keyBarAlt = false
+                    },
                 )
             }
         }

@@ -220,6 +220,34 @@ internal object WdKeyInput {
         // （keycode 之外无 unicode），与 preferScancodes = true 分支等价：不发送。
         if (e.action == AndroidKeyEvent.ACTION_MULTIPLE) return true
 
+        /* ── 输入法优先：与远程桌面 web 客户端同一套语义（index.html 的 sendKey） ──
+         *
+         * 1) 组字中（拼音/候选）一个键都不许进 guest —— 那边也是
+         *    `if (ev.isComposing || keyCode === 229) return;`
+         * 2) 可打印字符且没按 Ctrl/Alt/Meta：**不**当键码发，交回输入法/锚点，
+         *    由输入法组完整词、commitText 一次性刷进去。
+         *
+         * 第 2 条是"能打中文"的关键。之前把字母直接当 evdev 送 guest，等于绕开
+         * 输入法，永远只能出英文（用户实测：只能打英文）。
+         *
+         * 前提是输入法锚点持焦点（软键盘在、输入法在管这批键）。锚点没焦点
+         * （画布拿着焦点、没开输入法）就退回键码直通，保证英文和快捷键还能用。
+         * Shift 不算修饰键：大写字母和符号由输入法给最终字符。
+         */
+        if (WdIme.composing) {
+            Log.i(TAG, "key $keyCode ignored: IME composing")
+            return false
+        }
+        val hasCtrlAltMeta = (e.metaState and (
+            AndroidKeyEvent.META_CTRL_ON or
+                AndroidKeyEvent.META_ALT_ON or
+                AndroidKeyEvent.META_META_ON
+            )) != 0
+        if (!hasCtrlAltMeta && e.isPrintingKey && WdIme.anchorFocused) {
+            Log.i(TAG, "key $keyCode handed to IME (text path)")
+            return false
+        }
+
         // Ignoring Android's autorepeat.
         if (e.repeatCount > 0 && mPressedKeys.contains(keyCode)) return true
 

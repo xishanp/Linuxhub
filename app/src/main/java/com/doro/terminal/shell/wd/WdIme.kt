@@ -34,15 +34,25 @@ internal class WdIme(
         @Volatile
         var target: View? = null
 
-        private const val EVDEV_ESC = 1
+        /**
+         * 输入法正在组字（拼音/候选）。此期间**任何键都不许送进 guest**，
+         * 否则拼音字母会混进终端再被退格删掉——就是之前"直接用本地的"那种观感。
+         */
+        @Volatile
+        var composing: Boolean = false
+
+        /**
+         * 输入法锚点此刻是否持有焦点。
+         *
+         * 这是判断"字母该交给输入法组字，还是当键码直通 guest"的**唯一可靠依据**：
+         * 锚点有焦点 ⇒ 输入法在管这批键（能打中文）；画布有焦点 ⇒ 没有输入法接管，
+         * 只能按 evdev 直通（至少英文/快捷键可用）。
+         */
+        @Volatile
+        var anchorFocused: Boolean = false
+
+        /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
-        private const val EVDEV_TAB = 15
-        private const val EVDEV_ENTER = 28
-        private const val EVDEV_UP = 103
-        private const val EVDEV_LEFT = 105
-        private const val EVDEV_RIGHT = 106
-        private const val EVDEV_DOWN = 108
-        private const val EVDEV_DELETE = 111
     }
 
     private val context: Context = host.context
@@ -69,6 +79,7 @@ internal class WdIme(
     init {
         (host.parent as? ViewGroup)?.addView(hiddenInput)
         target = hiddenInput
+        hiddenInput.setOnFocusChangeListener { _, hasFocus -> anchorFocused = hasFocus }
     }
 
     /** 输入法把文字交给当前焦点 editor；这里只提供接收点，不主动抢焦点。 */
@@ -80,28 +91,42 @@ internal class WdIme(
         WdBridge.key(1, evdev)
     }
 
-    /** 组合中的文字只补发新增的尾巴，避免每个拼音字母都退格重画。 */
+    /**
+     * 输入法 → guest。
+     *
+     * 组字（拼音/候选）**一律不送进 guest**：以前是边打边把字母送过去、缩回再
+     * 发退格回删，所以 guest 里能看见拼音字母一闪一闪地进进出出（用户原话：
+     * "直接用本地的"）。正确语义是用宿主/手机自己的输入法组字，**确认之后**把
+     * 整段结果一次性刷进去。
+     *
+     * 但"绝不丢字"优先：有些输入法只走 setComposingText + finishComposingText，
+     * 不调 commitText，所以 finish 时把残留补发。
+     */
     private inner class Forwarding(target: View) : BaseInputConnection(target, false) {
         private val composing = StringBuilder()
 
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
             val s = text?.toString().orEmpty()
-            if (composing.isNotEmpty() && composing.toString() == s) {
-                composing.setLength(0)
-                return true
-            }
             composing.setLength(0)
+            WdIme.composing = false
             send(s)
             return true
         }
 
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-            replaceComposing(text?.toString().orEmpty())
+            // 只缓存在本地，不往 guest 塞任何字节。
+            composing.setLength(0)
+            composing.append(text?.toString().orEmpty())
+            WdIme.composing = composing.isNotEmpty()
             return true
         }
 
         override fun finishComposingText(): Boolean {
-            composing.setLength(0)
+            if (composing.isNotEmpty()) {
+                send(composing.toString())
+                composing.setLength(0)
+            }
+            WdIme.composing = false
             return true
         }
 
@@ -111,46 +136,30 @@ internal class WdIme(
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
-            // 一次物理按键会进来两个 KeyEvent：ACTION_DOWN 和 ACTION_UP。两个都当
-            // 一次完整 tap 发出去，就是「按一下退格删两个字」——上游 SystemIME.java
-            // 是按 action 分的，这里照做。长按重复走的是带 repeatCount 的 DOWN，
-            // 不受影响。
-            if (event.action != KeyEvent.ACTION_DOWN) return true
-            tapKey(evdevFor(event.keyCode))
-            return true
+            // 可打印字符**不能**从这儿走：输入法该用 commitText 给最终文本（中文
+            // 才有救），这里只放行控制键（退格/回车/Tab/方向/Esc/Delete…）。
+            if (event.isPrintingKey) return false
+            return WdKeyInput.send(runtime, event)
         }
 
-        private fun replaceComposing(next: String) {
-            val cur = composing.toString()
-            if (next == cur) return
-            if (next.startsWith(cur)) {
-                send(next.substring(cur.length))
-            } else {
-                var common = 0
-                while (common < cur.length && common < next.length && cur[common] == next[common]) common++
-                repeat(cur.length - common) { tapKey(EVDEV_BACKSPACE) }
-                send(next.substring(common))
-            }
-            composing.setLength(0)
-            composing.append(next)
-        }
-
+        /**
+         * 真·文本落点。
+         *
+         * 锁着 Shift/Ctrl/Alt 时（键盘条上点亮的那个），必须走**键码通道**才能带上
+         * 修饰键：锁 Ctrl 打 "c" → Ctrl↓ C↓ C↑ Ctrl↑，终端里就是 ^C。
+         * 没有锁就照旧走文本通道（中文、emoji、组合字符全靠它，anland 的 KEY
+         * 事件没有 unicode 字段，非 ASCII 没法走键码）。
+         */
         private fun send(text: String) {
             if (text.isEmpty()) return
+            if (WdModLocks.any) {
+                val strokes = WdModLocks.strokes(text)
+                if (strokes != null) {
+                    strokes.forEach { WdBridge.key(if (it.pressed) 0 else 1, it.keyCode) }
+                    return
+                }
+            }
             WdBridge.textInput(text.toByteArray(Charsets.UTF_8))
-        }
-
-        private fun evdevFor(keyCode: Int): Int = when (keyCode) {
-            KeyEvent.KEYCODE_DEL -> EVDEV_BACKSPACE
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> EVDEV_ENTER
-            KeyEvent.KEYCODE_TAB -> EVDEV_TAB
-            KeyEvent.KEYCODE_ESCAPE -> EVDEV_ESC
-            KeyEvent.KEYCODE_DPAD_UP -> EVDEV_UP
-            KeyEvent.KEYCODE_DPAD_DOWN -> EVDEV_DOWN
-            KeyEvent.KEYCODE_DPAD_LEFT -> EVDEV_LEFT
-            KeyEvent.KEYCODE_DPAD_RIGHT -> EVDEV_RIGHT
-            KeyEvent.KEYCODE_FORWARD_DEL -> EVDEV_DELETE
-            else -> 0
         }
     }
 }
