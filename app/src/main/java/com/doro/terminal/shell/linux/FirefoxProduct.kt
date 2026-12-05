@@ -35,15 +35,21 @@ internal object FirefoxProduct {
     /** 媒体库链接 + 必需 prefs 的修复标记。只对已装好的旧容器补一次。 */
     const val MEDIA_MARKER_FILE = ".doro-firefox-media-v1"
     const val CHROME_MARKER_FILE = ".doro-chrome-removed-v1"
-    /** firefox-bin 兼容壳的标记。壳被重装（rm -rf /opt/firefox）后会自动重打。 */
-    const val SHIM_MARKER_FILE = ".doro-firefox-shim"
-    const val SHIM_TAG = "firefox-bin-shim-v1"
+    /**
+     * 「去掉 sh 壳」的迁移标记。
+     *
+     * 0.0.39 之前 `firefox-bin` 是一层 sh 壳（export 关沙箱变量 + unset 悬空
+     * DISPLAY + 塞 `-profile`），真 ELF 被改名成 `firefox-bin.real`。这套规则现在
+     * 全部由加载器在 execve 里做（gpuenv / execpolicy），壳只剩坏处：它只能保证
+     * 「经过它的入口」拿到环境，而 Firefox 自己生成的 `userapp-*.desktop` 直指
+     * 二进制，必然绕过。这里按“文件状态 + 标记”把老容器迁回来，幂等。
+     */
+    const val NOSHELL_MARKER_FILE = ".doro-firefox-noshell"
+    const val NOSHELL_TAG = "no-shell-v2"
 
     /** 安装脚本与它依赖的小文件，全部随 APK 发布。 */
     val stageFiles = listOf(
         "install.sh",
-        "doro-firefox",
-        "firefox-bin-shim",
         "firefox.desktop",
         "user.js",
         "userChrome.css",
@@ -92,28 +98,33 @@ internal object FirefoxProduct {
     """.trimIndent() + "\n"
 
     /**
-     * `firefox-bin` 兼容壳的落地步骤（给已经初始化过的容器补一次）。
+     * 把 sh 壳从容器里撤掉的落地步骤（给 0.0.39 之前初始化过的容器补一次）。
      *
-     * 为什么要单独一步：install.sh 只在版本标记不一致时跑，而壳是产品修复而不是
-     * 资产升级，老容器不会重跑 install.sh。这里按“文件状态 + 标记”判断，幂等：
-     * 壳被重装覆盖掉（`rm -rf /opt/firefox`）之后，`.real` 不存在，会自动重打。
-     *
-     * 脚本本体是 APK 里的 `assets/firefox/firefox-bin-shim`，不在这里再抄一份，
-     * 避免两处内容漂移。调用方先把它 copyAsset 到 `/tmp/doro-firefox-shim`。
+     * 目的：让 `firefox-bin` 回到真正的 ELF，并让桌面项指向 Mozilla 自带启动器。
+     * 环境变量与命令行参数不在这里补——那是加载器的事，任何入口都跑不掉。
+     * 脚本本身幂等：重复跑不会破坏已迁移的树。
      */
-    fun shimFixScript(): String = """
+    fun deShellScript(): String = """
         set -eu
-        stage=/tmp/doro-firefox-shim
+        stage=/tmp/doro-firefox.desktop
         bin=/opt/firefox/firefox-bin
         real=/opt/firefox/firefox-bin.real
-        test -f "${'$'}stage"
-        test -f /opt/firefox/firefox
-        if [ ! -f "${'$'}real" ]; then
-            if [ -f "${'$'}bin" ]; then mv -f "${'$'}bin" "${'$'}real"; fi
+        if [ ! -f /opt/firefox/firefox ]; then exit 0; fi
+        # 还是壳（文本且首行是 #!）就删掉，把真 ELF 换回来。
+        if [ -f "${'$'}bin" ] && [ "${'$'}(head -c 2 "${'$'}bin" 2>/dev/null || true)" = "#!" ]; then
+            rm -f "${'$'}bin"
         fi
-        test -f "${'$'}real"
-        install -m 0755 "${'$'}stage" "${'$'}bin"
-        rm -f "${'$'}stage"
+        if [ -f "${'$'}real" ] && [ ! -f "${'$'}bin" ]; then
+            mv -f "${'$'}real" "${'$'}bin"
+        fi
+        if [ -f "${'$'}bin" ]; then chmod 0755 "${'$'}bin"; fi
+        rm -f /usr/local/bin/doro-firefox
+        # 桌面项统一指向 Mozilla 自带启动器；资产里那份是唯一真源。
+        if [ -f "${'$'}stage" ]; then
+            install -d -m 0755 /usr/share/applications
+            install -m 0644 "${'$'}stage" /usr/share/applications/firefox.desktop
+            rm -f "${'$'}stage"
+        fi
         exit 0
     """.trimIndent() + "\n"
 

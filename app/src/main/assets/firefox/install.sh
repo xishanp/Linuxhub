@@ -25,13 +25,22 @@ rm -rf /opt/firefox
 test -x /opt/firefox/firefox || { printf 'Firefox 解包不完整\n' >&2; exit 1; }
 chmod 0755 /opt/firefox
 
-# firefox-bin 兼容壳：见 firefox-bin-shim 里的注释。任何入口（dock / xdg-open /
-# 第三方应用 / Firefox 自己生成的 userapp-*.desktop）都必须经过它，否则拿不到
-# 关沙箱那几个变量，内容进程会被 SIGSYS 打死，窗口开了但全死。
+# 不再往 firefox-bin 上套 sh 壳。
+#
+# 关沙箱的变量（MOZ_DISABLE_*_SANDBOX）和统一 profile 现在由**加载器**在 execve
+# 里统一补：见 husk/runtime/crates/path-shim/src/{gpuenv,execpolicy}.rs。壳能做到的
+# 只是"某个入口经过它"，而 Firefox 自己生成的 userapp-*.desktop 会直指二进制；
+# 加载器是唯一必然经过的一层，所以规则放在那里，入口不存在绕过的可能。
+#
+# 这里只做一件事：如果容器里还留着旧壳（`firefox-bin` 是 sh 文本、真 ELF 被改名
+# 成 `firefox-bin.real`），把它恢复回来。幂等。
 bin=/opt/firefox/firefox-bin
 real=/opt/firefox/firefox-bin.real
-if [ -f "$bin" ] && [ ! -f "$real" ]; then mv -f "$bin" "$real"; fi
-if [ -f "$real" ]; then install -m 0755 "$stage/firefox-bin-shim" "$bin"; fi
+if [ -f "$real" ] && [ -f "$bin" ] && [ "$(head -c 2 "$bin" 2>/dev/null)" = "#!" ]; then
+    rm -f "$bin"
+fi
+if [ -f "$real" ] && [ ! -f "$bin" ]; then mv -f "$real" "$bin"; fi
+chmod 0755 "$bin"
 
 for size in 16 32 48 64 128; do
     dest="/usr/share/icons/hicolor/${size}x${size}/apps"
@@ -51,7 +60,8 @@ for lib in libgkcodecs.so libmozavcodec.so libmozavutil.so; do
 done
 
 install -d -m 0755 /usr/local/bin /usr/share/applications
-install -m 0755 "$stage/doro-firefox" /usr/local/bin/doro-firefox
+# doro-firefox 已退役：桌面项直接指向 Mozilla 自带的启动器，环境与参数由加载器补。
+rm -f /usr/local/bin/doro-firefox
 install -m 0644 "$stage/firefox.desktop" /usr/share/applications/firefox.desktop
 
 install -d -m 0755 /opt/firefox/doro-profile/chrome

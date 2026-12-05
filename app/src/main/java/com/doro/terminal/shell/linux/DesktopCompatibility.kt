@@ -220,11 +220,6 @@ internal object DesktopCompatibility {
         "plank.desktop",
     )
     private val applicationWrapperPrefix = "/usr/local/bin/doro-gpu-run "
-    private val preWrappedApplications = listOf(
-        applicationWrapperPrefix,
-        "/usr/local/bin/doro-firefox",
-        "/usr/local/bin/doro-wechat",
-    )
 
     /**
      * Every launchable application gets a private hardware renderer. Desktop

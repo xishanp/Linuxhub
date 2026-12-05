@@ -35,6 +35,9 @@ class LinuxContainerManager(private val context: Context) {
         context.getExternalFilesDir(null) ?: context.filesDir,
         "tmp",
     )
+    /** 原生 agent（Claude Code 等）的 HOME/TMPDIR/配置目录：宿主侧建好，guest 直接用。 */
+    private val agentHostDirs: List<File> = listOf("", "home", "config", "claude-config", "claude-code")
+        .map { File(hostSharedTmp, it) }
     private val audioBridge = ContainerAudioBridge(
         paths.audioPipe,
         // 音频桥的统计写到容器里，用户可以自己在终端 `cat /tmp/doro-audio-bridge.log`
@@ -345,7 +348,7 @@ class LinuxContainerManager(private val context: Context) {
                 noteProgress("正在准备浏览器（Firefox）", 97)
                 ensureFirefoxProduct()
                 noteProgress("正在接入浏览器视频解码", 97)
-                ensureFirefoxShim()
+                ensureFirefoxNoShell()
                 ensureFirefoxMediaFix()
                 removeLegacyChrome()
                 // Fresh installs must contain the same GNOME overlay and Ubuntu
@@ -499,7 +502,7 @@ class LinuxContainerManager(private val context: Context) {
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
             ensureFirefoxProduct()
-            ensureFirefoxShim()
+            ensureFirefoxNoShell()
             ensureFirefoxMediaFix()
             removeLegacyChrome()
             if (!File(paths.rootfsDir, "usr/bin/fastfetch").isFile) {
@@ -529,7 +532,20 @@ class LinuxContainerManager(private val context: Context) {
      */
     private fun ensureAgentCompatibilityLauncher() {
         if (!paths.rootfsDir.isDirectory) return
+        // 目录一律在**宿主侧**建好（App 就是这些目录的属主，一定成功）。
+        //
+        // 不能让 guest 里的脚本去 `mkdir -p`：`/sdcard` 是透传的宿主树，而加载器
+        // 对"含 `..` 的透传路径"一律拒绝（防止 `/storage/../system` 逃到宿主根）。
+        // `mkdir -p` 恰好要 stat 父目录（`.../tmp/..`），于是拿到 ENOENT；更糟的是
+        // 它对单层路径会直接返回 0 却什么都没建 —— 脚本以为建好了，`cd` 立刻失败：
+        //   husk-agent: 13: cd: can't cd to /sdcard/.../files/tmp/home
+        // 现场实测（PLE110，2026-12-05）：`mkdir X` 成功、`mkdir -p X` 静默失败、
+        // `stat X/..` = ENOENT。见 PENDING-2026-12-04.md §「/sdcard 与 mkdir -p」。
         hostSharedTmp.mkdirs()
+        agentHostDirs.forEach { dir ->
+            if (!dir.isDirectory) dir.mkdirs()
+            runCatching { Os.chmod(dir.path, 511) } // 0777：guest 侧看到的是 app uid
+        }
         val launcher = File(paths.rootfsDir, "usr/local/bin/husk-agent")
         launcher.parentFile?.mkdirs()
         val script = """
@@ -538,7 +554,11 @@ class LinuxContainerManager(private val context: Context) {
             host_tmp=${shell(agentHostTmp)}
             host_home="${'$'}host_tmp/home"
             host_config="${'$'}host_tmp/config"
-            mkdir -p "${'$'}host_tmp" "${'$'}host_home" "${'$'}host_config"
+            # 兜底：目录正常情况下由 App 在宿主侧建好；这里只用不带 -p 的 mkdir，
+            # 因为 `mkdir -p` 在 /sdcard 透传路径上会"返回 0 但什么也没建"。
+            for d in "${'$'}host_tmp" "${'$'}host_home" "${'$'}host_config"; do
+                [ -d "${'$'}d" ] || mkdir "${'$'}d" 2>/dev/null || true
+            done
             umask 077
             export HOME="${'$'}host_home"
             export TMPDIR="${'$'}host_tmp"
@@ -566,7 +586,10 @@ class LinuxContainerManager(private val context: Context) {
             host_root=${shell(agentHostTmp)}
             export CLAUDE_CONFIG_DIR="${'$'}host_root/claude-config"
             export CLAUDE_CODE_TMPDIR="${'$'}host_root/claude-code"
-            mkdir -p "${'$'}CLAUDE_CONFIG_DIR" "${'$'}CLAUDE_CODE_TMPDIR"
+            # 同上：目录由 App 在宿主侧建好，这里只做不带 -p 的兜底。
+            for d in "${'$'}CLAUDE_CONFIG_DIR" "${'$'}CLAUDE_CODE_TMPDIR"; do
+                [ -d "${'$'}d" ] || mkdir "${'$'}d" 2>/dev/null || true
+            done
             exec /usr/local/bin/husk-agent ${shell(CLAUDE_CODE_INSTALL_PATH)} "${'$'}@"
         """.trimIndent() + "\n"
         runCatching { java.nio.file.Files.deleteIfExists(launcher.toPath()) }
@@ -1907,7 +1930,7 @@ class LinuxContainerManager(private val context: Context) {
         FirefoxProduct.stageFiles.forEach { name ->
             val target = File(stage, name)
             copyAsset(FirefoxProduct.assetFor(name), target)
-            if (name == "install.sh" || name == "doro-firefox" || name == "firefox-bin-shim") {
+            if (name == "install.sh") {
                 target.setExecutable(true, false)
             }
         }
@@ -1940,24 +1963,27 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
-     * `firefox-bin` 兼容壳。见 assets/firefox/firefox-bin-shim 的注释：
-     * 壳必须在真正的二进制那一层，否则任何绕过 `doro-firefox` 的入口
-     * （最典型的是 Firefox 自己生成的 `userapp-Firefox-*.desktop`）都会
-     * 在 Husk 里把内容进程打死，窗口开了但全死。
+     * 撤掉 `firefox-bin` 上的 sh 壳，收敛到「加载器统一接口」。
+     *
+     * 关沙箱变量与 `-profile` 现在由加载器在 execve 里补（见
+     * `husk/runtime/crates/path-shim/src/{gpuenv,execpolicy}.rs`），所以壳不再是
+     * 必需项，而且壳本身是可以被绕过的（Firefox 生成的 `userapp-*.desktop`
+     * 直指二进制）。这一步只负责把老容器的文件状态迁回原样。
      */
-    private fun ensureFirefoxShim() {
+    private fun ensureFirefoxNoShell() {
         if (!File(paths.rootfsDir, FirefoxProduct.BINARY_PATH).isFile) return
-        val marker = File(paths.rootfsDir, FirefoxProduct.SHIM_MARKER_FILE)
+        val marker = File(paths.rootfsDir, FirefoxProduct.NOSHELL_MARKER_FILE)
         val installed = runCatching { marker.readText().trim() }.getOrNull()
         val real = File(paths.rootfsDir, "opt/firefox/firefox-bin.real")
-        if (real.isFile && installed == FirefoxProduct.SHIM_TAG) return
-        copyAsset(FirefoxProduct.assetFor("firefox-bin-shim"), File(paths.rootfsDir, "tmp/doro-firefox-shim"))
+        // 已迁移且没有残留壳文件：直接返回。
+        if (installed == FirefoxProduct.NOSHELL_TAG && !real.isFile) return
+        copyAsset(FirefoxProduct.assetFor("firefox.desktop"), File(paths.rootfsDir, "tmp/doro-firefox.desktop"))
         runAsRoot(
-            FirefoxProduct.shimFixScript(),
-            "firefox-shim",
+            FirefoxProduct.deShellScript(),
+            "firefox-no-shell",
             timeoutMs = COMMAND_TIMEOUT_MS,
         )
-        marker.writeText("${FirefoxProduct.SHIM_TAG}\n")
+        marker.writeText("${FirefoxProduct.NOSHELL_TAG}\n")
     }
 
     /** 老 Chrome 残留清理，跑一次写标记。 */
