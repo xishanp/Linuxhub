@@ -85,6 +85,15 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - Initialization task visibility, failure reasons, watchdog handling and content-fingerprint self-repair.
 - Root access for guest administration through the supported `su` path.
 
+
+### 桌面功能键条（2026-12-05）
+
+- 双指捏合呼出/收起一块**直角半透明板**，两行功能键常驻，跟随软键盘上移（`imePadding`）。
+- 键位：上 `Esc Tab Shift Home ↑ End PgUp ⌨`，下 `Alt Ctrl Del ← ↓ → PgDn ✕`；↑ 与 ↓ 严格同列（每格固定 46×28dp）。
+- 四向箭头是**代码画的矢量折线**（同一路径旋转 0/90/180/270），不用字体符号 —— 之前用 `^ v < >` 会出现"一大一小"。
+- ⌨ 带常驻淡紫底（`#7C4DFF` 18%）；✕ 是纯紫字符无底；其余键无底只有文字；底色 `#F2EDF6` 42% 半透明。
+- 已知限制：**不是真液态玻璃**。库的玻璃画的是 backdrop 采样结果（不透明图），桌面是 `SurfaceView`，录不进 Compose 的 backdrop —— page 槽采到浅底⇒白板，overlay 槽采到黑底⇒黑板，两条都实测否掉。要真折射只能换 TextureView（掉延迟）或系统级 blur-behind（全屏窗口被拒）。
+
 ### Android application
 
 - Release package `com.linuxhub.myth`, versionCode `202`, versionName `Myth-Zeus`.

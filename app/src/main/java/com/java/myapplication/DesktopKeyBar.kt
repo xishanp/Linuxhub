@@ -1,6 +1,7 @@
 package com.java.myapplication
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,9 +20,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -98,11 +105,11 @@ internal fun DesktopKeyBar(
                     description = "切换 Shift 修饰键（锁住后下一个键带 Shift）",
                     selected = shiftLocked,
                 ) { onShiftChanged(!shiftLocked) }
-                // ↑ 在这里（Home 让位），正对下行的 ▼。
-                DesktopKey("▲", "方向键上，长按连续", repeat = true) {
+                DesktopKey("Home", "发送 Home") { onKey(DesktopKeys.KEY_HOME) }
+                // 细箭头 ^（参考图就是这种，不是实心三角），第 5 列，正对下行的 v。
+                DesktopKey("", "方向键上，长按连续", repeat = true, arrow = 0) {
                     onKey(DesktopKeys.KEY_DPAD_UP)
                 }
-                DesktopKey("Home", "发送 Home") { onKey(DesktopKeys.KEY_HOME) }
                 DesktopKey("End", "发送 End") { onKey(DesktopKeys.KEY_END) }
                 DesktopKey("PgUp", "发送 PageUp，长按连续", repeat = true) {
                     onKey(DesktopKeys.KEY_PAGE_UP)
@@ -110,7 +117,7 @@ internal fun DesktopKeyBar(
                 DesktopKey(
                     label = "⌨",
                     description = "打开手机软键盘（不会收起本按键条）",
-                    icon = true,
+                    tinted = true,
                 ) { onShowKeyboard() }
             }
 
@@ -125,20 +132,21 @@ internal fun DesktopKeyBar(
                     description = "切换 Ctrl 修饰键",
                     selected = ctrlLocked,
                 ) { onCtrlChanged(!ctrlLocked) }
-                DesktopKey("◀", "方向键左，长按连续", repeat = true) {
+                DesktopKey("Del", "发送 Delete") { onKey(DesktopKeys.KEY_FORWARD_DEL) }
+                DesktopKey("", "方向键左，长按连续", repeat = true, arrow = 3) {
                     onKey(DesktopKeys.KEY_DPAD_LEFT)
                 }
-                DesktopKey("▼", "方向键下，长按连续", repeat = true) {
+                // 第 5 列，正对上行 ^
+                DesktopKey("", "方向键下，长按连续", repeat = true, arrow = 2) {
                     onKey(DesktopKeys.KEY_DPAD_DOWN)
                 }
-                DesktopKey("▶", "方向键右，长按连续", repeat = true) {
+                DesktopKey("", "方向键右，长按连续", repeat = true, arrow = 1) {
                     onKey(DesktopKeys.KEY_DPAD_RIGHT)
                 }
-                DesktopKey("Del", "发送 Delete") { onKey(DesktopKeys.KEY_FORWARD_DEL) }
                 DesktopKey("PgDn", "发送 PageDown，长按连续", repeat = true) {
                     onKey(DesktopKeys.KEY_PAGE_DOWN)
                 }
-                DesktopKey("✕", "收起按键条", icon = true) { onClose() }
+                DesktopKey("✕", "收起按键条", accent = true) { onClose() }
             }
         }
     }
@@ -147,8 +155,8 @@ internal fun DesktopKeyBar(
 /**
  * 一个键：**固定 [CellWidth] × [CellHeight]**，两行同列对齐全靠它。
  *
- * [icon] = 参考图里那种紫色实心方块（⌨ / ✕），方块本身 24dp，居中放进 46dp 的格子里，
- * 这样图标和文字键的格子一样宽，列才不会错位。
+ * [tinted] = 只有 ⌨ 用：常驻淡紫底（Ctrl 选中态那个淡底）。
+ * [accent] = ✕ 用：纯紫字符，完全无底。
  */
 @Composable
 private fun DesktopKey(
@@ -156,7 +164,9 @@ private fun DesktopKey(
     description: String,
     repeat: Boolean = false,
     selected: Boolean = false,
-    icon: Boolean = false,
+    tinted: Boolean = false,
+    accent: Boolean = false,
+    arrow: Int = -1,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -169,7 +179,7 @@ private fun DesktopKey(
     val haptic = LocalHapticFeedback.current
     val currentOnClick by rememberUpdatedState(onClick)
 
-    val keyShape = RoundedCornerShape(if (icon) 5.dp else 3.dp)
+    val keyShape = RoundedCornerShape(4.dp)
     Box(
         modifier = Modifier
             .size(CellWidth, CellHeight)
@@ -181,13 +191,14 @@ private fun DesktopKey(
     ) {
         Box(
             modifier = Modifier
-                .size(if (icon) 24.dp else CellWidth, CellHeight)
+                .size(CellWidth, CellHeight)
                 .clip(keyShape)
                 .background(
                     when {
-                        icon -> DeskAccent
-                        selected -> DeskAccent.copy(alpha = 0.18f)
-                        pressed -> DeskAccent.copy(alpha = 0.10f)
+                        // ⌨ / ✕：常驻淡紫底 —— 就是 Ctrl 选中时那个样子，不是实心紫块。
+                        tinted -> DeskAccent.copy(alpha = 0.18f)
+                        selected -> DeskAccent.copy(alpha = 0.26f)
+                        pressed -> DeskAccent.copy(alpha = 0.12f)
                         else -> Color.Transparent
                     },
                     keyShape,
@@ -212,13 +223,37 @@ private fun DesktopKey(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = label,
-                color = if (icon) Color.White else DeskBarInk,
-                fontSize = if (icon) 12.sp else 11.sp,
-                fontWeight = if (icon || selected) FontWeight.Medium else FontWeight.Normal,
-                maxLines = 1,
-            )
+            if (arrow >= 0) {
+                // 矢量箭头：四个方向是同一个图形旋转，四条线粗细/大小/基线完全一致
+                // （以前用字符 ^ v < > 会"一大一小"，用户直接否掉）。
+                val stroke = with(LocalDensity.current) { 1.7.dp.toPx() }
+                Canvas(modifier = Modifier.size(11.dp).rotate(arrow * 90f)) {
+                    val w = size.width
+                    val h = size.height
+                    val path = Path().apply {
+                        moveTo(w * 0.15f, h * 0.66f)
+                        lineTo(w * 0.5f, h * 0.31f)
+                        lineTo(w * 0.85f, h * 0.66f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = DeskBarInk,
+                        style = Stroke(
+                            width = stroke,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+            } else {
+                Text(
+                    text = label,
+                    color = if (accent) DeskAccent else DeskBarInk,
+                    fontSize = if (tinted) 12.sp else 11.sp,
+                    fontWeight = if (tinted || accent || selected) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
