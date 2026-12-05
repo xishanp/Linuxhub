@@ -48,6 +48,14 @@
 
 <activity android:name="com.termux.x11.MainActivity" tools:node="remove" />
         <activity android:name="com.termux.x11.LoriePreferences" tools:node="remove" />
+        <!-- adb shell 回归入口；DUMP 权限把普通第三方应用挡在外面。 -->
+        <activity
+            android:name="com.java.myapplication.DiagnosticsActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name="com.java.myapplication.MainActivity"
             android:exported="true"

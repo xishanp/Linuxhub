@@ -146,6 +146,7 @@ private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLE
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
+    private val desktopRequestToken = mutableIntStateOf(0)
     @Volatile private var desktopVisible = false
     @Volatile private var pipEnabled = false
     @Volatile private var desktopInPictureInPicture = false
@@ -195,6 +196,14 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false)) {
+            desktopRequestToken.intValue += 1
+        }
     }
 
     fun updateDesktopWindowState(visible: Boolean, allowPip: Boolean) {
@@ -344,6 +353,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false) == true) {
+            desktopRequestToken.intValue = 1
+        }
         installKeyCallback()
         enableEdgeToEdge()
         // ColorOS 上 enableEdgeToEdge + setDecorFitsSystemWindows(false) 仍然把窗口压在
@@ -414,6 +426,7 @@ class MainActivity : ComponentActivity() {
                             it.failedMessage ?: "上次初始化还没有完成，输入密码后可以继续"
                         },
                         forceTerminalOnLaunch = forceTerminalOnLaunch,
+                        desktopRequestToken = desktopRequestToken.intValue,
                         initialize = ::initializeLinux
                     )
                 }
@@ -457,6 +470,7 @@ private fun SetupApp(
     savedUsername: String,
     interruptedMessage: String?,
     forceTerminalOnLaunch: Boolean,
+    desktopRequestToken: Int,
     initialize: (
         String,
         String,
@@ -546,6 +560,7 @@ private fun SetupApp(
     var page by rememberSaveable {
         mutableStateOf(
             when {
+                initialized && desktopRequestToken > 0 -> SetupPage.LOCAL_DESKTOP
                 initialized -> SetupPage.HOME
                 // 上一次初始化没走完，但系统层和桌面层都已经落到盘上了：
                 // 直接进系统用，问题挂在首页「未完成初始化」里，不再把人堵在引导页。
@@ -555,6 +570,12 @@ private fun SetupApp(
             }
         )
     }
+    LaunchedEffect(desktopRequestToken) {
+        if (desktopRequestToken > 0 && initialized) {
+            page = SetupPage.LOCAL_DESKTOP
+        }
+    }
+
     var username by remember { mutableStateOf(savedUsername) }
     var password by remember { mutableStateOf("") }
     var progress by remember { mutableIntStateOf(0) }
