@@ -2,7 +2,6 @@ package com.java.myapplication
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -21,7 +21,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -41,32 +40,38 @@ import com.doro.terminal.shell.wd.DesktopKeys
 /**
  * 桌面端功能键条（双指捏合呼出）。
  *
- * ## 视觉口径（2026-12-05 用户定稿）
+ * ## 视觉口径 = 参考图 截屏 2026-12-05 19.35.59（用户第三次纠正后定稿）
  *
- * 参考图 `截屏2026-12-05 19.10.42.png`：屏幕底部居中一小条胶囊，单排文字键，
- * 浅色半透明底、圆角、几乎无边框无投影，唯一有填充的是一个主题色方块键。
+ * 参考图的真实形态（放大截图确认过，别凭印象）：
+ *  - **两条独立的横条**，不是一块两行的板子；中间留一条细缝；
+ *  - **直角矩形**（圆角≈0），不是胶囊；
+ *  - 每条内部：文字键均匀排开、无底无框，只有最左一个**紫色实心方块图标键**；
+ *  - 底色是浅灰白、半透明，能透出桌面画面；没有边框、没有投影。
  *
- * 用户要求：
- *  - **"形状做得跟那个图片一模一样"** → 胶囊（大圆角）、横向 wrap content、贴底居中。
- *  - **"默认就做两行"** → 不展开/不收起，两行常驻；靠**缩小键尺寸**（28dp 高 / 11sp）
- *    把两行塞进和参考图一样窄的一条里。
- *  - **"背景加点透明"** → 用 [AppleCanvas] 半透明，透出后面的桌面画面。
- *  - **"适配我们的主题颜色"** → 只用 App 的 token（AppleCanvas / AppleInk /
- *    AppleSecondary / AppleHairline），不引入新色号。
+ * 用户改动：**图标（⌨ / ✕）从左端挪到右端**（"键盘和叉叉放最右边，别放左边"），
+ * 其余键位沿用参考图；空格键内容按我们要的功能补齐（Alt / Del 参考图没有）。
  *
- * ## 为什么不是真玻璃（别再往回调）
+ * ## 配色：用"里面"的紫色，不是外层 App 的浅灰
  *
- * 库里的液态玻璃（`LiquidGlassSurface`）画的是 backdrop 采样结果 —— 一张**不透明**合成图。
- * 桌面画面是 `SurfaceView`，独立 surface，录不进 Compose 的 backdrop：
- * page 槽采样到浅色底 ⇒ 白板；overlay 槽采样到 page 的黑底 ⇒ 黑板。两条都试过，用户否掉。
- * 所以这里走"自绘半透明"，形状/配色对齐参考图，绝不再塞 backdrop 玻璃。
+ * 用户："我们主题这里面不是紫色吗？外面跟里面不互通，那里面不应该就用紫色的。"
+ * 所以底色走**偏紫的浅白半透明**，图标键用桌面壁纸那支紫（[DeskAccent]）。
+ * 不再借用 `AppleCanvas` / `AppleInk` 那套外层 token。
  *
- * ## 三条硬约束（不变）
+ * ## 为什么不是真玻璃
  *
- * 1. 不顶掉：点完一个键条还在，只有捏合或 ✕ 收起。
- * 2. 不抢焦点、不调 IME，能和软键盘同时存在（IME 上移由调用点的 `imePadding()` 负责）。
- * 3. 不复用 `rowPress` / `rememberLiquidPress`（它们也依赖 backdrop 采样，在这儿没有反馈）。
+ * 库的液态玻璃画的是 backdrop 采样结果（不透明）。桌面是 SurfaceView，录不进
+ * Compose 的 backdrop：page 槽采到浅底⇒白板，overlay 槽采到黑底⇒黑板。两条都试过。
+ * 结论：这里只做"半透明 + 直角 + 紫色图标"，不再塞 backdrop 玻璃。
  */
+/** 桌面壁纸那支紫（GNOME 默认壁纸的强调色），图标键用它。 */
+private val DeskAccent = Color(0xFF7C4DFF)
+
+/** 键条底：偏紫的浅白，半透明，透出桌面。 */
+private val DeskBarFill = Color(0xFFF2EDF6)
+
+/** 键条上的文字。 */
+private val DeskBarInk = Color(0xFF2B2530)
+
 @Composable
 internal fun DesktopKeyBar(
     shiftLocked: Boolean,
@@ -80,84 +85,83 @@ internal fun DesktopKeyBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        modifier = modifier
-            // 参考图几乎看不出投影，只给一点点把胶囊从桌面上"抬"起来。
-            .shadow(
-                elevation = 3.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x22000000),
-            )
-            .clip(shape)
-            .background(AppleCanvas.copy(alpha = 0.78f))
-            .border(1.dp, AppleHairline.copy(alpha = 0.55f), shape)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                DesktopKey("Esc", "发送 Escape") { onKey(DesktopKeys.KEY_ESCAPE) }
-                DesktopKey("Tab", "发送 Tab") { onKey(DesktopKeys.KEY_TAB) }
-                DesktopKey(
-                    label = "Shift",
-                    description = "切换 Shift 修饰键（锁住后下一个键带 Shift）",
-                    selected = shiftLocked,
-                ) { onShiftChanged(!shiftLocked) }
-                DesktopKey(
-                    label = "Ctrl",
-                    description = "切换 Ctrl 修饰键",
-                    selected = ctrlLocked,
-                ) { onCtrlChanged(!ctrlLocked) }
-                DesktopKey(
-                    label = "Alt",
-                    description = "切换 Alt 修饰键",
-                    selected = altLocked,
-                ) { onAltChanged(!altLocked) }
-                DesktopKey(
-                    label = "⌨",
-                    description = "打开手机软键盘（不会收起本按键条）",
-                    filled = true,
-                ) { onShowKeyboard() }
-                DesktopKey("✕", "收起按键条") { onClose() }
+        DesktopKeyRow {
+            DesktopKey("Esc", "发送 Escape") { onKey(DesktopKeys.KEY_ESCAPE) }
+            DesktopKey("Tab", "发送 Tab") { onKey(DesktopKeys.KEY_TAB) }
+            DesktopKey(
+                label = "Shift",
+                description = "切换 Shift 修饰键（锁住后下一个键带 Shift）",
+                selected = shiftLocked,
+            ) { onShiftChanged(!shiftLocked) }
+            DesktopKey("Home", "发送 Home") { onKey(DesktopKeys.KEY_HOME) }
+            DesktopKey("▲", "方向键上，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_DPAD_UP)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                DesktopKey("Home", "发送 Home") { onKey(DesktopKeys.KEY_HOME) }
-                DesktopKey("End", "发送 End") { onKey(DesktopKeys.KEY_END) }
-                DesktopKey("PgUp", "发送 PageUp，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_PAGE_UP)
-                }
-                DesktopKey("PgDn", "发送 PageDown，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_PAGE_DOWN)
-                }
-                DesktopKey("Del", "发送 Delete") { onKey(DesktopKeys.KEY_FORWARD_DEL) }
-                DesktopKey("◀", "方向键左，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_DPAD_LEFT)
-                }
-                DesktopKey("▲", "方向键上，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_DPAD_UP)
-                }
-                DesktopKey("▼", "方向键下，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_DPAD_DOWN)
-                }
-                DesktopKey("▶", "方向键右，长按连续", repeat = true) {
-                    onKey(DesktopKeys.KEY_DPAD_RIGHT)
-                }
+            DesktopKey("End", "发送 End") { onKey(DesktopKeys.KEY_END) }
+            DesktopKey("PgUp", "发送 PageUp，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_PAGE_UP)
             }
+            DesktopKey(
+                label = "⌨",
+                description = "打开手机软键盘（不会收起本按键条）",
+                icon = true,
+            ) { onShowKeyboard() }
+        }
+
+        DesktopKeyRow {
+            DesktopKey(
+                label = "Alt",
+                description = "切换 Alt 修饰键",
+                selected = altLocked,
+            ) { onAltChanged(!altLocked) }
+            DesktopKey(
+                label = "Ctrl",
+                description = "切换 Ctrl 修饰键",
+                selected = ctrlLocked,
+            ) { onCtrlChanged(!ctrlLocked) }
+            DesktopKey("◀", "方向键左，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_DPAD_LEFT)
+            }
+            DesktopKey("▼", "方向键下，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_DPAD_DOWN)
+            }
+            DesktopKey("▶", "方向键右，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_DPAD_RIGHT)
+            }
+            DesktopKey("Del", "发送 Delete") { onKey(DesktopKeys.KEY_FORWARD_DEL) }
+            DesktopKey("PgDn", "发送 PageDown，长按连续", repeat = true) {
+                onKey(DesktopKeys.KEY_PAGE_DOWN)
+            }
+            DesktopKey("✕", "收起按键条", icon = true) { onClose() }
         }
     }
 }
 
+/** 参考图里的"条"：直角矩形、浅紫白半透明、无边框无投影、内部均匀排键。 */
+@Composable
+private fun DesktopKeyRow(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(3.dp))
+            .background(DeskBarFill.copy(alpha = 0.66f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+    }
+}
+
 /**
- * 条上的一个键：28dp 高、最窄 32dp、11sp 字。
+ * 一个键：28dp 高、最窄 44dp、11sp。
  *
- * [filled] 只有 ⌨ 用（参考图里唯一有底的键）：用主题墨色填底 + 反白字形，
- * 一眼就能找到"叫键盘"的入口；其余键在静止态完全无底无框，和参考图一致。
+ * [icon] = 参考图里那种**紫色实心方块**（⌨ / ✕ 用），里面有反白字形；
+ * 其余键静止态完全无底无框，只有文字。选中（Shift/Ctrl/Alt 锁住）给淡紫底。
  */
 @Composable
 private fun DesktopKey(
@@ -165,10 +169,10 @@ private fun DesktopKey(
     description: String,
     repeat: Boolean = false,
     selected: Boolean = false,
-    filled: Boolean = false,
+    icon: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(if (icon) 5.dp else 3.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -181,8 +185,7 @@ private fun DesktopKey(
 
     Box(
         modifier = Modifier
-            .height(28.dp)
-            .widthIn(min = 32.dp)
+            .then(if (icon) Modifier.size(24.dp) else Modifier.height(28.dp).widthIn(min = 44.dp))
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -190,9 +193,9 @@ private fun DesktopKey(
             .clip(shape)
             .background(
                 when {
-                    selected -> AppleInk.copy(alpha = 0.14f)
-                    pressed -> AppleInk.copy(alpha = 0.09f)
-                    filled -> AppleInk
+                    icon -> DeskAccent
+                    selected -> DeskAccent.copy(alpha = 0.18f)
+                    pressed -> DeskAccent.copy(alpha = 0.10f)
                     else -> Color.Transparent
                 },
                 shape,
@@ -219,15 +222,10 @@ private fun DesktopKey(
     ) {
         Text(
             text = label,
-            color = when {
-                filled -> Color.White
-                selected -> AppleInk
-                else -> AppleInk
-            },
-            fontSize = 11.sp,
-            fontWeight = if (selected || filled) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (icon) Color.White else DeskBarInk,
+            fontSize = if (icon) 12.sp else 11.sp,
+            fontWeight = if (icon || selected) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 7.dp),
         )
     }
 }
