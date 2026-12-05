@@ -81,6 +81,7 @@ internal object GnomeDesktopCompatibility {
         username: String,
         gpuMode: GpuRenderMode,
         busScope: String? = null,
+        agentTmpDir: String = "/tmp",
     ): String {
         // `ZINK` is this app's id for "Adreno + kgsl": DeviceGpuProbe only ever
         // returns it when the host is Qualcomm and /dev/kgsl-3d0 exists, while
@@ -105,7 +106,7 @@ internal object GnomeDesktopCompatibility {
                 "$SESSION_BUS_ABSTRACT_PREFIX$busScope-$username",
             )
         }
-        return waylandDirect(scoped)
+        return waylandDirect(scoped, agentTmpDir)
     }
 
     /**
@@ -147,13 +148,14 @@ internal object GnomeDesktopCompatibility {
             "echo \"input_map=\$([ -f /etc/husk/input-map.txt ] && echo ok || echo missing)\"; " +
             "} >>/tmp/doro-desktop-freeze.log 2>&1; }; doro_freeze_desktop; "
 
-    private fun waylandDirect(script: String): String {
+    private fun waylandDirect(script: String, agentTmpDir: String): String {
         val target = "exec /usr/bin/gnome-shell --x11 --replace --mode=$SHELL_MODE"
         check(script.contains(target)) { "WD 会话脚本里找不到 X11 启动点，拒绝启动" }
         return script
             .replace(
                 target,
                 DESKTOP_FREEZE + "unset DISPLAY; " +
+                    "export TMPDIR=${quote(agentTmpDir)}; mkdir -p \"${'$'}TMPDIR\"; " +
                     "export HUSK_WD_SOCKET=${com.doro.terminal.shell.wd.WdBridge.GUEST_SOCKET}; " +
                     "X11F=; [ -f /etc/husk/disable-xwayland ] && X11F=--no-x11; " +
                     "exec /usr/bin/gnome-shell --wayland \$X11F --mode=$SHELL_MODE",
@@ -182,9 +184,9 @@ internal object GnomeDesktopCompatibility {
             //   - PulseAudio 直接拒绝启动：XDG_RUNTIME_DIR ... 不属于本进程 (uid 1000)
             //   - Wayland socket 就在这个目录里，husk 打不开 → 新起的应用
             //     "Gtk-WARNING: Failed to open display" → 转圈 → 无声无窗口
-            // 桌面自己没事是因为它在目录还能用的时候就已经起来了。属主必须归桌面用户。
+            // 归属现在由 shim 按路径给出（P0，真机已核 /tmp/runtime-husk = 1000:1000），
+            // 这里只建目录、归模式。
             "mkdir -p \"\$XDG_RUNTIME_DIR\"; " +
-            "chown -R ${quote("$username:$username")} \"\$XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
             "chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
             "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games; " +
             "export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu XDG_SESSION_TYPE=x11 DESKTOP_SESSION=ubuntu; " +
@@ -279,7 +281,6 @@ internal object GnomeDesktopCompatibility {
             "\"\$DISPLAY\" \"\$XDG_RUNTIME_DIR\" \"\$doro_gpu_mode\" " +
             ">>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             "mkdir -p \"\$XDG_RUNTIME_DIR/pulse\"; " +
-            "chown -R ${quote("$username:$username")} \"\$XDG_RUNTIME_DIR/pulse\" 2>/dev/null || true; " +
             "chmod 700 \"\$XDG_RUNTIME_DIR/pulse\"; " +
             "doro_pulse_config=\"\$XDG_RUNTIME_DIR/pulseaudio.pa\"; " +
             "sed \"s|@PULSE_SOCKET@|\$XDG_RUNTIME_DIR/pulse/native|g\" " +

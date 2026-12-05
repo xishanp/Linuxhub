@@ -17,6 +17,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LinuxContainerManager(private val context: Context) {
     private val paths = ContainerPaths(context)
     private val husk = HuskRuntime(paths.rootfsDir, paths.baseDir)
+    /** POSIX temporary directory inside the guest root. */
+    private val guestTmp = "/tmp"
+    /**
+     * Compatibility root for native agents that issue absolute-path syscalls
+     * directly and therefore bypass the loader's path interposition. HOME,
+     * TMPDIR and XDG_CONFIG_HOME stay on this host/guest-identical path for
+     * agents launched through `husk-agent`; normal guest sessions stay on /tmp.
+     */
+    private val agentHostTmp = "/sdcard/Android/data/${context.packageName}/files/tmp"
+    private val hostSharedTmp = File(
+        context.getExternalFilesDir(null) ?: context.filesDir,
+        "tmp",
+    )
     private val audioBridge = ContainerAudioBridge(
         paths.audioPipe,
         // 音频桥的统计写到容器里，用户可以自己在终端 `cat /tmp/doro-audio-bridge.log`
@@ -393,6 +406,7 @@ class LinuxContainerManager(private val context: Context) {
         // on slower package maintenance succeeding first.
         ensureDebPackageInstaller(config.username)
         // 附带工具，随时可补：不进 startupMaintenance 的 revision 缓存，装失败也不会卡住桌面。
+        ensureAgentCompatibilityLauncher()
         ensureClaudeCodeCli()
         ensureStartupMaintenance(config.username)
         ensureSudoInstalled(config.username)
@@ -494,6 +508,60 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
+     * Native agents such as Bun's Claude Code issue some absolute-path syscalls
+     * with a direct `svc`, which no libc interposer can rewrite. Give those
+     * programs one generic launcher backed by the app-specific shared temp
+     * path, where host and guest name the same inode and the kernel UID matches
+     * the ownership the program observes.
+     */
+    private fun ensureAgentCompatibilityLauncher() {
+        if (!paths.rootfsDir.isDirectory) return
+        hostSharedTmp.mkdirs()
+        val launcher = File(paths.rootfsDir, "usr/local/bin/husk-agent")
+        launcher.parentFile?.mkdirs()
+        val script = """
+            #!/bin/sh
+            set -eu
+            host_tmp=${shell(agentHostTmp)}
+            host_home="${'$'}host_tmp/home"
+            host_config="${'$'}host_tmp/config"
+            mkdir -p "${'$'}host_tmp" "${'$'}host_home" "${'$'}host_config"
+            umask 077
+            export HOME="${'$'}host_home"
+            export TMPDIR="${'$'}host_tmp"
+            export XDG_CONFIG_HOME="${'$'}host_config"
+            export NODE_PATH=/usr/share/nodejs:/opt/node22/lib/node_modules:/usr/lib/nodejs
+            export NR_FAKE_ROOT=0
+            cd "${'$'}{host_home}"
+            exec "${'$'}@"
+        """.trimIndent() + "\n"
+        if (!launcher.isFile || launcher.readText() != script) {
+            launcher.writeText(script)
+        }
+        runCatching { Os.chmod(launcher.path, 493) } // 0755
+    }
+
+    /** Claude uses the generic native-agent launcher, not a private identity hack. */
+    private fun installClaudeLauncher() {
+        if (!paths.rootfsDir.isDirectory) return
+        ensureAgentCompatibilityLauncher()
+        val launcher = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
+        launcher.parentFile?.mkdirs()
+        val script = """
+            #!/bin/sh
+            set -eu
+            host_root=${shell(agentHostTmp)}
+            export CLAUDE_CONFIG_DIR="${'$'}host_root/claude-config"
+            export CLAUDE_CODE_TMPDIR="${'$'}host_root/claude-code"
+            mkdir -p "${'$'}CLAUDE_CONFIG_DIR" "${'$'}CLAUDE_CODE_TMPDIR"
+            exec /usr/local/bin/husk-agent ${shell(CLAUDE_CODE_INSTALL_PATH)} "${'$'}@"
+        """.trimIndent() + "\n"
+        runCatching { java.nio.file.Files.deleteIfExists(launcher.toPath()) }
+        launcher.writeText(script)
+        runCatching { Os.chmod(launcher.path, 493) } // 0755
+    }
+
+    /**
      * 目录必须是 0755、文件 0644/0755。
      *
      * Android 的 umask 是 077，`mkdirs()` 建出来是 0700 —— 容器里就是 root:root 0700，
@@ -531,6 +599,7 @@ class LinuxContainerManager(private val context: Context) {
             // 已经装好也要体检：第一版把目录建成了 0700（Android 的 umask 是 077），
             // 普通用户进不去 /opt/claude-code，claude 直接「目录不存在」。
             clampClaudePermissions(installDir, binary)
+            installClaudeLauncher()
             return
         }
         synchronized(claudeCodeLock) {
@@ -568,12 +637,7 @@ class LinuxContainerManager(private val context: Context) {
                     // 0755：与 rootfs 里其它系统文件一样由容器 root 持有、所有人可读可执行，
                     // 桌面用户 husk 直接跑，不需要任何提权、也不碰 root 账户本身。
                     clampClaudePermissions(installDir, installed)
-                    val link = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
-                    link.parentFile?.mkdirs()
-                    // 先删旧链接：上一个包留下的可能是悬空符号链接，exists() 看不出来。
-                    runCatching { java.nio.file.Files.deleteIfExists(link.toPath()) }
-                    runCatching { Os.symlink(CLAUDE_CODE_INSTALL_PATH, link.path) }
-                        .onFailure { appendLog("WARN claude link failed: ${it.message}") }
+                    installClaudeLauncher()
                     marker.writeText("$CLAUDE_CODE_VERSION\n$CLAUDE_CODE_SHA256\n")
                     appendLog("CLAUDE_CODE installed $CLAUDE_CODE_VERSION at $CLAUDE_CODE_INSTALL_PATH")
                 } finally {
@@ -657,12 +721,11 @@ class LinuxContainerManager(private val context: Context) {
         val original = if (mimeApps.isFile) mimeApps.readText() else ""
         val repaired = DesktopCompatibility.ensureDebMimeAssociations(original)
         if (repaired != original) mimeApps.writeText(repaired)
-        mimeApps.setReadable(true, false)
-        mimeApps.setWritable(true, false)
-        mimeApps.parentFile?.let { dir ->
-            dir.setWritable(true, false)
-            dir.setExecutable(true, false)
-        }
+        // P0 之后归属由 shim 按路径给出（~/.config 归 guest 用户），这里只剩模式
+        // 一件事。以前的 setWritable(true, false) 是为了绕开「文件落盘是
+        // root:root、guest 写不进」，代价是留下一堆 666 / 777；现在写成常态值。
+        runCatching { Os.chmod(mimeApps.path, 420) } // 0644
+        mimeApps.parentFile?.let { runCatching { Os.chmod(it.path, 493) } } // 0755
 
         // Nautilus resolves the desktop handler through mimeinfo.cache. Refresh
         // only that lightweight index; do not rebuild package or icon caches.
@@ -725,9 +788,8 @@ class LinuxContainerManager(private val context: Context) {
             addAll(LinuxHubUserDirectories.directories.map { "$homePath/$it" })
         }.joinToString(" ") { shell(it) }
         runAsRoot(
-            "chown -R ${shell(username)}:${shell(username)} $ownedPaths; " +
-                "chmod 700 ${shell("$homePath/.config")} ${shell("$homePath/.local")}; " +
-                "find $ownedPaths -type d -exec chmod 755 {} +",
+            // 归属由 shim 按路径给出（P0），这里不再 chown；只把目录模式归位。
+            "find $ownedPaths -type d -exec chmod 755 {} +",
             "user-directories",
             timeoutMs = 20_000L,
             idleTimeoutMs = 5_000L,
@@ -926,13 +988,14 @@ class LinuxContainerManager(private val context: Context) {
         //
         // XDG_RUNTIME_DIR 是 POSIX 约定：一个 0700、属于当前用户的运行时目录。
         // 不少程序（PipeWire/dbus/各类 CLI）会优先拿它当私有临时区，缺了才退回共享
-        // 的 /tmp，然后卡在「/tmp 里那个名字到底是谁的」上。这里在 guest 内建好并
-        // chown —— chown 走 shim 的假身份表，之后 stat 才会把它报成该用户。
+        // 的 /tmp，然后卡在「/tmp 里那个名字到底是谁的」上。目录在这里建好、模式
+        // 归 0700；归属不再需要 chown —— P0 之后 /tmp/runtime-<user> 由 shim 按路径
+        // 报成该用户（真机已核，见 LEDGER §44）。
         val runtimeDir = "/tmp/runtime-${config.username}"
         val script =
             "export XDG_RUNTIME_DIR=${runtimeDir}; " +
-                "mkdir -p \"${'$'}XDG_RUNTIME_DIR\"; " +
-                "chown -R ${config.username}:${config.username} \"${'$'}XDG_RUNTIME_DIR\" 2>/dev/null || true; " +
+                "export TMPDIR=$guestTmp; " +
+                "mkdir -p \"${'$'}XDG_RUNTIME_DIR\" \"${'$'}TMPDIR\"; " +
                 "chmod 700 \"${'$'}XDG_RUNTIME_DIR\"; " +
                 "exec /bin/bash -l"
         return runtimeCommand(config.username, "/bin/sh", "-c", script)
@@ -955,6 +1018,7 @@ class LinuxContainerManager(private val context: Context) {
         return husk.bootstrapEnvironment() + mapOf(
             "TERM" to "xterm-256color",
             "XDG_RUNTIME_DIR" to "/tmp/runtime-$user",
+            "TMPDIR" to guestTmp,
         )
     }
 
@@ -1008,6 +1072,7 @@ class LinuxContainerManager(private val context: Context) {
         val tmp = File(paths.rootfsDir, "tmp")
         if (!tmp.isDirectory) runCatching { tmp.mkdirs() }
         runCatching { Os.chmod(tmp.path, 1023) } // 01777
+        runCatching { hostSharedTmp.mkdirs() }
     }
 
     /** 我们自己上次写进去的内容；用来分辨「文件被用户改过」，改过就不动它。 */
@@ -1153,8 +1218,12 @@ class LinuxContainerManager(private val context: Context) {
             paths.rootfsDir,
             "usr/lib/aarch64-linux-gnu/libdisplay-info.so.1",
         )
+        val node = File(paths.rootfsDir, "opt/node22/bin/node")
+        val npm = File(paths.rootfsDir, "opt/node22/bin/npm")
+        val babel = File(paths.rootfsDir, "usr/bin/babeljs-7")
         val marker = File(paths.rootfsDir, "var/lib/doro/common-runtime.version")
-        fun ready() = library.isFile && xz.isFile && displayInfo.isFile && marker.isFile &&
+        fun ready() = library.isFile && xz.isFile && displayInfo.isFile &&
+            node.isFile && npm.isFile && babel.isFile && marker.isFile &&
             marker.readText().trim() == COMMON_RUNTIME_MARKER_VERSION
         if (ready()) return
 
@@ -1188,6 +1257,8 @@ class LinuxContainerManager(private val context: Context) {
                     timeoutMs = COMMAND_TIMEOUT_MS,
                     idleTimeoutMs = COMMAND_IDLE_TIMEOUT_MS,
                 )
+                ensureNode22Runtime()
+                ensureBabelRuntime()
                 marker.parentFile?.mkdirs()
                 marker.writeText("$COMMON_RUNTIME_MARKER_VERSION\n")
             } finally {
@@ -1195,6 +1266,76 @@ class LinuxContainerManager(private val context: Context) {
                 xzPack.delete()
                 displayInfoPack.delete()
             }
+        }
+    }
+
+    /**
+     * Node.js 22 is a self-contained tarball, not an APT upgrade. The Ubuntu
+     * 24.04 base keeps its distro nodejs/libnode (Babel's postinst expects
+     * them), while `/usr/local/bin` points user-facing `node`/`npm`/`npx` at
+     * this newer runtime.
+     */
+    private fun ensureNode22Runtime() {
+        val installDir = File(paths.rootfsDir, "opt/node22")
+        val expected = File(installDir, "bin/node")
+        if (!expected.isFile || expected.length() == 0L) {
+            verifyAsset(NODE22_ASSET, NODE22_SHA256)
+            val staging = File(paths.rootfsDir, "opt/.node22-staging")
+            staging.deleteRecursively()
+            check(staging.mkdirs()) { "无法创建 Node.js 22 解包目录" }
+            try {
+                context.assets.open(NODE22_ASSET).use { input ->
+                    TarGzExtractor.extract(input, staging, NODE22_ASSET_SIZE)
+                }
+                val extracted = File(staging, "node22")
+                check(File(extracted, "bin/node").isFile) { "Node.js 22 归档不完整" }
+                installDir.deleteRecursively()
+                check(extracted.renameTo(installDir)) { "Node.js 22 落地失败" }
+            } finally {
+                staging.deleteRecursively()
+            }
+        }
+        runAsRoot(
+            "ln -sfn /opt/node22/bin/node /usr/local/bin/node; " +
+                "ln -sfn /opt/node22/bin/npm /usr/local/bin/npm; " +
+                "ln -sfn /opt/node22/bin/npx /usr/local/bin/npx; " +
+                "node -v | grep -q '^v22\\.' && npm -v >/dev/null",
+            "node22-runtime",
+            timeoutMs = COMMAND_TIMEOUT_MS,
+            idleTimeoutMs = COMMAND_IDLE_TIMEOUT_MS,
+        )
+    }
+
+    /**
+     * Babel is absent from the shipped rootfs. The archive contains only the
+     * package closure that the base image does not already have; core packages
+     * such as libc6/libnode stay untouched. Installing the whole closure in one
+     * dpkg invocation lets postinst/update-alternatives run in dependency order.
+     */
+    private fun ensureBabelRuntime() {
+        val babel = File(paths.rootfsDir, "usr/bin/babeljs-7")
+        if (babel.isFile) return
+        verifyAsset(BABEL_OFFLINE_ASSET, BABEL_OFFLINE_SHA256)
+        val debs = File(paths.rootfsDir, "tmp/husk-babel-debs")
+        debs.deleteRecursively()
+        check(debs.mkdirs()) { "无法创建 Babel 离线包目录" }
+        try {
+            context.assets.open(BABEL_OFFLINE_ASSET).use { input ->
+                TarGzExtractor.extract(input, debs, BABEL_OFFLINE_ASSET_SIZE)
+            }
+            runAsRoot(
+                "export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=a; " +
+                    "dpkg --force-confdef --force-confold -i /tmp/husk-babel-debs/*.deb; " +
+                    "dpkg --configure -a; " +
+                    "test -x /usr/bin/babeljs-7 && " +
+                    "babeljs-7 --version >/dev/null && " +
+                    "dpkg --audit",
+                "babel-offline-runtime",
+                timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
+                idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
+            )
+        } finally {
+            debs.deleteRecursively()
         }
     }
 
@@ -1269,6 +1410,7 @@ class LinuxContainerManager(private val context: Context) {
         val bashrc = File(paths.rootfsDir, "home/$username/.bashrc")
         if (!bashrc.isFile) return
         val marker = "# DORO_TERMINAL_PROFILE"
+        val promptLine = "export PS1='\\[\\e[1;32m\\]\\u@localhost\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]${'$'} '\n"
         var content = bashrc.readText()
         if (!content.contains(marker)) {
             bashrc.appendText(
@@ -1278,14 +1420,41 @@ class LinuxContainerManager(private val context: Context) {
                     "export LANGUAGE=zh_CN:zh\n" +
                     "unset LD_PRELOAD\n" +
                     "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games\n" +
+                    "export NODE_PATH=/usr/share/nodejs:/opt/node22/lib/node_modules:/usr/lib/nodejs\n" +
                     "export TERM=xterm-256color\n" +
                     "export COLORTERM=truecolor\n" +
-                    "export PS1='\\[\\e[1;32m\\]\\u@localhost\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\${'$'} '\n"
+                    "export TMPDIR=$guestTmp\n" +
+                    "mkdir -p \"${'$'}TMPDIR\"\n" +
+                    promptLine
             )
         }
         content = bashrc.readText()
+        // Repair profiles written by older builds: the shell prompt line was
+        // emitted with a literal ${'$'}{'$'} fragment, which bash rejects on every
+        // prompt. Replace all PS1 assignments with the one canonical line.
+        if (content.lineSequence().none { it == promptLine.trimEnd() }) {
+            content = content.lineSequence()
+                .filterNot { it.trimStart().startsWith("export PS1=") }
+                .joinToString("\n")
+                .trimEnd() + "\n" + promptLine
+            bashrc.writeText(content)
+        }
+        val oldTmpExport = "export TMPDIR=$agentHostTmp"
+        if (content.contains(oldTmpExport)) {
+            content = content.replace(oldTmpExport, "export TMPDIR=$guestTmp")
+            bashrc.writeText(content)
+        }
         if (!content.contains("export TERM=xterm-256color")) {
             bashrc.appendText("\nexport TERM=xterm-256color\nexport COLORTERM=truecolor\n")
+        }
+        if (!bashrc.readText().contains("export TMPDIR=$guestTmp")) {
+            bashrc.appendText("\nexport TMPDIR=$guestTmp\nmkdir -p \"${'$'}TMPDIR\"\n")
+        }
+        val profile = File(paths.rootfsDir, "etc/profile.d/doro.sh")
+        if (profile.isFile) {
+            val old = profile.readText()
+            val migrated = old.replace(oldTmpExport, "export TMPDIR=$guestTmp")
+            if (migrated != old) profile.writeText(migrated)
         }
         val bannerMarker = "# DORO_UBUNTU_BANNER_V10"
         val bannerEndMarker = "# DORO_UBUNTU_BANNER_END"
@@ -1421,71 +1590,6 @@ class LinuxContainerManager(private val context: Context) {
             val repairedMimeApps = DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps)
             if (repairedMimeApps != originalMimeApps) mimeApps.writeText(repairedMimeApps)
             File(home, "Desktop").mkdirs()
-        }
-    }
-
-    /**
-     * 用户级/系统级的 desktop 入口是否真的存在。
-     *
-     * 只用来判断一条 mime 关联是不是「坏掉的」：指向一个根本没装的 .desktop 才修，
-     * 指向一个装着的（哪怕不是火狐）就当成用户自己的选择，不碰。
-     */
-    private fun desktopEntryExists(home: File, id: String): Boolean =
-        File(paths.rootfsDir, "usr/share/applications/$id").isFile ||
-            File(paths.rootfsDir, "usr/local/share/applications/$id").isFile ||
-            File(home, ".local/share/applications/$id").isFile ||
-            File(home, "Desktop/$id").isFile
-
-    /**
-     * 默认浏览器的收尾：删掉 GLib 生成的隐藏副本，并把这次归一化的结果写进
-     * guest 的 `/tmp/doro-mimeapps.log`。
-     *
-     * 「重启之后默认浏览器又被顶掉」这条抱怨缺的正是这个记录：只有先知道
-     * 重启那一刻 mime 指向谁、我们有没有动它，才能判断是用户的选择被覆盖，
-     * 还是那份关联本来就是个界面看不见的隐藏项（userapp-*.desktop）。
-     */
-    /**
-     * 清掉**我们自己造出来的**那份浏览器副本。
-     *
-     * 之前的补丁会把 GLib 生成的 `userapp-Firefox-<hash>.desktop` 内容改写成
-     * 和 `firefox.desktop` 一模一样，好让「设置 → 默认应用」能显示它。副作用是
-     * 抽屉里多出一个同名的浏览器条目，点它也没有任何区别。
-     *
-     * 这里的判据很窄：只删**内容与资产逐字相同**的那些 —— 那是我们写坏的；
-     * GLib 自己生成的副本带 `NoDisplay=true`、内容不同，一律不动。
-     * 同时把 mimeapps 里指向这些已删 id 的行摘掉，不补任何默认值。
-     */
-    private fun discardMangledBrowserCopies(home: File) {
-        val applications = File(home, ".local/share/applications")
-        if (!applications.isDirectory) return
-        val asset = runCatching {
-            context.assets.open("firefox/firefox.desktop").use { it.readBytes() }
-        }.getOrNull()?.toString(Charsets.UTF_8) ?: return
-        val mangled = applications.listFiles { file ->
-            file.isFile &&
-                file.name.startsWith("userapp-Firefox-") &&
-                file.name.endsWith(".desktop") &&
-                runCatching { file.readText() }.getOrNull() == asset
-        }.orEmpty()
-        if (mangled.isEmpty()) return
-        val names = mangled.map { it.name }.toSet()
-        mangled.forEach { runCatching { it.delete() } }
-        appendLog("browser-cleanup: discarded ${names.joinToString(",")}")
-        val mimeApps = File(home, ".config/mimeapps.list")
-        val current = runCatching { mimeApps.readText() }.getOrNull() ?: return
-        val cleaned = current.lines().joinToString("\n") { line ->
-            if (line.startsWith("[") || !line.contains('=')) return@joinToString line
-            val key = line.substringBefore('=')
-            val ids = line.substringAfter('=', "").split(';').map(String::trim).filter(String::isNotEmpty)
-            val kept = ids.filterNot { it in names }
-            if (kept.isEmpty()) "" else "$key=" + kept.joinToString(";") + ";"
-        }.lines().filter { it.isNotBlank() }.joinToString("\n") + "\n"
-        if (cleaned != current) {
-            runCatching {
-                mimeApps.writeText(cleaned)
-                mimeApps.setReadable(true, false)
-                mimeApps.setWritable(true, false)
-            }
         }
     }
 
@@ -1723,12 +1827,21 @@ class LinuxContainerManager(private val context: Context) {
         // 改写成 `doro-wechat %U`，原始命令丢了，桌面项也回不去；留一个只负责
         // 「找到真正的可执行文件并 exec」的壳，老条目才不会指向一个被删掉的路径。
         // 新容器里它就是一次普通的 exec，和别的应用没有区别。
+        // 路径不能写死：4.0 的 deb 装到 /opt/wechat，4.1 走 /usr/bin/wechat，还有
+        // /opt/weixin、/opt/wechat-universal 这些分支。写死清单一旦对不上，壳就
+        // 静默退出——表现就是「点图标转两圈没了」，和安装方式完全无关。
+        // 所以先按命令名解析，再在 /opt 下按名字扫一遍。
         File(bin, "doro-wechat").apply {
             writeText(
                 "#!/bin/sh\n" +
-                    "for candidate in /opt/wechat/wechat /opt/weixin/weixin \\\n" +
-                    "                 /opt/wechat-universal/wechat-universal /usr/bin/wechat; do\n" +
-                    "  [ -x \"${'$'}candidate\" ] && exec \"${'$'}candidate\" \"${'$'}@\"\n" +
+                    "for name in wechat weixin wechat-universal; do\n" +
+                    "  p=\$(command -v \"\$name\" 2>/dev/null) || continue\n" +
+                    "  [ -n \"\$p\" ] && exec \"\$p\" \"\$@\"\n" +
+                    "done\n" +
+                    "for candidate in \$(ls -d /opt/*/wechat /opt/*/weixin /opt/*/wechat-universal \\\n" +
+                    "    /opt/wechat/wechat /opt/weixin/weixin /opt/wechat-universal/wechat-universal \\\n" +
+                    "    /usr/bin/wechat 2>/dev/null); do\n" +
+                    "  [ -x \"\$candidate\" ] && exec \"\$candidate\" \"\$@\"\n" +
                     "done\n" +
                     "echo \"doro-wechat: 找不到微信可执行文件\" >&2\n" +
                     "exit 127\n"
@@ -1942,7 +2055,6 @@ class LinuxContainerManager(private val context: Context) {
         // LinuxHub-owned launchers after every update so clicking an app in
         // GNOME uses the same wrapper that was verified from the terminal.
         installDesktopCompatibility()
-        discardMangledBrowserCopies(File(paths.rootfsDir, "home/${config.username}"))
         patchApplicationLaunchers(File(paths.rootfsDir, "home/${config.username}"))
         ensureGnomeSessionAssets(config.username)
         // The desktop and its hardware endpoints must share one app-owned
@@ -1972,6 +2084,7 @@ class LinuxContainerManager(private val context: Context) {
                 config.username,
                 gpuCapability,
                 busScope = context.packageName.substringAfterLast('.'),
+                agentTmpDir = guestTmp,
             ).replace("set -e; ", "").replace("set -e;", "")
         val startSession = "printf 'stage=outer-root\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             GnomeDesktopCompatibility.systemServicesScript() + "; " +
@@ -1983,7 +2096,72 @@ class LinuxContainerManager(private val context: Context) {
             .redirectErrorStream(true)
             .start()
         appendLog("DESKTOP_STAGE process-started")
+        startSelfCheckHook(config.username, display)
         return process
+    }
+
+    /**
+     * 自检钩子：`/sdcard/linuxhub-selfcheck.sh` 存在就在会话起来之后用它跑一遍，
+     * 输出直接进日志（`adb logcat | grep SELFCHECK`）。
+     *
+     * 存在的意义：guest 里没有 root、正式包不能 run-as，宿主侧拿不到任何 guest
+     * 命令通道，过去每查一个应用问题都得让用户开终端粘命令。这个钩子把那条路
+     * 变成"我放脚本 → 重启会话 → 自己读日志"，脚本内容随时改，不用重打包。
+     * 普通用户不会有这个文件，等于零行为。
+     */
+    private fun startSelfCheckHook(username: String, display: String) {
+        // 输出必须落到文件：logcat 会被视频编码器的日志几秒内冲掉（256K 环形缓冲），
+        // 之前就是这么丢掉微信那 14 行 stderr 的。文件放应用自己的外部目录，adb 可读。
+        val extDir = context.getExternalFilesDir(null) ?: return
+        val script = listOfNotNull(
+            File(extDir, "linuxhub-selfcheck.sh"),
+            File("/sdcard/linuxhub-selfcheck.sh"),
+        ).firstOrNull { it.isFile } ?: return
+        val trigger = File(extDir, "linuxhub-selfcheck.run")
+        val output = File(extDir, "linuxhub-selfcheck.out")
+
+        fun runOnce(why: String) {
+            runCatching {
+                val builder = sessionProcess(username, "/bin/sh", script.absolutePath)
+                    .apply { environment().putAll(loginEnvironment()) }
+                builder.environment()["WAYLAND_DISPLAY"] = display
+                builder.redirectErrorStream(true)
+                val process = builder.start()
+                output.writeText("")
+                output.appendText("# 触发=$why\n")
+                val deadline = System.nanoTime() + 180_000_000_000L
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        runCatching { output.appendText(line + "\n") }
+                        runCatching { android.util.Log.i("SELFCHECK", line) }
+                        if (System.nanoTime() > deadline) process.destroy()
+                    }
+                }
+                val rc = runCatching { process.waitFor() }.getOrDefault(-1)
+                output.appendText("# 结束 rc=$rc\n")
+            }.onFailure {
+                runCatching { output.appendText("# 失败 ${it.message}\n") }
+            }
+        }
+
+        Thread {
+            // 等会话把 gnome-shell / wayland socket 建好。
+            runCatching { Thread.sleep(25_000L) }.onFailure { return@Thread }
+            runOnce("会话启动")
+            // 之后常驻：我（或任何人）在外部目录放一个 linuxhub-selfcheck.run 就重跑一次。
+            // 这样脚本内容随时改、随时跑，不用重打包，也不用让用户开终端粘命令。
+            while (true) {
+                runCatching { Thread.sleep(8_000L) }.onFailure { return@Thread }
+                if (trigger.isFile) {
+                    runCatching { trigger.delete() }
+                    runOnce("触发文件")
+                }
+            }
+        }.apply {
+            name = "linuxhub-selfcheck"
+            isDaemon = true
+            start()
+        }
     }
 
     /** Executes a non-interactive command inside the initialized Ubuntu container. */
@@ -2182,13 +2360,13 @@ val reader = Thread {
             // Older containers were extracted by a tar reader that reduced
             // privileged binaries to 0711 and discarded SUID/SGID. Repair the
             // standard Ubuntu privilege helpers once per marker version.
-            "chown 0:0 /usr/bin/su /usr/bin/passwd; " +
+            // 归属同样交给 shim（/usr 在 0:0 白名单里，真机已核）；只修 setuid 位。
             "chmod 4755 /usr/bin/su /usr/bin/passwd; " +
             "test -u /usr/bin/su; test -u /usr/bin/passwd; " +
             // /usr/bin/sudo 一旦是 husk-su 的包装，就不再是 setuid 二进制：加 4755 没意义
             // （脚本的 setuid 位被内核忽略），只在它还是发行版本体时修。
             "if [ -x /usr/bin/sudo ] && ! head -c 160 /usr/bin/sudo 2>/dev/null | grep -q husk-su; " +
-            "then chown 0:0 /usr/bin/sudo; chmod 4755 /usr/bin/sudo; test -u /usr/bin/sudo; fi; " +
+            "then chmod 4755 /usr/bin/sudo; test -u /usr/bin/sudo; fi; " +
             "mkdir -p /etc/sudoers.d; " +
             "printf '%s ALL=(ALL:ALL) ALL\\n' ${shell(username)} > /etc/sudoers.d/${shell(username)}; " +
             // Ubuntu 自带的那段 "To run a command as administrator …" 每次开终端都打印一遍，
@@ -2203,14 +2381,20 @@ val reader = Thread {
     /** One entry point for every session: the Husk loader, nothing else. */
     private fun runtimeCommand(user: String?, vararg command: String): List<String> {
         husk.prepare()
-        return husk.command(user, command.toList())
+        hostSharedTmp.mkdirs()
+        val guestEnvironment = buildMap {
+            put("TMPDIR", guestTmp)
+            if (user != null) put("XDG_RUNTIME_DIR", "/tmp/runtime-$user")
+        }
+        return husk.command(user, command.toList(), guestEnvironment)
     }
 
     /** A process builder that starts in the directory the runtime needs. */
     private fun sessionProcess(user: String?, vararg command: String): ProcessBuilder {
         val builder = ProcessBuilder(runtimeCommand(user, *command))
         // The embedded shim reads these from the loader's own environment at
-        // _dl_init. The same values are repeated after env -i for child execs.
+        // _dl_init. Guest-visible values are repeated in argv by runtimeCommand,
+        // because the guest runs `env -i` before the requested command.
         builder.directory(paths.rootfsDir)
         builder.environment().putAll(husk.bootstrapEnvironment())
         return builder
@@ -2541,14 +2725,13 @@ val reader = Thread {
     private fun environmentScript(username: String): String =
         // No LD_PRELOAD line: Husk interposes AF_NETLINK itself (evidence 116/121),
         // so the getifaddrs bridge proot needed is gone (see installRuntime).
-        "printf '%s\\n' 'export LANG=zh_CN.UTF-8' 'export LC_ALL=zh_CN.UTF-8' 'export LANGUAGE=zh_CN:zh' 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games'" +
-            " > /etc/profile.d/doro.sh && " +
+        "printf '%s\\n' 'export LANG=zh_CN.UTF-8' 'export LC_ALL=zh_CN.UTF-8' 'export LANGUAGE=zh_CN:zh' 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games' 'export TMPDIR=$guestTmp'" +
+            " > /etc/profile.d/doro.sh && mkdir -p ${shell(guestTmp)} && " +
             "ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && " +
             "printf '%s\\n' 'Asia/Shanghai' > /etc/timezone && " +
             "touch /home/${shell(username)}/.bashrc && " +
-            "grep -qF 'export PS1=\\u@ubuntu:\\w\${'$'} ' /home/${shell(username)}/.bashrc || " +
-            "printf '%s\\n' 'export PS1=\"\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]\${'$'} \"' >> /home/${shell(username)}/.bashrc; " +
-            "chown -R ${shell(username)}:${shell(username)} /home/${shell(username)}"
+            "grep -qF 'export PS1=\\u@ubuntu:\\w${'$'} ' /home/${shell(username)}/.bashrc || " +
+            "printf '%s\\n' 'export PS1=\"\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]${'$'} \"' >> /home/${shell(username)}/.bashrc"
 
     fun loadInitializationState(): InitializationState? {
         if (!paths.initializationStateFile.isFile) return null
@@ -2736,9 +2919,18 @@ val reader = Thread {
             "offline/common/$COMMON_DISPLAY_INFO_FILE"
         private const val COMMON_DISPLAY_INFO_SHA256 =
             "cb9622f90d68ef13e851e8f95dd4a6bd54ae5d746f7911ffd0110b6ac0781680"
+        private const val NODE22_ASSET = "offline/node/node22-linux-arm64.tgz"
+        private const val NODE22_SHA256 =
+            "8b2fddbda07e28b81b051c6fddd33d182cfa5dca0560d8304046ce556d7de153"
+        private const val NODE22_ASSET_SIZE = 52_972_547L
+        private const val BABEL_OFFLINE_ASSET =
+            "offline/babel/husk-babel-node-offline.tgz"
+        private const val BABEL_OFFLINE_SHA256 =
+            "21d0aacb4567716bbfe839e49cf97221e75466f9dab6e847ab50f70c91600ae1"
+        private const val BABEL_OFFLINE_ASSET_SIZE = 3_788_531L
         private const val COMMON_RUNTIME_MARKER_VERSION =
             "libatomic1-14.2.0-4ubuntu2~24.04.1+xz-5.6.1+really5.4.5-1ubuntu0.4+" +
-                "libdisplay-info1-0.1.1-2build1"
+                "libdisplay-info1-0.1.1-2build1+node22.11.0+babel7.20.15"
         private const val SUDO_PACKAGE_FILE = "sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb"
         private const val SUDO_PACKAGE_ASSET = "offline/sudo/$SUDO_PACKAGE_FILE"
         private const val SUDO_PACKAGE_SHA256 =
@@ -2824,6 +3016,8 @@ val reader = Thread {
             COMMON_LIBATOMIC_ASSET to COMMON_LIBATOMIC_SHA256,
             COMMON_XZ_ASSET to COMMON_XZ_SHA256,
             COMMON_DISPLAY_INFO_ASSET to COMMON_DISPLAY_INFO_SHA256,
+            NODE22_ASSET to NODE22_SHA256,
+            BABEL_OFFLINE_ASSET to BABEL_OFFLINE_SHA256,
             SUDO_PACKAGE_ASSET to SUDO_PACKAGE_SHA256,
             FASTFETCH_ASSET to FASTFETCH_SHA256,
             CLAUDE_CODE_ASSET to CLAUDE_CODE_SHA256,
