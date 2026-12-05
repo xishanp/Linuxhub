@@ -7,6 +7,7 @@
 # Usage:
 #   scripts/guest-exec.sh 'id; pwd; echo "$DISPLAY"'
 #   printf '%s\n' 'long command' | scripts/guest-exec.sh
+#   LINUXHUB_ANDROID_USER=10 scripts/guest-exec.sh 'id'  # secondary user
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,6 +18,7 @@ RC="$EXT/linuxhub-guest-exec.rc"
 TRIGGER="$EXT/linuxhub-selfcheck.run"
 WRAPPER="$EXT/linuxhub-selfcheck.sh"
 TIMEOUT_SEC="${GUEST_EXEC_TIMEOUT:-300}"
+ANDROID_USER="${LINUXHUB_ANDROID_USER:-0}"
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 
@@ -28,6 +30,14 @@ fi
 
 command -v adb >/dev/null || { echo "adb not found" >&2; exit 127; }
 adb get-state >/dev/null
+
+# Secondary users have an isolated /sdcard namespace. Route through the
+# app's DUMP-protected ContentProvider instead of the primary-user dropbox.
+if [[ "$ANDROID_USER" != "0" ]]; then
+  DIAGNOSTICS_TIMEOUT_MS=$((TIMEOUT_SEC * 1000)) \
+    "$ROOT/scripts/diagnostics-call.sh" --user "$ANDROID_USER" exec --command-file "$TMP"
+  exit $?
+fi
 
 # Serialize diagnostics so two callers cannot overwrite each other's command.
 LOCK="/tmp/linuxhub-guest-exec.$(adb get-serialno).lock"

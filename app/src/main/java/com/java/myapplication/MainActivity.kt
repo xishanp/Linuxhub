@@ -565,7 +565,10 @@ private fun SetupApp(
                 // 上一次初始化没走完，但系统层和桌面层都已经落到盘上了：
                 // 直接进系统用，问题挂在首页「未完成初始化」里，不再把人堵在引导页。
                 systemUsable && interruptedMessage != null -> SetupPage.HOME
-                interruptedMessage != null -> SetupPage.ACCOUNT
+                // 上一次没初始化完：必须回到准备页。
+                // GPU 芯片线路只在那里选，而 startInitialization() 没有线路就直接拒绝，
+                // 所以这里进 ACCOUNT 会让用户填完用户名又被踢回准备页。
+                interruptedMessage != null -> SetupPage.PERMISSIONS
                 else -> SetupPage.WELCOME
             }
         )

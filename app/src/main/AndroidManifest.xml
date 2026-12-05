@@ -45,6 +45,12 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <provider
+            android:name="com.java.myapplication.DiagnosticsProvider"
+            android:authorities="${applicationId}.diagnostics"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
 
 <activity android:name="com.termux.x11.MainActivity" tools:node="remove" />
         <activity android:name="com.termux.x11.LoriePreferences" tools:node="remove" />

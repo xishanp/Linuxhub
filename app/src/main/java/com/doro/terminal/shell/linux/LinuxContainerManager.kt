@@ -2778,29 +2778,21 @@ val reader = Thread {
     }
 
     /**
-     * 桌面应用（37 个）和它们的运行库同样在整包镜像里。这里只核对镜像自带的
-     * 完成标记，不再解压 vendor 离线包、不再逐包 dpkg。
+     * 桌面应用（37 个）随整包镜像提供；VSCode / Claude Desktop / Chromium 这类
+     * Electron 应用**不再进镜像**，改由「更多应用」从 linuxhub-apps 按需装。
+     *
+     * 这里只确认基础系统层完整，不再要求镜像里带可选应用 —— 否则镜像一瘦下来
+     * 初始化就直接失败。
      */
     private fun installVendorApps(onProgress: (InitializationProgress) -> Unit) {
-        check(paths.vendorAppsReadyMarker.isFile) {
-            "系统镜像不完整：缺少 ${paths.vendorAppsReadyMarker.name}，请重新初始化"
+        check(paths.rootfsReadyMarker.isFile) {
+            "系统镜像不完整：缺少 ${paths.rootfsReadyMarker.name}，请重新初始化"
         }
-        check(paths.electronAppsReadyMarker.isFile) {
-            "系统镜像不完整：缺少 ${paths.electronAppsReadyMarker.name}，请重新初始化"
-        }
-        val required = listOf(
-            "usr/bin/code",
-            "usr/bin/claude-desktop",
-            "usr/bin/chromium",
-        )
-        val missing = required.filterNot { relative ->
-            runCatching { Os.lstat(File(paths.rootfsDir, relative).path) }.isSuccess
-        }
-        check(missing.isEmpty()) {
-            "系统镜像缺少 Electron/Chromium 应用：${missing.joinToString()}，请重新初始化"
+        check(paths.gnomeReadyMarker.isFile) {
+            "系统镜像不完整：缺少 ${paths.gnomeReadyMarker.name}，请重新初始化"
         }
         onProgress(createContainerProgress(
-            "桌面应用已随镜像就位",
+            "基础系统就位，可选应用按需安装",
             83,
         ))
     }
@@ -3043,13 +3035,16 @@ val reader = Thread {
         @Volatile private var startupMaintenanceRevision: String? = null
         /**
          * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 +
-         * VSCode / Claude Desktop / Chromium + Turnip/PanVK 两套 GPU 驱动，
-         * 一次解压即完成系统层安装，装机阶段不跑 dpkg。
+         * Turnip/PanVK 两套 GPU 驱动，一次解压即完成系统层安装，装机阶段不跑 dpkg。
+         *
+         * 注意：VSCode / Claude Desktop / Chromium 这类 Electron 应用**不在镜像里**，
+         * 它们由 linuxhub-apps 仓库的 .lhapp 包在「更多应用」里按需安装，
+         * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 2400709559L
+        private const val SYSTEM_IMAGE_SIZE = 1544142248L
         private const val SYSTEM_IMAGE_SHA256 =
-            "0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5"
+            "97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
