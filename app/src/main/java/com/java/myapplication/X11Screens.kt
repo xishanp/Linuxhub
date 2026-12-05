@@ -61,6 +61,8 @@ import com.doro.terminal.shell.apps.ShizukuBridge
 import com.doro.terminal.shell.desktop.GuestCursor
 import com.doro.terminal.shell.linux.GpuRenderMode
 import com.doro.terminal.shell.x11.LorieX11Runtime
+import com.doro.terminal.shell.wd.DesktopKeys
+import com.doro.terminal.shell.wd.WdKeyInput
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import com.doro.terminal.shell.x11.X11State
 import com.termux.x11.LorieView
@@ -623,6 +625,27 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
         strength = 0.58f,
     )
 
+    // 双指捏合呼出的功能键条。默认收起；捏合一次开、再捏一次关，键条本身不抢焦点。
+    var keyBarVisible by remember { mutableStateOf(false) }
+    var keyBarShift by remember { mutableStateOf(false) }
+    var keyBarCtrl by remember { mutableStateOf(false) }
+    var keyBarAlt by remember { mutableStateOf(false) }
+    var keyBarRuntime by remember { mutableStateOf<com.doro.terminal.shell.wd.WdRuntime?>(null) }
+    val sendDesktopKey: (Int) -> Unit = { code ->
+        keyBarRuntime?.let { wd ->
+            DesktopKeys.sequence(code, keyBarShift, keyBarCtrl, keyBarAlt).forEach { stroke ->
+                WdKeyInput.send(
+                    wd,
+                    android.view.KeyEvent(
+                        if (stroke.pressed) android.view.KeyEvent.ACTION_DOWN
+                        else android.view.KeyEvent.ACTION_UP,
+                        stroke.keyCode,
+                    ),
+                )
+            }
+        }
+    }
+
     val launchDesktopSession = {
         if (autoStartDesktop && desktopLaunchGuard.compareAndSet(false, true)) {
             desktopStarting = true
@@ -917,7 +940,11 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                             // 照上游 MainActivity.java:196-205 —— touch / hover /
                                             // generic motion 三个口都进 handleTouchEvent，否则鼠标
                                             // 的 HOVER_MOVE 收不到（表现为"必须按住左键才能动"）。
-                                            val input = com.doro.terminal.shell.wd.WdTouchInput(wd, view, prefs)
+                                            keyBarRuntime = wd
+                                            val input = com.doro.terminal.shell.wd.WdTouchInput(
+                                                wd, view, prefs,
+                                                onPinch = { keyBarVisible = !keyBarVisible },
+                                            )
                                             view.setOnTouchListener { v, e ->
                                                 if (e.action == android.view.MotionEvent.ACTION_DOWN)
                                                     v.requestUnbufferedDispatch(e)
@@ -967,6 +994,25 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (keyBarVisible) {
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+            ) {
+                DesktopKeyBar(
+                    shiftLocked = keyBarShift,
+                    ctrlLocked = keyBarCtrl,
+                    altLocked = keyBarAlt,
+                    onShiftChanged = { keyBarShift = it },
+                    onCtrlChanged = { keyBarCtrl = it },
+                    onAltChanged = { keyBarAlt = it },
+                    onKey = sendDesktopKey,
+                    onShowKeyboard = { showPhoneKeyboard() },
+                    onClose = { keyBarVisible = false },
+                )
+            }
         }
     }
 }

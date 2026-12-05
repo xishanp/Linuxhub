@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sqrt
 
 /**
  * Android 触摸 → anland 虚拟输入设备（guest 里没有 /dev/input，只能走协议）。
@@ -34,6 +35,15 @@ class WdTouchInput(
     private val runtime: WdRuntime,
     private val view: View,
     private val prefs: SharedPreferences,
+    /**
+     * 双指捏合回调：呼出/收起桌面功能键条。
+     *
+     * 为什么挂在触摸管线里而不是在 Compose 上加一层手势：画布是 SurfaceView，
+     * 它自己吃掉所有触摸事件，Compose 那一层在上面再挂 pointerInput 只能拿到
+     * "被消费之后"的事件。捏合又必须和「双指滑动 = 滚轮」区分开，所以只能在这条
+     * 已经分清单指/双指的地方判断。
+     */
+    private val onPinch: (() -> Unit)? = null,
 ) : View.OnTouchListener {
 
     companion object {
@@ -46,6 +56,10 @@ class WdTouchInput(
         private const val UNITS_PER_NOTCH = 10f
 
         private const val TAP_SLOP_DP = 12f
+
+        /** 两指间距相对起始值变化到这个倍数才算捏合（避免手指微抖误触）。 */
+        private const val PINCH_IN_RATIO = 0.72f
+        private const val PINCH_OUT_RATIO = 1.38f
     }
 
     init {
@@ -112,6 +126,10 @@ class WdTouchInput(
 
     private var wheelX = 0f
     private var wheelY = 0f
+
+    /** 捏合手势：起始两指间距 + 本次手势是否已经触发过（一次手势只触发一次）。 */
+    private var pinchStartSpan = 0f
+    private var pinchFired = false
 
     /** 当前按下中的触摸 id：用于松手补位置 + 清理卡住的指针（X11 同款）。 */
     private val activeIds = HashSet<Int>()
@@ -386,6 +404,8 @@ class WdTouchInput(
         suppressPointer = false
         wheelX = 0f
         wheelY = 0f
+        pinchStartSpan = 0f
+        pinchFired = false
         view.postDelayed(longPressRunnable, longPressTimeout)
         if (mode() != "1") runtime.moveCursorTo(toDesktopX(e.x), toDesktopY(e.y))
     }
@@ -404,10 +424,14 @@ class WdTouchInput(
         scrolling = false
         wheelX = 0f
         wheelY = 0f
+        pinchStartSpan = spanBetween(e)
+        pinchFired = false
     }
 
     private fun onMove(e: MotionEvent) {
         if (e.pointerCount >= 2) {
+            // 捏合优先于滚轮：捏合期间不再发任何滚轮/指针事件
+            if (pinchDetected(e)) return
             val cx = centroid(e, true)
             val cy = centroid(e, false)
             if (!scrolling) {
@@ -460,6 +484,36 @@ class WdTouchInput(
         } else {
             runtime.moveCursorTo(toDesktopX(e.x), toDesktopY(e.y))
         }
+    }
+
+    /**
+     * 双指捏合 = 呼出/收起功能键条。
+     *
+     * 只认「两指间距」的变化：同向平移仍然是滚轮（质心在动、间距不变），
+     * 捏合要求两指互相靠近/分开。一旦认定，这次手势剩下的 MOVE/UP 都不再
+     * 发滚轮 —— 否则"捏一下顺带滚一屏"，比没有手势更难用。
+     */
+    private fun pinchDetected(e: MotionEvent): Boolean {
+        if (pinchFired) return true
+        if (pinchStartSpan <= 0f || e.pointerCount < 2) return false
+        val span = spanBetween(e)
+        if (span <= 0f) return false
+        val ratio = span / pinchStartSpan
+        if (ratio < PINCH_IN_RATIO || ratio > PINCH_OUT_RATIO) {
+            pinchFired = true
+            scrolling = true
+            suppressPointer = true
+            onPinch?.invoke()
+            return true
+        }
+        return false
+    }
+
+    private fun spanBetween(e: MotionEvent): Float {
+        if (e.pointerCount < 2) return 0f
+        val dx = e.getX(0) - e.getX(1)
+        val dy = e.getY(0) - e.getY(1)
+        return sqrt(dx * dx + dy * dy)
     }
 
     /**

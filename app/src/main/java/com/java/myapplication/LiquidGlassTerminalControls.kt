@@ -170,7 +170,7 @@ internal fun TerminalShortcutBar(
 }
 
 @Composable
-private fun ShortcutRow(content: @Composable RowScope.() -> Unit) {
+internal fun ShortcutRow(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -179,7 +179,7 @@ private fun ShortcutRow(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun RowScope.ShortcutKey(
+internal fun RowScope.ShortcutKey(
     label: String,
     description: String,
     repeat: Boolean = false,
