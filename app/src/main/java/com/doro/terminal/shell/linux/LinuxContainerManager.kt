@@ -574,10 +574,35 @@ class LinuxContainerManager(private val context: Context) {
         runCatching { Os.chmod(launcher.path, 493) } // 0755
     }
 
+    /**
+     * Agent 基线规则：Claude Code 会读「配置目录下的 CLAUDE.md」（用户级记忆）和 cwd 下的
+     * AGENTS.md。两份都写，工具换成只认 AGENTS.md 的也不至于裸奔。
+     *
+     * 实测（PLE110 / claude 2.1.332，strings 统计）：claude.md×409、.claude/settings.json×254、
+     * agents.md×37、.claude/agents×29、.claude/commands×12、soul.md×0 —— 没有 soul.md 这东西。
+     *
+     * 单一来源：husk/docs/ENVIRONMENT-FAQ.md（人读版）。改那边就同步改这里。
+     */
+    private fun ensureAgentBaseline() {
+        if (!paths.rootfsDir.isDirectory) return
+        // 只写一份。Claude Code 两份都读（CLAUDE.md 与 AGENTS.md 各自会被扫到），
+        // 内容一样的两份等于把同一段规则在上下文里交两遍，白占 token。
+        val target = File(agentHostTmp, "claude-config/CLAUDE.md")
+        runCatching {
+            target.parentFile?.mkdirs()
+            if (!target.isFile || target.readText() != AGENT_BASELINE) target.writeText(AGENT_BASELINE)
+            Os.chmod(target.path, 384) // 0600：只给 agent 自己看
+        }
+        // 早先版本在 home 下也放了一份同样的内容；只删"确认是我们写的那份"。
+        val stale = File(agentHostTmp, "home/AGENTS.md")
+        runCatching { if (stale.isFile && stale.readText() == AGENT_BASELINE) stale.delete() }
+    }
+
     /** Claude uses the generic native-agent launcher, not a private identity hack. */
     private fun installClaudeLauncher() {
         if (!paths.rootfsDir.isDirectory) return
         ensureAgentCompatibilityLauncher()
+        ensureAgentBaseline()
         val launcher = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
         launcher.parentFile?.mkdirs()
         val script = """
@@ -3087,6 +3112,71 @@ val reader = Thread {
         private const val CLAUDE_CODE_VERSION = "2.1.332"
         private const val CLAUDE_CODE_INSTALL_DIR = "/opt/claude-code"
         private const val CLAUDE_CODE_BINARY_NAME = "claude"
+        /** Agent 基线规则正文。人读版在 husk/docs/ENVIRONMENT-FAQ.md。 */
+        private val AGENT_BASELINE = """
+            # 本机环境：Husk 原生用户态（不是 PRoot）
+
+            这里没有 root、没有 chroot、没有 adb、改不了内核。加载器（libld.so）与 path-shim
+            在 libc 符号层做路径翻译，所以**所有程序**共用同一套语义，没有"给某个应用开小灶"这种东西。
+
+            ## 硬规则
+
+            1. 不要写 chown/chmod 补丁，不要给单个应用开特例。要修就修 shim，一处改完全体受益。
+            2. 不要用 am force-stop 操作用户进程；不要靠点击界面调试（桌面是触摸板模式，点不准）。
+            3. 结论必须有日志或探针输出支撑。不要靠推理宣称"已修复"。
+            4. 不要覆盖桌面上的发布包。
+            5. 改文件、改配置前先看现状，不要整文件覆盖。
+
+            ## 已知错误签名 → 原因 → 现状
+
+            - "mkdir: 无法创建目录 ...: 权限不够"
+              透传路径（/sdcard、/storage）里含 ".." 的词法折叠曾被一律拒绝，导致 mkdir -p 的
+              父目录探测 ENOENT。现已在树内折叠后放行，折出界仍拒绝。
+
+            - "husk-agent: 13: cd: can't cd to /sdcard/.../tmp/home"
+              同一族：mkdir -p 对单层路径返回 0 却什么都没建。目录现在由 App 在宿主侧建好。
+
+            - "Bad system call"，退出码 159
+              env -i 清空环境后子进程丢了加载器变量，绕过加载器直接跑真 ELF，撞 Android app
+              seccomp（TRAP 而非 EPERM）被 SIGSYS 打死。现已跨 env -i 传播加载器参数。
+
+            - "Trace/breakpoint trap"，退出码 133，日志见 setuid_sandbox_host.cc
+              Chromium 系检查 chrome-sandbox 是否 root:root + 4755，容器没有 setuid 语义，
+              永远过不了。exec 层已幂等补 --no-sandbox，主进程与子进程都补。
+              开关：NR_EXEC_POLICY_OFF=1。
+
+            - "FATAL:proc_util.cc(76) Check failed ... Permission denied"
+              两个原因：/proc/<pid>/status 被返回成 O_RDWR 的 memfd；以及 openat(proc_fd,
+              "self/fd/") 被 dirfd 逃逸防护误拒。已分别修：合成文件重开为真 O_RDONLY；
+              只放行同进程的 self/fd 与 thread-self/fd。
+
+            - "exec: /usr/bin/oosplash: not found"
+              LibreOffice 的 soffice 脚本靠 [ -h ] 自定位。本机 lstat 曾经跟随软链，循环
+              一次都不执行，sd_prog 算成 /usr/bin。**已修**：父目录缓存快路会把最后一段
+              软链一起跟随（还把这个目录键对应的 fd 写成了链接目标，缓存永久是歪的），
+              现在只有 AT_SYMLINK_NOFOLLOW 才走那条快路。
+
+            - "Failed to open display"
+              会话是纯 Wayland，gnome-shell 环境里没有 DISPLAY / XAUTHORITY，而 LibreOffice
+              24.2 没有 Wayland VCL 后端。绕行：DISPLAY=:0 加 XAUTHORITY。
+              根治：会话启动时导出这两个变量（否则所有 X11 应用都受影响）。
+
+            - "claude" 起不来，报 mkdir 或 cd 失败
+              是上面 /sdcard 那条的下游；另外 claude 自己会 mkdir /tmp/claude-<uid>，EEXIST
+              会直接退出。
+
+            ## 日志
+
+            - 加载器根下 tmp/nr-execpolicy.log：每次 exec 的参数注入决策，inject / skip / off
+            - 加载器根下 tmp/nr-sigsys.log：SIGSYS 与 SIGSEGV 记录
+
+            排查顺序：先看有没有 inject 行（策略生效没），再看 skip 行（为什么没生效）。
+
+            ## 本文件来源
+
+            由安装器生成，人读版与上游单一来源：husk/docs/ENVIRONMENT-FAQ.md
+        """.trimIndent()
+
         private const val CLAUDE_CODE_INSTALL_PATH = "$CLAUDE_CODE_INSTALL_DIR/$CLAUDE_CODE_BINARY_NAME"
         private const val CLAUDE_CODE_LINK_PATH = "/usr/local/bin/claude"
         private const val FASTFETCH_ASSET = "offline/fastfetch/$FASTFETCH_FILE"

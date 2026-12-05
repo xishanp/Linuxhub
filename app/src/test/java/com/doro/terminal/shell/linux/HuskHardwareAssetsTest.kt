@@ -28,9 +28,13 @@ class HuskHardwareAssetsTest {
             }
         }
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        // 单一真源：和运行时落地用的 LOADER_SHA256 必须是同一个常量。
+        // 这一条以前各写一份，结果 asset 换了、常量没跟，装机后运行时**静默**
+        // 沿用旧 loader（`loaderHash != LOADER_SHA256` 不成立就不复制），
+        // 真机表现是「改了半天毫无效果」。2026-12-05 实际踩到。
         assertTrue(
-            "loader asset drifted from the pinned stable build: $actual",
-            actual == "a73703ab8cce1b36f78db98a94665faa3eb4b57b3eae74353ef1bcefe05c3fb3",
+            "loader asset drifted from HuskRuntime.LOADER_SHA256: $actual != ${HuskRuntime.LOADER_SHA256}",
+            actual == HuskRuntime.LOADER_SHA256,
         )
     }
 
