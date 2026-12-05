@@ -75,7 +75,9 @@ internal class RemoteH264Encoder(
     private val running = AtomicBoolean(false)
     private val flow = StreamFlowController(
         maxBitRate = bitRate,
-        minBitRate = (bitRate / 8).coerceAtLeast(250_000),
+        /* 下限别再是 1/8：20 Mbps 时那是 2.5 Mbps，对 1796x1200@37fps 只有
+         * 0.03 bit/像素/帧，实测就是糊成一片。1/4 起步（5 Mbps）才看得清。 */
+        minBitRate = (bitRate / 4).coerceAtLeast(250_000),
         fps = frameRate,
     )
     private var codec: MediaCodec? = null
@@ -83,8 +85,18 @@ internal class RemoteH264Encoder(
     private var outputThread: Thread? = null
     @Volatile private var publishedConfig: RemoteVideoConfig? = null
     @Volatile private var loggedFirstSample = false
+    /* WD 枚举编码器池时会向 input Surface 喂探测帧。启动阶段静音输出，
+     * 否则这些未渲染内存会被当作真实画面编码，浏览器首屏就是花屏/绿块。 */
+    @Volatile private var publishFrames = true
     private var outputFrameCount = 0L
     private var outputFpsWindowAt = 0L
+    private var dequeueCalls = 0L
+    private var outputIndices = 0L
+    private var outputNullBuffers = 0L
+    private var outputEmptyBuffers = 0L
+    private var outputFormatEvents = 0L
+    private var outputTryAgain = 0L
+    private var lastOutputDiagAt = 0L
     private var lastFlowLogAt = 0L
     private var dropInputActive = false
     private var dropInputStartedAt = 0L
@@ -156,6 +168,22 @@ internal class RemoteH264Encoder(
         }
     }
 
+    fun beginBootstrap() {
+        publishFrames = false
+        val dropped = setDropInputFrames(true)
+        Log.i(TAG, "bootstrap mute ON dropInput=$dropped")
+    }
+
+    fun endBootstrap() {
+        publishFrames = true
+        if (dropInputActive) {
+            setDropInputFrames(false)
+        } else {
+            requestKeyFrame()
+        }
+        Log.i(TAG, "bootstrap mute OFF ${flow.statusLine()}")
+    }
+
     fun requestKeyFrame() {
         if (!running.get()) return
         runCatching {
@@ -220,9 +248,11 @@ internal class RemoteH264Encoder(
         try {
             while (running.get()) {
                 applyFlowPolicy()
+                dequeueCalls++
                 when (val index = source.dequeueOutputBuffer(info, 5_000L)) {
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> outputTryAgain++
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        outputFormatEvents++
                         val format = source.outputFormat
                         val csd0 = format.getByteBuffer("csd-0")
                         val csd1 = format.getByteBuffer("csd-1")
@@ -238,9 +268,32 @@ internal class RemoteH264Encoder(
                         }
                     }
                     else -> if (index >= 0) {
+                        outputIndices++
                         try {
                             val output = source.getOutputBuffer(index)
-                            if (output != null && info.size > 0) {
+                            if (output == null) {
+                                outputNullBuffers++
+                                if (outputNullBuffers <= 8 || outputNullBuffers % 60 == 0L) {
+                                    Log.w(
+                                        TAG,
+                                        "output[$index] null buffer size=${info.size} flags=${info.flags} offset=${info.offset}",
+                                    )
+                                }
+                            } else if (info.size <= 0) {
+                                outputEmptyBuffers++
+                                if (outputEmptyBuffers <= 8 || outputEmptyBuffers % 60 == 0L) {
+                                    Log.w(
+                                        TAG,
+                                        "output[$index] empty size=${info.size} flags=${info.flags} offset=${info.offset} capacity=${output.capacity()}",
+                                    )
+                                }
+                            } else {
+                                if (outputIndices <= 8 || info.size >= 1_000_000) {
+                                    Log.i(
+                                        TAG,
+                                        "output[$index] size=${info.size} flags=${info.flags} offset=${info.offset} pts=${info.presentationTimeUs}",
+                                    )
+                                }
                                 output.position(info.offset)
                                 output.limit(info.offset + info.size)
                                 val sample = ByteArray(info.size)
@@ -270,7 +323,7 @@ internal class RemoteH264Encoder(
                                         frameUnits.isEmpty() -> null
                                         else -> AvcPacketizer.toLengthPrefixed(frameUnits)
                                     }
-                                    if (prefixed != null) {
+                                    if (prefixed != null && publishFrames) {
                                         val keyFrame =
                                             info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
                                         val sequence = flow.onFrameEncoded(prefixed.size, keyFrame)
@@ -302,6 +355,15 @@ internal class RemoteH264Encoder(
                 }
                 applyPendingBitRate()
                 logFlowStatus()
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastOutputDiagAt >= 5_000L) {
+                    lastOutputDiagAt = now
+                    Log.i(
+                        TAG,
+                        "dequeue calls=$dequeueCalls tryAgain=$outputTryAgain index=$outputIndices " +
+                            "null=$outputNullBuffers empty=$outputEmptyBuffers format=$outputFormatEvents",
+                    )
+                }
             }
         } catch (_: InterruptedException) {
             // Normal stop path.

@@ -28,8 +28,8 @@ internal class StreamFlowController(
         private const val DOWNGRADE_MIN_GAP_NS = 200_000_000L
         private const val DOWNGRADE_PERCENT = 85
         private const val UPGRADE_LATENCY_NS = 50_000_000L
-        private const val UPGRADE_STABLE_NS = 5_000_000_000L
-        private const val UPGRADE_STEP_DIVISOR = 16
+        private const val UPGRADE_STABLE_NS = 2_000_000_000L
+        private const val UPGRADE_STEP_DIVISOR = 8
         private const val UPGRADE_STEP_MIN = 50_000
         private const val THROUGHPUT_CAP_MULTIPLIER = 7.2
         private const val THROUGHPUT_WINDOW_NS = 200_000_000L

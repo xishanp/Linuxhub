@@ -9,8 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08080a;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
 #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#08080a}
-canvas{display:block;width:100%;height:100%;object-fit:contain;outline:none;background:#08080a;touch-action:none;cursor:none}
-canvas.auto-fit{object-fit:fill}
+canvas{display:block;width:100%;height:100%;outline:none;background:#08080a;touch-action:none;cursor:none}
 button{border:1px solid var(--line);border-radius:999px;background:rgba(20,20,24,.62);backdrop-filter:blur(18px);color:#fff;padding:9px 14px;font:inherit;cursor:pointer}
 button:active{transform:scale(.96)}
 #login{width:min(390px,calc(100vw - 36px));padding:26px;border:1px solid var(--line);border-radius:26px;background:rgba(24,24,28,.72);backdrop-filter:blur(26px);box-shadow:0 26px 90px rgba(0,0,0,.45)}
@@ -19,12 +18,19 @@ button:active{transform:scale(.96)}
 #code{width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.08);color:#fff;font:600 22px/1 monospace;letter-spacing:6px;text-align:center;outline:none}
 #enter{width:100%;margin-top:12px;padding:14px;background:#fff;color:#111;border-color:#fff;font-weight:700}
 .hidden{display:none!important}
+#ime{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;
+  margin:0;resize:none;overflow:hidden;background:transparent;color:transparent;
+  z-index:-1;pointer-events:none}
 #hint{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;border-radius:999px;background:rgba(20,20,24,.72);border:1px solid var(--line);color:var(--muted);font-size:12px;pointer-events:none}
 </style>
 </head>
 <body>
 <div id="app">
   <canvas id="screen" tabindex="0" autofocus></canvas>
+  <!-- 隐藏输入框：宿主电脑的输入法（中文/日文…）只会对可编辑元素组字。
+       键盘事件和组字结果都从这里收，再转成 guest 能吃的 key/text 事件。 -->
+  <textarea id="ime" aria-hidden="true" autocomplete="off" autocapitalize="off"
+    autocorrect="off" spellcheck="false" tabindex="-1"></textarea>
 </div>
 <div id="login">
   <h1>LinuxHub</h1>
@@ -35,9 +41,15 @@ button:active{transform:scale(.96)}
 <div id="hint" class="hidden">窗口尺寸变化会自动调整远端分辨率；若短暂黑屏，正在重新配置 H.264。首次使用 HTTPS 请接受本机证书。</div>
 <script>
 (() => {
+  /* 宿主会把这段占位符替换成"当前页面脚本的版本戳"。连上来时报给宿主，
+     宿主发现和它手里那份不一致就发 reload —— 换包之后老标签页能自己刷新。 */
+  const PAGE_STAMP = '__PAGE_STAMP__';
+  let reloading = false;
   const qs = new URLSearchParams(location.search);
   let code = qs.get('code') || '';
   const canvas = document.getElementById('screen');
+  const app = document.getElementById('app');
+  const ime = document.getElementById('ime');
   const ctx = canvas.getContext('2d', {alpha:false, desynchronized:true});
   const login = document.getElementById('login');
   const codeInput = document.getElementById('code');
@@ -70,9 +82,19 @@ button:active{transform:scale(.96)}
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => hint.classList.add('hidden'), 3500);
   }
+  /*
+   * 画面铺满窗口，不做任何等比缩放、不留黑边、不锁比例。
+   *
+   * canvas 的 CSS 就是 100%×100%，内部位图尺寸跟着解码帧走；远端编码尺寸
+   * 本身跟随窗口长宽比重配（RemoteDesktopServer 侧处理），所以这里只负责
+   * 把画面拉满窗口。任何「按帧比例缩放 + 黑边」的写法都不要再加回来。
+   */
+  /* 桌面里所有键盘/输入法事件都落在隐藏输入框上（canvas 不可编辑，收不到组字）。 */
+  function focusIme(){ try { ime.focus({preventScroll:true}); } catch (_) { ime.focus(); } }
+
   function showDesktop(){
     login.classList.add('hidden');
-    canvas.focus();
+    focusIme();
   }
   function resetDecoder(){
     codecConfigured = false;
@@ -125,8 +147,12 @@ button:active{transform:scale(.96)}
         }
       },
       error(error){
+        /* 解码器一报错就永久黑屏是以前的老毛病：这里直接重建解码器，
+         * 并主动向宿主再要一份配置 + 关键帧。 */
         codecConfigured = false;
-        setStatus(`解码失败：${error.message || error}`);
+        setStatus(`解码失败：${error.message || error}，正在重新同步`);
+        resetDecoder();
+        setTimeout(() => { if (connected) send({type:'needkey'}); }, 250);
       }
     });
     decoder.configure({
@@ -180,6 +206,13 @@ button:active{transform:scale(.96)}
   function handleText(raw){
     let message;
     try { message = JSON.parse(raw); } catch (_) { return; }
+    if (message.type === 'reload') {
+      if (reloading) return;
+      reloading = true;
+      setStatus('远端更新了页面脚本，正在刷新…');
+      setTimeout(() => location.reload(), 300);
+      return;
+    }
     if (message.type === 'ui' && typeof message.localCursor === 'boolean') {
       canvas.style.cursor = message.localCursor ? 'default' : 'none';
     }
@@ -201,6 +234,7 @@ button:active{transform:scale(.96)}
     socket.onopen = () => {
       connected = true;
       setStatus('正在等待 H.264 首帧…');
+      send({type:'hello', page: PAGE_STAMP});
       if (qualityMode === 'auto') sendViewport(); else sendQuality();
     };
     socket.onmessage = ev => {
@@ -222,17 +256,23 @@ button:active{transform:scale(.96)}
     if (!connected || lastRenderedSequence < 1) return;
     send({type:'ack', seq:lastRenderedSequence});
   }
+  let lastRequested = { width: 0, height: 0 };
+  /*
+   * 上报的是**窗口**尺寸（app 容器），不是 canvas 的尺寸。
+   * canvas 现在是等比缩进窗口的，用它上报会变成"画面比例 == 窗口比例"，
+   * 远端就永远没法按窗口调整分辨率了。
+   */
   function sendViewport(){
     if (qualityMode !== 'auto') return;
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
-    const rect = canvas.getBoundingClientRect();
+    const rect = app.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
-    send({
-      type:'viewport',
-      width:Math.round(rect.width * scale),
-      height:Math.round(rect.height * scale)
-    });
+    const width = Math.round(rect.width * scale);
+    const height = Math.round(rect.height * scale);
+    if (width === lastRequested.width && height === lastRequested.height) return;
+    lastRequested = { width, height };
+    send({ type:'viewport', width, height });
   }
   function sendQuality(){
     if (qualityMode === 'auto') {
@@ -249,38 +289,35 @@ button:active{transform:scale(.96)}
     viewportTimer = setTimeout(sendViewport, 280);
   }
   function point(ev){
+    /* canvas 现在铺满整个窗口，矩形就是画面矩形，直接线性映射到编码尺寸。 */
     const rect = canvas.getBoundingClientRect();
-    if (qualityMode === 'auto') {
-      return {
-        x: Math.max(0, Math.min(frameW - 1, Math.round((ev.clientX - rect.left) / rect.width * frameW))),
-        y: Math.max(0, Math.min(frameH - 1, Math.round((ev.clientY - rect.top) / rect.height * frameH))),
-      };
-    }
-    // The stream is reconfigured to the browser aspect ratio. Until the new
-    // configuration arrives, contain keeps the complete image visible.
-    const scale = Math.min(rect.width / frameW, rect.height / frameH);
-    const displayW = frameW * scale;
-    const displayH = frameH * scale;
-    const offsetX = (rect.width - displayW) / 2;
-    const offsetY = (rect.height - displayH) / 2;
+    if (rect.width < 1 || rect.height < 1) return {x:0, y:0};
     return {
-      x: Math.max(0, Math.min(frameW - 1, Math.round((ev.clientX - rect.left - offsetX) / scale))),
-      y: Math.max(0, Math.min(frameH - 1, Math.round((ev.clientY - rect.top - offsetY) / scale))),
+      x: Math.max(0, Math.min(frameW - 1, Math.round((ev.clientX - rect.left) / rect.width * frameW))),
+      y: Math.max(0, Math.min(frameH - 1, Math.round((ev.clientY - rect.top) / rect.height * frameH))),
     };
   }
   window.addEventListener('resize', () => {
     const rect = canvas.getBoundingClientRect();
-    if (rect.width && rect.height) canvas.focus();
+    if (rect.width && rect.height) focusIme();
     scheduleViewport();
   });
+  /* 手机浏览器收起地址栏时有时只改 visualViewport，不触发 window.resize。
+   * 不接这个事件，视口就会永远停在收起前的高度，画面上下被拉伸。 */
+  window.visualViewport?.addEventListener('resize', scheduleViewport);
+  screen.orientation?.addEventListener?.('change', scheduleViewport);
   function syncAutoViewport(){
     if (!connected || qualityMode !== 'auto') return;
-    const rect = canvas.getBoundingClientRect();
+    const rect = app.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const targetWidth = Math.round(rect.width * scale);
     const targetHeight = Math.round(rect.height * scale);
-    if (Math.abs(frameW - targetWidth) > 8 || Math.abs(frameH - targetHeight) > 8) {
+    /* 和"上次上报的目标"比，不和收到的编码尺寸比：远端有最小/最大尺寸会夹，
+       拿夹过的尺寸当基准会每秒重复请求，窗口一直在重配。 */
+    if (!lastRequested.width) { scheduleViewport(); return; }
+    if (Math.abs(lastRequested.width - targetWidth) > 8 ||
+        Math.abs(lastRequested.height - targetHeight) > 8) {
       scheduleViewport();
     }
   }
@@ -301,43 +338,154 @@ button:active{transform:scale(.96)}
    */
   let pendingMove = null;
   let moveFrame = 0;
+  let moveTimer = 0;
   function flushMove(){
-    moveFrame = 0;
+    if (moveFrame) { cancelAnimationFrame(moveFrame); moveFrame = 0; }
+    if (moveTimer) { clearTimeout(moveTimer); moveTimer = 0; }
     if (!pendingMove) return;
-    send({type:'move', ...pendingMove});
+    /* 走 sendPoint：顺手把"最后已知位置"记住，回到页面时用它重新对齐。 */
+    sendPoint(pendingMove);
     pendingMove = null;
   }
-  canvas.addEventListener('pointermove', ev => {
+  /*
+   * requestAnimationFrame 在窗口失焦 / 被别的窗口盖住 / 最小化时会被浏览器挂起。
+   * 之前只有 rAF 一条路：一旦它被挂起，moveFrame 就永远非 0，后面的 pointermove
+   * 只更新 pendingMove 却再也不调度 —— 表现就是"鼠标移出窗口、点一下别的窗口
+   * 再回来，指针彻底不动了"。所以补一个定时器兜底，并且页面重新可见时立即冲一次。
+   */
+  function scheduleFlush(){
+    if (moveFrame || moveTimer) return;
+    moveFrame = requestAnimationFrame(flushMove);
+    moveTimer = setTimeout(flushMove, 50);
+  }
+  let pressedButtons = 0;
+  function releaseButtons(){
+    if (!pressedButtons) return;
+    for (let bit = 0; bit < 3; bit++) {
+      if (pressedButtons & (1 << bit)) send({type:'button', button: bit + 1, pressed:false});
+    }
+    pressedButtons = 0;
+  }
+
+  let lastPoint = null;
+  function sendPoint(p){ lastPoint = p; send({type:'move', ...p}); }
+
+  /*
+   * 回到页面时补一发绝对坐标。
+   * 浏览器在鼠标离开窗口期间不再给页面任何事件；回来时第一条 pointermove
+   * 可能被吞掉（窗口刚拿到焦点、或事件先落在别的元素上）。这一发按"指针当前
+   * 真实位置"重新对齐，guest 那边就算刚才被夹在边上也会立刻跳回来。
+   */
+  function resyncPointer(){
+    flushMove();
+    if (!connected || !lastPoint) return;
+    if (!document.hasFocus()) return;
+    sendPoint(lastPoint);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { releaseButtons(); }
+    else { resyncPointer(); }
+  });
+  window.addEventListener('focus', () => resyncPointer());
+  /* 失焦 / 切走时把按下的键全部松开：以前 pointerdown 发出去、pointerup 落在
+   * 页面外（窗口边缘、任务栏、另一个窗口），guest 那边左键就一直按着，之后
+   * 每一次移动都被当成拖拽，看起来就是"鼠标卡死"。 */
+  window.addEventListener('blur', () => { flushMove(); releaseButtons(); });
+
+  function handleMove(ev){
+    if (!login.classList.contains('hidden')) return;
+    /* 让组字候选框跟着鼠标走：候选框是钉在隐藏输入框那个位置上的，
+     * 不搬的话它永远待在浏览器左上角。 */
+    if (ev.clientX !== undefined) {
+      ime.style.left = `${ev.clientX}px`;
+      ime.style.top = `${ev.clientY}px`;
+    }
     const events = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
     pendingMove = point(events[events.length - 1] || ev);
-    if (!moveFrame) moveFrame = requestAnimationFrame(flushMove);
-  });
+    scheduleFlush();
+  }
+  /* 监听挂在 document 上，不只挂 canvas：canvas 等比缩放后只覆盖窗口的一部分，
+   * 而且任何压在上面的元素都会吃掉那一块的 pointermove，表现就是"指针走到某个
+   * 区域就不动了"。 */
+  document.addEventListener('pointermove', handleMove, {passive:true});
+  canvas.addEventListener('pointerenter', () => resyncPointer());
   canvas.addEventListener('pointerdown', ev => {
-    canvas.setPointerCapture?.(ev.pointerId); canvas.focus();
-    if (moveFrame) { cancelAnimationFrame(moveFrame); moveFrame = 0; }
+    if (!login.classList.contains('hidden')) return;
+    canvas.setPointerCapture?.(ev.pointerId);
+    focusIme();
     pendingMove = null;
-    send({type:'move', ...point(ev)});
+    sendPoint(point(ev));
+    pressedButtons |= (1 << ev.button);
     send({type:'button', button: ev.button + 1, pressed:true});
   });
   canvas.addEventListener('pointerup', ev => {
+    pressedButtons &= ~(1 << ev.button);
     send({type:'button', button: ev.button + 1, pressed:false});
+    try { canvas.releasePointerCapture?.(ev.pointerId); } catch (_) {}
+    resyncPointer();
   });
+  canvas.addEventListener('pointercancel', () => releaseButtons());
+  canvas.addEventListener('lostpointercapture', () => releaseButtons());
   canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+  /* 双指滑动要当成**真正的滚动轴**发过去：以前这里把 wheel 伪造成"滚轮点击"
+     （button 4/5），deltaX 直接丢掉，所以横向滑动在 GNOME 抽屉里表现为
+     "翻一页又弹回来"；而且每个事件发两次按键，鼠标滚轮也变卡。
+     现在统一发连续轴事件（含横向），宿主侧走 WdBridge.pointerAxis。 */
   canvas.addEventListener('wheel', ev => {
     ev.preventDefault();
-    const button = ev.deltaY > 0 ? 5 : 4;
-    send({type:'button', button, pressed:true});
-    send({type:'button', button, pressed:false});
+    const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? 400 : 1);
+    const dx = (ev.deltaX || 0) * unit;
+    const dy = (ev.deltaY || 0) * unit;
+    if (!dx && !dy) return;
+    send({type:'axis', dx, dy, shift: ev.shiftKey});
   }, {passive:false});
-  canvas.addEventListener('keydown', ev => {
+  /*
+   * 键盘：发 ev.code（物理键位，KeyA / Digit1 / Numpad5 / IntlBackslash …），
+   * 不发 ev.key（字符）。之前只认 ev.key 且映射表只有 a-z0-9 和几个符号，
+   * 所以除了英文什么键都没用；而且中文根本没法走这条路 —— 中文不是"按键"，
+   * 是输入法组出来的**文本**，必须走 text 通道（见下面的组字处理）。
+   */
+  function sendKey(ev, pressed){
+    /* 组字中（keyCode 229）绝不能拦：拦了宿主电脑的输入法就出不了候选词。 */
+    if (ev.isComposing || ev.keyCode === 229) return;
     if (ev.key === 'F11') return;
+    /* Ctrl/Cmd+V 交给 paste 事件，按文本送过去（guest 的键盘剪贴板没同步）。 */
+    if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyV') return;
     ev.preventDefault();
-    send({type:'key', key:ev.key, pressed:true, shift:ev.shiftKey});
+    send({
+      type:'key', code: ev.code, key: ev.key, pressed,
+      shift: ev.shiftKey, ctrl: ev.ctrlKey, alt: ev.altKey, meta: ev.metaKey,
+    });
+  }
+  ime.addEventListener('keydown', ev => sendKey(ev, true));
+  ime.addEventListener('keyup', ev => sendKey(ev, false));
+
+  /* 输入法：组字结束一次性把最终文本发过去；组字中间不发。 */
+  let composing = false;
+  let justComposed = false;
+  ime.addEventListener('compositionstart', () => { composing = true; });
+  ime.addEventListener('compositionend', ev => {
+    composing = false;
+    justComposed = true;
+    const text = ev.data || ime.value;
+    ime.value = '';
+    if (text) send({type:'text', text});
   });
-  canvas.addEventListener('keyup', ev => {
+  ime.addEventListener('input', () => {
+    if (composing) return;
+    if (justComposed) { justComposed = false; ime.value = ''; return; }
+    const text = ime.value;
+    if (text) { ime.value = ''; send({type:'text', text}); }
+  });
+  ime.addEventListener('paste', ev => {
+    const text = ev.clipboardData && ev.clipboardData.getData('text/plain');
+    if (!text) return;
     ev.preventDefault();
-    send({type:'key', key:ev.key, pressed:false, shift:ev.shiftKey});
+    send({type:'text', text});
   });
+  /* 焦点不能被别的元素抢走，否则键盘就"失灵"了。 */
+  ime.addEventListener('blur', () => { if (connected) setTimeout(() => { if (connected) focusIme(); }, 0); });
   setInterval(flushAck, 50);
   setInterval(syncAutoViewport, 1000);
   if (code.length === 6) connect(); else codeInput.focus();

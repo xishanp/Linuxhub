@@ -37,6 +37,12 @@ struct daemon_ctx {
 
     bool producer_waiting_screen;
     bool producer_waiting_fds;
+    /* True after a complete consumer fd set has been handed to the producer.
+     * A replacement consumer must explicitly retire that active session first. */
+    bool producer_established;
+    /* 这一轮 producer 是否已经拿到 screen_info。fds 必须排在 screen_info 之后，
+     * 否则 producer 的 receive_screen_info() 会把 FDS_READY 当成屏幕信息读。 */
+    bool producer_has_screen;
 
     char sock_path[sizeof(((struct sockaddr_un *)0)->sun_path)];
 };
@@ -79,6 +85,11 @@ static void try_deliver_fds(daemon_ctx *ctx)
         ctx->producer_waiting_fds = true;
         return;
     }
+    /* 顺序硬约束：producer 先读 screen_info，再等 FDS_READY。 */
+    if (!ctx->producer_has_screen) {
+        ctx->producer_waiting_fds = true;
+        return;
+    }
 
     struct ctrl_msg msg = { .type = CTRL_MSG_FDS_READY, .size = 0 };
     if (send_fds(ctx->producer->ctrl_fd, &msg, sizeof(msg),
@@ -95,6 +106,7 @@ static void try_deliver_fds(daemon_ctx *ctx)
         close(ctx->deposited_fds[i]);
     ctx->deposited_fd_count = 0;
     ctx->producer_waiting_fds = false;
+    ctx->producer_established = true;
 
     fprintf(stderr, "daemon: fds delivered to producer\n");
 }
@@ -124,6 +136,8 @@ static void drop_client(daemon_ctx *ctx, struct client *c)
         ctx->producer = NULL;
         ctx->producer_waiting_screen = false;
         ctx->producer_waiting_fds = false;
+        ctx->producer_established = false;
+        ctx->producer_has_screen = false;
     }
     client_free(ctx, c);
 }
@@ -174,6 +188,9 @@ static void handle_client_data(daemon_ctx *ctx, struct client *c)
             if (ctx->producer_waiting_screen && ctx->producer) {
                 send_screen_info_msg(ctx, ctx->producer->ctrl_fd);
                 ctx->producer_waiting_screen = false;
+                ctx->producer_has_screen = true;
+                if (ctx->producer_waiting_fds)
+                    try_deliver_fds(ctx);
             }
         }
         break;
@@ -224,6 +241,21 @@ static void handle_new_connection(daemon_ctx *ctx, int listen_fd)
         ctx->deposited_fd_count = fd_count;
         fprintf(stderr, "daemon: consumer connected, %d fds\n", fd_count);
 
+        /* A consumer replacement is a display-session change. The producer may
+         * still be active on the old socketpair, so make it enter fallback before
+         * offering the new fd set. A producer that is already waiting will get the
+         * fds directly; sending both messages would desynchronise its parser. */
+        if (ctx->producer && ctx->producer_established && !ctx->producer_waiting_fds) {
+            /* 新消费端很可能换了尺寸（本地 SurfaceView 2362x1080 → 远程编码器
+             * 1600x732）。旧尺寸绝不能留给正在跑的 producer：它会按旧宽度往新的
+             * 窄 buffer 里逐行写，每行错位，画面就是整片斜条纹（"变形花屏"）。
+             * 所以作废旧 screen info，并把 producer 推进 fallback，等新消费端的
+             * SCREEN_INFO 到了再连同 CONSUMER_CHANGED 一起按顺序转发。 */
+            ctx->has_screen_info = false;
+            ctx->producer_has_screen = false;
+            send_ctrl(ctx->producer->ctrl_fd, CTRL_MSG_CONSUMER_CHANGED);
+            ctx->producer_waiting_screen = true;
+        }
         if (ctx->producer_waiting_fds)
             try_deliver_fds(ctx);
 
@@ -235,12 +267,16 @@ static void handle_new_connection(daemon_ctx *ctx, int listen_fd)
         ctx->producer = c;
         ctx->producer_waiting_screen = false;
         ctx->producer_waiting_fds = false;
+        ctx->producer_established = false;
         fprintf(stderr, "daemon: producer connected\n");
 
-        if (ctx->has_screen_info)
+        if (ctx->has_screen_info) {
             send_screen_info_msg(ctx, client_fd);
-        else
+            ctx->producer_has_screen = true;
+        } else {
             ctx->producer_waiting_screen = true;
+            ctx->producer_has_screen = false;
+        }
 
     } else {
         close(client_fd);

@@ -500,6 +500,23 @@ int refresh_done(display_ctx *ctx)
     return refresh_done_ex(ctx, NULL);
 }
 
+/* 输入是"尽力而为"的事件流，不是可靠控制通道。
+ *
+ * send_all() 是阻塞写：guest 那边的 producer 一旦一时没把事件取走（合成器忙、
+ * 主循环卡一下），这个 send 就会一直挂住 —— 而调用它的是宿主的网页 WebSocket
+ * 线程，于是"画面还在动、鼠标突然不动了"，并且再也回不来。
+ * 所以这里先 poll 一个有上界的时间窗，来不及就丢掉这一条事件：
+ * 掉一条移动没人看得出来，挂死整条输入通道是致命的。 */
+static int wait_writable(int fd, int timeout_ms)
+{
+    struct pollfd pfd = { .fd = fd, .events = POLLOUT };
+    int r;
+    do {
+        r = poll(&pfd, 1, timeout_ms);
+    } while (r < 0 && errno == EINTR);
+    return (r > 0 && (pfd.revents & POLLOUT)) ? 0 : -1;
+}
+
 int display_is_fallback(display_ctx *ctx)
 {
     return !ctx || ctx->fallback;
@@ -522,15 +539,16 @@ int push_input_event(display_ctx *ctx, const struct InputEvent *event)
     if (locked)
         pthread_mutex_lock(&ctx->data_lock);
     int fd = ctx->data_fd;
-    int r = (fd >= 0) ? send_all(fd, msg, sizeof(msg)) : -1;
+    int r = -1;
+    if (fd >= 0 && wait_writable(fd, 40) == 0)
+        r = send_all(fd, msg, sizeof(msg));
     if (locked)
         pthread_mutex_unlock(&ctx->data_lock);
 
-    if (r < 0) {
-        enter_fallback(ctx);
-        return -1;
-    }
-    return 0;
+    /* 注意：这里**不能** enter_fallback()。之前一次输入发送失败就把整条显示链
+     * 拆了（ring/资源全释放、input 之后静默丢弃且仍返回 0），现场就是
+     * "鼠标突然断了、但画面还在动，而且再也恢复不了"。丢一条事件是小事。 */
+    return (r < 0) ? -1 : 0;
 }
 int push_input_event_with_length(display_ctx *ctx, const struct InputEvent *event, void* payload, size_t size)
 {
@@ -550,16 +568,14 @@ int push_input_event_with_length(display_ctx *ctx, const struct InputEvent *even
     if (locked)
         pthread_mutex_lock(&ctx->data_lock);
     int fd = ctx->data_fd;
-    int r = (fd >= 0) ? send_all(fd, msg, total) : -1;
+    int r = -1;
+    if (fd >= 0 && wait_writable(fd, 40) == 0)
+        r = send_all(fd, msg, total);
     if (locked)
         pthread_mutex_unlock(&ctx->data_lock);
 
     free(msg);
-    if (r < 0) {
-        enter_fallback(ctx);
-        return -1;
-    }
-    return 0;
+    return (r < 0) ? -1 : 0;
 }
 int poll_output_event(display_ctx *ctx, struct OutputEvent *event, int timeout_ms)
 {

@@ -115,6 +115,8 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                     LinuxHubDesktopSession.start(context)
                 }
                 server.start()
+                /* 从桌面页切回来：本地刚把 guest 的输出环拿走过，编码器需要重新接管。 */
+                server.reattachVideoIfDetached()
             }.exceptionOrNull()
         }
         desktopError = failure?.message
@@ -126,7 +128,10 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
         }
     }
     DisposableEffect(server) {
-        onDispose { server.stop() }
+        /* 离开这个设置页不等于用户要关掉远程服务：浏览器还在 /stream 上。
+         * 以前在这里 server.stop()，用户一切页浏览器就断线，回来又看到“等待首帧”。
+         * 服务只由页面上的显式开始/停止按钮或 App 进程结束来关闭。 */
+        onDispose { }
     }
 
     val code = status.pairingCode.orEmpty()
@@ -394,6 +399,7 @@ private fun RemoteStatusCard(
                 )
                 Text(
                     when {
+                        status.clients == 0 -> "等待网页连接"
                         status.frameReady && status.inputReady -> "画面与输入已就绪"
                         status.frameReady -> "等待输入桥"
                         else -> "等待首帧"

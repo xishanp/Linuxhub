@@ -10,6 +10,7 @@
 #define CTRL_MSG_REJECT          8
 #define CTRL_MSG_PICKUP_FDS      9
 #define CTRL_MSG_FDS_READY      10
+#define CTRL_MSG_CONSUMER_CHANGED 11
 
 #define DATA_MSG_BUF_READY       100
 #define DATA_MSG_REFRESH_DONE    101
@@ -18,7 +19,7 @@
 #define DATA_MSG_INPUT_EXTEND_FDS  104
 #define DATA_MSG_BUFS_READY      200
 
-#define MAX_BUFS 8
+#define MAX_BUFS 20
 
 struct ctrl_msg {
     uint32_t type;

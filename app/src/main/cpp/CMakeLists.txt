@@ -28,4 +28,4 @@ target_compile_options(husk_wd PRIVATE
 
 # aaudio: WD 的音频通道把 guest 混好的 PCM 直接写进本进程的 AAudio 流，
 # 不经过宿主侧的 PulseAudio/PipeWire 服务。
-target_link_libraries(husk_wd android log aaudio)
+target_link_libraries(husk_wd android log aaudio EGL GLESv2)

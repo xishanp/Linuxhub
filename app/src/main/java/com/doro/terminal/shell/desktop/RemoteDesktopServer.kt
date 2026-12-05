@@ -1,7 +1,9 @@
 package com.doro.terminal.shell.desktop
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.SystemClock
+import android.util.Log
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.wd.WdBridge
@@ -30,6 +32,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -43,6 +46,7 @@ import kotlin.math.roundToInt
  */
 /* 队列长度直接等于"停手之后画面还继续走多久"：16 帧在 60fps 下是 266ms，用户看到
  * 的就是鼠标松开后指针还沿着轨迹慢慢挪——不是网络慢，是积压回放。压到 6 帧。 */
+private const val TAG = "HuskRemote"
 private const val VIDEO_QUEUE_CAPACITY = 6
 private const val KEY_FRAME_REQUEST_INTERVAL_MS = 500L
 
@@ -81,6 +85,12 @@ class RemoteDesktopServer private constructor(context: Context) {
             queue.offer(Outbound(message, 0))
         }
 
+        /* 纯文本控制消息（不涉及解码器状态）。不能用 offerControl：那个会清空
+         * 队列并等待新关键帧，一条通知就能把画面卡住。 */
+        fun offerText(message: ByteArray) {
+            queue.offer(Outbound(message, 0))
+        }
+
         fun offerPacket(message: ByteArray, keyFrame: Boolean): Boolean {
             if (waitingForKeyFrame) {
                 if (!keyFrame) return false
@@ -106,6 +116,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     private val manager = LinuxContainerManager(appContext)
     private val runtime: DesktopTransport = X11RuntimeManager.get(appContext).transport
     private val lock = Any()
+    private val videoDemandLock = Object()
     private val inputLock = Any()
     private val clientWriteLock = Any()
     private val running = AtomicBoolean(false)
@@ -127,12 +138,24 @@ class RemoteDesktopServer private constructor(context: Context) {
     @Volatile private var frameReady = false
     @Volatile private var inputReady = false
     @Volatile private var lastError: String? = null
+    @Volatile private var cachedPageStamp: String? = null
     @Volatile private var requestedVideoWidth = 0
     @Volatile private var requestedVideoHeight = 0
+    /* 远端环（= guest 的 set_screen_info 尺寸 = 编码尺寸）最后一次真正装上的大小。
+     * 指针换算必须用这个，不能用会中途被置空的 videoConfig：编码器重建那 1 秒里
+     * config 是 null，退回去用会话尺寸换算，指针就会整体错位、被夹在屏幕边缘。 */
+    @Volatile private var ringWidth = 0
+    @Volatile private var ringHeight = 0
+    /* 浏览器最后一次报上来的指针位置（帧坐标）。编码器重建 / guest 重新认槽之后
+     * 主动再投一次，避免"重配完指针就卡在原地"。 */
+    @Volatile private var lastPointerSeen = false
+    @Volatile private var lastPointerX = 0f
+    @Volatile private var lastPointerY = 0f
     @Volatile private var lastPacketSentAt = 0L
-    /* 每个新连接第一次报上来的窗口尺寸必须采纳——那是「画面铺不铺满」的来源；
-     * 采纳之后本会话就锁住，后面再变只缩放 canvas，不重建编码器。 */
-    @Volatile private var viewportLocked = false
+    /* 每次窗口尺寸真的变化就递增。编码器启动是异步的：尺寸请求可能落在
+     * createInputSurface() 期间，此时 stop() 还是空操作；启动完必须比对代次，
+     * 发现已经过期就立刻停掉重建，绝不能把旧尺寸继续推到浏览器。 */
+    private val resizeGeneration = AtomicInteger(0)
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var httpsAcceptThread: Thread? = null
     @Volatile private var videoThread: Thread? = null
@@ -202,6 +225,7 @@ class RemoteDesktopServer private constructor(context: Context) {
             latestKeyFrame = null
             lastPacketBytes.set(0L)
         }
+        synchronized(videoDemandLock) { videoDemandLock.notifyAll() }
     }
 
     fun status(): Status = Status(
@@ -268,12 +292,42 @@ class RemoteDesktopServer private constructor(context: Context) {
         }
     }
 
+    /**
+     * 本地桌面页会把 guest 的输出环拿回去（[com.doro.terminal.shell.wd.WdRuntime.attachRemoteSurface]
+     * 的反向：本地 SurfaceView 接管时 native 侧会摘掉远程目标）。那种情况下编码线程还活着，
+     * 但它手里的 input Surface 已经不再是 guest 的渲染目标，画面会冻住。
+     * 用户回到「局域网」页时调这里：停掉当前编码器，videoLoop 会走 finally → detach →
+     * 下一轮重新建编码器并重新接管 Surface。
+     */
+    fun reattachVideoIfDetached() {
+        if (!running.get()) return
+        if (videoSubscribers.isEmpty()) return
+        val current = videoEncoder ?: return
+        appendLog("本地桌面接管过输出环，重新接管远程呈现")
+        runCatching { current.stop() }
+    }
+
     private fun videoLoop() {
+        appendLog("videoLoop 已进入")
         while (running.get()) {
             var encoder: RemoteH264Encoder? = null
+            var restartImmediately = false
             try {
+                appendLog("videoLoop 等待客户端")
+                synchronized(videoDemandLock) {
+                    while (running.get() && videoSubscribers.isEmpty()) {
+                        videoDemandLock.wait(250)
+                    }
+                }
+                if (!running.get()) break
+                appendLog("videoLoop 已收到客户端，subscriber=${videoSubscribers.size}")
+                /* 网页 onopen 后马上会发第一份 viewport。等它最多 350ms，避免先按
+                 * 手机桌面尺寸起一套编码器、随后又因为窗口尺寸不同整套重建。 */
+                awaitInitialViewport(350L)
+                val setupGeneration = resizeGeneration.get()
                 val desktop = LinuxHubDesktopSession.status(appContext)
                 val (width, height) = pickVideoSize(desktop.width, desktop.height)
+                appendLog("videoLoop 桌面状态=${desktop.width}x${desktop.height} 编码尺寸=${width}x$height")
                 /* 帧率跟设置页同一个 key（desktopFps）：桌面、远程一套口径。 */
                 val preferredFps = android.preference.PreferenceManager
                     .getDefaultSharedPreferences(appContext)
@@ -297,11 +351,33 @@ class RemoteDesktopServer private constructor(context: Context) {
                         appendLog(it)
                     },
                 )
-                videoEncoder = encoder
-                if (videoSubscribers.isNotEmpty()) encoder.setStreamingActive(true)
+                appendLog("videoLoop 启动编码器 ${width}x$height")
                 val surface = encoder.start()
+                /* 启动期间若窗口尺寸变了，stop() 可能因为 running 还没置位而落空。
+                 * 这里用代次补一刀：过期编码器直接丢掉，下一轮按新尺寸重建。 */
+                if (resizeGeneration.get() != setupGeneration) {
+                    appendLog("启动期间窗口尺寸已变化，丢弃 ${width}x$height 的过期编码器")
+                    restartImmediately = true
+                    continue
+                }
+                videoEncoder = encoder
+                /* WD 枚举编码器 buffer 池时会喂探测帧。先让 codec 丢弃输入并在
+                 * Kotlin 侧静音输出，探测帧就绝不会进入浏览器码流（花屏/绿块）。 */
+                encoder.beginBootstrap()
+                appendLog("videoLoop 编码器已启动，准备接管 Surface")
                 runtime.ensureHeadlessSize(width, height)
+                ringWidth = width
+                ringHeight = height
                 runtime.attachRemoteSurface(surface, width, height)
+                if (resizeGeneration.get() != setupGeneration) {
+                    appendLog("接管 Surface 期间窗口尺寸已变化，重建 ${width}x$height 编码器")
+                    restartImmediately = true
+                    continue
+                }
+                appendLog("videoLoop 远程 Surface 接管调用返回")
+                reassertPointer()
+                encoder.setStreamingActive(videoSubscribers.isNotEmpty())
+                encoder.endBootstrap()
                 requestKeyFrame(force = true)
                 nudgeGuestRepaint()
                 appendLog("H.264 硬编已就绪 ${width}x$height，${profile.bitRateLabel} / ${profile.frameRate} FPS / CBR")
@@ -320,7 +396,7 @@ class RemoteDesktopServer private constructor(context: Context) {
                 runCatching { encoder?.stop() }
                 if (videoEncoder === encoder) videoEncoder = null
             }
-            if (running.get()) Thread.sleep(1_500)
+            if (running.get() && !restartImmediately) Thread.sleep(1_500)
         }
     }
 
@@ -330,6 +406,13 @@ class RemoteDesktopServer private constructor(context: Context) {
      * 1 个像素再推回来，制造一次极小脏区，逼它立刻提交一帧——这是最轻的触发，
      * 不动窗口、不改后端。
      */
+    /* 编码器重建、guest 重新认槽之后，浏览器不会立刻再发一条 move：指针就会停在
+     * 旧位置不动（"鼠标卡死"）。这里按宿主记住的最后位置补投一次绝对坐标。 */
+    private fun reassertPointer() {
+        if (!lastPointerSeen) return
+        runCatching { WdBridge.pointerMotion(lastPointerX, lastPointerY) }
+    }
+
     private fun nudgeGuestRepaint() {
         Thread {
             runCatching<Unit> {
@@ -392,7 +475,13 @@ class RemoteDesktopServer private constructor(context: Context) {
 
             when {
                 method == "GET" && (path == "/" || path == "/index.html") -> {
-                    val html = appContext.assets.open("remote/index.html").readBytes()
+                    /* 把当前脚本版本戳写进页面：页面连上来时报给宿主，宿主发现不一致
+                     * 就发 reload。以前换包之后，已经开着的标签页永远跑旧脚本。 */
+                    val html = appContext.assets.open("remote/index.html")
+                        .readBytes()
+                        .toString(StandardCharsets.UTF_8)
+                        .replace("__PAGE_STAMP__", pageStamp())
+                        .toByteArray(StandardCharsets.UTF_8)
                     writeHttp(output, 200, "text/html; charset=utf-8", html)
                 }
                 method == "GET" && path == "/status" -> {
@@ -406,6 +495,11 @@ class RemoteDesktopServer private constructor(context: Context) {
                         .put("videoFrameBytes", lastPacketBytes.get())
                         .put("videoFlow", videoEncoder?.statusLine() ?: JSONObject.NULL)
                         .put("clients", clients.size)
+                        .apply {
+                            if ((appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                                put("debugPairingCode", pairingCode)
+                            }
+                        }
                         .toString()
                     writeHttp(output, 200, "application/json; charset=utf-8", json.toByteArray())
                 }
@@ -468,9 +562,8 @@ class RemoteDesktopServer private constructor(context: Context) {
         client.soTimeout = 80
         val closed = AtomicBoolean(false)
         val subscriber = VideoSubscriber()
-        /* 新客户端连上：允许它把编码尺寸设一次（决定铺满哪个格子）。 */
-        synchronized(lock) { viewportLocked = false }
         videoSubscribers += subscriber
+        synchronized(videoDemandLock) { videoDemandLock.notifyAll() }
         if (videoSubscribers.size == 1) {
             videoEncoder?.setStreamingActive(true)
             requestKeyFrame(force = true)
@@ -489,9 +582,9 @@ class RemoteDesktopServer private constructor(context: Context) {
             },
         )
 
-        /* 告诉页面用不用本地真光标。用真光标 = 系统指针，零延迟；这时 guest 的
-         * 光标已经被 GuestCursor 换成透明主题，不会出现两个箭头。 */
-        val localCursor = GuestCursor.localCursorEnabled(appContext)
+        /* 只用 guest 自己的光标：宿主鼠标给的是绝对坐标，直接驱动 guest 那个指针，
+         * 页面上不再额外画一个本地箭头（否则就是"两个鼠标"）。 */
+        val localCursor = false
         runCatching {
             val ui = JSONObject().put("type", "ui").put("localCursor", localCursor)
                 .toString().toByteArray(StandardCharsets.UTF_8)
@@ -536,7 +629,7 @@ class RemoteDesktopServer private constructor(context: Context) {
                         val message = runCatching {
                             JSONObject(String(frame.second, StandardCharsets.UTF_8))
                         }.getOrNull()
-                        if (message != null) forwardInput(message)
+                        if (message != null) forwardInput(message, subscriber)
                     }
                     0x8 -> break
                     0x9 -> synchronized(clientWriteLock) {
@@ -554,6 +647,11 @@ class RemoteDesktopServer private constructor(context: Context) {
         }
     }
 
+    private fun sendToAll(text: String) {
+        val bytes = text.toByteArray(StandardCharsets.UTF_8)
+        videoSubscribers.forEach { it.offerText(bytes) }
+    }
+
     private fun requestKeyFrame(force: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
         if (!force) {
@@ -568,8 +666,49 @@ class RemoteDesktopServer private constructor(context: Context) {
         encoder.requestKeyFrame()
     }
 
-    private fun forwardInput(message: JSONObject) {
+    private fun pageStamp(): String {
+        cachedPageStamp?.let { return it }
+        val stamp = runCatching {
+            val bytes = appContext.assets.open("remote/index.html").readBytes()
+            val digest = java.security.MessageDigest.getInstance("SHA-1").digest(bytes)
+            digest.take(4).joinToString("") { String.format("%02x", it) } + "-${bytes.size}"
+        }.getOrDefault("unknown")
+        cachedPageStamp = stamp
+        return stamp
+    }
+
+    private fun forwardInput(message: JSONObject, subscriber: VideoSubscriber? = null) {
         when (message.optString("type")) {
+            "hello" -> {
+                /* 网页换了脚本之后，已经开着的标签页不会自己重新加载（只重连
+                 * WebSocket），于是"改了等于没改"。这里比对版本戳，不一致就让它刷新。 */
+                val client = message.optString("page")
+                val stamp = pageStamp()
+                if (client == "__PAGE_STAMP__") {
+                    appendLog("网页脚本不带版本戳（旧包页面），需要手动刷新一次")
+                } else if (client != stamp) {
+                    appendLog("网页脚本是旧版（客户端 $client / 服务端 $stamp），通知刷新")
+                    sendToAll(JSONObject().put("type", "reload").toString())
+                } else {
+                    appendLog("网页脚本版本一致 $stamp")
+                }
+                return
+            }
+            "needkey" -> {
+                /* 网页解码器报错（小窗口重配、掉了一帧关键帧）之后主动来要一份
+                 * 配置+关键帧。以前没有这条路，一次解码失败就永久黑屏。 */
+                appendLog("网页请求重新发送配置和关键帧")
+                videoConfig?.let { config ->
+                    val bytes = config.toMessage()
+                    if (subscriber != null) {
+                        subscriber.offerControl(bytes)
+                    } else {
+                        videoSubscribers.forEach { it.offerControl(bytes) }
+                    }
+                }
+                requestKeyFrame(force = true)
+                return
+            }
             "ack" -> {
                 val sequence = message.optLong("seq", -1L)
                 if (sequence >= 0L) videoEncoder?.onClientAck(sequence)
@@ -586,14 +725,27 @@ class RemoteDesktopServer private constructor(context: Context) {
         }
         val desktop = LinuxHubDesktopSession.status(appContext)
         val config = videoConfig
+        /* guest 的屏幕尺寸就是**环尺寸**（set_screen_info 用的就是这个），而环尺寸
+         * == 编码尺寸 == 视频帧尺寸。所以浏览器帧坐标和 guest 坐标是 1:1，
+         * 用会话尺寸去换算会整体缩小：指针横坐标到 68% 就被夹住，感觉就是
+         * "鼠标没真正控制它 / 像触摸板"。 */
+        val ringW = ringWidth
+        val ringH = ringHeight
+        val guestW = if (ringW > 0 && ringH > 0) ringW else config?.width ?: desktop.width
+        val guestH = if (ringW > 0 && ringH > 0) ringH else config?.height ?: desktop.height
         if (RemoteWdInput.inject(
                 message,
-                desktopWidth = desktop.width,
-                desktopHeight = desktop.height,
-                frameWidth = config?.width ?: desktop.width,
-                frameHeight = config?.height ?: desktop.height,
+                desktopWidth = guestW,
+                desktopHeight = guestH,
+                frameWidth = guestW,
+                frameHeight = guestH,
             )
         ) {
+            if (message.optString("type") == "move") {
+                lastPointerX = message.optDouble("x", lastPointerX.toDouble()).toFloat()
+                lastPointerY = message.optDouble("y", lastPointerY.toDouble()).toFloat()
+                lastPointerSeen = true
+            }
             return
         }
         appendLog("输入事件无法映射：${message.optString("type")}")
@@ -606,12 +758,19 @@ class RemoteDesktopServer private constructor(context: Context) {
      * 视频线程重来一遍、WD 的远程 Surface 重新 attach、guest 侧 consumer 断开重连，
      * 屏幕就黑一下、闪一下。用户在浏览器里拖一下窗口能连闪好几次，就是这条路。
      *
-     * 现在编码尺寸在视频线程启动时按桌面尺寸定一次，整个会话不变；浏览器窗口
-     * 大小变化只影响 canvas 的缩放（object-fit: contain），画质和延迟都不动。
-     *
-     * 编码尺寸由 [pickVideoSize] 在视频线程启动时定一次，整个会话不变——会话中途
-     * 改尺寸就得重建编码器和 WD 远程 Surface，那正是闪屏的来源。
+     * 编码尺寸按网页最后报上来的视口定，而不是永久锁定第一份。浏览器窗口改变
+     * （地址栏收起、旋转、全屏）时只重建一次编码器；同一目标尺寸重复上报会被
+     * 去重，不会形成重建风暴。
      */
+    private fun awaitInitialViewport(timeoutMs: Long) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (running.get() && videoSubscribers.isNotEmpty() && requestedVideoWidth == 0) {
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0L) return
+            Thread.sleep(minOf(remaining, 20L))
+        }
+    }
+
     private fun pickVideoSize(desktopWidth: Int, desktopHeight: Int): Pair<Int, Int> {
         /* 网页窗口尺寸优先——它决定"画面能不能铺满那个格子"。只有网页还没报上来的
          * 时候才退回桌面尺寸，并且强制横屏（桌面上报的是手机竖握的 1080x2400，
@@ -636,12 +795,37 @@ class RemoteDesktopServer private constructor(context: Context) {
     }
 
     private fun requestViewport(sourceWidth: Int, sourceHeight: Int) {
-        if (sourceWidth < 320 || sourceHeight < 240) return
+        if (sourceWidth < 320 || sourceHeight < 240) {
+            /* 网页会把画面等比缩进窗口，所以这里不换编码尺寸也不会变形；
+             * 只记一行，免得以后当成"窗口变小没反应"。 */
+            appendLog("网页窗口 ${sourceWidth}x$sourceHeight 小于远端最小尺寸，保持当前编码尺寸")
+            return
+        }
         val capW = RemoteVideoProfilePolicy.MAX_WIDTH
         val capH = RemoteVideoProfilePolicy.MAX_HEIGHT
-        val scale = min(capW.toDouble() / sourceWidth, capH.toDouble() / sourceHeight)
+        /* 短边兜底：窗口再小，也不把 guest 压到畸形分辨率（gnome-shell 在很矮的
+         * 屏上会排不下面板/窗口）。按比例放大到短边 400 再受上限约束，
+         * 比例不变，所以浏览器那边是等比缩进窗口，不会变形。 */
+        val minShortScale = MIN_REMOTE_SHORT_SIDE.toDouble() / minOf(sourceWidth, sourceHeight)
+        val scale = minOf(
+            maxOf(1.0, minShortScale),
+            capW.toDouble() / sourceWidth,
+            capH.toDouble() / sourceHeight,
+        )
         val targetWidth = ((sourceWidth * scale).roundToInt().coerceIn(320, capW) and -2)
         val targetHeight = ((sourceHeight * scale).roundToInt().coerceIn(240, capH) and -2)
+        /* 迟滞：用"绝对值 + 4%"两个条件，而不是以前的 20%。
+         * 20% 太粗 —— 窗口从 898x600 放大到 1920x1200 只差 6.9%，被判成"不用重配"，
+         * 于是编码尺寸一直停在窗口变大的旧值上，画面被放大插值，越看越糊。
+         * 重配 = 停编码器 + 重挂环 + 网页重建解码器，所以仍要留一点容差防抖。 */
+        val curW = requestedVideoWidth
+        val curH = requestedVideoHeight
+        if (curW > 0 && curH > 0) {
+            val tolW = maxOf(16, curW / 25)
+            val tolH = maxOf(16, curH / 25)
+            if (kotlin.math.abs(targetWidth - curW) <= tolW &&
+                kotlin.math.abs(targetHeight - curH) <= tolH) return
+        }
         applyRemoteSize(targetWidth, targetHeight, "网页窗口 ${sourceWidth}x$sourceHeight")
     }
 
@@ -653,31 +837,24 @@ class RemoteDesktopServer private constructor(context: Context) {
     }
 
     /**
-     * 改编码尺寸＝重建编码器＋重挂 WD 远程 Surface，画面必然黑一下。
-     *
-     * 所以只在**还没开始出帧**的时候接受改尺寸（网页一连接就会报窗口大小，
-     * 这时还没人看到画面）；一旦有帧发出去过，窗口再变就只缩放 canvas，
-     * 不动编码器——那正是闪屏的来源。
+     * 改编码尺寸＝重建编码器＋重挂 WD 远程 Surface。只接受真实变化；
+     * 同一尺寸每秒重复上报会被去重，不会重建。尺寸代次让视频线程能识别
+     * “编码器启动过程中窗口又变了”的竞态。
      */
     private fun applyRemoteSize(targetWidth: Int, targetHeight: Int, source: String) {
+        var changed = false
         synchronized(lock) {
-            if (requestedVideoWidth == targetWidth && requestedVideoHeight == targetHeight) {
-                viewportLocked = true
-                return
-            }
-            /* 新连接的第一份窗口尺寸直接采纳——这是「铺满窗口」的唯一依据；
-             * 采纳之后锁住，拖动窗口不再重建编码器（那是闪屏的来源）。 */
-            if (viewportLocked) {
-                appendLog("$source：本会话尺寸已锁定 ${requestedVideoWidth}x$requestedVideoHeight")
-                return
-            }
+            if (requestedVideoWidth == targetWidth && requestedVideoHeight == targetHeight) return
             requestedVideoWidth = targetWidth
             requestedVideoHeight = targetHeight
+            resizeGeneration.incrementAndGet()
             videoConfig = null
             latestKeyFrame = null
             frameReady = false
             videoSubscribers.forEach { it.reset() }
-            viewportLocked = true
+            changed = true
+        }
+        if (changed) {
             appendLog("$source，切换远端画面 ${targetWidth}x$targetHeight")
             runCatching { videoEncoder?.stop() }
         }
@@ -828,6 +1005,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     }.getOrNull()
 
     private fun appendLog(line: String) {
+        Log.i(TAG, line)
         synchronized(logLines) {
             logLines.addLast(line)
             while (logLines.size > 40) logLines.removeFirst()
@@ -837,6 +1015,10 @@ class RemoteDesktopServer private constructor(context: Context) {
     companion object {
         /* 出帧之后这么久没有新帧，才允许换编码尺寸（等于"这一路已经停了"）。 */
         private const val RESIZE_IDLE_WINDOW_MS = 900L
+
+        /* 远端编码尺寸的短边下限：窗口更小时按比例放大到这个短边，再由浏览器
+         * 等比缩回窗口里显示（黑边由页面处理），避免把 guest 压成畸形分辨率。 */
+        private const val MIN_REMOTE_SHORT_SIDE = 400
 
         @Volatile private var instance: RemoteDesktopServer? = null
 

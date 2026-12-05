@@ -149,9 +149,11 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
          * 一个环），detach 之后恢复。 */
         val taken = WdBridge.attachRemote(surface, width, height)
         if (taken) {
-            /* 光标交给浏览器本地画：guest 那边换成全透明光标主题，否则会出现两个指针。
-             * 走后台线程，别挡住编码链。 */
-            Thread { runCatching { GuestCursor.hide(appContext) } }.apply { isDaemon = true }.start()
+            /* 只用 guest 原生光标：宿主鼠标给出的就是**绝对**坐标，直接控制 guest 的
+             * 那个指针。所以这里必须保证 guest 的光标主题是它自己的（早期"本地光标"
+             * 那套把主题换成了透明，会留下"看不见的指针 + 浏览器自己画的箭头"，
+             * 也就是用户看到的两个鼠标）。restore() 幂等：没改过就什么都不做。 */
+            Thread { runCatching { GuestCursor.restore(appContext) } }.apply { isDaemon = true }.start()
             Log.i(TAG, "WD 远程呈现已接管 ${width}x$height（零拷贝，编码器直接读 guest 的 buffer）")
         } else {
             Log.e(TAG, "WD 远程呈现接管失败：编码器 Surface 没接上（见 native 日志）")
@@ -160,7 +162,6 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     override fun detachRemoteSurface() {
         if (WdBridge.detachRemote()) {
-            Thread { runCatching { GuestCursor.restore(appContext) } }.apply { isDaemon = true }.start()
             Log.i(TAG, "WD 远程呈现已释放，回到本地 SurfaceView")
         }
     }

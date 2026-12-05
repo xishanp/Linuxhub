@@ -13,10 +13,12 @@ internal data class RemoteVideoProfile(
 }
 
 internal object RemoteVideoProfilePolicy {
-    /* 远程要的是跟手，不是原画：编码尺寸直接压到 1920×1200 以内、默认 1600×900。
-     * 之前放到 2560×1600，编码器排队 1~2 帧（backlog 到 130ms），鼠标就跟不上手。 */
-    const val MAX_WIDTH = 1920
-    const val MAX_HEIGHT = 1200
+    /* 上限 = 编码器能稳跑的天花板，不是"给用户看的画质天花板"。
+     * 之前卡在 1920×1200 是为了跟手（2560×1600 时 backlog 到 130ms），但代价是
+     * 窗口一大就被放大插值、糊得明显。实时投影的正确取舍是：分辨率跟着窗口走，
+     * 拥塞时先丢帧/降帧率，而不是砍清晰度。这里放到 2560×1600。 */
+    const val MAX_WIDTH = 2560
+    const val MAX_HEIGHT = 1600
     const val DEFAULT_WIDTH = 1600
     const val DEFAULT_HEIGHT = 900
 

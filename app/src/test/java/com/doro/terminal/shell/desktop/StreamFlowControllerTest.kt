@@ -65,8 +65,10 @@ class StreamFlowControllerTest {
         assertNull(flow.consumeBitRateChange())
     }
 
+    // 稳定窗口 2026-12-04 从 5 s 收到 2 s、步长从 1/16 放大到 1/8：码率回升必须跟得上
+    // 画面变化，否则一次降档要等半分钟才回到原码率（真机表现是「糊很久」）。
     @Test
-    fun upgradesAfterFiveHealthySeconds() {
+    fun upgradesAfterTwoHealthySeconds() {
         var now = 1_000_000_000L
         val flow = controller { now }
         flow.setActive(true)
@@ -85,7 +87,7 @@ class StreamFlowControllerTest {
         now += 10_000_000L
         flow.onClientAck(second)
 
-        assertEquals(7_237_500, flow.consumeBitRateChange())
+        assertEquals(7_675_000, flow.consumeBitRateChange())
     }
 
     private fun controller(clock: () -> Long) = StreamFlowController(

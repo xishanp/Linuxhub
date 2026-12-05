@@ -43,14 +43,25 @@
 #include "common/protocol.h"
 #include "libdisplay_consumer/display_consumer.h"
 #include "libdisplay_daemon/display_daemon.h"
+#include <android/hardware_buffer.h>
+#define EGL_EGLEXT_PROTOTYPES 1
+#define GL_GLEXT_PROTOTYPES 1
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
+#include <dlfcn.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-#define MAX_COLLECT_BUFS 8
-#define MAX_PARKED_BUFS 6
+#define MAX_COLLECT_BUFS 20
+#define ENCODER_EXPECTED_BUFS 17
 #define PIXEL_FORMAT_ABGR8888 1u
+typedef int (*pfn_set_buffers_timestamp)(ANativeWindow *, int64_t);
+static pfn_set_buffers_timestamp load_timestamp_fn(void);
+static int64_t monotonic_ns(void);
 /* BufferQueue is allocated as RGBX so SurfaceFlinger ignores alpha. The byte
  * layout is identical to ABGR8888; telling Clutter ABGR keeps its RGBA render
  * target valid, while the alpha channel is not composited. */
@@ -95,12 +106,6 @@ struct session {
      * 反而把真正有用的行（池子表、首帧）挤掉。 */
     unsigned long long unknown_slots;
     unsigned long long select_misses;
-    /* codec 的池子比协议上限（guest MAX_BUFS=8）大：多出来的槽我们认不出，
-     * 也交不进 guest。把它扣住不还（cancel/queue 都会让它重新回到轮转），
-     * codec 手里就一直剩那 8 块我们认得的。setBufferCount 压不动（返回 -22）。 */
-    ANativeWindowBuffer *parked[MAX_PARKED_BUFS];
-    int parked_n;
-
     ANativeWindow *window;
     /* 远程呈现目标（MediaCodec 的 input Surface）。非空时呈现线程改用它，
      * 本地 SurfaceView 暂停：guest 一次只渲染到一个环里，换目标必须重连。 */
@@ -120,6 +125,23 @@ struct session {
     struct buf_info infos[MAX_COLLECT_BUFS];
     int buf_count;
     struct anw_api anw;
+
+    /* ---- 远程呈现：宿主自有的线性 AHardwareBuffer 环 + EGL blit ----
+     * 这块和上面的本地环互不影响：本地环来自 SurfaceView 的 BufferQueue，
+     * 远程环我们自己分配。两者不会同时被 guest 使用。 */
+    AHardwareBuffer *remote_ahb[MAX_COLLECT_BUFS];
+    int remote_ahb_count;
+    EGLDisplay egl_dpy;
+    EGLSurface egl_surf;
+    EGLContext egl_ctx;
+    EGLConfig  egl_cfg;
+    EGLImageKHR egl_img[MAX_COLLECT_BUFS];
+    GLuint egl_tex;
+    GLuint egl_prog;
+    GLint  egl_a_pos;
+    GLint  egl_a_uv;
+    PFNGLEGLIMAGETARGETTEXTURE2DOESPROC gl_image_target;
+    PFNEGLPRESENTATIONTIMEANDROIDPROC egl_present_time;
 
     uint32_t width, height, refresh;
     char socket_path[512];
@@ -205,6 +227,22 @@ static int buffer_identity(ANativeWindowBuffer *anb, int *out_fd,
     return 0;
 }
 
+/* Encoder Surface 的 queueBuffer 会直接把槽交给 MediaCodec。探测帧若全部
+ * 使用 timestamp=0，vendor 编码器可能不消费，16 个槽被 acquire 后永远不归还。
+ * 每次给一个严格递增的单调时间戳，让它按正常视频帧处理并释放槽。 */
+static void queue_encoder_frame(ANativeWindow *win, ANativeWindowBuffer *anb)
+{
+    static int64_t next_timestamp_ns;
+    int64_t now = monotonic_ns();
+    if (next_timestamp_ns <= now)
+        next_timestamp_ns = now + 1;
+    else
+        next_timestamp_ns++;
+    pfn_set_buffers_timestamp stamp = load_timestamp_fn();
+    if (stamp)
+        stamp(win, next_timestamp_ns);
+}
+
 /* 喂 4 帧垃圾进去，逼 C2 把池子建好并稳定下来。这些帧本来就要被丢掉：
  * 编码链没有订阅者时会自己丢输入帧。 */
 static void warm_encoder_pool(struct session *s, ANativeWindow *win)
@@ -218,6 +256,7 @@ static void warm_encoder_pool(struct session *s, ANativeWindow *win)
             break;
         }
         if (fence >= 0) close(fence);
+        queue_encoder_frame(win, anb);
         s->anw.queueBuffer(win, anb, -1);
         fed++;
     }
@@ -228,6 +267,7 @@ static void warm_encoder_pool(struct session *s, ANativeWindow *win)
 static int collect_encoder_dmabufs(struct session *s, ANativeWindow *win)
 {
     int found = 0;
+    int64_t last_progress_ns = monotonic_ns();
     for (int attempt = 0; attempt < MAX_COLLECT_BUFS * 3 && found < MAX_COLLECT_BUFS; attempt++) {
         ANativeWindowBuffer *anb = NULL;
         int fence = -1;
@@ -256,9 +296,20 @@ static int collect_encoder_dmabufs(struct session *s, ANativeWindow *win)
                 break;
             }
         }
+        /* Encoder Surface 必须 queueBuffer 才能让池子轮转到下一个槽。
+         * 每个探测帧都带递增时间戳，编码器消费后会归还槽；遇到已经见过的
+         * 槽不能提前退出——它可能只是最先被归还的那一块，后面仍有新槽。 */
+        queue_encoder_frame(win, anb);
         s->anw.queueBuffer(win, anb, -1);
-        if (seen)
-            break;
+        if (seen) {
+            /* Snapdragon's codec pool grows lazily; a short run of already-seen
+             * slots does not prove the pool is complete. Stop only after the
+             * expected 17 slots are known, or after 4 s without any new slot. */
+            if (found >= ENCODER_EXPECTED_BUFS ||
+                monotonic_ns() - last_progress_ns > 4LL * 1000LL * 1000LL * 1000LL)
+                break;
+            continue;
+        }
 
         int dup_fd = dup(raw_fd);
         if (dup_fd < 0) {
@@ -281,6 +332,9 @@ static int collect_encoder_dmabufs(struct session *s, ANativeWindow *win)
              anb->width, anb->height, anb->stride, anb->format,
              (unsigned long long)anb->usage);
         found++;
+        last_progress_ns = monotonic_ns();
+        if (found >= ENCODER_EXPECTED_BUFS)
+            break;
     }
     if (found < 1) {
         s->buf_count = 0;
@@ -306,6 +360,7 @@ static int collect_encoder_dmabufs(struct session *s, ANativeWindow *win)
             LOGW("池子探针：%s（fd=%d dev=%llu ino=%llu，已收 %d 块）",
                  known ? "绕回已知块，池子就是这么大" : "还有额外块，池子比协议上限大",
                  fd, (unsigned long long)dev, (unsigned long long)ino, found);
+            queue_encoder_frame(win, anb);
             s->anw.queueBuffer(win, anb, -1);
         }
     }
@@ -808,8 +863,6 @@ static void stop_audio_thread(void)
 
 /* 编码器要单调 PTS：SurfaceView 那边传 -1 无所谓，MediaCodec 收帧必须有时间戳，
  * 否则码率控制和关键帧节奏会乱。两个符号在不同版本上只有一个存在，都试。 */
-typedef int (*pfn_set_buffers_timestamp)(ANativeWindow *, int64_t);
-
 static pfn_set_buffers_timestamp load_timestamp_fn(void)
 {
     static pfn_set_buffers_timestamp fn;
@@ -838,6 +891,497 @@ static int64_t monotonic_ns(void)
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+/* ============================================================================
+ * 远程呈现：宿主自有线性 buffer 环 + 一次 EGL blit 进编码器
+ *
+ * 为什么不能把 MediaCodec 的 input Surface 直接当 guest 的渲染目标（旧做法）：
+ * codec 的 buffer 池按 usage = VIDEO_ENCODE|GPU_SAMPLED|GPU_FRAMEBUFFER 分配，
+ * gralloc 会给 UBWC/tiled 这类私有布局；而 Anland guest 后端只接受
+ * DRM_FORMAT_MOD_LINEAR（mutter 侧 import 时非 0 modifier 直接拒绝）。我们把这些
+ * 块按 modifier=0、stride=width*4 声明给 guest，guest 就用线性的行地址去写一块
+ * tiled 内存，编码器再按 tiled 去读 —— 结果就是整屏竖条纹彩噪、且几乎不出帧。
+ *
+ * 上游 husk-wd（host/wd/present.rs）是反过来的：宿主自己 AHardwareBuffer_allocate
+ * 一个环，**必须带 CPU_READ_OFTEN|CPU_WRITE_OFTEN**（gralloc 只有在 CPU 可见时才
+ * 给线性布局），再把 fd 交给 guest。这里照这个来，多出来的唯一一步是：一帧完成后
+ * 用 EGL 把这块线性 buffer blit 进编码器 input Surface（写进去的是 GPU，编码器
+ * 内部什么布局都无所谓）。
+ * ========================================================================== */
+
+#define REMOTE_RING_BUFS 4
+
+static const char *REMOTE_VS =
+    "attribute vec2 a_pos;\n"
+    "attribute vec2 a_uv;\n"
+    "varying vec2 v_uv;\n"
+    "void main() { v_uv = a_uv; gl_Position = vec4(a_pos, 0.0, 1.0); }\n";
+
+static const char *REMOTE_FS =
+    "precision mediump float;\n"
+    "varying vec2 v_uv;\n"
+    "uniform sampler2D u_tex;\n"
+    "void main() { gl_FragColor = texture2D(u_tex, v_uv); }\n";
+
+static GLuint compile_shader(GLenum type, const char *src)
+{
+    GLuint sh = glCreateShader(type);
+    glShaderSource(sh, 1, &src, NULL);
+    glCompileShader(sh);
+    GLint ok = 0;
+    glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        GLsizei n = 0;
+        glGetShaderInfoLog(sh, sizeof log, &n, log);
+        LOGE("远程 blit shader 编译失败: %.*s", (int)n, log);
+        glDeleteShader(sh);
+        return 0;
+    }
+    return sh;
+}
+
+/* NDK 头里没有 AHardwareBuffer_getNativeHandle（平台 API 有），而协议要的正是
+ * 底层 dma-buf fd。用 dlsym 拿，两个库在真机上都导出这个符号。 */
+static const native_handle_t *ahb_native_handle(AHardwareBuffer *ahb)
+{
+    typedef const native_handle_t *(*fn_t)(const AHardwareBuffer *);
+    static fn_t fn;
+    static int tried;
+    if (!tried) {
+        tried = 1;
+        void *lib = dlopen("libnativewindow.so", RTLD_NOW);
+        if (!lib)
+            lib = dlopen("libandroid.so", RTLD_NOW);
+        if (lib)
+            fn = (fn_t)dlsym(lib, "AHardwareBuffer_getNativeHandle");
+        if (!fn)
+            LOGE("没有 AHardwareBuffer_getNativeHandle，远程环拿不到 fd");
+    }
+    return fn ? fn(ahb) : NULL;
+}
+
+static int ahb_dup_pixel_fd(AHardwareBuffer *ahb)
+{
+    const native_handle_t *nh = ahb_native_handle(ahb);
+    if (!nh) {
+        LOGE("AHB native_handle 为空");
+        return -1;
+    }
+    int fd = pick_pixel_fd(nh);
+    if (fd < 0) {
+        LOGE("AHB native_handle 里没有 dma-buf fd（numFds=%d）", nh->numFds);
+        return -1;
+    }
+    int dup_fd = dup(fd);
+    if (dup_fd < 0)
+        LOGE("dup 失败: %s", strerror(errno));
+    return dup_fd;
+}
+
+/* 分配远程环：线性、CPU 可见、GPU 可采样/可渲染。 */
+static int remote_ring_create(struct session *s, uint32_t w, uint32_t h)
+{
+    AHardwareBuffer_Desc desc;
+    memset(&desc, 0, sizeof desc);
+    desc.width = w;
+    desc.height = h;
+    desc.layers = 1;
+    desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
+    /* CPU 位是刻意的：没有它就退回 tiled/UBWC，guest 侧按线性画会花屏。 */
+    desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                 AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER |
+                 AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN |
+                 AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
+
+    s->remote_ahb_count = 0;
+    for (int i = 0; i < REMOTE_RING_BUFS; i++) {
+        AHardwareBuffer *ahb = NULL;
+        if (AHardwareBuffer_allocate(&desc, &ahb) != 0 || !ahb) {
+            LOGE("远程环 AHardwareBuffer_allocate 失败（第 %d 块）", i);
+            break;
+        }
+        AHardwareBuffer_Desc got;
+        memset(&got, 0, sizeof got);
+        AHardwareBuffer_describe(ahb, &got);
+        int dup_fd = ahb_dup_pixel_fd(ahb);
+        if (dup_fd < 0) {
+            LOGE("远程环第 %d 块拿不到 dma-buf fd", i);
+            AHardwareBuffer_release(ahb);
+            break;
+        }
+        s->remote_ahb[i] = ahb;
+        s->fds[i] = dup_fd;
+        s->infos[i].stride = (uint32_t)got.stride * 4u;
+        s->infos[i].width = (uint32_t)got.width;
+        s->infos[i].height = (uint32_t)got.height;
+        s->infos[i].format = PIXEL_FORMAT_ABGR8888;
+        s->infos[i].modifier = 0;
+        s->infos[i].offset = 0;
+        if (i == 0)
+            LOGI("远程环：%ux%u stride=%u 字节（AHB 线性，CPU 可见）",
+                 got.width, got.height, s->infos[i].stride);
+        s->remote_ahb_count++;
+    }
+    if (s->remote_ahb_count < 2) {
+        LOGE("远程环只分配到 %d 块，放弃远程呈现", s->remote_ahb_count);
+        return -1;
+    }
+    return 0;
+}
+
+static void remote_ring_destroy(struct session *s)
+{
+    if (s->egl_dpy != EGL_NO_DISPLAY && s->egl_surf != EGL_NO_SURFACE)
+        eglMakeCurrent(s->egl_dpy, s->egl_surf, s->egl_surf, s->egl_ctx);
+    for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
+        if (s->egl_img[i] && s->egl_dpy != EGL_NO_DISPLAY)
+            eglDestroyImageKHR(s->egl_dpy, s->egl_img[i]);
+        s->egl_img[i] = EGL_NO_IMAGE_KHR;
+    }
+    if (s->egl_dpy != EGL_NO_DISPLAY) {
+        eglMakeCurrent(s->egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (s->egl_tex)
+            glDeleteTextures(1, &s->egl_tex);
+        if (s->egl_prog)
+            glDeleteProgram(s->egl_prog);
+        if (s->egl_surf != EGL_NO_SURFACE)
+            eglDestroySurface(s->egl_dpy, s->egl_surf);
+        if (s->egl_ctx != EGL_NO_CONTEXT)
+            eglDestroyContext(s->egl_dpy, s->egl_ctx);
+        eglTerminate(s->egl_dpy);
+        s->egl_dpy = EGL_NO_DISPLAY;
+    }
+    s->egl_tex = 0;
+    s->egl_prog = 0;
+    s->egl_surf = EGL_NO_SURFACE;
+    s->egl_ctx = EGL_NO_CONTEXT;
+    for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
+        if (s->fds[i] >= 0) {
+            close(s->fds[i]);
+            s->fds[i] = -1;
+        }
+        if (s->remote_ahb[i]) {
+            AHardwareBuffer_release(s->remote_ahb[i]);
+            s->remote_ahb[i] = NULL;
+        }
+        s->anbs[i] = NULL;
+        s->raw_fds[i] = -1;
+        s->raw_dev[i] = 0;
+        s->raw_ino[i] = 0;
+    }
+    s->remote_ahb_count = 0;
+    s->buf_count = 0;
+}
+
+/* 在这个线程上建 EGL：window surface 直接绑到编码器的 input Surface。 */
+static int remote_egl_init(struct session *s, ANativeWindow *win)
+{
+    for (int i = 0; i < MAX_COLLECT_BUFS; i++)
+        s->egl_img[i] = EGL_NO_IMAGE_KHR;
+    s->egl_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (s->egl_dpy == EGL_NO_DISPLAY) {
+        LOGE("eglGetDisplay 失败");
+        return -1;
+    }
+    EGLint major = 0, minor = 0;
+    if (!eglInitialize(s->egl_dpy, &major, &minor)) {
+        LOGE("eglInitialize 失败: 0x%x", eglGetError());
+        s->egl_dpy = EGL_NO_DISPLAY;
+        return -1;
+    }
+    if (!eglBindAPI(EGL_OPENGL_ES_API)) {
+        LOGE("eglBindAPI(ES) 失败");
+        return -1;
+    }
+    EGLint cfg_attrs[] = {
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_RECORDABLE_ANDROID, 1,
+        EGL_NONE
+    };
+    EGLint n = 0;
+    if (!eglChooseConfig(s->egl_dpy, cfg_attrs, &s->egl_cfg, 1, &n) || n < 1) {
+        /* 有些实现不认 EGL_RECORDABLE_ANDROID，退回不带它的配置 */
+        EGLint fallback[] = {
+            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_NONE
+        };
+        n = 0;
+        if (!eglChooseConfig(s->egl_dpy, fallback, &s->egl_cfg, 1, &n) || n < 1) {
+            LOGE("eglChooseConfig 失败: 0x%x", eglGetError());
+            return -1;
+        }
+    }
+    EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    s->egl_ctx = eglCreateContext(s->egl_dpy, s->egl_cfg, EGL_NO_CONTEXT, ctx_attrs);
+    if (s->egl_ctx == EGL_NO_CONTEXT) {
+        LOGE("eglCreateContext 失败: 0x%x", eglGetError());
+        return -1;
+    }
+    EGLint surf_attrs[] = { EGL_NONE };
+    s->egl_surf = eglCreateWindowSurface(s->egl_dpy, s->egl_cfg,
+                                         (EGLNativeWindowType)win, surf_attrs);
+    if (s->egl_surf == EGL_NO_SURFACE) {
+        LOGE("eglCreateWindowSurface 失败: 0x%x（编码器 Surface 不接受窗口渲染？）",
+             eglGetError());
+        return -1;
+    }
+    if (!eglMakeCurrent(s->egl_dpy, s->egl_surf, s->egl_surf, s->egl_ctx)) {
+        LOGE("eglMakeCurrent 失败: 0x%x", eglGetError());
+        return -1;
+    }
+    LOGI("远程 EGL 就绪：EGL %d.%d，画布 %dx%d", major, minor,
+         ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
+
+    GLuint vs = compile_shader(GL_VERTEX_SHADER, REMOTE_VS);
+    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, REMOTE_FS);
+    if (!vs || !fs)
+        return -1;
+    s->egl_prog = glCreateProgram();
+    glAttachShader(s->egl_prog, vs);
+    glAttachShader(s->egl_prog, fs);
+    glLinkProgram(s->egl_prog);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLint linked = 0;
+    glGetProgramiv(s->egl_prog, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char log[512];
+        GLsizei ln = 0;
+        glGetProgramInfoLog(s->egl_prog, sizeof log, &ln, log);
+        LOGE("远程 blit 程序链接失败: %.*s", (int)ln, log);
+        return -1;
+    }
+    s->egl_a_pos = glGetAttribLocation(s->egl_prog, "a_pos");
+    s->egl_a_uv = glGetAttribLocation(s->egl_prog, "a_uv");
+    glGenTextures(1, &s->egl_tex);
+    glBindTexture(GL_TEXTURE_2D, s->egl_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)s->width, (GLsizei)s->height,
+                 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+
+    s->gl_image_target = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)
+        eglGetProcAddress("glEGLImageTargetTexture2DOES");
+    s->egl_present_time = (PFNEGLPRESENTATIONTIMEANDROIDPROC)
+        eglGetProcAddress("eglPresentationTimeANDROID");
+    /* 上传不走 EGLImage（见 remote_blit 注释），这个符号只作为诊断打印。 */
+    if (!s->gl_image_target)
+        LOGW("没有 glEGLImageTargetTexture2DOES（不影响，走 CPU 上传）");
+    if (!s->egl_present_time)
+        LOGW("没有 eglPresentationTimeANDROID：编码器按换帧时刻打时间戳");
+    return 0;
+}
+
+/* 把第 idx 块线性 buffer 画进编码器。 */
+static int remote_blit(struct session *s, int idx)
+{
+    if (!s->egl_surf || idx < 0 || idx >= s->remote_ahb_count)
+        return -1;
+    if (!eglMakeCurrent(s->egl_dpy, s->egl_surf, s->egl_surf, s->egl_ctx)) {
+        LOGE("blit makeCurrent 失败: 0x%x", eglGetError());
+        return -1;
+    }
+    /* 上传路径：AHB 本身是 CPU 可读的线性内存，直接 lock 出来喂纹理。
+     * 不走 EGLImage：Adreno 的 eglCreateImageKHR 对
+     *   - EGL_NATIVE_BUFFER_ANDROID + AHardwareBuffer* → EGL_BAD_PARAMETER(0x300C)
+     *   - EGL_LINUX_DMA_BUF_EXT                        → EGL_BAD_MATCH(0x3009)
+     * 两条路在真机上都失败，实测日志见 2026-12-05 07:04。CPU 上传是确定能work 的，
+     * 代价是每帧一次 6.7 MB 的拷贝（1080p 级别，NEON memcpy 量级）。 */
+    void *bits = NULL;
+    if (AHardwareBuffer_lock(s->remote_ahb[idx], AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN,
+                             -1, NULL, &bits) != 0 || !bits) {
+        LOGE("AHardwareBuffer_lock 失败 slot=%d", idx);
+        return -1;
+    }
+    /* 关键：AHB 的**真实行距**（stride）不一定等于 宽度×4 —— gralloc 会做行对齐
+     * （1796 宽会被对到 1856 之类）。以前这里直接把 bits 交给 GL，GL 就按
+     * "每行 = width 个像素" 去读，只要 stride != width*4，整幅画面就被斜切成一
+     * 片噪声行（花屏）。宽度刚好对齐时（例如 1920）两者相等，所以表现成
+     * "满屏能用、别的比例全花"。GLES2 没有 GL_UNPACK_ROW_LENGTH，这里按行
+     * 自己压成紧凑缓冲再上传；两者相等时不做任何额外拷贝（零开销）。 */
+    const void *upload = bits;
+    const size_t row_bytes = (size_t)s->infos[idx].width * 4u;
+    const size_t stride_bytes = (size_t)s->infos[idx].stride;
+    if (stride_bytes > row_bytes && row_bytes > 0) {
+        static uint8_t *pack;
+        static size_t pack_size;
+        const size_t need = row_bytes * (size_t)s->infos[idx].height;
+        if (pack_size < need) {
+            free(pack);
+            pack = (uint8_t *)malloc(need);
+            pack_size = pack ? need : 0;
+        }
+        if (pack) {
+            for (uint32_t y = 0; y < s->infos[idx].height; y++)
+                memcpy(pack + (size_t)y * row_bytes,
+                       (const uint8_t *)bits + (size_t)y * stride_bytes, row_bytes);
+            upload = pack;
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D, s->egl_tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                    (GLsizei)s->infos[idx].width, (GLsizei)s->infos[idx].height,
+                    GL_RGBA, GL_UNSIGNED_BYTE, upload);
+    AHardwareBuffer_unlock(s->remote_ahb[idx], NULL);
+    static const GLfloat quad[] = {
+        /* x, y, u, v —— v=0 是内存第一行（图像顶部） */
+        -1.f, -1.f, 0.f, 1.f,
+         1.f, -1.f, 1.f, 1.f,
+        -1.f,  1.f, 0.f, 0.f,
+         1.f,  1.f, 1.f, 0.f,
+    };
+    glUseProgram(s->egl_prog);
+    glViewport(0, 0, (GLsizei)s->width, (GLsizei)s->height);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glVertexAttribPointer((GLuint)s->egl_a_pos, 2, GL_FLOAT, GL_FALSE,
+                          4 * sizeof(GLfloat), quad);
+    glVertexAttribPointer((GLuint)s->egl_a_uv, 2, GL_FLOAT, GL_FALSE,
+                          4 * sizeof(GLfloat), quad + 2);
+    glEnableVertexAttribArray((GLuint)s->egl_a_pos);
+    glEnableVertexAttribArray((GLuint)s->egl_a_uv);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (s->egl_present_time)
+        s->egl_present_time(s->egl_dpy, s->egl_surf, monotonic_ns());
+    EGLBoolean ok = eglSwapBuffers(s->egl_dpy, s->egl_surf);
+    if (!ok) {
+        LOGE("eglSwapBuffers 失败: 0x%x", eglGetError());
+        return -1;
+    }
+    return 0;
+}
+
+/* 远程呈现线程：guest 画进我们自己的线性环，我们 blit 进编码器。 */
+static void *remote_present_main(struct session *s, ANativeWindow *win)
+{
+    display_ctx *ctx = NULL;
+    int egl_ok = 0;
+
+    pthread_mutex_lock(&g_lock);
+    s->remote_ahb_count = 0;
+    pthread_mutex_unlock(&g_lock);
+
+    LOGI("远程呈现：自建线性环 %dx%d", s->width, s->height);
+    if (remote_ring_create(s, s->width, s->height) != 0)
+        goto out;
+
+    for (int i = 0; i < 240 && s->running && s->present_running; i++) {
+        if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
+            break;
+        ctx = NULL;
+        usleep(250 * 1000);
+    }
+    if (!ctx) {
+        LOGE("连不上 WD daemon: %s", s->socket_path);
+        goto out;
+    }
+    pthread_mutex_lock(&g_lock);
+    s->consumer = ctx;
+    s->connected = 1;
+    start_event_thread_locked();
+    pthread_mutex_unlock(&g_lock);
+
+    if (set_screen_info(ctx, s->width, s->height, PIXEL_FORMAT_ABGR8888,
+                        s->refresh * 1000u) != 0) {
+        LOGE("set_screen_info 失败");
+        goto out;
+    }
+    if (push_dmabufs(ctx, s->fds, s->infos, s->remote_ahb_count) != 0) {
+        LOGE("push_dmabufs 失败");
+        goto out;
+    }
+    LOGI("已交付 %d 个自有线性 dmabuf 给 producer", s->remote_ahb_count);
+
+    s->audio_running = 1;
+    if (pthread_create(&s->audio_thread, NULL, audio_main, s) != 0) {
+        LOGW("audio: 线程起不来");
+    } else {
+        s->audio_thread_up = 1;
+    }
+
+    /* 编码器只接受可转换的 RGBA（RGBX 会被高通 C2 拒），EGL 的画布也要
+     * 跟它对上；这一步在 eglCreateWindowSurface 之前做完。 */
+    int geom_ret = ANativeWindow_setBuffersGeometry(
+        win, (int32_t)s->width, (int32_t)s->height, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
+    LOGI("编码器画布 geometry_ret=%d format=%d", geom_ret, ANativeWindow_getFormat(win));
+
+    if (remote_egl_init(s, win) != 0)
+        goto out;
+    egl_ok = 1;
+
+    int slot = 0;
+    unsigned long long frames = 0, misses = 0, blit_fail = 0;
+    unsigned long long hb_frames = 0;
+    long hb_last = 0;
+    while (s->running && s->present_running) {
+        long hb_now = (long)(monotonic_ns() / 1000000000ULL);
+        if (hb_now != hb_last) {
+            if (hb_last != 0)
+                LOGI("remote hb: frames=%llu misses=%llu blit_fail=%llu fallback=%d",
+                     hb_frames, misses, blit_fail, display_is_fallback(ctx));
+            hb_frames = 0;
+            hb_last = hb_now;
+        }
+
+        int idx = slot % s->remote_ahb_count;
+        if (select_dmabuf(ctx, idx) != 0) {
+            usleep(4 * 1000);
+            continue;
+        }
+        int got_frame = 0, got_slot = -1;
+        int fence = refresh_done_ex2(ctx, &got_frame, &got_slot);
+        if (!s->running || !s->present_running)
+            break;
+        if (!got_frame) {
+            /* 静态桌面下 guest 本来就可以不出帧。不能把线程吊死在一个槽上
+             * （旧版就是这样 60 s 才等到一帧），换下一个槽继续请求。 */
+            if (fence >= 0)
+                close(fence);
+            misses++;
+            slot = idx + 1;
+            if (display_is_fallback(ctx))
+                usleep(20 * 1000);
+            continue;
+        }
+        int use = (got_slot >= 0 && got_slot < s->remote_ahb_count) ? got_slot : idx;
+        if (fence >= 0) {
+            /* guest 的渲染 fence：等它 signaled 再采样这块 buffer。 */
+            struct pollfd pfd = { .fd = fence, .events = POLLIN };
+            (void)poll(&pfd, 1, 500);
+            close(fence);
+        }
+        if (remote_blit(s, use) != 0) {
+            blit_fail++;
+        } else {
+            frames++;
+            hb_frames++;
+            if (frames == 1)
+                LOGI("远程首帧已编码 slot=%d", use);
+        }
+        slot = use + 1;
+    }
+
+out:
+    stop_audio_thread();
+    pthread_mutex_lock(&g_lock);
+    if (s->consumer == ctx)
+        s->consumer = NULL;
+    s->connected = 0;
+    pthread_mutex_unlock(&g_lock);
+    if (ctx)
+        disconnect(ctx);
+    (void)egl_ok;
+    remote_ring_destroy(s);
+    return NULL;
 }
 
 static void *present_main(void *arg)
@@ -882,6 +1426,14 @@ static void *present_main(void *arg)
     s->width = (uint32_t)screen_w;
     s->height = (uint32_t)screen_h;
 
+    /* 远程：不走 SurfaceView 的 BufferQueue，也不借编码器的 buffer 环。
+     * 自己的线性环 + EGL blit，布局问题从根上不存在。 */
+    if (target_kind == TARGET_ENCODER) {
+        void *rc = remote_present_main(s, win);
+        ANativeWindow_release(win);
+        return rc;
+    }
+
     /* dequeueBuffer requires an API connection. */
     anw_api_disconnect(win, ANW_API_CPU);
     if (anw_api_connect(win, ANW_API_CPU) != 0) {
@@ -897,33 +1449,29 @@ static void *present_main(void *arg)
     }
 
     if (target_kind == TARGET_ENCODER) {
-        /* 编码器 Surface 要两步，顺序错了就是黑屏或认槽全挂：
-         *   1. 先设 geometry 成 RGBA(XRGB)——不设的话 codec 的 BufferQueue 不是
-         *      guest 能直接渲染的布局，guest 接过去 import 完就掉线
-         *      （症状：frames=0 stall 一直涨 + "WD producer/render channel lost"）。
-         *   2. 这一步会触发 codec 重建 graphic block 池，所以必须**等它稳定**再枚举，
-         *      否则交给 guest 的 fd 全是死 fd（症状：unknown slot 刷屏、永不出帧）。
-         * bufferCount 不动：那个纯属和 codec 抢控制权。 */
-        LOGI("编码器 Surface：设 geometry=%dx%d XRGB，然后等池子稳定再枚举", screen_w, screen_h);
-        ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
-                                         AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
-        /* 池子必须压到协议上限（guest 侧 MAX_BUFS=8）。不压的话 codec 会多分
-         * 一块出来（实测 9 块，ino 连号），轮到那一块时我们永远认不出、也交不
-         * 给 guest，结果就是"出一帧然后永久卡住"。预热之后 codec 会因为排队帧
-         * 再长一次，所以预热后再压一次，然后才枚举。 */
-        if (s->anw.setBufferCount)
-            LOGI("编码器池子压到 %d 块（setBufferCount 预热前）=%d", MAX_COLLECT_BUFS,
-                 s->anw.setBufferCount(win, (size_t)MAX_COLLECT_BUFS));
+        /* 编码器 Surface 的池子归 MediaCodec 管，不能跟它抢 bufferCount。
+         * geometry 会让 codec 重建一次 graphic block 池，必须等它稳定后再枚举，
+         * 否则交给 guest 的 fd 会失效（unknown slot 刷屏、永不出帧）。
+         * 协议容量留到 20 个槽；这台高通编码器实际给 17 个，不能再用 16 槽硬压。 */
+        /* 编码器不是显示 Surface：高通 C2 只接受可转换的 RGBA，不接受
+         * RGBX(XRGB)。WD 协议向 guest 声明的也一直是 ABGR8888，三者必须一致。
+         * 旧代码在这里写 RGBX，C2 日志会持续报 unsupported color format ?(2)，
+         * guest 帧虽然 queueBuffer 成功，MediaCodec 却永远不产出编码帧。 */
+        LOGI("编码器 Surface：设 geometry=%dx%d RGBA（before=%d），然后等池子稳定再枚举",
+             screen_w, screen_h, ANativeWindow_getFormat(win));
+        int geom_ret = ANativeWindow_setBuffersGeometry(
+            win, screen_w, screen_h, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
+        LOGI("编码器 Surface：geometry_ret=%d after=%d", geom_ret,
+             ANativeWindow_getFormat(win));
         warm_encoder_pool(s, win);
-        if (s->anw.setBufferCount) {
-            int rc = s->anw.setBufferCount(win, (size_t)MAX_COLLECT_BUFS);
-            LOGI("编码器池子压到 %d 块（setBufferCount 预热后）=%d", MAX_COLLECT_BUFS, rc);
-        }
         usleep(150 * 1000);
         if (collect_encoder_dmabufs(s, win) != 0) {
             ANativeWindow_release(win);
             return NULL;
         }
+        /* 探测帧按 60 Hz 被编码器消费；给它们一个完整排空窗口，之后呈现
+         * 线程才开始 dequeue，避免恰好在 acquiredCount 打满时误判无槽。 */
+        usleep(350 * 1000);
     } else {
         ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
                                          AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
@@ -987,6 +1535,10 @@ static void *present_main(void *arg)
     /* 诊断心跳：每秒打一行，能区分"guest 不出帧"和"出了帧我们没上屏"。 */
     unsigned long long hb_frames = 0, hb_stall = 0, hb_drop = 0;
     unsigned long long hb_guest_ns = 0;  /* guest 从"给槽"到"帧完成"的耗时合计 */
+    unsigned long long diag_dequeue_miss = 0, diag_select_fail = 0;
+    unsigned long long diag_selected = 0, diag_refresh_wait = 0;
+    unsigned long long diag_refresh_miss = 0, diag_queue_fail = 0;
+    int diag_logged_slot = -1;
     long hb_last = 0;
     while (s->running && s->present_running) {
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
@@ -1007,6 +1559,13 @@ static void *present_main(void *arg)
         int acquire_fence = -1;
         int dret = s->anw.dequeueBuffer(win, &anb, &acquire_fence);
         if (dret != 0 || !anb) {
+            if (diag_dequeue_miss++ == 0 || (diag_dequeue_miss % 300) == 0) {
+                int saved_errno = errno;
+                LOGW("DIAG dequeue miss ret=%d anb=%p fence=%d errno=%d",
+                     dret, (void *)anb, acquire_fence, saved_errno);
+            }
+            if (acquire_fence >= 0)
+                close(acquire_fence);
             usleep(16 * 1000);
             continue;
         }
@@ -1086,19 +1645,16 @@ static void *present_main(void *arg)
                 LOGW("认槽仍失败 %llu 次（%d 个已知槽，dequeue fd=%d）",
                      s->unknown_slots, s->buf_count, dequeued_fd);
             }
-            if (s->parked_n < MAX_PARKED_BUFS) {
-                /* 扣住：不 cancel（cancel 会把它放回队列，下次还是它）、不 queue
-                 * （那会把没画过的内存当成一帧编码出去，就是绿屏）。 */
-                s->parked[s->parked_n++] = anb;
-                if (s->parked_n == 1 || (s->unknown_slots % 600) == 0) {
-                    LOGW("扣留第 %d 块多余槽（ino=%llu），codec 剩余可用槽=%d",
-                         s->parked_n, have_st ? (unsigned long long)stq.st_ino : 0ULL,
-                         s->buf_count);
-                }
-                continue;
-            }
+            /* 编码器偶尔会给出协议 MAX_BUFS 之外的槽。不能 queue（未渲染内存变绿屏），
+             * 也不能长期扣住：同一时刻只允许一块 dequeued，继续 dequeue 会触发
+             * "exceed the max dequeued buffer count"。立即 cancel 让它回到轮转，
+             * 下一轮通常会拿到可识别槽；短暂退让防止异常池状态把线程打满。 */
             s->anw.cancelBuffer(win, anb, -1);
-            usleep(16 * 1000);
+            if ((s->unknown_slots % 300) == 0) {
+                LOGW("拒绝协议外的未知槽（ino=%llu），已 cancel，给 codec 换下一块",
+                     have_st ? (unsigned long long)stq.st_ino : 0ULL);
+            }
+            usleep(2 * 1000);
             continue;
         }
 
@@ -1108,6 +1664,11 @@ static void *present_main(void *arg)
         while (s->running && s->present_running && !selected) {
             sret = select_dmabuf(ctx, idx);
             if (sret != 0) {
+                if (diag_select_fail++ == 0 || (diag_select_fail % 120) == 0) {
+                    int saved_errno = errno;
+                    LOGW("DIAG select fail idx=%d ret=%d fallback=%d errno=%d missed=%llu",
+                         idx, sret, display_is_fallback(ctx), saved_errno, diag_select_fail);
+                }
                 break;
             }
             /* The consumer starts in fallback until the guest producer connects
@@ -1137,10 +1698,23 @@ static void *present_main(void *arg)
         (void)t_select;
         int render_fence = -1;
         int transport_lost = 0;
+        if (diag_selected++ == 0 || (diag_selected % 300) == 0) {
+            LOGI("DIAG selected idx=%d select_ret=%d fallback=%d attempts=%llu",
+                 idx, sret, display_is_fallback(ctx), diag_selected);
+        }
         while (s->running && s->present_running && !got_frame) {
+            if (diag_refresh_wait++ == 0 || (diag_refresh_wait % 300) == 0) {
+                LOGI("DIAG refresh wait idx=%d fallback=%d call=%llu",
+                     idx, display_is_fallback(ctx), diag_refresh_wait);
+            }
             render_fence = refresh_done_ex2(ctx, &got_frame, &got_slot);
             if (got_frame)
                 break;
+            if (diag_refresh_miss++ == 0 || (diag_refresh_miss % 120) == 0) {
+                LOGW("DIAG refresh miss idx=%d fence=%d got_slot=%d fallback=%d missed=%llu",
+                     idx, render_fence, got_slot, display_is_fallback(ctx),
+                     diag_refresh_miss);
+            }
             if (display_is_fallback(ctx)) {
                 transport_lost = 1;
                 break;
@@ -1187,6 +1761,11 @@ static void *present_main(void *arg)
             continue;
         }
 
+        if (diag_logged_slot != idx) {
+            LOGI("DIAG frame ready dequeue_slot=%d rendered_slot=%d fence=%d",
+                 idx, got_slot, render_fence);
+            diag_logged_slot = idx;
+        }
         s->frames++;
         hb_frames++;
         hb_guest_ns += (unsigned long long)(monotonic_ns() - t_select);
@@ -1201,21 +1780,19 @@ static void *present_main(void *arg)
         }
         int qret = s->anw.queueBuffer(win, anb, render_fence);
         if (qret != 0) {
-            LOGE("queueBuffer failed slot=%d ret=%d", idx, qret);
+            int saved_errno = errno;
+            if (diag_queue_fail++ == 0 || (diag_queue_fail % 120) == 0) {
+                LOGE("DIAG queue fail slot=%d ret=%d fence=%d errno=%d count=%llu",
+                     idx, qret, render_fence, saved_errno, diag_queue_fail);
+            }
             if (render_fence >= 0)
                 close(render_fence);
+        } else if (diag_queue_fail == 0 && s->frames <= 2) {
+            LOGI("DIAG queue ok slot=%d fence=%d frame=%lu", idx, render_fence, s->frames);
         }
     }
 
 out:
-    /* 扣留的槽是 dequeued 状态，释放 window 之前必须还回去，否则这一段 queue
-     * 就少了几块，下次接上会一直 dequeue 失败。 */
-    for (int i = 0; i < s->parked_n; i++) {
-        if (s->parked[i]) s->anw.cancelBuffer(win, s->parked[i], -1);
-        s->parked[i] = NULL;
-    }
-    s->parked_n = 0;
-
     /* 先停音频再断开 consumer：audio_main 还在用 consumer 的 audio fd。 */
     stop_audio_thread();
     pthread_mutex_lock(&g_lock);
@@ -1473,7 +2050,23 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         return JNI_FALSE;
     }
 
-    if (g.window == candidate) {
+    /* 本地桌面接管：远程编码器目标不能同时占着 guest 的输出环。用户从「局域网」
+     * 页回到桌面页时，服务可能还在跑（浏览器那边还要用），这里先把远程目标摘掉，
+     * 下面按本地 SurfaceView 重建呈现线程；远程那边下次有客户端连上会重新挂。 */
+    int remote_was_active = g.remote_active;
+    if (remote_was_active) {
+        g.remote_active = 0;
+        ANativeWindow *old_remote = g.remote_window;
+        g.remote_window = NULL;
+        pthread_mutex_unlock(&g_lock);
+        if (old_remote)
+            ANativeWindow_release(old_remote);
+        LOGI("本地桌面接管：摘掉远程编码器目标");
+        stop_present_thread();
+        pthread_mutex_lock(&g_lock);
+    }
+
+    if (g.window == candidate && !remote_was_active) {
         ANativeWindow_release(candidate);
         if (g.width == (uint32_t)w && g.height == (uint32_t)h) {
             LOGI("WD Surface 未变化 %dx%d", w, h);
@@ -1732,19 +2325,93 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass c
  * 坐标按 **缓冲像素** 传，mutter 侧 map_input_coordinates() 再换成设备坐标。
  * 按键值用 Linux input 码（BTN_LEFT=0x110=272）。
  */
+/* ---- 输入发送与网页线程解耦 ----
+ *
+ * 以前 JNI 就在网页 WebSocket 线程上直接 push_input_event()，而那条路是对 guest
+ * 的**阻塞** send：guest 的 producer 有一瞬间没取事件（合成器忙、正在换 buffer），
+ * 这个 send 就挂着，网页线程跟着挂 —— 现场就是"鼠标突然断了，画面还在动"，
+ * 而且之后再也不恢复（网页线程卡在那一行，后面的输入全排在它后面）。
+ *
+ * 现在：JNI 只把事件丢进一个有界队列立刻返回；一个专门的写线程按 FIFO 去投。
+ * 队列满了丢最旧的（丢一条移动没人看得出来），永远不阻塞调用方。 */
+#define INPUT_QUEUE_CAP 512
+static struct InputEvent g_inq[INPUT_QUEUE_CAP];
+static int g_inq_head, g_inq_tail, g_inq_count;
+static pthread_mutex_t g_inq_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_inq_cond = PTHREAD_COND_INITIALIZER;
+static int g_inq_started;
+static unsigned g_inq_dropped, g_inq_sent, g_inq_failed;
+
+static void *input_writer_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        struct InputEvent ev;
+        pthread_mutex_lock(&g_inq_lock);
+        while (g_inq_count == 0) {
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_sec += 1;
+            pthread_cond_timedwait(&g_inq_cond, &g_inq_lock, &ts);
+        }
+        ev = g_inq[g_inq_head];
+        g_inq_head = (g_inq_head + 1) % INPUT_QUEUE_CAP;
+        g_inq_count--;
+        pthread_mutex_unlock(&g_inq_lock);
+
+        display_ctx *ctx;
+        pthread_mutex_lock(&g_lock);
+        ctx = g.consumer;
+        int running = g.running;
+        pthread_mutex_unlock(&g_lock);
+        if (!ctx || !running)
+            continue;
+
+        int rc = push_input_event(ctx, &ev);
+        g_inq_sent++;
+        if (rc < 0) {
+            if ((g_inq_failed++ % 120) == 0)
+                LOGE("输入发送失败（guest 未取走），累计 %u", g_inq_failed);
+        } else if (g_inq_sent % 120 == 0) {
+            if (ev.type == INPUT_TYPE_POINTER_MOTION)
+                LOGI("输入 type=%u xy=%.1f,%.1f", ev.type,
+                     (double)ev.pointer_motion.x, (double)ev.pointer_motion.y);
+            else
+                LOGI("输入 type=%u", ev.type);
+        }
+    }
+    return NULL;
+}
+
+static void ensure_input_writer(void)
+{
+    pthread_mutex_lock(&g_inq_lock);
+    if (!g_inq_started) {
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, input_writer_main, NULL) == 0) {
+            pthread_detach(thread);
+            g_inq_started = 1;
+        }
+    }
+    pthread_mutex_unlock(&g_inq_lock);
+}
+
 static int push_ev(struct InputEvent *ev)
 {
-    static int logged;
-    display_ctx *ctx = g.consumer;
-    if (!ctx || !g.running) {
-        if (logged++ < 5)
-            LOGE("输入被丢弃：consumer=%p running=%d", (void *)ctx, g.running);
-        return -1;
+    ensure_input_writer();
+    pthread_mutex_lock(&g_inq_lock);
+    if (g_inq_count == INPUT_QUEUE_CAP) {
+        g_inq_head = (g_inq_head + 1) % INPUT_QUEUE_CAP;
+        g_inq_count--;
+        if (g_inq_dropped++ % 120 == 0)
+            LOGE("输入队列满，丢最旧事件（累计 %u）", g_inq_dropped);
     }
-    int rc = push_input_event(ctx, ev);
-    if (logged++ < 5 || logged % 120 == 0)
-        LOGI("输入 type=%u rc=%d", ev->type, rc);
-    return rc;
+    g_inq[g_inq_tail] = *ev;
+    g_inq_tail = (g_inq_tail + 1) % INPUT_QUEUE_CAP;
+    g_inq_count++;
+    pthread_cond_signal(&g_inq_cond);
+    pthread_mutex_unlock(&g_inq_lock);
+    return 0;
 }
 
 JNIEXPORT jint JNICALL
