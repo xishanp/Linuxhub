@@ -25,6 +25,14 @@ rm -rf /opt/firefox
 test -x /opt/firefox/firefox || { printf 'Firefox 解包不完整\n' >&2; exit 1; }
 chmod 0755 /opt/firefox
 
+# firefox-bin 兼容壳：见 firefox-bin-shim 里的注释。任何入口（dock / xdg-open /
+# 第三方应用 / Firefox 自己生成的 userapp-*.desktop）都必须经过它，否则拿不到
+# 关沙箱那几个变量，内容进程会被 SIGSYS 打死，窗口开了但全死。
+bin=/opt/firefox/firefox-bin
+real=/opt/firefox/firefox-bin.real
+if [ -f "$bin" ] && [ ! -f "$real" ]; then mv -f "$bin" "$real"; fi
+if [ -f "$real" ]; then install -m 0755 "$stage/firefox-bin-shim" "$bin"; fi
+
 for size in 16 32 48 64 128; do
     dest="/usr/share/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$dest"

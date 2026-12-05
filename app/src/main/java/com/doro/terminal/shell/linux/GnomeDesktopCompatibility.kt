@@ -19,6 +19,15 @@ internal object GnomeDesktopCompatibility {
         "/usr/local/share/linuxhub/linuxhub-session-bus.conf.in"
     private const val SESSION_BUS_ABSTRACT_PREFIX = "linuxhub-session-bus-"
 
+    /** 镜像里确实存在的桌面项；dock 默认收藏只用这些，避免空白格。 */
+    private val DOCK_FAVORITES = listOf(
+        "org.gnome.Nautilus.desktop",
+        "org.gnome.Terminal.desktop",
+        "firefox.desktop",
+        "org.gnome.TextEditor.desktop",
+        "org.gnome.Settings.desktop",
+    )
+
     fun systemServicesScript(): String =
         RustSessionControl.systemServicesScript() ?: legacySystemServicesScript()
 
@@ -280,6 +289,23 @@ internal object GnomeDesktopCompatibility {
             "printf 'stage=exec-shell display=%s runtime=%s gpu=%s\\n' " +
             "\"\$DISPLAY\" \"\$XDG_RUNTIME_DIR\" \"\$doro_gpu_mode\" " +
             ">>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            // dock 空图标：GNOME 的 schema 默认收藏里塞了 4 个本镜像没有的
+            // .desktop（firefox-esr / Evolution / rhythmbox / GNOME Software），
+            // dock 会为每个 id 留一个格子，文件不存在就是空白格。抽屉里那些图标
+            // 都正常，因为那是真实存在的 .desktop。
+            //
+            // 只在"当前收藏里存在不存在的 id"时才改写 —— 那种状态只可能来自
+            // 没被改过的 schema 默认，用户自己不可能 pin 一个不存在的应用。
+            "doro_fix_favorites() { " +
+            "doro_bad=0; " +
+            "for doro_id in \$(gsettings get org.gnome.shell favorite-apps 2>/dev/null | tr -d \"[]',\"); do " +
+            "case \"\$doro_id\" in *.desktop) " +
+            "[ -f \"/usr/share/applications/\$doro_id\" ] || " +
+            "[ -f \"\$HOME/.local/share/applications/\$doro_id\" ] || doro_bad=1;; esac; done; " +
+            "if [ \"\$doro_bad\" = 1 ]; then " +
+            "gsettings set org.gnome.shell favorite-apps ${quote("[${DOCK_FAVORITES.joinToString(", ") { "'$it'" }}]")} " +
+            "2>/dev/null && printf 'favorites=repaired\\n' >>/tmp/doro-startup-stage.log; fi; }; " +
+            "doro_fix_favorites; " +
             "mkdir -p \"\$XDG_RUNTIME_DIR/pulse\"; " +
             "chmod 700 \"\$XDG_RUNTIME_DIR/pulse\"; " +
             "doro_pulse_config=\"\$XDG_RUNTIME_DIR/pulseaudio.pa\"; " +

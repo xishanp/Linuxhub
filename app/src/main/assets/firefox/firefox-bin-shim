@@ -1,0 +1,42 @@
+#!/bin/sh
+# LinuxHub：/opt/firefox/firefox-bin 的兼容壳。
+#
+# 为什么壳必须包在真正的二进制上，而不是只包一个 .desktop：
+#
+# GNOME/GIO 的「默认浏览器」是一个 .desktop 条目。Firefox 自己点「设为默认浏览器」时，
+# 会用 g_app_info_create_from_commandline() 生成
+#   ~/.local/share/applications/userapp-Firefox-XXXX.desktop
+#   Exec=/opt/firefox/firefox-bin %u
+# 这条路径绕过了 /usr/local/bin/doro-firefox，于是下面这几个必需变量、以及
+# doro-profile 全部拿不到。在 Husk 里的表现是：内容进程被 seccomp 打死
+# （exited on signal 31 / SIGSYS）、GPU 进程报 Couldn't list /dev、
+# VideoBridgeParent AbnormalShutdown —— 窗口开了，但每个标签页都是死的
+# （点什么都没反应、点加号没反应）。上游 Linux 上 Firefox 没有这些变量也能跑，
+# 所以这种绕过在别处无害；我们关沙箱是被 Husk 环境逼出来的，容错为 0。
+#
+# 把壳放到 firefox-bin 这一层，任何入口（dock / xdg-open / 第三方应用 /
+# Firefox 自己生成的 userapp 项 / 用户手写的 Exec）都必然经过它，不存在“绕过”。
+HERE=/opt/firefox
+
+export MOZ_ENABLE_WAYLAND=1
+export MOZ_DISABLE_CONTENT_SANDBOX=1
+export MOZ_DISABLE_GMP_SANDBOX=1
+export MOZ_DISABLE_RDD_SANDBOX=1
+export MOZ_DISABLE_GPU_SANDBOX=1
+
+# 会话是 Wayland、而机器上并没有 Xwayland 在跑时，继承来的 DISPLAY 是悬空值。
+# glxtest 会照 X11 先试一次，失败后把 WebGL / 硬件合成整段 blocklist。
+if [ -n "${DISPLAY:-}" ]; then
+  doro_x="${DISPLAY#:}"
+  doro_x="${doro_x%%.*}"
+  if [ ! -S "/tmp/.X11-unix/X$doro_x" ]; then unset DISPLAY; fi
+fi
+
+# 统一 profile。不同入口用不同 profile 会互相加锁，第二个实例只会弹出
+# “Firefox 已在运行但没有响应”的死窗口。
+case " $* " in
+  *" -profile "*|*" --profile "*|*" -P "*) ;;
+  *) set -- -profile "$HERE/doro-profile" "$@" ;;
+esac
+
+exec "$HERE/firefox-bin.real" "$@"

@@ -35,11 +35,15 @@ internal object FirefoxProduct {
     /** 媒体库链接 + 必需 prefs 的修复标记。只对已装好的旧容器补一次。 */
     const val MEDIA_MARKER_FILE = ".doro-firefox-media-v1"
     const val CHROME_MARKER_FILE = ".doro-chrome-removed-v1"
+    /** firefox-bin 兼容壳的标记。壳被重装（rm -rf /opt/firefox）后会自动重打。 */
+    const val SHIM_MARKER_FILE = ".doro-firefox-shim"
+    const val SHIM_TAG = "firefox-bin-shim-v1"
 
     /** 安装脚本与它依赖的小文件，全部随 APK 发布。 */
     val stageFiles = listOf(
         "install.sh",
         "doro-firefox",
+        "firefox-bin-shim",
         "firefox.desktop",
         "user.js",
         "userChrome.css",
@@ -84,6 +88,32 @@ internal object FirefoxProduct {
             add 'user_pref("media.allow-audio-non-utility", true);'
             add 'user_pref("media.cubeb.sandbox", false);'
         fi
+        exit 0
+    """.trimIndent() + "\n"
+
+    /**
+     * `firefox-bin` 兼容壳的落地步骤（给已经初始化过的容器补一次）。
+     *
+     * 为什么要单独一步：install.sh 只在版本标记不一致时跑，而壳是产品修复而不是
+     * 资产升级，老容器不会重跑 install.sh。这里按“文件状态 + 标记”判断，幂等：
+     * 壳被重装覆盖掉（`rm -rf /opt/firefox`）之后，`.real` 不存在，会自动重打。
+     *
+     * 脚本本体是 APK 里的 `assets/firefox/firefox-bin-shim`，不在这里再抄一份，
+     * 避免两处内容漂移。调用方先把它 copyAsset 到 `/tmp/doro-firefox-shim`。
+     */
+    fun shimFixScript(): String = """
+        set -eu
+        stage=/tmp/doro-firefox-shim
+        bin=/opt/firefox/firefox-bin
+        real=/opt/firefox/firefox-bin.real
+        test -f "${'$'}stage"
+        test -f /opt/firefox/firefox
+        if [ ! -f "${'$'}real" ]; then
+            if [ -f "${'$'}bin" ]; then mv -f "${'$'}bin" "${'$'}real"; fi
+        fi
+        test -f "${'$'}real"
+        install -m 0755 "${'$'}stage" "${'$'}bin"
+        rm -f "${'$'}stage"
         exit 0
     """.trimIndent() + "\n"
 

@@ -334,6 +334,7 @@ class LinuxContainerManager(private val context: Context) {
                 noteProgress("正在准备浏览器（Firefox）", 97)
                 ensureFirefoxProduct()
                 noteProgress("正在接入浏览器视频解码", 97)
+                ensureFirefoxShim()
                 ensureFirefoxMediaFix()
                 removeLegacyChrome()
                 // Fresh installs must contain the same GNOME overlay and Ubuntu
@@ -487,6 +488,7 @@ class LinuxContainerManager(private val context: Context) {
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
             ensureFirefoxProduct()
+            ensureFirefoxShim()
             ensureFirefoxMediaFix()
             removeLegacyChrome()
             if (!File(paths.rootfsDir, "usr/bin/fastfetch").isFile) {
@@ -1894,7 +1896,7 @@ class LinuxContainerManager(private val context: Context) {
         FirefoxProduct.stageFiles.forEach { name ->
             val target = File(stage, name)
             copyAsset(FirefoxProduct.assetFor(name), target)
-            if (name == "install.sh" || name == "doro-firefox") {
+            if (name == "install.sh" || name == "doro-firefox" || name == "firefox-bin-shim") {
                 target.setExecutable(true, false)
             }
         }
@@ -1924,6 +1926,27 @@ class LinuxContainerManager(private val context: Context) {
             timeoutMs = COMMAND_TIMEOUT_MS,
         )
         marker.writeText("firefox media fix v1\n")
+    }
+
+    /**
+     * `firefox-bin` 兼容壳。见 assets/firefox/firefox-bin-shim 的注释：
+     * 壳必须在真正的二进制那一层，否则任何绕过 `doro-firefox` 的入口
+     * （最典型的是 Firefox 自己生成的 `userapp-Firefox-*.desktop`）都会
+     * 在 Husk 里把内容进程打死，窗口开了但全死。
+     */
+    private fun ensureFirefoxShim() {
+        if (!File(paths.rootfsDir, FirefoxProduct.BINARY_PATH).isFile) return
+        val marker = File(paths.rootfsDir, FirefoxProduct.SHIM_MARKER_FILE)
+        val installed = runCatching { marker.readText().trim() }.getOrNull()
+        val real = File(paths.rootfsDir, "opt/firefox/firefox-bin.real")
+        if (real.isFile && installed == FirefoxProduct.SHIM_TAG) return
+        copyAsset(FirefoxProduct.assetFor("firefox-bin-shim"), File(paths.rootfsDir, "tmp/doro-firefox-shim"))
+        runAsRoot(
+            FirefoxProduct.shimFixScript(),
+            "firefox-shim",
+            timeoutMs = COMMAND_TIMEOUT_MS,
+        )
+        marker.writeText("${FirefoxProduct.SHIM_TAG}\n")
     }
 
     /** 老 Chrome 残留清理，跑一次写标记。 */
