@@ -356,6 +356,16 @@ class MainActivity : ComponentActivity() {
                 or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
+        // 无障碍（键盘拦截）自愈：覆盖安装后系统不会自动重绑，全新初始化会把条目
+        // 直接清掉。这里每次启动核对一次，缺了就重绑——不依赖用户手动去设置里开关。
+        Thread({
+            runCatching {
+                com.doro.terminal.shell.wd.AccessibilityBootstrap.ensureBound(applicationContext)
+            }
+        }, "linuxhub-a11y-bootstrap").apply {
+            isDaemon = true
+            start()
+        }
         containerManager = LinuxContainerManager(this)
         if (containerManager.isInitialized()) {
             // Package/profile repair can involve dpkg. Keep it off the
@@ -513,6 +523,24 @@ private fun SetupApp(
             .isIgnoringBatteryOptimizations(context.packageName)
     val hasNotifications = remember { mutableStateOf(notificationsAllowed()) }
     val batteryWhitelisted = remember { mutableStateOf(batteryUnrestricted()) }
+
+    // 键盘拦截（无障碍）。系统态不在 APK 里：覆盖安装后条目还在但不会重绑、
+    // 全新初始化会直接清掉，所以这里既显示真实状态，也允许在准备页一键补上。
+    fun keyboardAccessEnabled(): Boolean {
+        val services = android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty()
+        val on = android.provider.Settings.Secure.getInt(
+            context.contentResolver,
+            android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,
+            0,
+        ) == 1
+        return on && services.split(':').any {
+            it.endsWith("/com.doro.terminal.shell.wd.KeyInterceptor")
+        }
+    }
+    val hasKeyboardAccess = remember { mutableStateOf(keyboardAccessEnabled()) }
     var selectedGpuProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedGpuProfile = GpuProfile.entries.firstOrNull { it.id == selectedGpuProfileId }
     var page by rememberSaveable {
@@ -616,6 +644,7 @@ private fun SetupApp(
                     batteryWhitelisted.value = batteryUnrestricted()
                     hasCameraAccess.value = cameraGranted()
                     hasLocationAccess.value = locationGranted()
+                    hasKeyboardAccess.value = keyboardAccessEnabled()
                 }
             }
         }
@@ -656,6 +685,7 @@ private fun SetupApp(
                 hasFileAccess = hasFileAccess.value,
                 notificationsEnabled = hasNotifications.value,
                 batteryWhitelisted = batteryWhitelisted.value,
+                keyboardAccess = hasKeyboardAccess.value,
                 cameraGranted = hasCameraAccess.value,
                 locationGranted = hasLocationAccess.value,
                 selectedGpuProfile = selectedGpuProfile,
@@ -730,6 +760,30 @@ private fun SetupApp(
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
                         }
+                    }
+                },
+                onRequestKeyboard = {
+                    // 先自己写（有 WRITE_SECURE_SETTINGS 时一条都不用用户点）；
+                    // 写不进去再把人送到系统的无障碍页，绝不假报"已开启"。
+                    Thread({
+                        runCatching {
+                            com.doro.terminal.shell.wd.AccessibilityBootstrap
+                                .ensureBound(context.applicationContext)
+                        }
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            val now = keyboardAccessEnabled()
+                            hasKeyboardAccess.value = now
+                            if (!now) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    )
+                                }
+                            }
+                        }
+                    }, "linuxhub-a11y-request").apply {
+                        isDaemon = true
+                        start()
                     }
                 },
                 onContinue = { page = SetupPage.ACCOUNT }
@@ -915,6 +969,7 @@ private fun PermissionPage(
     hasFileAccess: Boolean,
     notificationsEnabled: Boolean,
     batteryWhitelisted: Boolean,
+    keyboardAccess: Boolean,
     cameraGranted: Boolean,
     locationGranted: Boolean,
     selectedGpuProfile: GpuProfile?,
@@ -923,6 +978,7 @@ private fun PermissionPage(
     onRequestFiles: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestBattery: () -> Unit,
+    onRequestKeyboard: () -> Unit,
     onContinue: () -> Unit,
 ) {
     PageFrame(currentStep = 1, compact = true) {
@@ -1027,6 +1083,14 @@ private fun PermissionPage(
                 passed = batteryWhitelisted,
                 action = if (batteryWhitelisted) "已加入" else "去设置",
                 onAction = onRequestBattery,
+            )
+            Spacer(Modifier.height(7.dp))
+            PermissionCard(
+                title = "键盘与快捷键",
+                detail = "桌面里的 Ctrl/C 等组合键走系统键盘拦截，需要无障碍授权",
+                passed = keyboardAccess,
+                action = if (keyboardAccess) "已开启" else "开启",
+                onAction = onRequestKeyboard,
             )
             Spacer(Modifier.height(12.dp))
         }
