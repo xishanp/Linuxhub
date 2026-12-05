@@ -239,3 +239,38 @@ marker=.doro-electron-apps-v1
 
 APK 内置资源已核对为同一 SHA-256；覆盖安装成功。**尚未完成**的是删除旧容器后的
 全新初始化真机回归。
+
+## 九、无 Android UI 的后端一键回归（2026-12-06）
+
+新增 `scripts/validate-electron-runtime.sh`，通过 `scripts/guest-exec.sh` 在真实 guest
+用户和 Wayland 会话里执行，不依赖 Android 界面坐标点击。最终结果：
+
+```text
+ELECTRON_RUNTIME_PASS chromium=5/5 vscode=edit+terminal claude=login-page
+```
+
+逐项证据：
+
+```text
+Chromium headless        RUN=1..5 RC=0 DOM=1
+Chromium Wayland         WINDOW_READY=1 title="LinuxHub Chromium OK 中文"
+VSCode 编辑保存          edit_applied=true edit_saved=true DEFAULT_EDIT_OK
+VSCode 集成终端          INTEGRATED_TERMINAL_OK TERMINAL_PID=16359 dash
+VSCode 崩溃标记          crash_markers=0
+VSCode no-sandbox 误报   unrecognized_no_sandbox=0
+Claude Desktop           ALIVE=1 refusing_start=0 boot_done=9 claude_url=486
+```
+
+本轮 APK 总 SHA-256：
+
+```text
+sha256 6715430dd5fe3bf75d803e51418dbf84f6f859e226a43bdbbf2978991b60d806
+size   3663139679 bytes
+```
+
+排障中确认 `code --version` 在当前 Electron 运行时仍会初始化事件循环；直接
+`code --version | head` 会让 shell 等待未退出的生产者。验收脚本已改为
+`timeout -s KILL 20s` 包裹并从文件取前三行，避免把应用启动当成测试死锁。
+
+当前安装态后端回归已通过。唯一发布门禁仍是：保留备份后删除旧容器，执行一次
+全新初始化，再用同一脚本复验镜像内置的三套应用。
