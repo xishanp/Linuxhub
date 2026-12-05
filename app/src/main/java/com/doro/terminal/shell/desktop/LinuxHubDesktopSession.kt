@@ -132,6 +132,16 @@ object LinuxHubDesktopSession {
     fun status(context: Context): Status {
         val managed = process
         val alive = managed?.isAlive == true
+        // 预热成功判据：这一轮桌面真的活满 15 秒（而不是"某个文件存在"——
+        // 实测新容器里 ~/.local/share/applications 压根不会被创建）。
+        // 落标记只影响"下一次"启动，所以这一轮用关缓存跑完不会被它打断。
+        if (alive && startedAt > 0 && System.currentTimeMillis() - startedAt > 15_000L) {
+            // 只有还没热的时候才建 manager，避免 status() 每 2 秒白建一次。
+            runCatching {
+                val warmup = LinuxContainerManager(context)
+                if (warmup.cacheWarmupPending()) warmup.markCacheWarm()
+            }
+        }
         if (managed != null && !alive && startedAt > 0 && lastError == null) {
             val code = runCatching { managed.exitValue() }.getOrDefault(-1)
             lastError = "GNOME 已退出，退出码 $code"

@@ -940,6 +940,23 @@ private fun PermissionPage(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
+            Text("内置组件", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "下面这些随初始化直接部署，不需要联网下载。",
+                color = MainText.copy(alpha = 0.68f),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+            Spacer(Modifier.height(7.dp))
+            PermissionCard(
+                title = "Claude Code CLI",
+                detail = "内置原生 arm64 可执行文件，装在 /opt/claude-code，约 380 MB",
+                passed = true,
+                action = "内置",
+                onAction = {},
+            )
+            Spacer(Modifier.height(12.dp))
             Text("GPU 加速", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(

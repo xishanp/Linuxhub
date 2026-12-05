@@ -32,7 +32,16 @@ import java.security.MessageDigest
  * The loader takes the program name as a *relative* path (`usr/bin/env`), so the
  * process has to start with the rootfs as its working directory.
  */
-class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
+class HuskRuntime(
+    private val rootfsDir: File,
+    private val baseDir: File,
+    /**
+     * 一个纯文本文件，内容就是 `NR_PERF_CACHE` 的值（位掩码：1=cwd、2=fd->路径、
+     * 4=父目录、7=全开、0=全关）。放在应用外部目录，`adb push` 就能改，
+     * 用来在**同一台机、同一个容器**上逐层定位新容器首帧的 139，不用重打包。
+     */
+    private val cacheFlagsFile: File? = null,
+) {
 
     companion object {
         private const val TAG = "HuskRuntime"
@@ -41,8 +50,12 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
+        /** 预热完成标记：存在 = 这个容器已经成功起过一次桌面，可以放开缓存。 */
+        const val CACHE_WARM_MARKER = "cache-warm.marker"
+        /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
+        const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
         private const val ASSET_REVISION = "husk-runtime-hardware-unified-64-p0stable-cache-syscall-errno-fdcacct-pdc-20261205"
-        private const val LOADER_SHA256 = "0cf01fa3a28017f7dbcf2babc0a3ea9ea6d15801c815830a8df2c132e4549b78"
+        private const val LOADER_SHA256 = "0f6db4d80a9475482a13f9d6d73e392ef138b9d9ce1258ccec038bcbb8118070"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
@@ -951,6 +964,25 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
      * private directories such as `usr/lib/aarch64-linux-gnu/systemd` vanish
      * after the first process and package postinst scripts fail to start.
      */
+    /**
+     * 缓存分层的当前取值。
+     *
+     * **预热之前一律关缓存**：全新容器的第一次桌面，三层缓存全开会 SIGSEGV(139)
+     * （实测可复现，见 PENDING-2026-12-04.md §P3）。预热那一次用 0 起，等一次性
+     * 产物（应用目录、缓存目录）落地、看到 [CACHE_WARM_MARKER] 之后才放开。
+     *
+     * 调试用的 `cacheFlagsFile` 优先级最高，不受预热限制。
+     */
+    private fun cacheFlags(): String {
+        val raw = runCatching { cacheFlagsFile?.takeIf { it.isFile }?.readText() }
+            .getOrNull()?.trim().orEmpty()
+        if (raw.isNotEmpty()) {
+            return if (raw.length <= 2 && raw.all { it.isDigit() }) raw else "7"
+        }
+        if (!File(baseDir, CACHE_WARM_MARKER).isFile) return "0"
+        return "7"
+    }
+
     fun bootstrapEnvironment(): Map<String, String> = mapOf(
         "NR_ROOTFS" to rootfsDir.path,
         "NR_LD" to loader.path,
@@ -959,7 +991,7 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         // 性能缓存（父目录 fd / cwd / fd->路径 / 挂载表节流）默认在 shim 里是关的。
         // 这里显式打开：fd 号记账已经收口（close/dup/fcntl/close_range 都清缓存），
         // 139 是否还在就靠这一行验。
-        "NR_PERF_CACHE" to "1",
+        "NR_PERF_CACHE" to cacheFlags(),
         "NR_SIGSYS_LOG" to sigsysLog.path,
         // glibc probes rseq inside the loader before _dl_init. Android's
         // untrusted_app policy traps that optional syscall, so glibc must take

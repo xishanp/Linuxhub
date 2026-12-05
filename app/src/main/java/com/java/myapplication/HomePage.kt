@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StatFs
 import android.text.format.Formatter
+import java.io.File
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -99,6 +100,11 @@ internal fun HomePage(
     onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
+    // "首次桌面预热已完成，请重开"的提示标记，跟 HuskRuntime.CACHE_RESTART_HINT 同一路径。
+    val cacheHintFile = remember(context) {
+        File(File(context.filesDir, "linux"), com.doro.terminal.shell.linux.HuskRuntime.CACHE_RESTART_HINT)
+    }
+    var cacheRestartHint by remember { mutableStateOf(cacheHintFile.isFile) }
     val transfers by FileTransferStore.items.collectAsState()
     var live by remember { mutableStateOf(HomeLiveState()) }
     LaunchedEffect(context) {
@@ -162,6 +168,35 @@ internal fun HomePage(
         ) {
             item {
                 HomeHeader()
+            }
+
+            // 预热（首次桌面，缓存关着跑）刚跑够的时候提示一次：重开桌面才吃到
+            // 完整缓存加速。点进去就清掉提示，不留一块常驻 UI。
+            if (cacheRestartHint) {
+                item {
+                    LiquidGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        strength = 0.56f,
+                        rimAlpha = 0.54f,
+                        elevation = 7.dp,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
+                            HomeServiceRow(
+                                title = "首次初始化已完成",
+                                value = "请重新打开桌面",
+                                detail = "重新进入桌面后会启用完整路径缓存加速",
+                                icon = { HomeSettingsGlyph(it) },
+                                warning = true,
+                                onClick = {
+                                    runCatching { cacheHintFile.delete() }
+                                    cacheRestartHint = false
+                                    onOpenDesktop()
+                                },
+                            )
+                        }
+                    }
+                }
             }
 
             if (initIssue != null) {

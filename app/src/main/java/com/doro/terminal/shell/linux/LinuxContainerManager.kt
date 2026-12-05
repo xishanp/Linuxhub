@@ -16,7 +16,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class LinuxContainerManager(private val context: Context) {
     private val paths = ContainerPaths(context)
-    private val husk = HuskRuntime(paths.rootfsDir, paths.baseDir)
+    private val husk = HuskRuntime(
+        paths.rootfsDir,
+        paths.baseDir,
+        // adb push 一行数字就能切缓存分层，见 HuskRuntime.cacheFlagsFile。
+        java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "husk-cache-flags.txt"),
+    )
     /** POSIX temporary directory inside the guest root. */
     private val guestTmp = "/tmp"
     /**
@@ -314,6 +319,11 @@ class LinuxContainerManager(private val context: Context) {
                 runAsRoot(userCreationScript(username, password), "create-user")
                 finishStep("account")
             }
+            execute(InitializationStep.INSTALL_CLAUDE_CLI, "正在安装 Claude Code CLI") {
+                step("claude", InitializationStep.INSTALL_CLAUDE_CLI.progress, "正在安装 Claude Code CLI")
+                ensureClaudeCodeCli()
+                finishStep("claude")
+            }
             execute(InitializationStep.CONFIGURE_SUDO, "正在设置管理员权限") {
                 step("sudo", InitializationStep.CONFIGURE_SUDO.progress, "正在设置管理员权限")
                 ensureSudoInstalled(username)
@@ -326,8 +336,6 @@ class LinuxContainerManager(private val context: Context) {
                 ensureUserDirectories(username)
                 noteProgress("正在接入 deb 安装器", 96)
                 ensureDebPackageInstaller(username)
-                noteProgress("正在内置 Claude Code CLI", 96)
-                ensureClaudeCodeCli()
                 // 浏览器以前只挂在 App 启动/进桌面时的 ensureStartupMaintenance 上，
                 // 于是「初始化完成」的树里其实没有浏览器，第一次进桌面还得再等几分钟装。
                 // 这几步属于最终 overlay，跟 vendor 应用同一层，收在初始化里。
@@ -2453,6 +2461,57 @@ val reader = Thread {
     }
 
     /** Extract the Husk loader + guest account tools from the APK (idempotent). */
+    // ---------------------------------------------------------------- 缓存预热
+    //
+    // 全新容器第一次起桌面时缓存必须关（139）。这里负责"那次跑完之后把缓存打开，
+    // 并让用户重开一次"。判据是**一次性产物是否落地**，不是时间，超时兜底 120s。
+
+    fun cacheWarmupPending(): Boolean =
+        !File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER).isFile
+
+    fun cacheRestartHint(): Boolean =
+        File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).isFile
+
+    fun clearCacheRestartHint() {
+        runCatching { File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).delete() }
+    }
+
+    /** 预热是否已经跑够：桌面首次启动会生成应用目录和缓存目录。 */
+    fun cacheWarmupArtifactsReady(): Boolean {
+        val user = loadConfig()?.username ?: loadInitializationState()?.username ?: return false
+        val home = File(paths.rootfsDir, "home/$user")
+        return File(home, ".local/share/applications").isDirectory &&
+            File(home, ".cache").isDirectory
+    }
+
+    /**
+     * 预热观察线程：桌面（关缓存）起来之后跑，产物齐了就落标记，
+     * 并留一个"请重新打开桌面"的提示。超时也放行——宁可多等，不该永远拿不到加速。
+     */
+    fun launchCacheWarmupWatch() {
+        if (!cacheWarmupPending()) return
+        Thread {
+            val deadline = System.currentTimeMillis() + 120_000L
+            while (System.currentTimeMillis() < deadline) {
+                if (cacheWarmupArtifactsReady()) break
+                runCatching { Thread.sleep(2_000L) }
+            }
+            markCacheWarm()
+        }.apply {
+            name = "husk-cache-warmup"
+            isDaemon = true
+        }.start()
+    }
+
+    /** 预热成功：落"已热"标记，并留一条"请重开一次"的提示。幂等。 */
+    fun markCacheWarm() {
+        if (!cacheWarmupPending()) return
+        runCatching {
+            File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER).writeText("1")
+            File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).writeText("1")
+        }
+    }
+
     private fun ensureHuskRuntime() {
         if (!paths.rootfsDir.isDirectory) return
         runCatching { husk.ensureInstalled { asset, dest -> copyAsset(asset, dest) } }
