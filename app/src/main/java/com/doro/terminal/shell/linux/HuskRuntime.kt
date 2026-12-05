@@ -57,7 +57,7 @@ class HuskRuntime(
         private const val ASSET_REVISION = "husk-runtime-hardware-unified-64-p0stable-cache-syscall-errno-fdcacct-pdc-statnofollow-20261205"
         const val LOADER_SHA256 = "15f0795f270b7b02b51cbab5b5ac3e1b30c1520eb6d76ee712d56d6f5e33b638"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
-        private const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
+        const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
          * 我们自己构建的 mutter 46.2（带 WD/Anland 后端）产物。
          *
