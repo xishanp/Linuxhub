@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -996,10 +997,14 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
             )
         }
         if (keyBarVisible) {
-            androidx.compose.foundation.layout.BoxWithConstraints(
+            // 底部居中、wrap content（一窄条，不占满整宽）。
+            // `imePadding()` 必须在 `padding(bottom=…)` **之前**：先抬到键盘上沿，
+            // 再留 8dp 呼吸位。之前完全没有 IME inset，键盘弹起来就把整条压在下面。
+            Box(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+                    .imePadding()
+                    .padding(bottom = 8.dp),
             ) {
                 DesktopKeyBar(
                     shiftLocked = keyBarShift,

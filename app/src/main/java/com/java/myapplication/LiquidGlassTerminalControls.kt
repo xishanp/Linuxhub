@@ -236,7 +236,7 @@ internal fun RowScope.ShortcutKey(
     }
 }
 
-private fun Modifier.terminalKeyInput(
+internal fun Modifier.terminalKeyInput(
     interaction: MutableInteractionSource,
     repeat: Boolean,
     onPressChanged: (Boolean) -> Unit,
