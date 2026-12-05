@@ -101,3 +101,73 @@ TARGET page file:///tmp/chromium-installed-wayland.html 'Chromium installed OK �
 - ANGLE/SwiftShader/GPU 路径；当前默认仍是 `--disable-gpu` 保底；
 - Claude Desktop、VSCode 等实际 Electron 应用的用户路径验收；
 - 新一轮全新初始化回归。
+
+## 六、覆盖安装后的 Electron 回归（追加）
+
+本节验证的是本轮新 APK / 新 loader，不使用 `docs/design/evidence/395` 的旧结论代替当前状态。
+
+### 6.1 VSCode 1.149.0
+
+启动命令没有显式传 `--no-sandbox`、`--ozone-platform` 或 `--disable-gpu`。实际
+`/proc/<pid>/cmdline` 自动包含：
+
+```text
+--no-sandbox --in-process-gpu --password-store=basic
+--ozone-platform=wayland --disable-gpu
+--enable-features=NetworkServiceInProcess2
+```
+
+用临时开发扩展执行真实编辑器与终端路径：
+
+```text
+edit_applied=true
+edit_saved=true
+applied=true saved=true
+DEFAULT_EDIT_OK
+BEFORE
+```
+
+```text
+INTEGRATED_TERMINAL_OK
+TERMINAL_PID=26469
+dash
+```
+
+VSCode 主日志：
+
+```text
+crash_markers=0
+unrecognized_no_sandbox=0
+```
+
+截图 `vscode-edit-terminal.png` 可同时看到编辑器中已保存的 `DEFAULT_EDIT_OK`、
+下方集成终端，以及真实 Wayland 窗口。
+
+### 6.2 Claude Desktop 18.35363.2
+
+Claude 会主动拒绝带 `--remote-debugging-port` 的启动，这是应用自身的安全策略。
+去掉调试开关后按默认方式启动：
+
+```text
+ALIVE=1
+refusing_start=0
+boot_done=9
+claude_url=486
+```
+
+实际主进程参数：
+
+```text
+--no-sandbox --in-process-gpu --password-store=basic
+--ozone-platform=wayland --disable-gpu
+--enable-features=NetworkServiceInProcess2
+```
+
+日志加载 `topFrameUrl: 'https://claude.ai'`，截图 `claude-desktop-login.png` 显示真实
+`Claude for Linux` 窗口和 `Get started` 登录入口。
+
+### 6.3 仍属非阻塞的已知项
+
+- `/proc/sys/fs/inotify/max_user_watches` 仍为 EACCES，VSCode 和 Claude 会打非致命 warning。
+- Claude 的 `[startup-perf] failed to save ... EPERM` 仍存在，未阻塞窗口、网络和登录页。
+- 以上验证证明当前安装态可用；全新初始化和 Chromium 包 vendor 仍按前文边界继续。

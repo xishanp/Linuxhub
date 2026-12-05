@@ -238,5 +238,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 修复 Husk fake-root `access()` 的 fd 编号复用竞态：父目录 X 权限检查不再反查可能被并发复用的最终 fd，而是按规范化 guest 路径逐级检查。Chromium 启动阶段 `VariationsService::EnsureLocaleEquals()` 的 SIGTRAP 已消失。
 - 新 loader `553be72a…` 已打进 Release APK（资产 revision `husk-runtime-chromium-access-race-20261206`），覆盖安装后由 `HuskRuntime` 的 SHA-256 校验确认落盘。
 - PLE110 真机、默认 exec-policy、不手写 `--no-sandbox`：Chromium 150 headless 连续 5/5 `RC=0` 且 DOM 输出成功；真实 Wayland 窗口的页面 JS、中文标题和正文均通过。
-- 当前仍是兼容层中间态：Debian Chromium 尚未 vendor 进初始化镜像；真实网络网页、登录态、多标签、输入法、剪贴板、文件选择器、GPU 路径，以及 Claude Desktop / VSCode 的实际用户路径仍待验证。
+- 新 APK / 新 loader 上重新回归 VSCode 1.149.0：默认 exec-policy 自动注入 Wayland/no-sandbox，编辑器插入并保存成功，集成终端真实启动 `dash` 并写出标记；VSCode 主日志无 SIGSEGV/SIGTRAP/code 11。
+- 新 APK / 新 loader 上重新回归 Claude Desktop 18.35363.2：真实 Wayland 窗口进入 `Claude for Linux` / `Get started`，日志加载 `https://claude.ai`；调试端口被应用自身安全策略拒绝，不是兼容层故障。
+- 当前仍是兼容层中间态：Debian Chromium 尚未 vendor 进初始化镜像；真实网络网页、登录态、多标签、输入法、剪贴板、文件选择器、GPU 路径仍待验证；全新初始化与 Chromium 包固化仍需继续。
 - 现场证据：`docs/design/evidence/396-chromium-installed-apk-20261206/README.md`。
