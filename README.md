@@ -79,6 +79,16 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 
 路径和 syscall 越密集，差距越明显；顺序大块 I/O 基本持平。
 
+上表是 **11-24 的对照基准**。12-03 又做了一轮 **loader 自身前后**的微基准，这一组**不和 PRoot 混算**（方法不同，拼在一起就是错的）：
+
+| 测试项目 | 旧 loader `8ac037f4` | 新 loader `59773c63` | 提升 |
+|---|---:|---:|---:|
+| 绝对路径 `stat` | 19.13 µs | **3.77 µs** | **5.1×** |
+| 相对路径 `stat` | 21.23 µs | **3.82 µs** | **5.6×** |
+| 裸 `getpid()`（对照组） | 0.26 µs | 0.26 µs | 无变化 |
+
+`getpid()` 没变，说明收益来自路径层本身，不是整机被虚标。**注意**：这批缓存与冷启动首帧 SIGSEGV 是同一件事的两面，目前采用「首次启动关缓存、预热完成后全开」的分阶段策略，验收项尚未全部打勾——细节见 [路径层性能记录](docs/performance/path-shim.md)。
+
 ## 一、完整 Ubuntu GNOME 桌面
 
 - Ubuntu 24.04.4 ARM64。
@@ -343,6 +353,7 @@ flowchart TB
 ## 更多文档
 
 - [技术架构](ARCHITECTURE.md)
+- [路径层性能记录](docs/performance/path-shim.md)
 - [离线资源清单](OFFLINE_ASSETS.md)
 - [更新记录](CHANGELOG.md)
 - [参与贡献](CONTRIBUTING.md)
