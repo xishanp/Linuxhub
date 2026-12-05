@@ -4,6 +4,100 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
+## [0.0.40] - 2026-12-06
+
+本轮同时动了两层：**Husk 运行时（0.0.40）** 和 **应用侧打包口径**。安装包版本号仍是 `versionCode 202 / Myth-Zeus`，未递增。
+
+### 版本口径
+
+| 对象 | 版本 | 说明 |
+|---|---|---|
+| Husk 运行时 | **0.0.40** | 本次发行，含 loader 与缓存策略 |
+| 应用 | `versionCode 202` / `Myth-Zeus` | 未递增；内容整体重打 |
+| 应用包仓库 | [linuxhub-apps](https://github.com/xishanp/linuxhub-apps) | Electron 应用改由 `.lhapp` 分发 |
+
+### 系统镜像瘦身（APK 3.4 GB → 1.8 GB）
+
+- 整包镜像从 **2,400,709,559 B（2.24 GB）** 回退到 **1,544,142,248 B（1.54 GB）**，不再包含 VSCode / Claude Desktop / Chromium。
+- 删除 `vendor-apps-arm64.tar`（820 MB）——那批应用**在镜像里已经有一份**，等于同一批东西打了两遍。
+- **代价**：Electron 应用不再开箱即用。要 VSCode / Claude Desktop / Chromium 必须自己装 `.lhapp`，装之前抽屉里是没有的。
+
+### 初始化流程
+
+- **中断后回准备页，不再直跳用户页。** GPU 芯片线路只在准备页选，而 `startInitialization()` 没有线路会直接拒绝——原来进用户页会让用户填完用户名又被踢回去。
+  **代价**：重试时多一次点击，但不会再出现"填完表单被弹回、报没选 GPU 线路"。
+- `installVendorApps` 不再硬性要求镜像里带 Electron 应用，改为只核对基础系统标记。
+  **代价**：镜像真的不完整时，错误会推迟到应用启动阶段才暴露，而不是初始化就早失败。
+
+### Chromium / Electron 支持（本轮主要工作量）
+
+四个 loader 侧修复 + 一条 scoped exec policy：
+
+| 提交 | 修什么 |
+|---|---|
+| `7742601e` | loader syscall errno 折返错误 → Chromium 系 SIGTRAP |
+| `c80b3894` | `access()` 里父目录检查二次反查了可能被并发复用的 fd → 多线程场景误判 |
+| `d4e268fe` | Electron 的 Wayland / MAC 地址读取路径 |
+| `d7171f54` | scoped exec policy：只对 Chromium/Electron 特征注入 `--no-sandbox` / `--ozone-platform=wayland` / `--password-store=basic` 等 |
+
+真机验收（`scripts/validate-electron-runtime.sh`）：
+
+```
+ELECTRON_RUNTIME_PASS  chromium=5/5  vscode=edit+terminal  claude=login-page
+```
+
+**代价（必须写进发行说明）：**
+
+- 仍是**软件 GPU 路径**，`--disable-gpu` 还在 → **网页视频、3D / WebGL、DRM 内容都不正常**
+- 跑在 `--no-sandbox` 下 → 安全性靠容器边界，不靠 Chromium 沙箱
+- 只验了 VSCode / Claude Desktop / Chromium 三个，不等于"所有 Chromium 系都能跑"
+
+### 性能：路径层缓存
+
+三层缓存（`cwd` / `fd → 路径` / 父目录 fd）+ 分阶段启用：首次启动桌面关闭，成功起来后写 `cache-warm.marker`，之后每次 `NR_PERF_CACHE=7`。
+
+| 设备 | 无缓存 | 有缓存 | 提升 |
+|---|---:|---:|---:|
+| RMX3357（天玑 / Android 13） | 19.13 µs | 3.77 µs | 5.1× |
+| PLE110（SM8735 / Android 16） | 22.73 µs | 15.67 µs | **1.45×** |
+
+**代价与边界：**
+
+- 倍数是**设备限定**的。Android 16 那台的单次 syscall 地板约 15.7 µs，是 RMX3357 的 4 倍，缓存的收益被吃掉大半。对外只能说"某机型上 5.1 倍"，不能说"Husk 快 5 倍"。
+- 与 PRoot 的对比数据仍是 **11-24 的旧基准**（Husk 650 ms vs PRoot 3,734 ms，5.7×），**PRoot 没在新条件下重测**，不能把新数据直接代入。
+- 首轮桌面走非缓存路径，是保守兜底。
+- 细节与复现命令见 [路径层性能记录](docs/performance/path-shim.md)。
+
+### 输入与键盘
+
+- 软键盘组合键打通：去掉"按输入法写分支"的错误假设。**微信输入法走 `InputConnection.sendKeyEvent()`、Gboard 走 `commitText()`**，只处理后者会造成"换个输入法就失灵"。
+- 外接键盘 / 输入法输入对齐远程桌面语义；无障碍组件包名修正。
+- 键盘拦截自愈 + 准备页一键开启，覆盖安装与全新初始化都不再丢。
+- **代价**：依赖无障碍服务授权；系统可能回收，需要重新授权。
+
+### 桌面交互
+
+- 双指捏合呼出功能键条，两行直角半透明板，跟随 IME 上移。
+- **代价**：入口只有手势 + 键盘联动；键条是一个覆盖层，不参与窗口管理。
+
+### 诊断通道
+
+- 新增 `DiagnosticsProvider`（`content://com.linuxhub.myth.diagnostics`，`android.permission.DUMP` 保护），可在不点界面的前提下读状态、跑 guest 命令。
+- **代价**：只能由持有 DUMP 权限的调用方（`adb shell`、root）使用；普通应用进不来。
+
+### 已知限制
+
+- **Chromium 系视频 / 3D / DRM 不可用。** 真机核实 `/dev/video*`、`/dev/media*` 均为 0 个，`vainfo` 只打印版本无任何解码器——Android 的硬解藏在 `MediaCodec / Codec2 HAL` 后面，不向 Linux 用户态暴露 V4L2 节点。同路线（proot / Andronix / Termux:X11）的方案同样做不到 4K 硬解。
+- GPU 渲染能力本身是够的：`gegl` 实测 **OpenGL 4.6 Core（zink Vulkan 1.4 / Turnip / Adreno 825）**，瓶颈不在 GL 版本。
+- 进入远程桌面后不能直接切回本地桌面（沿用 2.0.0 的设计取舍）。
+- 键盘输入的持久化仍依赖系统无障碍服务状态。
+
+### 欠账（未验证项）
+
+- [ ] 新 loader / 旧 loader / PRoot 在**同一台设备、同一 rootfs、同一脚本**下重跑 `stat` / `open+close` / `find /usr`，产出正式的新比例。
+- [ ] Android 16 上 ~15.7 µs 地板的成因（推断是 seccomp / SIGSYS 成本，未验证）。
+- [ ] Chromium 视频与 3D 是否能在打开 GL 合成后改善（GL 4.6 已具备，未验）。
+
 ## [2.0.0-myth-zeus] - 2026-12-01
 
 ### 安装方式（2026-12-02 改）
