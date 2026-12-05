@@ -41,7 +41,6 @@ internal object FirefoxProduct {
         "install.sh",
         "doro-firefox",
         "firefox.desktop",
-        "mimeapps.list",
         "user.js",
         "userChrome.css",
     )

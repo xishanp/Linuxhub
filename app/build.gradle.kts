@@ -57,9 +57,12 @@ android {
 
     buildTypes {
         debug {
-            // 测试包单独一个 applicationId，避免验证时覆盖正式包的数据。
-            // 与 release 共用签名，便于在同一台设备上并存升级。
-            applicationIdSuffix = ".husk"
+            // 测试包默认单独一个 applicationId，避免验证时覆盖正式包的数据。
+            // -PdebugSamePackage=true 时保留正式包名，用同一签名覆盖安装，
+            // 仅用于需要 run-as 读取现有容器数据的真机回归。
+            if (project.findProperty("debugSamePackage") != "true") {
+                applicationIdSuffix = ".husk"
+            }
             signingConfig = signingConfigs.getByName("release")
         }
         release {
@@ -142,6 +145,9 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.kyant.backdrop)
+    // Shizuku：实验室功能用来以 shell 身份跑 am / settings / 窗口管理
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
     testImplementation(libs.junit)

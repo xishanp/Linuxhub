@@ -42,10 +42,9 @@ for lib in libgkcodecs.so libmozavcodec.so libmozavutil.so; do
     fi
 done
 
-install -d -m 0755 /usr/local/bin /usr/share/applications /etc/xdg
+install -d -m 0755 /usr/local/bin /usr/share/applications
 install -m 0755 "$stage/doro-firefox" /usr/local/bin/doro-firefox
 install -m 0644 "$stage/firefox.desktop" /usr/share/applications/firefox.desktop
-install -m 0644 "$stage/mimeapps.list" /etc/xdg/mimeapps.list
 
 install -d -m 0755 /opt/firefox/doro-profile/chrome
 if [ ! -s /opt/firefox/doro-profile/user.js ]; then

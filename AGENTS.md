@@ -1,47 +1,93 @@
-# LinuxHub 2.0 · 给智能体的说明
+# LinuxHub · 智能体入口
 
-## 0. 先搞清底座（别的模型最容易在这里改错方向）
+> 这个文件是仓库的**索引**，不是说明书。人类读者请看 `README.md`；
+> 如果你是第一次进这个仓库的 AI 智能体，按本文顺序读，**读完第 2 节再动手**。
 
-LinuxHub 2.0 在 Android ARM64 手机上原生运行完整 Ubuntu 24.04 + GNOME 46 桌面。
+## 0. 一句话定位
 
-- **桌面底座是 Husk 原生用户态**：glibc Linux 用户态直接作为 Android 应用进程跑在 Android 内核上。
-  **不走 PRoot 的 `ptrace` 路径翻译**，不加载第二套内核，不需要 root / Magisk。
-- **呈现是 HuskWD**：GNOME / Mutter / 应用走 Wayland，合成器把画面直接交给 Android SurfaceFlinger。
-- **双芯片**：高通 `Adreno → Zink → Turnip → KGSL`，天玑 `Mali → Zink → PanVK → kbase`。
-  两条链路共用同一套桌面与呈现接口，改动要两条一起想，别只按手上那台设备调。
-- **装机是整包镜像**：`app/src/main/assets/offline/rootfs-gnome-arm64.bin`
-  （约 1.4 GB，内部 gzip，解压后约 4.1 GB）。初始化只解压，**不执行任何 `dpkg`**。
-  要加包就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
-- **仓库边界**：本仓库是 App + 会话编排 + 镜像资产。运行时本体在 `xishanp/Husk`，
-  呈现与输入协议在 `xishanp/HuskWD`；那边的问题改那边，不要在本仓库打补丁绕过。
+**LinuxHub 在 Android ARM64 手机上原生运行完整 Ubuntu 24.04 + GNOME 46 桌面。
+桌面底座是 Husk 原生用户态 —— glibc Linux 用户态直接作为 Android 应用进程跑在 Android 内核上，
+不走 PRoot 的 `ptrace` 路径翻译，不加载第二套内核，不需要 root / Magisk。**
 
-### 不要带回来的历史包袱
+这一句不先记住，后面每一条都会改错方向。
 
-PRoot / X11 时期的东西不要再引入：`fake_id0`、路径重写、`ashmem → memfd`、
-`LD_PRELOAD` 系统调用拦截、X11 Present / VBlank / Damage 补丁、`virgl` 渲染器探测、
-"每个应用自己挑渲染器"的启动包装。GPU 环境由会话一次性写进整棵进程树
-（`etc/husk/gpu-env`），应用直接继承。
+## 1. 30 秒认人（别搞混的三个东西）
 
-## 1. 发布
+| 名字 | 是什么 | 在哪 |
+|---|---|---|
+| **Husk** | 运行时本体：把 glibc 用户态直接跑在 Android 内核上的 loader + syscall 路径映射 | 仓库 `xishanp/Husk`（**不在本仓库**） |
+| **HuskWD** | 呈现与输入：GNOME/Mutter 走 Wayland，合成器把画面直交 SurfaceFlinger | 仓库 `xishanp/HuskWD`（**不在本仓库**） |
+| **LinuxHub**（本仓库） | App + 会话编排 + 整包镜像资产 + 远程桌面 | 这里 |
 
-- 版本号不随小改递增：`versionCode 202` / `Myth-Zeus`，新包**直接替换** `myth-zeus` 发版里的资产。
-- 构建：`sh gradlew :app:assembleRelease`（zsh 下必须 `sh gradlew`）。
-- 签名：`~/.lotusai/signing/lotus-release.jks`，证书 `CN=Lotus AI`。
-- 发布前至少跑一次单测，并在真机（天玑 RMX3357，`adb -s UKHMMB8PYTGECMNV`）上验初始化到进桌面。
-- 高通一线通常没有设备在手，只能做代码路径核对——**没跑过就写"未验证"，不要写成已验收**。
+三个边界不能混：**运行时的问题去 Husk 改，呈现/输入协议的问题去 HuskWD 改，别在本仓库打补丁绕过。**
 
-## 2. X11 兼容路径（仅当任务明确要动它）
+## 2. 5 分钟速读路径（按顺序，别跳）
 
-X11（Xlorie）现在只给仍依赖 X11 的兼容应用用，不是桌面主路径。只有在改这条路径时：
+1. **本文件**（3 分钟）——定位、红线、地图，看完能判断"这次该动哪一层"。
+2. `ARCHITECTURE.md` 的**目录和第一层小标题**（10 分钟浏览，只精读你这次要动的那一层）。
+3. `CHANGELOG.md` 最后 3 条 —— 知道现在是什么状态、上一版改了什么。
+4. 你要动的目录（见第 4 节地图）。
+5. 只有要改镜像时才读 `OFFLINE_ASSETS.md`；只有要发版才读第 5 节。
 
-- 用 `-PrebuildX11Native=true` 重新编 native，不要用 `app/src/main/jniLibs-fallback`
-  里那份旧库发布。
-- 编完核对 APK 里有 `lib/arm64-v8a/libXlorie.so`，且导出了 `setContinuousFrames`。
+不需要读的：`REFACTOR_TODO.md`（历史待办）、`docs/research/`（调研记录）、
+`app/src/main/assets/husk/**`（二进制运行时资产）。
 
-## 3. 给别的智能体下指令时
+## 3. 红线（不许动，除非任务本身就是改它）
 
-- 第一句就说清：「桌面是 Husk 原生用户态，不是 PRoot」。不写这句，对方会按 PRoot 经验改错方向。
-- 让对方先读本文件、`ARCHITECTURE.md` 和相关 `docs/`，别凭印象猜。
-- 明确写清不许动的东西：`assets/offline/*.bin`、签名配置、`Husk 0.0.39` 运行时版本，
-  除非任务本身就是改它们。
-- 真机验证算数，代码推断不算数。
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 1.4 GB，内部 gzip，解压约 4.1 GB。
+  **初始化只解压，不执行任何 `dpkg`**。要加包就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
+- 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 202 / Myth-Zeus`。
+- Husk 0.0.39 运行时版本号。
+- PRoot / X11 时期的包袱不要带回来：`fake_id0`、路径重写、`ashmem → memfd`、
+  `LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 渲染器探测、
+  "每个应用自己挑渲染器"的启动包装。
+  GPU 环境由会话一次性写进整棵进程树（`etc/husk/gpu-env`），应用直接继承。
+
+## 4. 仓库地图（先定位，再读代码）
+
+| 路径 | 是什么 | 什么时候看 |
+|---|---|---|
+| `app/src/main/java/com/doro/terminal/shell/linux/` | 容器编排、初始化流程、路径常量、镜像解包 | 改初始化 / 环境 / 用户目录 |
+| `.../shell/wd/` | HuskWD 桥：Wayland 呈现、指针/键盘/剪贴板、几何换算 | 改桌面显示、输入、触摸板 |
+| `.../shell/desktop/` | 桌面会话、远程桌面服务、H.264 编码、TLS | 改远程/本地呈现、延迟 |
+| `.../shell/display/` | 呈现接口（Backend / Transport）抽象 | 加新后端时才看 |
+| `.../shell/apps/` | 安卓应用接入（枚举、启动、抽屉写入） | 改"原生 APK 应用"实验室功能 |
+| `.../shell/x11/` | X11（Xlorie）兼容路径 | **仅当任务明确要动它**，不是桌面主路径 |
+| `app/src/main/assets/offline/` | 镜像与离线资产 | 只读；改它要重新构建资产 |
+| `app/src/main/assets/desktop/` | GNOME overlay、会话脚本、GTK/图标主题 | 改桌面外观与会话行为 |
+| `app/src/main/assets/remote/` | 浏览器远程桌面页面（WebCodecs） | 改网页端显示/输入 |
+| `runtime/gnome-46/` | gnome-shell 源码（供 overlay 对照） | 需要确认上游行为时 |
+| `rust/linuxhub-sessiond/` | Rust 会话守护 | 改会话生命周期 |
+| `tools/offline/` | 镜像构建脚本 | 加包 / 重打镜像 |
+| `docs/design/` | 设计文档与现场证据 | 查"为什么这么定" |
+
+## 5. 构建与验证（真机验证算数，代码推断不算数）
+
+```sh
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
+```
+
+- 产物：`app/build/outputs/apk/release/app-release.apk`，签名证书 `CN=Lotus AI`。
+- 装机前确认包名 `com.linuxhub.myth`、`versionCode 202` —— 同签名同版本才能覆盖安装。
+- 真机：天玑 RMX3357（`adb -s UKHMMB8PYTGECMNV`）。
+  高通一线通常没有设备在手，只能做代码路径核对 —— **没跑过就写"未验证"，不要写成已验收**。
+- 发布：版本号不随小改递增，新包**直接替换** `myth-zeus` 发版里的资产。
+
+## 6. 给别的智能体派活时的第一句
+
+> 「桌面是 Husk 原生用户态，不是 PRoot。动手前先读 AGENTS.md。」
+
+不写这句，对方会按 PRoot 的经验改错方向（去加 `ptrace` 拦截、去改 `fake_id0`、去挑 `virgl`），
+这些在本仓库全部是历史包袱。
+
+## 7. 文档索引
+
+| 文件 | 用途 |
+|---|---|
+| `README.md` | 面向人类的产品说明与功能清单 |
+| `ARCHITECTURE.md` | 分层、数据流、各层职责（改代码前必读对应章节） |
+| `CHANGELOG.md` | 每版改了什么 |
+| `OFFLINE_ASSETS.md` | 镜像 / 离线资产的构成与生成 |
+| `docs/design/` | 设计决策与真机证据 |
+| `CONTRIBUTING.md` / `SECURITY.md` | 协作与安全口径 |

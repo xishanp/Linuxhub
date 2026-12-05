@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 读应用列表：把可启动的安卓应用映射到 Linux 桌面（不涉及包内容） -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -35,7 +37,16 @@
         android:theme="@style/Theme.MyApplication"
         tools:replace="android:allowBackup"
         tools:targetApi="31">
-        <activity android:name="com.termux.x11.MainActivity" tools:node="remove" />
+            <!-- Shizuku：实验室功能以 shell 身份执行窗口 / 设置命令 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+<activity android:name="com.termux.x11.MainActivity" tools:node="remove" />
         <activity android:name="com.termux.x11.LoriePreferences" tools:node="remove" />
         <activity
             android:name="com.java.myapplication.MainActivity"

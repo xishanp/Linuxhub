@@ -1,3 +1,5 @@
+> **如果你是 AI 智能体**：桌面是 **Husk 原生用户态，不是 PRoot**。动手前先读 [`AGENTS.md`](AGENTS.md)（定位 / 红线 / 仓库地图 / 阅读顺序）。
+
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">

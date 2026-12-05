@@ -256,7 +256,8 @@ class DesktopDefaultsTest {
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-terminal.desktop").contains("Icon=utilities-terminal"))
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-terminal.desktop").contains("--hide-menubar"))
         assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/doro-home.desktop").contains("Icon=user-home"))
-        assertTrue(asset("${DesktopDefaults.ASSET_ROOT}/mimeapps.list").contains("x-scheme-handler/https=firefox.desktop"))
+        assertFalse(File("src/main/assets/${DesktopDefaults.ASSET_ROOT}/mimeapps.list").exists())
+        assertFalse(DesktopDefaults.homeProfileAssets.any { it.destination == ".config/mimeapps.list" })
     }
 
     @Test fun debPackagesOpenWithLinuxHubInstaller() {
@@ -267,9 +268,13 @@ class DesktopDefaultsTest {
         assertTrue(desktop.contains("application/vnd.debian.binary-package"))
         assertTrue(desktop.contains("application/x-deb"))
         assertTrue(desktop.contains("application/x-debian-package"))
-        val mimeapps = asset("${DesktopDefaults.ASSET_ROOT}/mimeapps.list")
+        // Browser defaults are user-owned: the installer may add only its own
+        // three deb associations and must never seed text/html or Firefox.
+        val mimeapps = DesktopCompatibility.ensureDebMimeAssociations("")
         assertTrue(mimeapps.contains("application/vnd.debian.binary-package=linuxhub-deb-installer.desktop;"))
         assertTrue(mimeapps.contains("application/x-debian-package=linuxhub-deb-installer.desktop;"))
+        assertFalse(mimeapps.contains("text/html="))
+        assertFalse(mimeapps.contains("firefox.desktop"))
         val installer = asset("${DesktopDefaults.ASSET_ROOT}/linuxhub-deb-installer.sh")
         assertTrue(installer.contains("dpkg-deb -f"))
         assertTrue(installer.contains("sudo apt-get install -y \"${'$'}package\""))

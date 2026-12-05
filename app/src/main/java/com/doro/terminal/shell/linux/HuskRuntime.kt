@@ -41,7 +41,8 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
-        private const val ASSET_REVISION = "husk-runtime-hardware-unified-52-stat-errno-no-cache-20261203"
+        private const val ASSET_REVISION = "husk-runtime-hardware-unified-63-p0stable-nocache-20261205"
+        private const val LOADER_SHA256 = "a73703ab8cce1b36f78db98a94665faa3eb4b57b3eae74353ef1bcefe05c3fb3"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         private const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
@@ -59,15 +60,15 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
          */
         private val mutterWdLibs = listOf(
             Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
-                "87bc785035647a5b95238e7a56f5fe80a54fc35c5e940f5c58cc350aafe9f5a5"),
+                "ddaa6f8b3c9a9fe1411d5c1b96b2974be1a3f6a910fe20d3857b06566e43c22b"),
             Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
-                "220f7169e5d194d53f3dd675be84b5708a57760d3947bf2904ca07f35c4b8fbb"),
+                "a3a7b24139b718b60d3426796631853535ec34d4e5b5f48abd020fb79c710ed7"),
             Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
-                "7bd248dc00c2b10c526937a67f73eb3cf66e0f5ea80cab31135813bf1670fcfb"),
+                "1ce2fae22387c22c0fc6bd3519d572426f296f6ef1609b14653d1fe97a436439"),
             Triple("libmutter-cogl-pango-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
-                "44caa39df2323cfef9bd11b252dbccfd9a547252ca33eaaeaa58ba1c70103a54"),
+                "74ec910cb39e804bad179f6d75561537a3ef31c9ccc0df9877500edd1e38b6d9"),
             Triple("libmutter-mtk-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
-                "2d1aa09242531c85802a38ce07e3809d66e6e0fcbf0bcf70c69ba6093326583d"),
+                "f9a08912e3c5dda222643bb2ee6b5a67fea137b5387311b4a18ad2c340626c02"),
         )
 
         /**
@@ -169,10 +170,15 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
         synchronized(this) {
             val marker = File(baseDir, "husk/assets.version")
             val refresh = !marker.isFile || marker.readText().trim() != ASSET_REVISION
-            if (refresh || !loader.isFile) {
+            val loaderHash = sha256(loader)
+            if (refresh || loaderHash != LOADER_SHA256) {
                 loader.parentFile?.mkdirs()
                 copyAsset(LOADER_ASSET, loader)
                 loader.setExecutable(true, false)
+                val installed = sha256(loader)
+                check(installed == LOADER_SHA256) {
+                    "Husk loader install failed: ${installed?.take(12)} != ${LOADER_SHA256.take(12)}"
+                }
             }
             val sbin = File(rootfsDir, "usr/sbin")
             if (!sbin.isDirectory) return
@@ -748,8 +754,44 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 installed++
             }
         }
+        ensureMutterSonameSymlink()
         if (installed > 0) Log.i(TAG, "ensureInstalled mutter-wd installed=$installed")
 
+    }
+
+    /**
+     * The WD mutter build is copied as the real `.so.0.0.0` payload, but the
+     * guest's loader opens the soname `libmutter-14.so.0`.  A fresh image
+     * usually carries that symlink from the Ubuntu package; an old or partially
+     * repaired tree may have lost it.  Leaving the dangling soname makes
+     * gnome-shell exit before it can start (the user sees an exit 1 shell and,
+     * in some sessions, a later SIGSEGV during cleanup).  Enforce the relative
+     * link every time the runtime is prepared instead of relying on the image.
+     */
+    private fun ensureMutterSonameSymlink() {
+        val dir = File(rootfsDir, "usr/lib/aarch64-linux-gnu")
+        val target = File(dir, "libmutter-14.so.0.0.0")
+        if (!target.isFile) return
+        val link = File(dir, "libmutter-14.so.0")
+        val expected = target.name
+        val current = runCatching {
+            if (!java.nio.file.Files.isSymbolicLink(link.toPath())) null
+            else java.nio.file.Files.readSymbolicLink(link.toPath()).toString()
+        }.getOrNull()
+        if (current == expected) return
+        runCatching { java.nio.file.Files.deleteIfExists(link.toPath()) }
+        val created = runCatching {
+            java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(expected))
+        }.isSuccess
+        if (!created) {
+            // Some Android filesystems expose symlink creation through
+            // android.system.Os but not through java.nio; keep the fallback.
+            runCatching {
+                java.nio.file.Files.deleteIfExists(link.toPath())
+                Os.symlink(expected, link.path)
+            }
+        }
+        Log.i(TAG, "mutter soname symlink ensured target=$expected current=${current ?: "missing"}")
     }
 
     /**
@@ -760,6 +802,10 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
      */
     private fun freezeRuntimeState() {
         var fixed = 0
+
+        // A stale symlink is as fatal as a stale library: keep the soname
+        // pointing at the exact payload installed above on every session.
+        ensureMutterSonameSymlink()
 
         // 1) mutter 的私有库只能待在 mutter-14/ 子目录里。
         //    之前构建脚本把它们顺手也拷进了 /usr/lib/aarch64-linux-gnu/，
@@ -935,7 +981,11 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
      * A launchable argv. [user] null means the guest's root identity (which is
      * what a 2.0 desktop/session process runs as before it switches).
      */
-    fun command(user: String?, command: List<String>): List<String> {
+    fun command(
+        user: String?,
+        command: List<String>,
+        extraEnvironment: Map<String, String> = emptyMap(),
+    ): List<String> {
         // There is no proot fallback any more: a missing loader is a broken
         // install, and it must say so instead of failing inside exec().
         check(loader.isFile) { "Husk 运行时缺失：${loader.path}，请重新初始化 Ubuntu" }
@@ -954,6 +1004,11 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
             add("LOGNAME=$name")
             add("SHELL=$shell")
             add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games")
+            // /opt/node22 is our self-contained Node runtime, while Debian's
+            // Babel packages install their dependency tree outside npm's
+            // prefix. Node 22 does not search /usr/share/nodejs by itself, so
+            // both roots have to be explicit after `env -i`.
+            add("NODE_PATH=/usr/share/nodejs:/opt/node22/lib/node_modules:/usr/lib/nodejs")
             add("LANG=C.UTF-8")
             add("TERM=xterm-256color")
             add("COLORTERM=truecolor")
@@ -963,6 +1018,9 @@ class HuskRuntime(private val rootfsDir: File, private val baseDir: File) {
                 add("NR_FAKE_UID=${identity[0]}")
                 add("NR_FAKE_GID=${identity[1]}")
             }
+            // ProcessBuilder.environment() only reaches the loader. Anything a
+            // child needs after guest-side `env -i` must be repeated here.
+            extraEnvironment.forEach { (key, value) -> add("$key=$value") }
             addAll(command)
         }
     }

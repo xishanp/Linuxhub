@@ -44,7 +44,6 @@ internal object DesktopDefaults {
         ProfileAsset("$ASSET_ROOT/genmon-user-7.rc", ".config/xfce4/panel/genmon-7.rc"),
         ProfileAsset("$ASSET_ROOT/genmon-battery-8.rc", ".config/xfce4/panel/genmon-8.rc"),
         ProfileAsset("$ASSET_ROOT/plank-autostart.desktop", ".config/autostart/plank.desktop"),
-        ProfileAsset("$ASSET_ROOT/mimeapps.list", ".config/mimeapps.list"),
         ProfileAsset("$ASSET_ROOT/helpers.rc", ".config/xfce4/helpers.rc"),
     )
 

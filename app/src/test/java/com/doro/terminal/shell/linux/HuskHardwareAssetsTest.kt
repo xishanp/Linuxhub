@@ -4,6 +4,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 class HuskHardwareAssetsTest {
     @Test
@@ -11,6 +12,25 @@ class HuskHardwareAssetsTest {
         assertFalse(
             "debug assets must not contain a second husk-bridges copy",
             File("src/debug/assets/husk/arm64-v8a/husk-bridges").exists(),
+        )
+    }
+
+    @Test
+    fun loaderAssetMatchesThePinnedP0StableDigest() {
+        val file = File("src/main/assets/husk/arm64-v8a/libld.so")
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        assertTrue(
+            "loader asset drifted from the pinned stable build: $actual",
+            actual == "a73703ab8cce1b36f78db98a94665faa3eb4b57b3eae74353ef1bcefe05c3fb3",
         )
     }
 
