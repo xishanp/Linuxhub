@@ -50,6 +50,8 @@
 
 LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, applications, terminal and files run locally on the phone, directly on the Android kernel. Remote desktop is an optional capability.
 
+> Reading this repository with an agent? Start with [`AGENTS.md`](AGENTS.md) — positioning, red lines, repository map and reading order live there.
+
 | Release | Value |
 | --- | --- |
 | Desktop family | `Myth` |
