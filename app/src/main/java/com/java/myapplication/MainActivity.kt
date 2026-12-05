@@ -122,11 +122,6 @@ import com.doro.terminal.shell.linux.InstallationTaskProgress
 import com.doro.terminal.shell.linux.InstallationTaskStatus
 import com.doro.terminal.shell.linux.LinuxAccount
 import com.doro.terminal.shell.linux.LinuxContainerManager
-import com.doro.terminal.shell.apps.GuestGuiApps
-import com.doro.terminal.shell.apps.GuestAppLauncher
-import com.doro.terminal.shell.apps.GuestAppShortcuts
-import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
-import com.doro.terminal.shell.linux.ContainerPaths
 import com.doro.terminal.shell.linux.LinuxProcessSession
 import com.doro.terminal.shell.linux.SetupCatalog
 import com.doro.terminal.shell.linux.TerminalLaunchSpec
@@ -375,7 +370,6 @@ class MainActivity : ComponentActivity() {
                 start()
             }
         }
-        intent?.getStringExtra(GuestAppShortcuts.EXTRA_GUEST_APP)?.let { launchGuestAppShortcut(it) }
         val uiState = getSharedPreferences(
             DesktopSessionService.UI_STATE_PREFERENCES,
             MODE_PRIVATE,
@@ -415,51 +409,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        intent.getStringExtra(GuestAppShortcuts.EXTRA_GUEST_APP)?.let { launchGuestAppShortcut(it) }
-    }
-
-    /**
-     * 安卓桌面快捷方式点开：「deb 应用上桌面」的**档 1**。
-     *
-     * 先把桌面对话拉起来（没起的话），等 Wayland socket 出现，再在会话里把那个程序
-     * 拉起来。底层仍是完整会话 —— 真·最小链路（不启 gnome-shell）还没做，不假装做了。
-     * 失败只写日志，绝不因为一个快捷方式把 App 弄崩。
-     */
-    private fun launchGuestAppShortcut(desktopFile: String) {
-        if (!containerManager.isInitialized()) {
-            Log.w("LinuxHubShortcut", "容器没初始化，$desktopFile 先不处理")
-            return
-        }
-        Thread {
-            val user = containerManager.loadConfig()?.username ?: return@Thread
-            runCatching { LinuxHubDesktopSession.start(this) }
-                .onFailure { Log.w("LinuxHubShortcut", "起会话失败：${it.message}") }
-            val rootfs = ContainerPaths(this).rootfsDir
-            val socket = java.io.File(rootfs, "tmp/runtime-$user/wayland-0")
-            val deadline = System.currentTimeMillis() + 150_000L
-            while (System.currentTimeMillis() < deadline && !socket.exists()) {
-                runCatching { Thread.sleep(1_000L) }
-            }
-            if (!socket.exists()) {
-                Log.w("LinuxHubShortcut", "会话 150s 没起来，$desktopFile 没拉起来")
-                return@Thread
-            }
-            val entry = GuestGuiApps.list(this).firstOrNull { it.source == desktopFile }
-            if (entry == null) {
-                Log.w("LinuxHubShortcut", "guest 里找不到 $desktopFile（被卸载了？）")
-                return@Thread
-            }
-            val result = GuestAppLauncher.launch(this, entry, user)
-            Log.i("LinuxHubShortcut", "${entry.name} started=${result.started} ${result.detail}")
-        }.apply {
-            name = "linuxhub-guestapp-shortcut"
-            isDaemon = true
-        }.start()
     }
 
     private fun initializeLinux(

@@ -55,15 +55,11 @@ import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.DeviceGpuProbe
 import com.doro.terminal.shell.apps.AndroidAppsToDesktop
 import com.doro.terminal.shell.apps.GuestGuiApps
-import com.doro.terminal.shell.apps.GuestAppShortcuts
-import com.doro.terminal.shell.linux.ContainerPaths
 import java.io.File
 import com.doro.terminal.shell.apps.AndroidAppBridge
 import com.doro.terminal.shell.apps.ShizukuBridge
 import com.doro.terminal.shell.desktop.GuestCursor
 import com.doro.terminal.shell.linux.GpuRenderMode
-import com.doro.terminal.shell.linux.EnvironmentSelfCheck
-import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import com.doro.terminal.shell.x11.X11State
@@ -198,25 +194,18 @@ private fun shizukuText(state: ShizukuBridge.State): String = when (state) {
 /**
  * 实验室：一个入口，一个功能。
  *
- * 这里只放还没上主线、但已经能用清楚的东西。现在只有一项「原生 APK 应用」——
+ * 只放还没上主线、但已经能用清楚的东西。现在只有一项「原生 APK 应用」——
  * 前置条件（Shizuku、自由窗口）全部收在这一项里面，不单独占位。
+ *
+ * 2026-12-05：原来的「deb 应用上桌面」和「自检」两条入口已按用户要求撤掉，
+ * 只剩这一项。自检引擎（[EnvironmentSelfCheck]）还留在树里，没接 UI。
  */
 @Composable
 private fun LabsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     var appsOpen by remember { mutableStateOf(false) }
-    var supportOpen by remember { mutableStateOf(false) }
-    var checkOpen by remember { mutableStateOf(false) }
-    if (checkOpen) {
-        LabsSelfCheckPage(onBack = { checkOpen = false })
-        return
-    }
     if (appsOpen) {
         LabsNativeApkPage(onBack = { appsOpen = false })
-        return
-    }
-    if (supportOpen) {
-        LabsDebAppsPage(onBack = { supportOpen = false })
         return
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -230,131 +219,15 @@ private fun LabsPage(onBack: () -> Unit) {
                     .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
             ) {
                 SettingSection("功能")
-                ActionSetting("自检", "查一遍这套环境还能不能用") { checkOpen = true }
                 ActionSetting(
                     "原生 APK 应用",
                     if (AndroidAppsToDesktop.isEnabled(context)) "已开启" else "未开启",
                 ) { appsOpen = true }
-                ActionSetting("deb 应用上桌面", "装好的 Linux 应用 → 安卓桌面图标") { supportOpen = true }
                 Spacer(Modifier.height(20.dp))
                 Text(
                     "把安卓应用放进「打开应用」抽屉，点开就是原生窗口。默认关闭，不写任何东西。",
                     color = XText, fontSize = 12.sp,
                 )
-                Spacer(Modifier.height(112.dp))
-            }
-        }
-    }
-}
-
-/**
- * 实验室 · 自检。
- *
- * 一键把「这套环境还能不能用」查一遍，结果能复制。只读，不改任何状态。
- * 为什么要它：这一版出过太多次"某个入口静默坏了、但界面上一切正常"，
- * 每次都要人肉回忆上一条命令在哪。
- */
-@Composable
-private fun LabsSelfCheckPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var busy by remember { mutableStateOf(false) }
-    var report by remember { mutableStateOf<EnvironmentSelfCheck.Report?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
-
-    fun start() {
-        if (busy) return
-        busy = true
-        note = null
-        Thread {
-            var result: EnvironmentSelfCheck.Report? = null
-            var failure: String? = null
-            try {
-                result = EnvironmentSelfCheck.run(context) { script, timeoutMs ->
-                    runCatching {
-                        LinuxContainerManager(context.applicationContext)
-                            .executeContainerCommand(script, timeoutMs = timeoutMs)
-                    }.getOrNull()?.takeIf { it.output.isNotBlank() }?.output
-                }
-            } catch (t: Throwable) {
-                failure = t.message ?: t.toString()
-            }
-            // 落一份到外部应用目录：adb 能直接取，排障不用用户截图
-            result?.let { done ->
-                runCatching {
-                    val dir = context.getExternalFilesDir(null) ?: context.filesDir
-                    File(dir, "selfcheck-last.txt").writeText(done.raw)
-                }
-            }
-            Handler(Looper.getMainLooper()).post {
-                busy = false
-                report = result
-                note = failure?.let { "自检没跑起来：$it" }
-            }
-        }.apply { isDaemon = true }.start()
-    }
-
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
-        ) {
-            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
-            LinuxHubPageHeader("自检")
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
-            ) {
-                ActionSetting("运行自检", if (busy) "正在跑…" else "点这里") { start() }
-                if (report != null) {
-                    ActionSetting("复制结果", "贴到聊天/issue") {
-                        runCatching {
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(
-                                android.content.ClipData.newPlainText("linuxhub-selfcheck", report!!.raw)
-                            )
-                            note = "已复制"
-                        }.onFailure { note = "复制失败：${it.message}" }
-                    }
-                }
-
-                note?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, color = XText, fontSize = 13.sp)
-                }
-
-                val current = report
-                if (current == null) {
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "只读检查：加载器/libc 版本、缓存预热、默认浏览器、lstat 软链语义、" +
-                            "/sdcard 写、env -i、claude、sudo、Wayland、音频、GPU、相机、DNS、磁盘。",
-                        color = XText, fontSize = 12.sp,
-                    )
-                } else {
-                    SettingSection("结果")
-                    NoteSetting("汇总", current.summary)
-                    current.items.forEach { item ->
-                        val color = when (item.state) {
-                            EnvironmentSelfCheck.State.OK -> Color(0xFF67D98C)
-                            EnvironmentSelfCheck.State.WARN -> Color(0xFFE8C468)
-                            EnvironmentSelfCheck.State.FAIL -> Color(0xFFE86A6A)
-                            EnvironmentSelfCheck.State.SKIP -> XText
-                        }
-                        val mark = when (item.state) {
-                            EnvironmentSelfCheck.State.OK -> "✓"
-                            EnvironmentSelfCheck.State.WARN -> "!"
-                            EnvironmentSelfCheck.State.FAIL -> "✗"
-                            EnvironmentSelfCheck.State.SKIP -> "–"
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("$mark ${item.name}", color = color, fontSize = 14.sp)
-                            Text(item.detail, color = XText, fontSize = 12.sp)
-                        }
-                    }
-                }
                 Spacer(Modifier.height(112.dp))
             }
         }
@@ -478,110 +351,6 @@ private fun LabsNativeApkPage(onBack: () -> Unit) {
                 Text(
                     "写入位置：~/.local/share/applications（「打开应用」网格读取的目录）。" +
                         "点开图标会起真正的安卓应用窗口，不是嵌进桌面的镜像。",
-                    color = XText, fontSize = 12.sp,
-                )
-                Spacer(Modifier.height(112.dp))
-            }
-        }
-    }
-}
-
-/**
- * 实验室 · deb 应用上桌面。
- *
- * 目标：deb 装出来的应用能变成安卓桌面上的图标，点开只起"最小链路"，
- * 而不是整套 GNOME。
- *
- * 现在的进度说实话：**读取已经通了**（这里列的就是 guest 里真实的 .desktop），
- * **快捷方式和最小链路还没接线**。所以这一页只做只读展示，不放假开关。
- */
-@Composable
-private fun LabsDebAppsPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<GuestGuiApps.Entry>?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var pinning by remember { mutableStateOf<String?>(null) }
-    var pinNote by remember { mutableStateOf<String?>(null) }
-
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
-        ) {
-            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
-            LinuxHubPageHeader("deb 应用上桌面")
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
-            ) {
-                SettingSection("进度")
-                NoteSetting("读取已装应用", if (apps == null) "未读取" else "已读取 ${apps?.size} 个")
-                NoteSetting("安卓桌面图标", "可生成（系统会弹一次确认）")
-                NoteSetting("点开之后", "档 1：在会话里直接拉起该程序")
-                NoteSetting("最小链路（不启 shell）", "未做，要真机验合成器")
-                pinNote?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = XText, fontSize = 13.sp)
-                }
-
-                SettingSection("guest 里已装的图形应用")
-                ActionSetting("扫描", if (busy) "…" else "读取 .desktop") {
-                    if (busy) return@ActionSetting
-                    busy = true
-                    Thread {
-                        val result = GuestGuiApps.list(context)
-                        Handler(Looper.getMainLooper()).post {
-                            busy = false
-                            apps = result
-                        }
-                    }.apply { isDaemon = true }.start()
-                }
-                apps?.take(40)?.forEach { entry ->
-                    ActionSetting(
-                        entry.name,
-                        if (pinning == entry.source) "处理中…" else "上桌面",
-                    ) {
-                        if (pinning != null) return@ActionSetting
-                        pinning = entry.source
-                        pinNote = null
-                        Thread {
-                            val user = AndroidAppsToDesktop.username(context) ?: "husk"
-                            val paths = ContainerPaths(context)
-                            // SVG 交给 guest 里已有的 librsvg 转；产物落在 guest /tmp，
-                            // 宿主机从 rootfs/tmp 取，避免把 host 路径喂给 guest。
-                            val raster: (File, File) -> Boolean = raster@{ svg, out ->
-                                val ok = runCatching {
-                                    val guestSvg = "/" + svg.relativeTo(paths.rootfsDir).path
-                                    val guestOut = "/tmp/linuxhub-icon-${GuestAppShortcuts.id(entry)}.png"
-                                    val hostOut = File(paths.rootfsDir, guestOut.trimStart('/'))
-                                    val cmd = "rsvg-convert -w 192 -h 192 '$guestSvg' -o '$guestOut'"
-                                    val result = LinuxContainerManager(context.applicationContext)
-                                        .executeContainerCommand(cmd, timeoutMs = 20_000)
-                                    if (result.exitCode != 0 || !hostOut.isFile) return@runCatching false
-                                    hostOut.copyTo(out, overwrite = true)
-                                    true
-                                }.getOrDefault(false)
-                                ok
-                            }
-                            val icon = GuestAppShortcuts.prepareIcon(context, entry, raster)
-                            val pin = GuestAppShortcuts.requestPin(context, entry, icon)
-                            Handler(Looper.getMainLooper()).post {
-                                pinning = null
-                                pinNote = buildString {
-                                    append(entry.name).append("：").append(pin.message)
-                                    if (icon == null) append("（没找到可用图标，用系统默认图）")
-                                }
-                            }
-                        }.apply { isDaemon = true }.start()
-                    }
-                }
-                if (apps.isNullOrEmpty() && apps != null) {
-                    Text("没读到 .desktop：确认容器已初始化", color = XText, fontSize = 12.sp)
-                }
-
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "下一步（还没做）：把选中的应用生成安卓桌面快捷方式，点开只起该应用所需的最小链路，" +
-                        "不启动完整 GNOME。页面上的项都是真实读取结果，没有假开关。",
                     color = XText, fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(112.dp))
