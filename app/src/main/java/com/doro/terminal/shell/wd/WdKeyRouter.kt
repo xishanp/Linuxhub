@@ -35,6 +35,60 @@ internal object WdKeyRouter {
     /** 无障碍拦截是否该生效：桌面在跑就拦，否则放行给系统。 */
     fun interceptEnabled(): Boolean = desktopVisible
 
+    /**
+     * 无障碍过滤层要不要**抢**这一个键。
+     *
+     * 无障碍的按键过滤在 InputDispatcher 里，**先于窗口、也先于输入法**。所以它是
+     * 唯一能把 Ctrl+C 从安卓输入法手里拿回来的位置：软键盘一举起来，输入法就
+     * 把 Ctrl+C 当自己的"复制"吃掉，应用层连日志都收不到（实测：只剩退格
+     * evdev=14，一个 Ctrl 都没有）。
+     *
+     * 但只能抢"输入法不该管"的键，否则中文就死了：
+     *   * 组字中 —— 一个都不抢（拼音/候选/退格全归输入法）
+     *   * 带 Ctrl / Alt / Meta —— 抢（组合键输入法管不着）
+     *   * 控制键白名单 —— 抢（Esc/Tab/Enter/退格/Delete/方向/Home/End/PgUp/PgDn/F1-F12）
+     *   * 其余可打印字符 —— 放行给输入法，由它组字后 commitText 整段刷入
+     */
+    fun shouldIntercept(event: KeyEvent): Boolean {
+        if (WdIme.composing) return false
+        val meta = event.metaState and (
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or KeyEvent.META_META_ON
+            )
+        if (meta != 0) return true
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_ESCAPE,
+            KeyEvent.KEYCODE_TAB,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_DEL,
+            KeyEvent.KEYCODE_FORWARD_DEL,
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_MOVE_HOME,
+            KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_INSERT,
+            KeyEvent.KEYCODE_SYSRQ,
+            KeyEvent.KEYCODE_F1,
+            KeyEvent.KEYCODE_F2,
+            KeyEvent.KEYCODE_F3,
+            KeyEvent.KEYCODE_F4,
+            KeyEvent.KEYCODE_F5,
+            KeyEvent.KEYCODE_F6,
+            KeyEvent.KEYCODE_F7,
+            KeyEvent.KEYCODE_F8,
+            KeyEvent.KEYCODE_F9,
+            KeyEvent.KEYCODE_F10,
+            KeyEvent.KEYCODE_F11,
+            KeyEvent.KEYCODE_F12,
+            -> true
+            else -> false
+        }
+    }
+
     fun handleAccessibilityKey(event: KeyEvent): Boolean {
         val s = sink ?: return false
         val ok = s(event)

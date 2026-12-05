@@ -243,7 +243,7 @@ internal object WdKeyInput {
                 AndroidKeyEvent.META_ALT_ON or
                 AndroidKeyEvent.META_META_ON
             )) != 0
-        if (!hasCtrlAltMeta && e.isPrintingKey && WdIme.anchorFocused) {
+        if (!hasCtrlAltMeta && e.isPrintingKey && WdIme.imeVisible()) {
             Log.i(TAG, "key $keyCode handed to IME (text path)")
             return false
         }

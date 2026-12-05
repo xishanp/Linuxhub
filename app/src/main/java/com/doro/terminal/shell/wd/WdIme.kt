@@ -51,6 +51,24 @@ internal class WdIme(
         @Volatile
         var anchorFocused: Boolean = false
 
+        /** 宿主画布。用来问系统「软键盘这会儿是不是真的在显示」。 */
+        @Volatile
+        private var hostView: View? = null
+
+        /**
+         * 软键盘是否真的显示着。
+         *
+         * 这才是"字母该交给输入法，还是当键码直通"的判据。不能用 anchorFocused：
+         * 锚点会一直持有焦点（它是输入法的落点），那样即使软键盘收起，字母也会被
+         * 交给输入法、然后无声消失。反过来，只有输入法真的举起来时它才会组字。
+         */
+        fun imeVisible(): Boolean {
+            val v = hostView ?: return false
+            return runCatching {
+                v.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            }.getOrDefault(false)
+        }
+
         /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
     }
@@ -80,6 +98,7 @@ internal class WdIme(
         (host.parent as? ViewGroup)?.addView(hiddenInput)
         target = hiddenInput
         hiddenInput.setOnFocusChangeListener { _, hasFocus -> anchorFocused = hasFocus }
+        hostView = host
     }
 
     /** 输入法把文字交给当前焦点 editor；这里只提供接收点，不主动抢焦点。 */

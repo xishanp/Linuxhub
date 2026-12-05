@@ -111,28 +111,55 @@ public class KeyInterceptor extends AccessibilityService {
         recheck();
     }
 
+    private static boolean watchdogPosted = false;
+    private static final int WATCHDOG_MS = 5000;
+    private static final Runnable watchdogCallback = () -> {
+        watchdogPosted = false;
+        recheck();
+    };
+
+    /**
+     * 把按键过滤位对齐到「桌面是否可见」。
+     *
+     * 以前这里信的是自己的 `enabled` 字段，系统那边被别人（或自己重启）改掉就永久
+     * 对不上——表现就是"用一会儿就不灵了，得重新去设置里开"。现在每次都读
+     * `getServiceInfo().flags`（系统里的真实值）再决定要不要写。
+     *
+     * 另外去掉了原来那个"离开桌面 120 秒后才清过滤位"的延迟：它会让状态悬着，
+     * 回来若没触发 recheck 就一直不灵。现在离开就立刻清、回来就立刻置。
+     *
+     * 另加 5 秒看门狗：桌面前台期间定期对账一次，被系统回收（ColorOS 会这么干）
+     * 就立刻补回去——前提是有 WRITE_SECURE_SETTINGS 授权。
+     */
     public static void recheck() {
         Host a = INSTANCE;
-        boolean shouldBeEnabled = (a != null && self != null) && a.isAccessibilityInterceptEnabled();
-        Log.i("KeyInterceptor", "recheck self=" + (self != null) +
-                " should=" + shouldBeEnabled + " enabled=" + (self != null && self.enabled) +
-                " visible=" + WdKeyRouter.INSTANCE.getDesktopVisible() +
-                " focused=" + WdKeyRouter.INSTANCE.getWindowFocused());
-        if (self != null && shouldBeEnabled != self.enabled) {
-            if (shouldBeEnabled) {
-                handler.removeCallbacks(disableImmediatelyCallback);
-                android.util.Log.d("KeyInterceptor", "enabling interception service");
-                AccessibilityServiceInfo info = self.getServiceInfo();
-                if (info == null) {
-                    Log.w("KeyInterceptor", "service info unavailable while enabling");
-                    return;
-                }
-                info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-                self.setServiceInfo(info);
-                self.enabled = true;
-            } else {
-                handler.postDelayed(disableImmediatelyCallback, 120000);
-            }
+        if (self == null) return;
+        boolean shouldBeEnabled = a != null && a.isAccessibilityInterceptEnabled();
+
+        AccessibilityServiceInfo info = self.getServiceInfo();
+        if (info == null) {
+            Log.w("KeyInterceptor", "service info unavailable while rechecking");
+            return;
+        }
+        boolean hasFlag =
+                (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+        self.enabled = hasFlag;
+
+        if (shouldBeEnabled && !hasFlag) {
+            info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            self.setServiceInfo(info);
+            self.enabled = true;
+            Log.i("KeyInterceptor", "键过滤已开启");
+        } else if (!shouldBeEnabled && hasFlag) {
+            info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            self.setServiceInfo(info);
+            self.enabled = false;
+            Log.i("KeyInterceptor", "键过滤已关闭");
+        }
+
+        if (shouldBeEnabled && !watchdogPosted) {
+            watchdogPosted = true;
+            handler.postDelayed(watchdogCallback, WATCHDOG_MS);
         }
     }
 
@@ -154,7 +181,8 @@ public class KeyInterceptor extends AccessibilityService {
         int keyCode = event.getKeyCode();
         boolean releaseTrackedKey = event.getAction() == KeyEvent.ACTION_UP
                 && pressedKeys.contains(keyCode);
-        boolean intercept = instance.isAccessibilityInterceptEnabled();
+        boolean intercept = instance.isAccessibilityInterceptEnabled()
+                && WdKeyRouter.INSTANCE.shouldIntercept(event);
 
         boolean ret = false;
         if (intercept || releaseTrackedKey)
@@ -164,8 +192,6 @@ public class KeyInterceptor extends AccessibilityService {
             pressedKeys.add(keyCode);
         else if (event.getAction() == KeyEvent.ACTION_UP)
             pressedKeys.remove(keyCode);
-
-        recheck();
 
         return ret;
     }
