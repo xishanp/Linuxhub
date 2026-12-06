@@ -46,6 +46,10 @@
   <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 在 Android 手机上运行 Ubuntu 24.04 GNOME 46 桌面" width="100%">
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/screenshot-2.jpg" alt="同一台手机上同时运行 VS Code 与 Codex 桌面应用，Dock 收纳原生应用图标" width="100%">
+</p>
+
 ---
 
 ## LinuxHub 2.0 · Myth-Zeus

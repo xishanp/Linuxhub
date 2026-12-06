@@ -46,6 +46,10 @@
   <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 running an Ubuntu 24.04 GNOME 46 desktop on an Android phone" width="100%">
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/screenshot-2.jpg" alt="VS Code and Codex desktop apps running side by side on the same phone, with native app icons in the Dock" width="100%">
+</p>
+
 ---
 
 ## LinuxHub 2.0 · Myth-Zeus
