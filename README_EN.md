@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>Near-native speed without root — turn an ordinary Android phone into an Ubuntu desktop.</strong>
+  <strong>Near-native speed without root — turn an ARM64 Android phone into an Ubuntu desktop.</strong>
 </p>
 
 <p align="center">
-  A real glibc userland: run <code>apt</code>, compile, and launch VS Code / Claude Code directly; official GNOME 46 desktop; GPU passthrough, rendered natively on the phone — not streamed.
+  A real glibc userland: run <code>apt</code>, compile, and launch VS Code / Claude Code directly; official GNOME 46 desktop; GPU hardware acceleration (Adreno→Zink→Turnip, Mali→Zink→PanVK), rendered natively on the phone — not streamed.
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 </p>
 
 <p align="center">
-  <sub>No root · No bootloader unlock · No VM · No second kernel · Zero syscall interception</sub>
+  <sub>No root · No bootloader unlock · No VM · No second kernel · No ptrace tracing</sub>
 </p>
 
 <p align="center">

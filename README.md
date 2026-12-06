@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>无 root，也能接近原生效率 —— 让一台普通 Android 手机直接变成 Ubuntu 桌面。</strong>
+  <strong>无 root，也能接近原生效率 —— 让一台 ARM64 的 Android 手机直接变成 Ubuntu 桌面。</strong>
 </p>
 
 <p align="center">
-  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；GPU 直通，手机本地原生渲染，不是串流。
+  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；GPU 硬件加速（Adreno→Zink→Turnip、Mali→Zink→PanVK），手机本地原生渲染，不是串流。
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 </p>
 
 <p align="center">
-  <sub>无 root · 不解锁 Bootloader · 无虚拟机 · 无第二套内核 · 零 syscall 拦截</sub>
+  <sub>无 root · 不解锁 Bootloader · 无虚拟机 · 无第二套内核 · 无 ptrace 跟踪</sub>
 </p>
 
 <p align="center">
@@ -93,6 +93,8 @@ guest 里每一次 `stat` / `open` 都要把 guest 路径翻成宿主真实路�
 | stat 父目录 fd | 父目录的目录 fd | 每个组件都重新 `openat(..., O_DIRECTORY)` |
 
 用 `NR_PERF_CACHE` 位掩码控制：`1` = cwd、`2` = fd→路径、`4` = 父目录、`7` = 全开、`0` = 全关（`NR_NOCACHE=1` 优先级最高，强制关）。
+
+**别把它读成"所有 `stat` 都变快了"**：父目录快路只是"最近命中的那个父目录"的单槽快路，命中不上时仍然逐段 `openat`；带 `AT_SYMLINK_NOFOLLOW` 的请求不能吃这条快路。所以加速集中在**同一目录下反复 `stat` / `open`** 的负载（文件管理器列目录、包管理器扫描），跨目录深度遍历收益小得多。
 
 配套的正确性收口（**缓存能和不能开的边界都写在这里**）：
 
@@ -390,9 +392,9 @@ flowchart TB
 | Husk 目录权限 | 应用私有目录必须可写且可执行；`noexec` 或权限不足会导致无法启动 |
 | Husk seccomp / SELinux | 厂商 `untrusted_app` 策略需允许 `execve`、`clone`、`open*` 直达内核 |
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
-| 静态程序 | musl / Rust 静态 ELF 可用；**glibc 静态程序在 Android seccomp 下不可用** |
+| 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno、Mali，失败自动回退 llvmpipe |
+| GPU | Adreno / Mali 两条驱动链；已验证 Adreno 825、Mali-G77 MC9，失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
