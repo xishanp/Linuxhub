@@ -1246,7 +1246,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
             "Husk 在 Android 内核上直接运行 Linux 用户态：不靠 PRoot 重写系统调用，也不是第二台虚拟机。" +
                 "桌面由 Husk 承接——GNOME 合成器在容器里跑，画面通过 Wayland 直接交给 Android 的显示合成，" +
                 "鼠标、键盘、剪贴板与音频走同一条通道。相机、麦克风、传感器与定位通过同 UID 硬件端点接入。" +
-                "\n\n首次初始化通常需要约 5–10 分钟，请预留至少 5 GB 可用空间。",
+                "\n\n首次初始化通常需要约 5–10 分钟，请预留至少 6 GB 可用空间。",
             modifier = Modifier.fillMaxWidth(),
             color = MainText,
             fontSize = 16.sp,

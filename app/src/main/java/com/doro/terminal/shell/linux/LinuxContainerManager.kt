@@ -90,7 +90,7 @@ class LinuxContainerManager(private val context: Context) {
      *
      * 换整包镜像之前这里是 16 项：其中十来项是「解包 → 逐包 dpkg → 校验 → 图标
      * → 运行库」这些已经消失的步骤，留着只会让界面出现一堆「一秒过」的假进度。
-     * 现在时间几乎全部花在第一项（解包 2.4 GB），其余四项都是秒级，所以清单就按
+     * 现在时间几乎全部花在第一项（解包 1.5 GB），其余四项都是秒级，所以清单就按
      * 真实耗时排，不再为了「看起来做了很多」凑条数。
      */
     private val initTaskSteps: List<Pair<String, String>> = listOf(
@@ -253,16 +253,27 @@ class LinuxContainerManager(private val context: Context) {
             }
 
             execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像", quiet = true) {
-                step("image", 12, "正在解包系统镜像（2.4 GB）")
+                // 体积从资产本身读，不再写死：镜像从 2.24 GB 瘦到 1.54 GB 之后，
+                // 写死的「2.4 GB」就变成界面上的一句假话，而 openFd 一次就能拿到真实长度。
+                val imageBytes = runCatching {
+                    context.assets.openFd(SYSTEM_IMAGE_ASSET).length
+                }.getOrDefault(-1L)
+                val imageSizeLabel = if (imageBytes > 0) {
+                    String.format("%.1f GB", imageBytes / 1_000_000_000.0)
+                } else {
+                    null
+                }
+                step(
+                    "image",
+                    12,
+                    imageSizeLabel?.let { "正在解包系统镜像（$it）" } ?: "正在解包系统镜像",
+                )
                 if (!paths.rootfsReadyMarker.isFile) {
                     paths.rootfsDir.deleteRecursively()
                     // 整包镜像：Ubuntu + GNOME + 桌面应用 + 两套 GPU 驱动一次解开，
                     // 装机阶段不再跑任何 dpkg（逐包装 729 个包要 20 分钟，且任何
                     // 一个包配置失败都会把整轮砍断）。
                     verifyAsset(SYSTEM_IMAGE_ASSET, SYSTEM_IMAGE_SHA256)
-                    val imageBytes = runCatching {
-                        context.assets.openFd(SYSTEM_IMAGE_ASSET).length
-                    }.getOrDefault(-1L)
                     appendLog("SYSTEM_IMAGE start bytes=$imageBytes")
                     val startedAt = System.nanoTime()
                     context.assets.open(SYSTEM_IMAGE_ASSET).use { stream ->
