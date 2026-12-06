@@ -62,7 +62,7 @@ LinuxHub 2.0 is the production release for Android ARM64 devices. The desktop, a
 | System | Android 9 / API 28 or newer |
 | Architecture | ARM64 |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| Runtime | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
+| Runtime | Husk 0.0.40 + Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | Qualcomm Adreno Zink / Turnip; MediaTek Mali Zink / PanVK |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
@@ -267,15 +267,15 @@ This release completes the chain from “download to disk” to “find it, open
 - versionCode: `202`
 - ARM64 only
 - APK Signature Scheme v3
-- APK size: about 950 MB
+- APK size: about 1.8 GB
 - Distributed through GitHub Releases, not Google Play
 
 Current release file: `LinuxHub-Myth-Zeus.apk`
 
 ```text
-APK SHA-256: 89d86293779edde4489c11678a55012e644e0eeea7741d44b26c782ed1e5e7cb
+APK SHA-256: 914be019b60d7f0a77523e09f300b5262b85df296427bf0897365e88e66e594b（GitHub Releases 现有包）
 Certificate SHA-256: c3e84fdc41925dfedaeea114bb9e3acea7205dae45b02428d06696d1fa90fbe4
-Husk loader SHA-256: d8236d0200feb8fd10e2c598d2456f5aa852e4b7d5670acf0971986b7911f695
+Husk loader SHA-256: 553be72ae841854ceefd5dff8058cc7b0cc285d4d791fba445400343703a2f31（0.0.40 出厂，与仓库资产 libld.so 同值）
 ```
 
 ## Architecture
@@ -314,7 +314,7 @@ flowchart TB
 6. Enable USB or LAN remote desktop only when needed.
 
 > [!NOTE]
-> First initialization expands Ubuntu, GNOME and desktop applications. Time depends on device storage and CPU. Reserve at least 5 GB of free space.
+> First initialization expands Ubuntu, GNOME and desktop applications. Time depends on device storage and CPU. Reserve at least 6 GB of free space.
 
 ## Compatibility
 

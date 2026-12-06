@@ -62,7 +62,7 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 | 系统 | Android 9 / API 28 及以上 |
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| 运行时 | Husk 0.0.39 + Ubuntu 24.04.4 ARM64 + HuskWD |
+| 运行时 | Husk 0.0.40 + Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
@@ -81,7 +81,7 @@ LinuxHub 2.0 是面向 Android ARM64 设备的正式版本。桌面、应用、�
 
 上表是 **11-24 的对照基准**。12-03 又做了一轮 **loader 自身前后**的微基准，这一组**不和 PRoot 混算**（方法不同，拼在一起就是错的）：
 
-| 测试项目 | 旧 loader `8ac037f4` | 新 loader `59773c63` | 提升 |
+| 测试项目 | 旧 loader `8ac037f4`（0.0.39 出厂） | 基准 loader `59773c63`（未出厂） | 提升 |
 |---|---:|---:|---:|
 | 绝对路径 `stat` | 19.13 µs | **3.77 µs** | **5.1×** |
 | 相对路径 `stat` | 21.23 µs | **3.82 µs** | **5.6×** |
@@ -108,7 +108,7 @@ Android 16 那台的单次 syscall 地板约 15.7 µs，是 RMX3357 的 4 倍，
 - 多窗口、工作区、应用网格、桌面图标、拖放、双向剪贴板和返回手势。
 - 终端支持多标签，点终端任意位置即可唤出键盘，标签栏跟随当前窗口。
 - 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新。
-- 系统层随 APK 提供 2.4 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 37 个桌面应用 + VSCode / Claude Desktop / Chromium + 两套 GPU 驱动），首次初始化解压一次即完成，装机阶段不执行任何 `dpkg`。
+- 系统层随 APK 提供 1.5 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 37 个桌面应用 + 两套 GPU 驱动；Electron 系如 VSCode / Claude Desktop / Chromium 已不在镜像内，改由 `.lhapp` 分发），首次初始化解压一次即完成，装机阶段不执行任何 `dpkg`。
 
 ## 二、Husk 与桥接层
 
@@ -237,7 +237,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 运行资源按 APK 内容版本刷新，不要求重新初始化。
 - 软链接、SUID / SGID 与合并 `/usr` 都预置在镜像里，初始化不再现场修文件权限。
 - 修复旧版本残留的过时组件。
-- 首次初始化需要约 9 GB 可用空间（2.4 GB 镜像 + 解压后约 6.8 GB；清空旧容器后会先释放原 rootfs）。
+- 首次初始化需要约 6 GB 可用空间（1.5 GB 镜像随 APK 落地 + 解压后约 4.3 GB；清空旧容器后会先释放原 rootfs）。
 
 ## 七、Android 控制台与界面
 
@@ -286,15 +286,15 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - versionCode：`202`
 - 仅 ARM64
 - APK Signature Scheme v3 签名
-- 安装包约 950 MB
+- 安装包约 1.8 GB
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 当前发布文件：`LinuxHub-Myth-Zeus.apk`
 
 ```text
-APK SHA-256: 89d86293779edde4489c11678a55012e644e0eeea7741d44b26c782ed1e5e7cb
+APK SHA-256: 914be019b60d7f0a77523e09f300b5262b85df296427bf0897365e88e66e594b（GitHub Releases 现有包）
 证书 SHA-256: c3e84fdc41925dfedaeea114bb9e3acea7205dae45b02428d06696d1fa90fbe4
-Husk loader SHA-256: d8236d0200feb8fd10e2c598d2456f5aa852e4b7d5670acf0971986b7911f695
+Husk loader SHA-256: 553be72ae841854ceefd5dff8058cc7b0cc285d4d791fba445400343703a2f31（0.0.40 出厂，与仓库资产 libld.so 同值）
 ```
 
 ## 技术架构
@@ -333,7 +333,7 @@ flowchart TB
 6. 需要时再打开 USB / 局域网远程桌面。
 
 > [!NOTE]
-> 首次初始化会展开 Ubuntu、GNOME 和桌面应用，具体耗时取决于设备存储与 CPU。请预留至少 5 GB 可用空间。
+> 首次初始化会展开 Ubuntu、GNOME 和桌面应用，具体耗时取决于设备存储与 CPU。请预留至少 6 GB 可用空间。
 
 ## 兼容性
 
