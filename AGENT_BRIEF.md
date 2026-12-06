@@ -12,8 +12,8 @@
 3. `docs/research/linuxhub-2.0/00-GOAL_AND_PROGRESS.md` 的**最后一节**（总账，当前 §12）—— 当前版本、真机验证状态、未修项、下一步决策。**注意它在 `.gitignore` 里，只在本地工作区**。
 4. `CHANGELOG.md` 最后 3 条
 
-遇到报错先查**踩坑总汇**：`../husk/docs/ENVIRONMENT-FAQ.md`（现象 → 根因 → 修法 → 怎么验，
-按 A/B/C… 编号，本文 §4 的每一条都能在里面找到完整版）。
+遇到 bug 先查**日常 bug 手册**：`../husk/docs/ENVIRONMENT-FAQ.md`（你会看到什么 → 原因 →
+具体改哪个文件/加什么开关 → 怎么确认）。本文 §4 是速查表，那份是动手版本。
 运行时侧的证据链在**另一个仓库**：`../husk/LEDGER.md`（§54/§55 是最近的）。
 
 ---
