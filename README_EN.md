@@ -1,7 +1,7 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>No root, no virtual machine — turn an ordinary Android phone into an Ubuntu desktop.</strong>
+  <strong>Near-native speed without root — turn an ordinary Android phone into an Ubuntu desktop.</strong>
 </p>
 
 <p align="center">

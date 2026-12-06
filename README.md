@@ -1,7 +1,7 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>不用 root，也不用虚拟机 —— 让一台普通 Android 手机，直接变成 Ubuntu 桌面。</strong>
+  <strong>无 root，也能接近原生效率 —— 让一台普通 Android 手机直接变成 Ubuntu 桌面。</strong>
 </p>
 
 <p align="center">
