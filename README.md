@@ -1,7 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>在无 root 的 Android 手机上，跑一个接近原生效率的 Ubuntu 桌面。</strong>
+  <strong>不用 root，也不用虚拟机 —— 让一台普通 Android 手机，直接变成 Ubuntu 桌面。</strong>
+</p>
+
+<p align="center">
+  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；GPU 直通，手机本地原生渲染，不是串流。
 </p>
 
 <p align="center">
@@ -35,7 +39,7 @@
 </p>
 
 <p align="center">
-  <sub>无需 Root · Husk 原生用户态 · Android 本地运行 · 官方 GNOME 桌面</sub>
+  <sub>无 root · 不解锁 Bootloader · 无虚拟机 · 无第二套内核 · 零 syscall 拦截</sub>
 </p>
 
 <p align="center">
