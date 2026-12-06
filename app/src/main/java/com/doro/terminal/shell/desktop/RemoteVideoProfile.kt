@@ -17,8 +17,12 @@ internal object RemoteVideoProfilePolicy {
      * 之前卡在 1920×1200 是为了跟手（2560×1600 时 backlog 到 130ms），但代价是
      * 窗口一大就被放大插值、糊得明显。实时投影的正确取舍是：分辨率跟着窗口走，
      * 拥塞时先丢帧/降帧率，而不是砍清晰度。这里放到 2560×1600。 */
-    const val MAX_WIDTH = 2560
-    const val MAX_HEIGHT = 1600
+    /* 2026-12-06 实测：2560x1596（409 万像素）@30fps 在这台机上编码器扛不住，
+     * backlog 堆到 50ms+ → 流控把码率从 20Mbps 砍到 8.8Mbps → 每像素每帧只有
+     * 0.072 bit，动态画面（视频/滚动/缩放）糊成一片，同时延迟高。
+     * 先退回 1920x1200（231 万像素）做对照：同样 20Mbps 下 bpp 翻倍到 0.29。 */
+    const val MAX_WIDTH = 1920
+    const val MAX_HEIGHT = 1200
     const val DEFAULT_WIDTH = 1600
     const val DEFAULT_HEIGHT = 900
 

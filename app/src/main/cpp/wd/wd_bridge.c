@@ -26,7 +26,9 @@
 #include <android/native_window_jni.h>
 #include <android/hardware_buffer.h>
 #include <aaudio/AAudio.h>
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -111,6 +113,14 @@ struct session {
      * 本地 SurfaceView 暂停：guest 一次只渲染到一个环里，换目标必须重连。 */
     ANativeWindow *remote_window;
     volatile int remote_active;
+    /* 环是会话级单例：只有一份，尺寸变了才重建。
+     * 现场（2026-12-06 18:46）：CmaFree=0，CmaTotal=564MB，而一个
+     * 2560x1596 的环是 4 块 x 16.3MB ≈ 65MB；同时活过 7 个呈现线程
+     * 就等于 457MB 的 CMA —— 之后 AHardwareBuffer_allocate 全部失败，
+     * frames 恒为 0，画面永久定格。高负载（全屏大窗口）只是让每一份环
+     * 更大、耗尽得更快而已。 */
+    uint32_t remote_ring_w;
+    uint32_t remote_ring_h;
     daemon_ctx *daemon;
     display_ctx *consumer;
 
@@ -160,6 +170,38 @@ struct session {
 
 static struct session g;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* 呈现线程代次：每拉起新一代就 +1，旧代在下一轮检查里自己退出。
+ * 现场证据（2026-12-06 18:36，TID 21465 + 21771-21776 连号）：进程里曾有 7 个
+ * HuskWDPresent 同时活着，共享同一个全局 session g、同一份 fds[]、同一个
+ * dmabuf 环 —— 互相把对方的帧抢走，于是 frames=0、画面永久定格，而心跳线程
+ * 还在一秒一行地打 frames=0，从日志上完全看不出有问题。 */
+static volatile unsigned long g_present_gen;
+
+/* 串行化 stop→start：并发 attach（窗口 resize 风暴）会各自 join 同一个线程、
+ * 各自再 create 一个，这是泄漏的直接来源。 */
+static pthread_mutex_t present_ctl_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* 同时活着的呈现线程数。只有一个是对的；出现 >1 说明 stop→start 的竞态又回来了，
+ * 直接 LOGE 报警，不用等画面卡死才发现。 */
+static volatile int g_present_alive;
+static volatile int g_present_spawned;
+
+/* 取帧端的目标帧率（= 编码器配置的帧率）。
+ *
+ * guest 是"被请求才画"：消费者发一条 buf_ready，它才渲染一帧。所以**消费端的
+ * 请求节奏就是整个管线的帧率**。以前这里没有任何闸门，契约修好之后 guest 会
+ * 全速画（实测 135~166 fps），而编码器只有 30 fps 的吞吐 —— 多出来的每秒 120 帧
+ * 全堆进编码器输入队列：queue 203、backlog 5133ms、latency 2799ms，流控再把
+ * 码率从 20Mbps 砍到 5Mbps。表现就是"越看越延迟 + 一动就糊"。
+ *
+ * 2026-12-06 19:38 真机实测。 */
+static volatile int g_target_fps = 30;
+
+/* 输入侧计数（真正定义在后面，这里先声明，供诊断接口读取）。
+ * 两种「静默丢输入」以前既不计数也不打日志：没有 consumer、daemon 处于 fallback。 */
+static unsigned g_inq_dropped, g_inq_sent, g_inq_failed, g_inq_noconsumer, g_inq_fallback;
+static int g_inq_head, g_inq_tail, g_inq_count;
 
 /* 剪贴板：桌面(producer) → 安卓。目标对象由 Java 侧注册，
  * 方法名与上游 anland-termux Clipboard.java 完全一致。 */
@@ -981,6 +1023,8 @@ static int ahb_dup_pixel_fd(AHardwareBuffer *ahb)
 }
 
 /* 分配远程环：线性、CPU 可见、GPU 可采样/可渲染。 */
+static void remote_ring_destroy(struct session *s);
+
 static int remote_ring_create(struct session *s, uint32_t w, uint32_t h)
 {
     AHardwareBuffer_Desc desc;
@@ -995,6 +1039,14 @@ static int remote_ring_create(struct session *s, uint32_t w, uint32_t h)
                  AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN |
                  AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
 
+    if (s->remote_ahb_count > 0 && s->remote_ring_w == w && s->remote_ring_h == h) {
+        /* 已经有一份同尺寸的环：直接复用，绝不再分配第二份。
+         * 这是"多一个线程就多 65MB CMA"的唯一源头。 */
+        LOGI("远程环复用 %ux%u（%d 块，不再重复分配）", w, h, s->remote_ahb_count);
+        return 0;
+    }
+    if (s->remote_ahb_count > 0)
+        remote_ring_destroy(s);
     s->remote_ahb_count = 0;
     for (int i = 0; i < REMOTE_RING_BUFS; i++) {
         AHardwareBuffer *ahb = NULL;
@@ -1028,11 +1080,15 @@ static int remote_ring_create(struct session *s, uint32_t w, uint32_t h)
         LOGE("远程环只分配到 %d 块，放弃远程呈现", s->remote_ahb_count);
         return -1;
     }
+    s->remote_ring_w = w;
+    s->remote_ring_h = h;
     return 0;
 }
 
 static void remote_ring_destroy(struct session *s)
 {
+    s->remote_ring_w = 0;
+    s->remote_ring_h = 0;
     if (s->egl_dpy != EGL_NO_DISPLAY && s->egl_surf != EGL_NO_SURFACE)
         eglMakeCurrent(s->egl_dpy, s->egl_surf, s->egl_surf, s->egl_ctx);
     for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
@@ -1265,16 +1321,16 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
 {
     display_ctx *ctx = NULL;
     int egl_ok = 0;
+    const unsigned long my_gen = g_present_gen;
 
-    pthread_mutex_lock(&g_lock);
-    s->remote_ahb_count = 0;
-    pthread_mutex_unlock(&g_lock);
+    /* 这里以前会把 remote_ahb_count 清零，然后每来一个线程就重新分配 4 块
+     * 16MB 的 AHB —— 泄漏线程越多，CMA 掉得越快。现在环由会话持有，不清零。 */
 
     LOGI("远程呈现：自建线性环 %dx%d", s->width, s->height);
     if (remote_ring_create(s, s->width, s->height) != 0)
         goto out;
 
-    for (int i = 0; i < 240 && s->running && s->present_running; i++) {
+    for (int i = 0; i < 240 && s->running && s->present_running && g_present_gen == my_gen; i++) {
         if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
             break;
         ctx = NULL;
@@ -1319,37 +1375,93 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
     egl_ok = 1;
 
     int slot = 0;
+    /* 1 = 已经发布了一条 buf_ready 还在等回执（见下面 "一次只挂一个请求"）。 */
+    int have_request = 0;
+    /* 下一帧最早可以请求的时刻（单调时钟 ns）。0 = 还没开始。 */
+    int64_t next_frame_at = 0;
     unsigned long long frames = 0, misses = 0, blit_fail = 0;
     unsigned long long hb_frames = 0;
     long hb_last = 0;
-    while (s->running && s->present_running) {
+    while (s->running && s->present_running && g_present_gen == my_gen) {
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
         if (hb_now != hb_last) {
             if (hb_last != 0)
-                LOGI("remote hb: frames=%llu misses=%llu blit_fail=%llu fallback=%d",
-                     hb_frames, misses, blit_fail, display_is_fallback(ctx));
+                LOGI("remote hb: frames=%llu misses=%llu blit_fail=%llu fallback=%d slot=%d",
+                     hb_frames, misses, blit_fail, display_is_fallback(ctx),
+                     slot % (s->remote_ahb_count > 0 ? s->remote_ahb_count : 1));
             hb_frames = 0;
             hb_last = hb_now;
         }
 
+        /* 帧率闸门：不追帧。落后超过 200ms 就重新对齐，避免限速失效时补帧风暴。 */
+        const int fps_now = g_target_fps;
+        const int64_t frame_interval = fps_now > 0 ? (1000000000LL / fps_now) : 0;
+        if (frame_interval > 0) {
+            const int64_t now_ns = monotonic_ns();
+            if (next_frame_at == 0 || now_ns - next_frame_at > 200000000LL)
+                next_frame_at = now_ns;
+            else if (next_frame_at > now_ns)
+                usleep((useconds_t)((next_frame_at - now_ns) / 1000));
+        }
+
         int idx = slot % s->remote_ahb_count;
-        if (select_dmabuf(ctx, idx) != 0) {
-            usleep(4 * 1000);
-            continue;
+        /* 一次只挂一个请求。上游 anland 的契约是"严格一问一答"：
+         * 消费者发布一次 buf_ready（= 请渲染到槽 N），生产者回一条 frame-done，
+         * 而下一条 buf_ready 就是上一帧的完成确认（pump 里 presented(inflight_commit)）。
+         *
+         * 所以请求已经挂着的时候**绝对不能重复发布**：多出来的那一条会被
+         * present() 里的 drain_buffer_ready() 当成"flip 前的残留信号"丢掉，
+         * 丢掉的如果正好是本该当 ack 的那一条，inflight_commit 就永远清不掉，
+         * 之后每一次提交都被 legacy_submit 拒绝 —— guest 主线程就会在
+         * "画了→提交被拒→再画"里空转（2026-12-06 现场：48% CPU、KMS 线程 0 flip）。
+         *
+         * refresh_done_ex2() 自己每 250ms 就超时返回一次，所以"挂着等"不会吊死线程。 */
+        if (!have_request) {
+            if (select_dmabuf(ctx, idx) != 0) {
+                usleep(4 * 1000);
+                continue;
+            }
+            /* select_dmabuf 在 fallback 里是空操作（返回 0 但什么都没发出去）。 */
+            if (display_is_fallback(ctx)) {
+                usleep(20 * 1000);
+                continue;
+            }
+            have_request = 1;
         }
         int got_frame = 0, got_slot = -1;
         int fence = refresh_done_ex2(ctx, &got_frame, &got_slot);
-        if (!s->running || !s->present_running)
+        if (!s->running || !s->present_running || g_present_gen != my_gen)
             break;
         if (!got_frame) {
-            /* 静态桌面下 guest 本来就可以不出帧。不能把线程吊死在一个槽上
-             * （旧版就是这样 60 s 才等到一帧），换下一个槽继续请求。 */
+            /* 静态桌面下 guest 本来就可以不出帧：**同一个槽继续请求**，每 250ms
+             * 重试一次，不做任何轮转。
+             *
+             * 以前这里是 `slot = idx + 1`（换下一个槽），后果是我们在 4 次/秒地
+             * 改写共享页里的 current_fb_raw()。而 guest 侧 anland_scene_legacy_pump()
+             * 有一条硬约束：
+             *     ready_slot == anland_device_current_fb_raw(b->dev)
+             * 不相等就 drop_session() + force_fallback()。也就是说我们一边等帧、
+             * 一边主动把它的不变量踩掉，最后把自己推进"会话被砸掉、双方各自握着
+             * 不同代 fd"的永久失步里。
+             *
+             * 2026-12-06 19:20 现场取证：frames=0 misses=+4/s fallback=0，
+             * guest 主线程 48% CPU 在 ioctl 里空转、KMS 线程 0 tick（一次 flip
+             * 都没发生），eventfd 全被抽干。只有重建会话才恢复 —— 因为
+             * drop_session() 会把 inflight_commit 归零。
+             *
+             * 换槽本来是为了"一帧没回来也别吊死"，但 refresh_done_ex2() 本身
+             * 每 250ms 就超时返回一次，同槽重试已经没有吊死的风险。 */
             if (fence >= 0)
                 close(fence);
             misses++;
-            slot = idx + 1;
-            if (display_is_fallback(ctx))
+            /* 请求仍然挂着：下一轮直接再等，不重新发布。
+             * 但如果通道掉了（fallback 会换掉内部 eventfd，buffer_pending 随之失效），
+             * 必须把"挂着"清掉，让下一轮重新走 select_dmabuf 去重连，
+             * 否则 refresh_done_ex2 会因为 !buffer_pending 立刻返回，把这里变成忙等。 */
+            if (display_is_fallback(ctx)) {
+                have_request = 0;
                 usleep(20 * 1000);
+            }
             continue;
         }
         int use = (got_slot >= 0 && got_slot < s->remote_ahb_count) ? got_slot : idx;
@@ -1359,6 +1471,11 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
             (void)poll(&pfd, 1, 500);
             close(fence);
         }
+        have_request = 0;   /* 这一问一答结束了，下一轮可以发布新请求 */
+        /* 只有真的拿到并 blit 了一帧，才推进下一次的允许时刻；
+         * 没拿到帧（静态桌面/掉帧）不推进，否则会攒下一串"欠账"。 */
+        if (frame_interval > 0)
+            next_frame_at = monotonic_ns() + frame_interval;
         if (remote_blit(s, use) != 0) {
             blit_fail++;
         } else {
@@ -1371,6 +1488,8 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
     }
 
 out:
+    if (g_present_gen != my_gen)
+        LOGI("远程呈现线程退出（第 %lu 代被第 %lu 代取代）", my_gen, g_present_gen);
     stop_audio_thread();
     pthread_mutex_lock(&g_lock);
     if (s->consumer == ctx)
@@ -1380,14 +1499,31 @@ out:
     if (ctx)
         disconnect(ctx);
     (void)egl_ok;
-    remote_ring_destroy(s);
+    /* 只有当前代才有资格销毁会话级的环；被取代的旧代直接走开，
+     * 否则它会把新代正在用的环释放掉（use-after-free）。 */
+    if (g_present_gen == my_gen)
+        remote_ring_destroy(s);
     return NULL;
 }
 
+static void *present_main_body(void *arg);
+
+/* 统一在这里减计数：present_main_body 有十几处 return，逐处改容易漏。 */
 static void *present_main(void *arg)
+{
+    void *rc = present_main_body(arg);
+    __sync_sub_and_fetch(&g_present_alive, 1);
+    return rc;
+}
+
+static void *present_main_body(void *arg)
 {
     struct session *s = arg;
     pthread_setname_np(pthread_self(), "HuskWDPresent");
+    const unsigned long my_gen = g_present_gen;
+    int alive = __sync_add_and_fetch(&g_present_alive, 1);
+    if (alive > 1)
+        LOGE("呈现线程重叠！当前 %d 个同时活着（第 %lu 代）—— 会互相抢帧", alive, my_gen);
     ANativeWindow *win = NULL;
     int remote_target = 0;
     /* 两条呈现路径的身份规则不同，必须显式区分，不能让远程的补丁影响本地。 */
@@ -1494,7 +1630,7 @@ static void *present_main(void *arg)
     }
 
     display_ctx *ctx = NULL;
-    for (int i = 0; i < 240 && s->running && s->present_running; i++) {
+    for (int i = 0; i < 240 && s->running && s->present_running && g_present_gen == my_gen; i++) {
         if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
             break;
         ctx = NULL;
@@ -1540,7 +1676,7 @@ static void *present_main(void *arg)
     unsigned long long diag_refresh_miss = 0, diag_queue_fail = 0;
     int diag_logged_slot = -1;
     long hb_last = 0;
-    while (s->running && s->present_running) {
+    while (s->running && s->present_running && g_present_gen == my_gen) {
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
         if (hb_now != hb_last) {
             if (hb_last != 0)
@@ -1661,7 +1797,7 @@ static void *present_main(void *arg)
         int sret = -1;
         int selected = 0;
         int64_t t_select = monotonic_ns();
-        while (s->running && s->present_running && !selected) {
+        while (s->running && s->present_running && g_present_gen == my_gen && !selected) {
             sret = select_dmabuf(ctx, idx);
             if (sret != 0) {
                 if (diag_select_fail++ == 0 || (diag_select_fail % 120) == 0) {
@@ -1681,7 +1817,7 @@ static void *present_main(void *arg)
         }
         if (!selected) {
             s->anw.cancelBuffer(win, anb, -1);
-            if (!s->running || !s->present_running)
+            if (!s->running || !s->present_running || g_present_gen != my_gen)
                 break;
             /* 一直停在 fallback = guest 那边没回 FDS_READY（producer 没接上）。
              * 限流打一行，别把 buffer 冲掉。 */
@@ -1702,7 +1838,7 @@ static void *present_main(void *arg)
             LOGI("DIAG selected idx=%d select_ret=%d fallback=%d attempts=%llu",
                  idx, sret, display_is_fallback(ctx), diag_selected);
         }
-        while (s->running && s->present_running && !got_frame) {
+        while (s->running && s->present_running && g_present_gen == my_gen && !got_frame) {
             if (diag_refresh_wait++ == 0 || (diag_refresh_wait % 300) == 0) {
                 LOGI("DIAG refresh wait idx=%d fallback=%d call=%llu",
                      idx, display_is_fallback(ctx), diag_refresh_wait);
@@ -1730,7 +1866,7 @@ static void *present_main(void *arg)
             if (render_fence >= 0)
                 close(render_fence);
             s->anw.cancelBuffer(win, anb, -1);
-            if (!s->running || !s->present_running)
+            if (!s->running || !s->present_running || g_present_gen != my_gen)
                 break;
             /* 以前这里直接 break：present 线程一退出就再没人拉起，桌面从此永远
              * 黑屏（"不动就黑"）。改成回退到 select 重连，等 producer 回来。 */
@@ -1816,8 +1952,15 @@ static void stop_present_thread(void)
      * The present thread owns display_ctx and disconnects it on exit. Never free
      * the same ctx here: doing so races the thread that is still polling it. */
     if (g.present_thread_up) {
-        pthread_join(g.present_thread, NULL);
-        g.present_thread_up = 0;
+        int jr = pthread_join(g.present_thread, NULL);
+        if (jr == 0) {
+            g.present_thread_up = 0;
+        } else {
+            /* 已经被别人 join 掉了：这时线程确实不在了，但**不能**在
+             * present_thread_up 还代表"有新线程在跑"的时候清它，否则
+             * 下一个 start 会再造一个 → 两个呈现线程抢同一个环。 */
+            LOGW("present join 返回 %d（多半已被并发 join），保留标志避免重复创建", jr);
+        }
     }
     pthread_mutex_lock(&g_lock);
     cleanup_dmabufs(&g);
@@ -1912,12 +2055,15 @@ static int start_present_thread_locked(void)
     if (g.present_thread_up)
         return 0;
     g.present_running = 1;
+    /* 先 +1 再 create：任何旧代下一次检查就知道自己过期了，自己退。 */
+    g_present_gen++;
     int err = pthread_create(&g.present_thread, NULL, present_main, &g);
     if (err != 0) {
         g.present_running = 0;
         LOGE("呈现线程启动失败: %s", strerror(err));
         return -1;
     }
+    g_present_spawned++;
     g.present_thread_up = 1;
     return 0;
 }
@@ -2062,7 +2208,9 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         if (old_remote)
             ANativeWindow_release(old_remote);
         LOGI("本地桌面接管：摘掉远程编码器目标");
+        pthread_mutex_lock(&present_ctl_lock);
         stop_present_thread();
+        pthread_mutex_unlock(&present_ctl_lock);
         pthread_mutex_lock(&g_lock);
     }
 
@@ -2074,22 +2222,26 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
             return JNI_TRUE;
         }
         pthread_mutex_unlock(&g_lock);
+        pthread_mutex_lock(&present_ctl_lock);
         stop_present_thread();
         pthread_mutex_lock(&g_lock);
         g.width = (uint32_t)w;
         g.height = (uint32_t)h;
-        if (start_present_thread_locked() != 0) {
-            pthread_mutex_unlock(&g_lock);
+        int size_err = start_present_thread_locked();
+        pthread_mutex_unlock(&g_lock);
+        pthread_mutex_unlock(&present_ctl_lock);
+        if (size_err != 0) {
             return JNI_FALSE;
         }
-        pthread_mutex_unlock(&g_lock);
         LOGI("WD Surface 尺寸更新并重建 BufferQueue 环 %dx%d", w, h);
         return JNI_TRUE;
     }
 
     if (g.window) {
         pthread_mutex_unlock(&g_lock);
+        pthread_mutex_lock(&present_ctl_lock);
         stop_present_thread();
+        pthread_mutex_unlock(&present_ctl_lock);
         pthread_mutex_lock(&g_lock);
         if (g.window) {
             ANativeWindow_release(g.window);
@@ -2099,13 +2251,20 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
     g.window = candidate;
     g.width = (uint32_t)w;
     g.height = (uint32_t)h;
-    if (start_present_thread_locked() != 0) {
+    pthread_mutex_unlock(&g_lock);
+    /* 锁顺序统一为 ctl -> g_lock，避免和远程 attach 路径反向加锁死锁。 */
+    pthread_mutex_lock(&present_ctl_lock);
+    pthread_mutex_lock(&g_lock);
+    int win_err = start_present_thread_locked();
+    if (win_err != 0) {
         ANativeWindow_release(g.window);
         g.window = NULL;
-        pthread_mutex_unlock(&g_lock);
-        return JNI_FALSE;
     }
     pthread_mutex_unlock(&g_lock);
+    pthread_mutex_unlock(&present_ctl_lock);
+    if (win_err != 0) {
+        return JNI_FALSE;
+    }
     LOGI("WD 已挂上 SurfaceView %dx%d（BufferQueue 方向由系统管理）", w, h);
     return JNI_TRUE;
 }
@@ -2156,11 +2315,15 @@ static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
     /* 远程可能先于本地 SurfaceView 挂上来（在「局域网」页里没有 SurfaceView），
      * 那种情况呈现线程根本没起过，必须在这里拉起，否则 guest 拿不到 buffer、
      * 一帧都不出，界面就永远卡在「等待首帧」。 */
+    /* stop→start 必须串行：并发 attach 会各自 join、各自 create，
+     * 直接造出多个 HuskWDPresent（现场见过 7 个）。 */
+    pthread_mutex_lock(&present_ctl_lock);
     if (was_running)
         stop_present_thread();
     pthread_mutex_lock(&g_lock);
     int err = start_present_thread_locked();
     pthread_mutex_unlock(&g_lock);
+    pthread_mutex_unlock(&present_ctl_lock);
     if (err != 0) {
         LOGE("远程呈现线程启动失败");
         return JNI_FALSE;
@@ -2184,10 +2347,12 @@ static jboolean detach_remote_surface(void)
     if (!was_active)
         return JNI_TRUE;
     if (was_running) {
+        pthread_mutex_lock(&present_ctl_lock);
         stop_present_thread();
         pthread_mutex_lock(&g_lock);
         int err = start_present_thread_locked();
         pthread_mutex_unlock(&g_lock);
+        pthread_mutex_unlock(&present_ctl_lock);
         if (err != 0) {
             LOGE("恢复本地呈现线程失败");
             return JNI_FALSE;
@@ -2204,6 +2369,98 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeAttachRemote(JNIEnv *env, jclass 
 {
     (void)clazz;
     return attach_remote_surface(env, surface, width, height, buffer_count);
+}
+
+static void read_small(const char *path, char *out, size_t cap)
+{
+    out[0] = 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    ssize_t n = read(fd, out, cap - 1);
+    close(fd);
+    if (n <= 0) {
+        out[0] = 0;
+        return;
+    }
+    out[n] = 0;
+    for (char *q = out; *q; q++)
+        if (*q == '\n')
+            *q = ' ';
+}
+
+/*
+ * 呈现线程现场：每个 HuskWDPresent 的状态、卡在哪个系统调用、内核等待点。
+ * 只有进程自己能读 /proc/self/task/<tid>/syscall（宿主侧 adb 读不到，SELinux 拒），
+ * 所以必须由这里导出，否则每次都得猜。
+ */
+JNIEXPORT jstring JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativePresentDiag(JNIEnv *env, jclass clazz)
+{
+    (void)clazz;
+    char out[4096];
+    int off = 0;
+    display_ctx *cc = NULL;
+    pthread_mutex_lock(&g_lock);
+    cc = g.consumer;
+    pthread_mutex_unlock(&g_lock);
+    off += snprintf(out + off, sizeof(out) - off,
+                    "alive=%d spawned=%d gen=%lu up=%d | "
+                    "input{sent=%u fail=%u noconsumer=%u fallback=%u q=%d consumer=%d fb=%d} | ",
+                    g_present_alive, g_present_spawned, g_present_gen, g.present_thread_up,
+                    g_inq_sent, g_inq_failed, g_inq_noconsumer, g_inq_fallback,
+                    g_inq_count, cc ? 1 : 0, cc ? display_is_fallback(cc) : -1);
+
+    DIR *d = opendir("/proc/self/task");
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (off >= (int)sizeof(out) - 220)
+                break;
+            if (e->d_name[0] == '.')
+                continue;
+            char path[128], comm[64];
+            snprintf(path, sizeof path, "/proc/self/task/%s/comm", e->d_name);
+            read_small(path, comm, sizeof comm);
+            if (strncmp(comm, "HuskWDPresent", 13) != 0)
+                continue;
+            char st[300], sc[96], wc[96];
+            snprintf(path, sizeof path, "/proc/self/task/%s/stat", e->d_name);
+            read_small(path, st, sizeof st);
+            snprintf(path, sizeof path, "/proc/self/task/%s/syscall", e->d_name);
+            read_small(path, sc, sizeof sc);
+            snprintf(path, sizeof path, "/proc/self/task/%s/wchan", e->d_name);
+            read_small(path, wc, sizeof wc);
+            char state = '?';
+            char *rp = strrchr(st, ')');
+            if (rp && rp[1] == ' ')
+                state = rp[2];
+            /* syscall 首字段是系统调用号；wchan 是内核等待点，两个一起看才能定位。 */
+            char sysno[24] = "-";
+            if (sc[0]) {
+                int k = 0;
+                while (sc[k] && sc[k] != ' ' && k < 23) {
+                    sysno[k] = sc[k];
+                    k++;
+                }
+                sysno[k] = 0;
+            }
+            off += snprintf(out + off, sizeof(out) - off, "tid=%s st=%c sys=%s wchan=%s ; ",
+                            e->d_name, state, sysno, wc[0] ? wc : "-");
+        }
+        closedir(d);
+    }
+    return (*env)->NewStringUTF(env, out);
+}
+
+/* 取帧端帧率闸门（由 Kotlin 在 attach 前按编码器 profile 设置）。 */
+JNIEXPORT void JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSetTargetFps(JNIEnv *env, jclass clazz, jint fps)
+{
+    (void)env; (void)clazz;
+    if (fps > 0 && fps <= 240)
+        g_target_fps = fps;
+    LOGI("取帧帧率上限 -> %d fps", g_target_fps);
 }
 
 JNIEXPORT jboolean JNICALL
@@ -2336,11 +2593,10 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass c
  * 队列满了丢最旧的（丢一条移动没人看得出来），永远不阻塞调用方。 */
 #define INPUT_QUEUE_CAP 512
 static struct InputEvent g_inq[INPUT_QUEUE_CAP];
-static int g_inq_head, g_inq_tail, g_inq_count;
 static pthread_mutex_t g_inq_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_inq_cond = PTHREAD_COND_INITIALIZER;
 static int g_inq_started;
-static unsigned g_inq_dropped, g_inq_sent, g_inq_failed;
+
 
 static void *input_writer_main(void *arg)
 {
@@ -2364,8 +2620,14 @@ static void *input_writer_main(void *arg)
         ctx = g.consumer;
         int running = g.running;
         pthread_mutex_unlock(&g_lock);
-        if (!ctx || !running)
+        if (!ctx || !running) {
+            g_inq_noconsumer++;
             continue;
+        }
+        if (display_is_fallback(ctx)) {
+            g_inq_fallback++;
+            continue;
+        }
 
         int rc = push_input_event(ctx, &ev);
         g_inq_sent++;

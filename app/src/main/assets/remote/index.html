@@ -68,7 +68,14 @@ button:active{transform:scale(.96)}
   let lastReceivedSequence = 0;
   let lastRenderedSequence = 0;
   const sequenceByTimestamp = new Map();
+  /* 每帧 seq -> 到达浏览器的时刻；用于算「到帧 -> 上屏」这一段 */
+  const arrivedAt = new Map();
+  const renderMs = [];
   let decoder = null;
+  /* 先要硬解（软解实测 p50 30.6ms / p90 87.1ms，直接吃掉整个帧周期）。
+   * 老注释担心 High profile 绿屏——真出问题解码会报错，下面 error 里自动
+   * 回落软解并重新同步，不用手改。 */
+  let forceSoftwareDecode = false;
   let codecConfigured = false;
   let decodedFrames = 0;
   let fpsWindowAt = performance.now();
@@ -125,6 +132,12 @@ button:active{transform:scale(.96)}
           const renderedSequence = sequenceByTimestamp.get(frame.timestamp);
           if (renderedSequence !== undefined) {
             sequenceByTimestamp.delete(frame.timestamp);
+            const arrived = arrivedAt.get(renderedSequence);
+            if (arrived !== undefined) {
+              arrivedAt.delete(renderedSequence);
+              renderMs.push(performance.now() - arrived);
+              if (renderMs.length > 90) renderMs.shift();
+            }
             if (renderedSequence > lastRenderedSequence) lastRenderedSequence = renderedSequence;
           }
           if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
@@ -148,9 +161,15 @@ button:active{transform:scale(.96)}
       },
       error(error){
         /* 解码器一报错就永久黑屏是以前的老毛病：这里直接重建解码器，
-         * 并主动向宿主再要一份配置 + 关键帧。 */
+         * 并主动向宿主再要一份配置 + 关键帧。
+         * 第一次失败先怀疑硬解（花屏/绿屏/不支持 High profile），自动回落软解再来一次。 */
         codecConfigured = false;
-        setStatus(`解码失败：${error.message || error}，正在重新同步`);
+        if (!forceSoftwareDecode) {
+          forceSoftwareDecode = true;
+          setStatus('硬解不兼容，已回落软解，正在重新同步');
+        } else {
+          setStatus(`解码失败：${error.message || error}，正在重新同步`);
+        }
         resetDecoder();
         setTimeout(() => { if (connected) send({type:'needkey'}); }, 250);
       }
@@ -159,10 +178,7 @@ button:active{transform:scale(.96)}
       codec: codecName(avcC),
       description: avcC,
       optimizeForLatency: true,
-      // Some desktop Chrome/Edge H.264 hardware decoders reject the High
-      // profile produced by MediaCodec. Software decode is the compatible
-      // path; it also avoids green/stride artefacts from those decoders.
-      hardwareAcceleration: 'prefer-software'
+      hardwareAcceleration: forceSoftwareDecode ? 'prefer-software' : 'prefer-hardware'
     });
     codecConfigured = true;
     setStatus(`正在解码 · ${width}×${height}`);
@@ -188,6 +204,8 @@ button:active{transform:scale(.96)}
     const key = (data[13] & 1) !== 0;
     if (sequence > lastReceivedSequence) lastReceivedSequence = sequence;
     sequenceByTimestamp.set(sequence, sequence);
+    arrivedAt.set(sequence, performance.now());
+    if (arrivedAt.size > 120) arrivedAt.delete(arrivedAt.keys().next().value);
     try {
       decoder.decode(new EncodedVideoChunk({
         type: key ? 'key' : 'delta',
@@ -252,9 +270,18 @@ button:active{transform:scale(.96)}
   function send(payload){
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
   }
+  function pct(arr, p){
+    if (!arr.length) return -1;
+    const s2 = [...arr].sort((x, y) => x - y);
+    return s2[Math.min(s2.length - 1, Math.floor(s2.length * p))];
+  }
   function flushAck(){
     if (!connected || lastRenderedSequence < 1) return;
-    send({type:'ack', seq:lastRenderedSequence});
+    /* rd / rd90 = 「这帧到达浏览器 -> 画到 canvas」的毫秒数，含解码。
+     * 宿主侧 latency 是「编码完成 -> 收到这个 ack」，两者一减就是网络段。 */
+    send({type:'ack', seq:lastRenderedSequence,
+          rd:Math.round(pct(renderMs,.5)*10)/10, rd90:Math.round(pct(renderMs,.9)*10)/10,
+          hw:forceSoftwareDecode?0:1});
   }
   let lastRequested = { width: 0, height: 0 };
   /*

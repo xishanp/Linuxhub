@@ -77,6 +77,13 @@ internal object WdBridge {
             .getOrElse { false }
     }
 
+    /** 取帧端帧率闸门：不设就等于不限速，guest 会按消费者请求的全速渲染（实测 150fps），
+     *  编码器吃不下就一路积压到几秒。attach 之前按编码器 profile 调用一次。 */
+    fun setRemoteTargetFps(fps: Int) {
+        if (loadResult.isFailure) return
+        runCatching { nativeSetTargetFps(fps) }
+    }
+
     fun detachRemote(): Boolean {
         if (loadResult.isFailure) return false
         return runCatching { nativeDetachRemote() }.getOrElse { false }
@@ -199,9 +206,16 @@ internal object WdBridge {
         bufferCount: Int,
     ): Boolean
 
+    private external fun nativeSetTargetFps(fps: Int)
+
     private external fun nativeDetachRemote(): Boolean
 
     private external fun nativeDetach(): Boolean
+
+    private external fun nativePresentDiag(): String
+
+    /** 呈现线程现场：每个 HuskWDPresent 的线程状态、卡住的系统调用、内核等待点。 */
+    fun presentDiag(): String = runCatching { nativePresentDiag() }.getOrDefault("unavailable")
 
     private external fun nativePointerMotion(x: Float, y: Float, dx: Float, dy: Float): Int
 

@@ -54,8 +54,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        private const val ASSET_REVISION = "husk-runtime-static-elf-ca-guard-20261206"
-        const val LOADER_SHA256 = "321525292c8ca07d7a485580477dbddaca202e92e0371f206e3d7b8f6fe898a2"
+        private const val ASSET_REVISION = "husk-runtime-pathfast-20261206"
+        const val LOADER_SHA256 = "6ca596b0879208a3184fd4a4a7071c551e56b88064b4b4a5e0e9d706ec1ac83a"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**

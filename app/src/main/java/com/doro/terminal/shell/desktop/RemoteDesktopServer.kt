@@ -8,12 +8,14 @@ import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.wd.WdBridge
 import com.doro.terminal.shell.x11.X11RuntimeManager
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.BufferedWriter
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
@@ -129,6 +131,14 @@ class RemoteDesktopServer private constructor(context: Context) {
     private val random = SecureRandom()
     private val lastPacketBytes = AtomicLong(0L)
     private val lastKeyFrameRequestAt = AtomicLong(0L)
+    /* 浏览器上报的「到帧 -> 上屏」毫秒数（含解码）。和 videoFlow 里的 latency
+     * 一起读，就能把网络段和端侧解码段拆开。 */
+    @Volatile private var clientRenderMs = -1.0
+    @Volatile private var clientRenderP90Ms = -1.0
+    /** 线程看门狗：卡死时 logcat 会被 FusionLightNextGen 每秒几十条冲掉，
+     *  只有内存里这份记账能留证。 */
+    private var watchdogThread: Thread? = null
+    @Volatile private var clientHardwareDecode = false
     /** 每个客户端"当前这一帧从什么时候开始写"（elapsedRealtime），用于发现写阻塞。 */
     private val writeStartedAt = java.util.concurrent.ConcurrentHashMap<Socket, Long>()
 
@@ -196,7 +206,8 @@ class RemoteDesktopServer private constructor(context: Context) {
                 start()
             }
         }
-        videoThread = Thread({ videoLoop() }, "linuxhub-remote-video").apply {
+        startThreadWatchdog()
+        videoThread = Thread({ videoLoop() }, "linuxhub-video").apply {
             isDaemon = true
             start()
         }
@@ -380,6 +391,10 @@ class RemoteDesktopServer private constructor(context: Context) {
                 runtime.ensureHeadlessSize(width, height)
                 ringWidth = width
                 ringHeight = height
+                /* 取帧闸门必须跟着编码器帧率走：guest 是"被请求才画"，
+                 * 不限速它就会按我们的请求全速渲染（实测 135~166fps），
+                 * 编码器只有 profile.frameRate 的吞吐，多出来的全变成积压。 */
+                com.doro.terminal.shell.wd.WdBridge.setRemoteTargetFps(profile.frameRate)
                 runtime.attachRemoteSurface(surface, width, height)
                 if (resizeGeneration.get() != setupGeneration) {
                     appendLog("接管 Surface 期间窗口尺寸已变化，重建 ${width}x$height 编码器")
@@ -528,14 +543,33 @@ class RemoteDesktopServer private constructor(context: Context) {
                         .put("videoCodec", "H.264/AVC")
                         .put("videoFrameBytes", lastPacketBytes.get())
                         .put("videoFlow", videoEncoder?.statusLine() ?: JSONObject.NULL)
+                        .put("clientRenderMs", clientRenderMs)
+                        .put("clientRenderP90Ms", clientRenderP90Ms)
+                        .put("clientHardwareDecode", clientHardwareDecode)
                         .put("clients", clients.size)
                         .apply {
-                            if ((appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                            /* 调试包和 .test 测试包才回配对码：正式包不带，
+                             * 否则任何人扫到端口就能连。 */
+                            if ((appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 ||
+                                appContext.packageName.endsWith(".test")
+                            ) {
                                 put("debugPairingCode", pairingCode)
                             }
                         }
                         .toString()
                     writeHttp(output, 200, "application/json; charset=utf-8", json.toByteArray())
+                }
+                method == "GET" && path == "/diag" -> {
+                    val json = JSONObject()
+                        .put("threads", threadSnapshot())
+                        .put("present", WdBridge.presentDiag())
+                        .put("flow", videoEncoder?.statusLine() ?: JSONObject.NULL)
+                        .put("renderP50Ms", clientRenderMs)
+                        .put("renderP90Ms", clientRenderP90Ms)
+                        .put("frameReady", frameReady)
+                        .put("clients", clients.size)
+                        .put("log", JSONArray(synchronized(logLines) { logLines.toList() }))
+                    writeHttp(output, 200, "application/json; charset=utf-8", json.toString().toByteArray())
                 }
                 method == "GET" && path == "/stream" && isWebSocket(headers) -> {
                     if (!pairingMatches(query["code"])) {
@@ -758,6 +792,12 @@ class RemoteDesktopServer private constructor(context: Context) {
             "ack" -> {
                 val sequence = message.optLong("seq", -1L)
                 if (sequence >= 0L) videoEncoder?.onClientAck(sequence)
+                val rd = message.optDouble("rd", -1.0)
+                if (rd >= 0.0) {
+                    clientRenderMs = rd
+                    clientRenderP90Ms = message.optDouble("rd90", rd)
+                }
+                if (message.has("hw")) clientHardwareDecode = message.optInt("hw", 1) != 0
                 return
             }
             "viewport" -> {
@@ -1050,11 +1090,61 @@ class RemoteDesktopServer private constructor(context: Context) {
             ?.hostAddress
     }.getOrNull()
 
+    /** 本进程线程名快照。只看自己 /proc，不需要任何权限。 */
+    private fun taskNames(): List<String> = runCatching {
+        File("/proc/self/task").list()?.mapNotNull { tid ->
+            runCatching { File("/proc/self/task/$tid/comm").readText().trim() }.getOrNull()
+        } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    private fun threadSnapshot(): JSONObject {
+        val names = taskNames()
+        return JSONObject()
+            .put("count", names.size)
+            .put("present", names.any { it == "HuskWDPresent" })
+            .put("encoderOut", names.any { it.startsWith("linuxhub-h264") })
+            .put("videoLoop", names.any { it == "linuxhub-video" })
+            .put("names", JSONArray(names.sorted()))
+    }
+
+    /**
+     * 每秒采一次关键线程在不在，**状态一变就记账**（含当时的 flow）。
+     * 远程呈现线程（HuskWDPresent）退出 = 客人失去输出目标 = 画面永久定格，
+     * 但心跳线程还会继续对着死环打 frames=0，从日志上看不出来。这条记账就是为它。
+     */
+    private fun startThreadWatchdog() {
+        if (watchdogThread != null) return
+        watchdogThread = Thread({
+            var lastPresent = -1
+            var lastEnc = -1
+            var lastLoop = -1
+            while (running.get()) {
+                val names = taskNames()
+                val present = if (names.any { it == "HuskWDPresent" }) 1 else 0
+                val encOut = if (names.any { it.startsWith("linuxhub-h264") }) 1 else 0
+                val vloop = if (names.any { it == "linuxhub-video" }) 1 else 0
+                if (present != lastPresent || encOut != lastEnc || vloop != lastLoop) {
+                    if (lastPresent >= 0) {
+                        appendLog(
+                            "线程态 present=$lastPresent→$present encOut=$lastEnc→$encOut" +
+                                " videoLoop=$lastLoop→$vloop threads=${names.size}" +
+                                " flow=${videoEncoder?.statusLine() ?: "-"}",
+                        )
+                    }
+                    lastPresent = present
+                    lastEnc = encOut
+                    lastLoop = vloop
+                }
+                Thread.sleep(1000)
+            }
+        }, "linuxhub-thread-watch").apply { isDaemon = true; start() }
+    }
+
     private fun appendLog(line: String) {
         Log.i(TAG, line)
         synchronized(logLines) {
             logLines.addLast(line)
-            while (logLines.size > 40) logLines.removeFirst()
+            while (logLines.size > 200) logLines.removeFirst()
         }
     }
 

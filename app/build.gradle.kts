@@ -17,6 +17,14 @@ android {
         versionCode = 202
         versionName = "Myth-Zeus"
 
+        // 测试副本：`-PtestSuffix=.test` 会产出**另一个包名**的 release 包
+        // （同一签名、非 debuggable、独立数据目录），与正式包并存互不影响。
+        // 不传这个参数时，产物与正式包完全一致（包名/版本名都不变）。
+        (project.findProperty("testSuffix") as String?)?.let {
+            applicationIdSuffix = it
+            versionNameSuffix = "-test"
+        }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

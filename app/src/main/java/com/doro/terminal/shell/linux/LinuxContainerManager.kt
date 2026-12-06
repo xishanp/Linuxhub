@@ -453,6 +453,12 @@ class LinuxContainerManager(private val context: Context) {
         // sudo 现在有两种合法形态：装好 setuid 的发行版本体，或者指向 husk-su 的包装
         // （HUSK_SUDO=1，见 HuskRuntime.installSuWrappers）。后者才是这棵树里能用的那个。
         fun sudoReady(): Boolean = hasSetuid(sudo) || isHuskSuWrapper(sudo)
+        // `su` 的合法形态同样是两种：发行版本体（带 setuid），或指向 husk-su 的包装脚本。
+        // 包装是 3 行 sh 脚本 + 0711，**脚本的 setuid 位内核会忽略**，所以「必须带 setuid」
+        // 这条在包装形态下永远不成立 —— 而 installSuWrappers() 每次 prepare 都会把
+        // /usr/bin/su 重新写成包装（实测 4755 变回 711 的间隔是 0.8 s），于是
+        // check 必失败、会话启动必挂在「su 提权位修复失败」。
+        fun suReady(): Boolean = hasSetuid(su) || isHuskSuWrapper(su)
         fun rootIsLocked(): Boolean = runCatching {
             val rootHash = shadow.readLines()
                 .firstOrNull { it.startsWith("root:") }
@@ -462,7 +468,7 @@ class LinuxContainerManager(private val context: Context) {
             rootHash.isEmpty() || rootHash.startsWith("*") || rootHash.startsWith("!")
         }.getOrDefault(true)
         if (
-            hasSetuid(su) &&
+            suReady() &&
             sudoReady() &&
             hasSetuid(passwd) &&
             !rootIsLocked() &&
@@ -492,7 +498,7 @@ class LinuxContainerManager(private val context: Context) {
 
             runAsRoot(sudoAccessScript(username), "sudo-access")
             check(!rootIsLocked()) { "root 账户密码修复失败" }
-            check(hasSetuid(su)) { "su 提权位修复失败" }
+            check(suReady()) { "su 提权位修复失败" }
             check(hasSetuid(passwd)) { "passwd 提权位修复失败" }
             // 把 su/sudo 再指回 husk-su：上面的脚本会把 /usr/bin/sudo 当发行版本体处理。
             husk.installSuWrappers()
