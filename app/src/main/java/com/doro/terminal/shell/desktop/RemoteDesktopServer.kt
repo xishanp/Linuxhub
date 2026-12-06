@@ -48,6 +48,9 @@ import kotlin.math.roundToInt
  * 的就是鼠标松开后指针还沿着轨迹慢慢挪——不是网络慢，是积压回放。压到 6 帧。 */
 private const val TAG = "HuskRemote"
 private const val VIDEO_QUEUE_CAPACITY = 6
+
+/** 单帧写入超过这个时间就判定连接已死：Java Socket 没有写超时，只能自己看表。 */
+private const val WRITE_STALL_TIMEOUT_MS = 4_000L
 private const val KEY_FRAME_REQUEST_INTERVAL_MS = 500L
 
 class RemoteDesktopServer private constructor(context: Context) {
@@ -126,6 +129,8 @@ class RemoteDesktopServer private constructor(context: Context) {
     private val random = SecureRandom()
     private val lastPacketBytes = AtomicLong(0L)
     private val lastKeyFrameRequestAt = AtomicLong(0L)
+    /** 每个客户端"当前这一帧从什么时候开始写"（elapsedRealtime），用于发现写阻塞。 */
+    private val writeStartedAt = java.util.concurrent.ConcurrentHashMap<Socket, Long>()
 
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var httpsServerSocket: ServerSocket? = null
@@ -160,6 +165,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     @Volatile private var httpsAcceptThread: Thread? = null
     @Volatile private var videoThread: Thread? = null
     @Volatile private var inputThread: Thread? = null
+    @Volatile private var writeWatchdogThread: Thread? = null
 
     fun start(): Status = synchronized(lock) {
         if (running.get()) return status()
@@ -198,6 +204,10 @@ class RemoteDesktopServer private constructor(context: Context) {
             isDaemon = true
             start()
         }
+        writeWatchdogThread = Thread({ writeWatchdogLoop() }, "linuxhub-remote-write-watch").apply {
+            isDaemon = true
+            start()
+        }
         status()
     }
 
@@ -216,6 +226,8 @@ class RemoteDesktopServer private constructor(context: Context) {
             inputWriter = null
             runCatching { inputProcess?.destroy() }
             inputProcess = null
+            writeWatchdogThread = null
+            writeStartedAt.clear()
             runCatching { videoEncoder?.stop() }
             videoEncoder = null
             runtime.detachRemoteSurface()
@@ -446,6 +458,28 @@ class RemoteDesktopServer private constructor(context: Context) {
         if (dropped) requestKeyFrame()
     }
 
+    /* 浏览器或代理一侧一旦停止读取，Socket 的 write 就会无限期阻塞——Java 没有写超时。
+     * 后果不是"丢一帧"，而是这个客户端的 writer 线程永远挂在 clientWriteLock 上，
+     * 页面又收不到 onclose 所以不会重连：表现就是远程画面突然卡死、再也回不来。
+     * 这里做一道看门狗：某一帧写了超过 4 秒就断开这条连接，页面 1.8 秒后自动重连。 */
+    private fun writeWatchdogLoop() {
+        while (running.get()) {
+            try {
+                Thread.sleep(1_000)
+                val now = SystemClock.elapsedRealtime()
+                writeStartedAt.entries
+                    .filter { now - it.value > WRITE_STALL_TIMEOUT_MS }
+                    .forEach { entry ->
+                        writeStartedAt.remove(entry.key)
+                        appendLog("远程推送卡住 ${now - entry.value}ms，断开该客户端（页面会自动重连）")
+                        runCatching { entry.key.close() }
+                    }
+            } catch (_: InterruptedException) {
+                return
+            }
+        }
+    }
+
     private fun inputLoop() {
         /* 输入不再起 guest 里的 doro-x11-input（python + XTest）：那是 X11 时代的
          * 东西，WD 这棵树没有 X server，它一启动就 `cannot open X11 display`，
@@ -595,8 +629,13 @@ class RemoteDesktopServer private constructor(context: Context) {
             try {
                 while (running.get() && !closed.get()) {
                     val outbound = subscriber.poll(100, TimeUnit.MILLISECONDS) ?: continue
-                    synchronized(clientWriteLock) {
-                        writeWebSocketFrame(output, 0x2, outbound.message)
+                    writeStartedAt[client] = SystemClock.elapsedRealtime()
+                    try {
+                        synchronized(clientWriteLock) {
+                            writeWebSocketFrame(output, 0x2, outbound.message)
+                        }
+                    } finally {
+                        writeStartedAt.remove(client)
                     }
                     if (outbound.frameBytes > 0) videoEncoder?.onFrameSent(outbound.frameBytes)
                 }
@@ -607,7 +646,14 @@ class RemoteDesktopServer private constructor(context: Context) {
             } finally {
                 closed.set(true)
                 videoSubscribers.remove(subscriber)
-                if (videoSubscribers.isEmpty()) videoEncoder?.setStreamingActive(false)
+                writeStartedAt.remove(client)
+                if (videoSubscribers.isEmpty()) {
+                    videoEncoder?.setStreamingActive(false)
+                    /* 最后一个网页断开后必须停掉编码器：它还攥着远程 Surface，不停的话
+                     * 本地桌面就再也拿不回输出环，看起来就是"用完全程远程之后本地卡死"。
+                     * stop() 会让 videoLoop 退出并 detachRemoteSurface()。 */
+                    runCatching { videoEncoder?.stop() }
+                }
                 runCatching { client.close() }
             }
         }, "linuxhub-remote-ws-writer").apply {
