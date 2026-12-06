@@ -58,6 +58,7 @@
 ## 四、不要再犯的坑
 
 - **不要删 worktree 的主仓库**：`LinuxHub-1.1.9-rebuild` 里放着所有 worktree 共享的 `.git`，删它等于删掉整个仓库元数据（2026-11-22 发生过，靠 GitHub 重建）。
-- `docs/research/` 在 `.gitignore` 里：研究笔记不进仓库、不发布。
+- `docs/research/` 在 `.gitignore` 里：研究笔记不进仓库、不发布。**但总账在本地**：
+  `docs/research/linuxhub-2.0/00-GOAL_AND_PROGRESS.md`，续做先读最后一节（当前是 §12，2026-12-06）。
 - 别拿视频/观感当性能结论，先在同一台机器上量数据。
 - 天玑 vs 高通是两条腿：任何“只在测试机上爽”的方案都要问一句天玑怎么办。

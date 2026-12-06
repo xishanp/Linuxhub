@@ -28,8 +28,11 @@
 3. `CHANGELOG.md` 最后 3 条 —— 知道现在是什么状态、上一版改了什么。
 4. 你要动的目录（见第 4 节地图）。
 5. 只有要改镜像时才读 `OFFLINE_ASSETS.md`；只有要发版才读第 5 节。
+6. **接手/续做必读**：`docs/research/linuxhub-2.0/00-GOAL_AND_PROGRESS.md` 的**最后一节（总账）**
+   —— 当前版本、真机验证状态、未修项、下一步决策都记在那里。它不进仓库（`docs/research/` 被 gitignore），
+   但就在本地工作区里。
 
-不需要读的：`REFACTOR_TODO.md`（历史待办）、`docs/research/`（调研记录）、
+不需要读的：`REFACTOR_TODO.md`（历史待办）、`docs/research/` 里除总账以外的调研记录、
 `app/src/main/assets/husk/**`（二进制运行时资产）。
 
 ## 3. 红线（不许动，除非任务本身就是改它）
