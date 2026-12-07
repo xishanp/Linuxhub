@@ -188,6 +188,20 @@ class WdTouchInput(
     private var savedBS = 0
     private var currentBS = 0
 
+    /* 触控板轻触（tap-to-click）——见 trackMouseTap() 的注释。
+     *
+     * 轻触与物理按压的唯一可靠区别：轻触**不改变 buttonState**，按压一定改变。
+     * 所以不能用「有没有 buttonState 变化」来触发点击，得反过来用它来**排除**按压。
+     */
+    private var tapGateTime = 0L
+    private var tapGateX = 0f
+    private var tapGateY = 0f
+    private var tapGateMoved = false
+    private var tapGateButtonHeld = false
+    private var tapGateMaxPointers = 0
+    /** 轻触判定上限。真轻触一般 60~150 ms；超过这个值就不再算点击（避免「按住不动松手」被当点击）。 */
+    private val tapMaxMs = 220L
+
     private val buttons = arrayOf(
         intArrayOf(MotionEvent.BUTTON_PRIMARY, WdBridge.Input.BTN_LEFT),
         intArrayOf(MotionEvent.BUTTON_TERTIARY, WdBridge.Input.BTN_MIDDLE),
@@ -263,11 +277,69 @@ class WdTouchInput(
         if (setCursorPosition(mx, my)) sendCursorMove(mx, my)
 
         currentBS = e.buttonState
+        // 物理按压一定带来 buttonState 变化；轻触不会。这条差异是下面判定轻触的依据。
+        val bsChanged = currentBS != savedBS
         for (button in buttons)
             if (isMouseButtonChanged(button[0]))
                 sendMouseEvent(button[1], mouseButtonDown(button[0]))
         savedBS = currentBS
+        trackMouseTap(e, bsChanged)
         return true
+    }
+
+    /**
+     * 触控板轻触 → 点击（issue #18）。
+     *
+     * Android 把触控板的轻触合成为**普通** `ACTION_DOWN / ACTION_UP`，全程 `buttonState` 不变，
+     * 而上面那段注入只认 `buttonState` 变化 —— 所以轻触永远不产生点击（指针会动、点不了）。
+     *
+     * 判据（与上游 Termux:X11 的 tap→click 同构）：
+     *   * 按下到抬起之间没有超过 touchSlop 的位移
+     *   * 期间没有任何 buttonState 变化（有 = 物理按压，交给上面那段）
+     *   * 时长 < [tapMaxMs]
+     * 满足则合成一次点击：`maxPointers >= 2` → 右键（双指轻触），否则左键。
+     *
+     * 单击不做双击合流：触控板轻触双击由系统/应用侧判定即可，这里注入两次完整点击。
+     */
+    private fun trackMouseTap(e: MotionEvent, bsChanged: Boolean) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tapGateTime = SystemClock.uptimeMillis()
+                tapGateX = e.x
+                tapGateY = e.y
+                tapGateMoved = false
+                // 按下这一瞬间就已经有键held（真按压/拖拽）→ 本次手势不可能是轻触
+                tapGateButtonHeld = bsChanged || currentBS != 0
+                tapGateMaxPointers = 1
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> {
+                tapGateMaxPointers = max(tapGateMaxPointers, e.pointerCount)
+                if (bsChanged) tapGateButtonHeld = true
+                if (!tapGateMoved &&
+                    (abs(e.x - tapGateX) > touchSlop || abs(e.y - tapGateY) > touchSlop)
+                ) tapGateMoved = true
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                tapGateMaxPointers = max(tapGateMaxPointers, e.pointerCount)
+                if (bsChanged) tapGateButtonHeld = true
+            }
+            MotionEvent.ACTION_UP -> {
+                val quick = tapGateTime != 0L && SystemClock.uptimeMillis() - tapGateTime < tapMaxMs
+                if (quick && !tapGateMoved && !tapGateButtonHeld) {
+                    val right = tapGateMaxPointers >= 2
+                    Log.i(TAG, "touchpad tap -> ${if (right) "BTN_RIGHT" else "BTN_LEFT"}")
+                    click(if (right) WdBridge.Input.BTN_RIGHT else WdBridge.Input.BTN_LEFT)
+                }
+                tapGateTime = 0L
+                tapGateMaxPointers = 0
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                tapGateTime = 0L
+                tapGateMaxPointers = 0
+                tapGateMoved = false
+                tapGateButtonHeld = false
+            }
+        }
     }
 
 
