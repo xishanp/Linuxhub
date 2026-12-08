@@ -54,8 +54,26 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        private const val ASSET_REVISION = "husk-runtime-pathfast-20261206"
-        const val LOADER_SHA256 = "6ca596b0879208a3184fd4a4a7071c551e56b88064b4b4a5e0e9d706ec1ac83a"
+        private const val ASSET_REVISION = "husk-runtime-pathfast-20261208"
+
+        /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
+        fun cacheWarmStamp(): String = ASSET_REVISION
+
+        /**
+         * 预热标记是否对**这一批资产**有效。
+         *
+         * 旧标记写的是 `"1"`，只要文件在就算"已热"。换代之后（比如 loader 从
+         * 6ca596b0 换到 c70886c6）沿用旧标记，会让新 loader 第一次启动就三层全开，
+         * 而"全新容器首启 + 全开 = 139"是实测过的。所以标记里要带这次换代的标识：
+         * 对不上就当没预热，首启关缓存跑一次，跑完再落新标记。
+         */
+        fun cacheWarmValid(baseDir: File): Boolean {
+            val f = File(baseDir, CACHE_WARM_MARKER)
+            if (!f.isFile) return false
+            val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
+            return stamp == ASSET_REVISION
+        }
+        const val LOADER_SHA256 = "5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
@@ -979,7 +997,7 @@ class HuskRuntime(
         if (raw.isNotEmpty()) {
             return if (raw.length <= 2 && raw.all { it.isDigit() }) raw else "7"
         }
-        if (!File(baseDir, CACHE_WARM_MARKER).isFile) return "0"
+        if (!cacheWarmValid(baseDir)) return "0"
         return "7"
     }
 

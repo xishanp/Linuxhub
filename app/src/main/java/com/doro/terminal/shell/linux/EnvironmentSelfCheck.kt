@@ -126,7 +126,7 @@ internal object EnvironmentSelfCheck {
             else -> Item("guest libc", State.FAIL, "不是补丁版（${libcHash.take(12)}）：fork 会死在 seccomp")
         }
 
-        val warm = File(base, HuskRuntime.CACHE_WARM_MARKER).isFile
+        val warm = HuskRuntime.cacheWarmValid(base)
         out += if (warm) {
             Item("速度缓存", State.OK, "预热已完成，本会话三层全开（NR_PERF_CACHE=7）")
         } else {

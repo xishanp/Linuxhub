@@ -2538,7 +2538,7 @@ val reader = Thread {
     // 并让用户重开一次"。判据是**一次性产物是否落地**，不是时间，超时兜底 120s。
 
     fun cacheWarmupPending(): Boolean =
-        !File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER).isFile
+        !HuskRuntime.cacheWarmValid(paths.baseDir)
 
     fun cacheRestartHint(): Boolean =
         File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).isFile
@@ -2578,7 +2578,8 @@ val reader = Thread {
     fun markCacheWarm() {
         if (!cacheWarmupPending()) return
         runCatching {
-            File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER).writeText("1")
+            File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER)
+                .writeText(HuskRuntime.cacheWarmStamp())
             File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).writeText("1")
         }
     }
