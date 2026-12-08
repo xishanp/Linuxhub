@@ -394,10 +394,14 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；已验证 Adreno 825、Mali-G77 MC9，失败自动回退 llvmpipe |
+| GPU | Adreno / Mali 两条驱动链；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9，失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
+
+**参考机（已实测，都能起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1 2+6 @4.32GHz，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB）。
+
+> 页大小是厂商内核的编译选项（`CONFIG_ARM64_PAGE_SHIFT`），不是 SoC 属性 —— 这台骁龙 8 至尊的出厂内核版本串就是 `…-4k`，不是被应用强制成 4 KiB。16 KiB / 64 KiB 的机器仍按上表按真机兼容为准。
 
 ## 本版口径
 
