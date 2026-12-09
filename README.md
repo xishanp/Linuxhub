@@ -124,7 +124,9 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 
 任何程序把环境清空再起子进程，此前子进程会 `Bad system call`（rc=159）。根因是加载器自己的运行参数（`NR_ROOTFS` / `NR_LD` / `NR_LIBRARY_PATH`）跟着环境一起没了，子进程绕过加载器裸跑。现在这些参数由加载器自己补回去。
 
-### 5. 明确做不到的事（别猜，写清楚）
+### 5. 已知问题
+
+下面这几条不是"以后会修"，是 Android 内核和厂商策略定死的 —— 改不了，只能绕。
 
 - **没有 user namespace** → Chromium 系必须 `--no-sandbox`。这不是"暂时关掉"，是本机内核根本不支持。
 - **glibc 静态程序在 Android 上必死**。实测本机 seccomp 拦 `rseq`(293) / `set_robust_list`(99) / `get_robust_list`(100) / `open_by_handle_at`(265) / `kcmp`(272) / `clone3`(435) / `futex_waitv`(449) / `io_uring_setup`(425)，而 glibc 启动必调前两个 → `rc=159`。动态程序没事，是因为 libc 补丁在库内部绕过了这两个调用；静态程序没有那层，而 seccomp 在内核态，加载器够不着。**要用静态程序就走 musl / Rust 路线。**
