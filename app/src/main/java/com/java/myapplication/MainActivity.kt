@@ -908,6 +908,9 @@ private fun SetupApp(
                         .statusBarsPadding(),
                 )
             }
+            // 玻璃弹层统一画在 overlay 的最末尾：只有这一层能采样到 background + page
+            // 的合成底片，放在 page 里就只是盖一张白卡、还把下面的内容挡住。
+            GlassDialogHost()
         }
     )
 }
@@ -1142,12 +1145,12 @@ private fun GpuRouteCard(
 ) {
     val shape = RoundedCornerShape(18.dp)
     val press = rememberLiquidPress(shape, scale = 1.025f, strength = 0.52f)
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth().then(press.modifier),
         shape = shape,
-        strength = 0.48f,
-        rimAlpha = 0.50f,
-        elevation = 6.dp,
+
+
+
     ) {
         Column(
             Modifier
@@ -1186,12 +1189,12 @@ private fun PermissionCard(
     action: String,
     onAction: () -> Unit,
 ) {
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        strength = 0.45f,
-        rimAlpha = 0.46f,
-        elevation = 4.dp,
+
+
+
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1694,7 +1697,7 @@ private fun TerminalBarIconButton(
 ) {
     val shape = CircleShape
     val press = rememberLiquidPress(shape, scale = 1.08f, strength = 0.58f)
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier
             .size(42.dp)
             .then(press.modifier)
@@ -1703,9 +1706,9 @@ private fun TerminalBarIconButton(
                 role = Role.Button
             },
         shape = shape,
-        strength = 0.48f,
-        rimAlpha = 0.62f,
-        elevation = 3.dp,
+
+
+
     ) {
         Box(
             modifier = Modifier
@@ -1805,12 +1808,12 @@ private fun ColumnScope.PrimaryButton(
         .height(58.dp)
         .then(if (enabled) press.modifier else Modifier)
 
-    LiquidGlassSurface(
+    GlassPane(
         modifier = surfaceModifier,
         shape = shape,
-        strength = 0.68f,
-        rimAlpha = if (enabled) 0.74f else 0.42f,
-        elevation = if (enabled) 7.dp else 2.dp,
+
+
+
     ) {
         Box(
             modifier = Modifier

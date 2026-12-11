@@ -45,6 +45,16 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- 文件传输里「单击文件=用系统应用打开」需要把 sdcard 上的文件换成 content:// -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/linuxhub_file_paths" />
+        </provider>
         <provider
             android:name="com.java.myapplication.DiagnosticsProvider"
             android:authorities="${applicationId}.diagnostics"

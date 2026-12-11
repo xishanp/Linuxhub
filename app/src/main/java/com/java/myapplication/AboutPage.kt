@@ -168,12 +168,12 @@ private fun AboutHeader(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun AboutGroup(content: @Composable ColumnScope.() -> Unit) {
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        strength = 0.54f,
-        rimAlpha = 0.52f,
-        elevation = 6.dp,
+
+
+
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),

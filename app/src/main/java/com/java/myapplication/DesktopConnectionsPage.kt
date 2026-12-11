@@ -374,12 +374,12 @@ private fun RemoteStatusCard(
         status.running -> ConnectionReady
         else -> ConnectionWarning
     }
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
-        strength = 0.66f,
-        rimAlpha = 0.76f,
-        elevation = 8.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -462,12 +462,12 @@ private fun RemoteResourcePanel(resources: RemoteResources) {
     val memoryUsed = (resources.totalMemory - resources.availableMemory).coerceAtLeast(0L)
     val storageUsed = (resources.totalStorage - resources.availableStorage).coerceAtLeast(0L)
     val desktop = resources.desktop
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        strength = 0.60f,
-        rimAlpha = 0.68f,
-        elevation = 6.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp)) {
             Text("运行状态", color = AppleInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -555,12 +555,12 @@ private fun ConnectionValueCard(
             copied = false
         }
     }
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        strength = 0.60f,
-        rimAlpha = 0.68f,
-        elevation = 6.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(title, color = AppleSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -613,12 +613,12 @@ private fun RemoteActions(
 
 @Composable
 private fun RemoteStepsCard(mode: RemoteDesktopMode) {
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        strength = 0.58f,
-        rimAlpha = 0.66f,
-        elevation = 5.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("连接步骤", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -640,12 +640,12 @@ private fun RemoteStepsCard(mode: RemoteDesktopMode) {
 @Composable
 private fun RemoteLogCard(logs: String) {
     val tail = logs.lineSequence().filter { it.isNotBlank() }.toList().takeLast(8).joinToString("\n")
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        strength = 0.56f,
-        rimAlpha = 0.64f,
-        elevation = 5.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text("最近日志", color = AppleInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -676,12 +676,12 @@ private fun ActionButton(
         modifier = modifier,
         pressedScale = 0.94f,
     ) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = if (expand) Modifier.fillMaxWidth() else Modifier,
             shape = CircleShape,
-            strength = 0.70f,
-            rimAlpha = 0.82f,
-            elevation = 4.dp,
+
+
+
         ) {
             Box(
                 Modifier

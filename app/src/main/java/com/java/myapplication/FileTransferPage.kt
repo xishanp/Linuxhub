@@ -1,7 +1,24 @@
 package com.java.myapplication
 
 import android.content.Context
+import com.doro.terminal.shell.R
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.drawable.Drawable
+import android.media.MediaMetadataRetriever
+import android.util.LruCache
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -9,7 +26,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,12 +46,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,17 +61,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ai.lotus.liquidglass.LiquidGlassSurface
+import androidx.core.content.FileProvider
 import com.doro.terminal.shell.linux.ContainerPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -269,21 +299,36 @@ internal fun FileTransferPage(onBack: () -> Unit) {
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.fillMaxSize().widthIn(max = 760.dp)) {
-            if (browsing) {
-                TransferBrowserScreen(
-                    context = context,
-                    onBack = { browsing = false },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-                    FileTransferHeader(title = "文件传输", onBack = onBack)
-                    TransferStatusList(items, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.height(10.dp))
-                    TransferEntryBar(
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        onClick = { browsing = true },
+            // 列表 ⇄ 双栏浏览器要有进/退动画，之前是硬切，返回时像"页面没了"。
+            AnimatedContent(
+                targetState = browsing,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    if (targetState) {
+                        (slideInHorizontally { it / 6 } + fadeIn()) togetherWith fadeOut()
+                    } else {
+                        (slideInHorizontally { -it / 6 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it / 6 } + fadeOut())
+                    }
+                },
+                label = "file-transfer-pages",
+            ) { isBrowsing ->
+                if (isBrowsing) {
+                    TransferBrowserScreen(
+                        context = context,
+                        onBack = { browsing = false },
+                        modifier = Modifier.fillMaxSize(),
                     )
+                } else {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                        FileTransferHeader(title = "文件传输", onBack = onBack)
+                        TransferStatusList(items, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.height(10.dp))
+                        TransferEntryBar(
+                            modifier = Modifier.padding(bottom = 8.dp),
+                            onClick = { browsing = true },
+                        )
+                    }
                 }
             }
         }
@@ -312,12 +357,12 @@ private fun FileTransferHeader(title: String, onBack: () -> Unit) {
 @Composable
 private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit) {
     LinuxHubPressable(onClick = onClick, modifier = modifier.fillMaxWidth(), pressedScale = 0.985f) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.fillMaxWidth().height(60.dp),
             shape = RoundedCornerShape(30.dp),
-            strength = 0.62f,
-            rimAlpha = 0.60f,
-            elevation = 6.dp,
+
+
+
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
@@ -349,12 +394,12 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
         contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
     ) {
         item {
-            LiquidGlassSurface(
+            GlassPane(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                strength = 0.54f,
-                rimAlpha = 0.50f,
-                elevation = 6.dp,
+
+
+
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
                     sections.forEachIndexed { index, section ->
@@ -494,6 +539,10 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
     var carried by remember { mutableStateOf<Carried?>(null) }
     var reloadTick by remember { mutableStateOf(0) }
     var creatingFolder by remember { mutableStateOf(false) }
+    // MT 那套：长按 → 勾选 + 操作菜单；属性/重命名各自一个对话框。
+    var menuTarget by remember { mutableStateOf<File?>(null) }
+    var infoTarget by remember { mutableStateOf<File?>(null) }
+    var renameTarget by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(androidDir, reloadTick) {
         androidEntries = withContext(Dispatchers.IO) { listEntries(androidDir, PaneSide.ANDROID) }
@@ -603,7 +652,8 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         describeDirectory(dirOf(side), entriesOf(side))
     }
 
-    Column(modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
         BrowserHeader(
             path = displayPath(dirOf(side), rootOf(side), side),
             stats = stats,
@@ -621,6 +671,8 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
                 modifier = Modifier.weight(1f),
                 onOpen = { navigate(PaneSide.ANDROID, it) },
                 onTap = { toggle(it, PaneSide.ANDROID) },
+                onOpenFile = { openWithSystem(context, it) },
+                onRequestMenu = { menuTarget = it },
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(AppleHairline.copy(alpha = 0.7f)))
             PaneColumn(
@@ -634,12 +686,12 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
                 modifier = Modifier.weight(1f),
                 onOpen = { navigate(PaneSide.LINUX, it) },
                 onTap = { toggle(it, PaneSide.LINUX) },
+                onOpenFile = { infoTarget = it },
+                onRequestMenu = { menuTarget = it },
             )
         }
         BrowserToolbar(
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-            carried = carried,
-            selectionCount = selection.size,
             canGoBack = cursorOf(side) > 0,
             canForward = cursorOf(side) < historyOf(side).lastIndex,
             canGoUp = dirOf(side).absolutePath != rootOf(side).absolutePath,
@@ -648,12 +700,66 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             onUp = { goUp(side) },
             onNewFolder = { creatingFolder = true },
             onRefresh = { reloadTick++ },
-            onCopy = { carry(EditMode.COPY) },
-            onMove = { carry(EditMode.MOVE) },
-            onDelete = { deleteSelected() },
-            onCancel = { selection = emptySet(); carried = null },
-            onPaste = { paste(otherSide) },
-            pasteLabel = if (otherSide == PaneSide.LINUX) "粘贴到 Linux" else "粘贴到安卓",
+        )
+    }
+
+    menuTarget?.let { target ->
+        FileActionSheet(
+            file = target,
+            isLinux = selectionSide == PaneSide.LINUX,
+            destLabel = (if (otherSide == PaneSide.LINUX) "Linux " else "安卓 ") +
+                displayPath(dirOf(otherSide), rootOf(otherSide), otherSide),
+            onTransfer = { mode ->
+                val files = selectedFiles().ifEmpty { listOf(target) }
+                FileTransferStore.enqueue(
+                    files = files.filter { it.exists() },
+                    targetDir = dirOf(otherSide).absolutePath,
+                    toLinux = otherSide == PaneSide.LINUX,
+                    move = mode == EditMode.MOVE,
+                )
+                selection = emptySet()
+                reloadTick++
+            },
+            onDismiss = { menuTarget = null },
+            onOpen = {
+                menuTarget = null
+                if (selectionSide == PaneSide.ANDROID) openWithSystem(context, target) else infoTarget = target
+            },
+            onRename = { menuTarget = null; renameTarget = target },
+            onInfo = { menuTarget = null; infoTarget = target },
+            onDelete = { menuTarget = null; deleteSelected() },
+            onShare = { menuTarget = null; shareFile(context, target) },
+        )
+    }
+
+    infoTarget?.let { target ->
+        FileInfoDialog(
+            file = target,
+            onDismiss = { infoTarget = null },
+            onCopyToAndroid = {
+                infoTarget = null
+                FileTransferStore.enqueue(
+                    files = listOf(target),
+                    targetDir = File(androidRoot, "Download").absolutePath,
+                    toLinux = false,
+                )
+                reloadTick++
+            },
+        )
+    }
+
+    renameTarget?.let { target ->
+        RenameDialog(
+            current = target.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { name ->
+                renameTarget = null
+                val dest = File(target.parentFile, name)
+                if (name.isNotBlank() && name != target.name && !dest.exists()) {
+                    runCatching { target.renameTo(dest) }
+                    reloadTick++
+                }
+            },
         )
     }
 
@@ -666,6 +772,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
                 reloadTick++
             },
         )
+    }
     }
 }
 
@@ -711,6 +818,8 @@ private fun PaneColumn(
     modifier: Modifier = Modifier,
     onOpen: (File) -> Unit,
     onTap: (String) -> Unit,
+    onOpenFile: (File) -> Unit,
+    onRequestMenu: (File) -> Unit,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = 10.dp)) {
         Row(
@@ -740,8 +849,10 @@ private fun PaneColumn(
                 item {
                     FileEntryRow(
                         label = "..",
-                        time = "",
+                        detail = "",
+                        file = null,
                         isDir = true,
+                        kind = FileKind.OTHER,
                         selected = false,
                         onClick = { onOpen(parent) },
                         onLongClick = {},
@@ -752,13 +863,24 @@ private fun PaneColumn(
                 val file = entries[index]
                 FileEntryRow(
                     label = entryLabel(file, root),
-                    time = formatStamp(file.lastModified()),
+                    detail = entryDetail(file),
+                    file = file,
                     isDir = file.isDirectory,
+                    kind = if (file.isDirectory) FileKind.OTHER else fileKind(file.name),
                     selected = file.name in marked,
+                    // 单击：目录进目录，文件打开；只有已经在选择态里，单击才是勾选。
                     onClick = {
-                        if (file.isDirectory && marked.isEmpty()) onOpen(file) else onTap(file.name)
+                        when {
+                            marked.isNotEmpty() -> onTap(file.name)
+                            file.isDirectory -> onOpen(file)
+                            else -> onOpenFile(file)
+                        }
                     },
-                    onLongClick = { onTap(file.name) },
+                    // 长按：勾上它，并弹出 MT 那套操作菜单
+                    onLongClick = {
+                        onTap(file.name)
+                        onRequestMenu(file)
+                    },
                 )
             }
         }
@@ -769,8 +891,10 @@ private fun PaneColumn(
 @Composable
 private fun FileEntryRow(
     label: String,
-    time: String,
+    detail: String,
+    file: File?,
     isDir: Boolean,
+    kind: FileKind,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -782,11 +906,27 @@ private fun FileEntryRow(
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (selected) FtAccent.copy(alpha = 0.16f) else Color.Transparent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                FileGlyph(isDir = isDir, selected = selected, modifier = Modifier.size(24.dp))
+            // 文件夹与文件共用 40dp 的槽，视觉才会齐平（文件夹造型本身不变）
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                if (isDir || file == null) {
+                    FileGlyph(
+                        isDir = true,
+                        kind = kind,
+                        name = "",
+                        selected = selected,
+                        modifier = Modifier.size(30.dp),
+                    )
+                } else {
+                    FileThumb(
+                        file = file,
+                        kind = kind,
+                        selected = selected,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
@@ -797,9 +937,9 @@ private fun FileEntryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (time.isNotEmpty()) {
+                if (detail.isNotEmpty()) {
                     Text(
-                        text = time,
+                        text = detail,
                         color = AppleSecondary.copy(alpha = 0.85f),
                         fontSize = 9.sp,
                         maxLines = 1,
@@ -810,41 +950,328 @@ private fun FileEntryRow(
     }
 }
 
+private enum class FileKind { IMAGE, VIDEO, AUDIO, ARCHIVE, PACKAGE, CODE, TEXT, PDF, DOC, SHEET, SLIDES, FONT, BINARY, OTHER }
+
+// 下面这几组扩展名不是拍脑袋分的，是照着 MT 管理器 2.26.6 里那张
+// 「扩展名 → MIME」表抄的（161 项），分组也照它的 MIME 前缀走。
+private val ImageExts = setOf(
+    "jpeg", "jpg", "bmp", "gif", "ico", "png", "webp", "heic", "heif",
+    "svg", "9.png", "tga",
+)
+private val VideoExts = setOf(
+    "3gp", "3gpp", "asf", "avi", "mp4", "mpe", "mpeg", "mpg", "mpg4", "m4u",
+    "m4v", "mov", "rmvb", "wmv", "flv", "ogv", "mkv", "dv", "webm", "ts", "ts-movie",
+)
+private val AudioExts = setOf(
+    "m4a", "m4b", "m4p", "mp2", "mp3", "mpga", "ogg", "wav", "wma", "flac",
+    "amr", "mid", "midi", "oga", "aac", "weba", "rpm",
+)
+private val ArchiveExts = setOf(
+    "zip", "aab", "mtz", "hwt", "bds", "7z", "arj", "cab", "chm", "cpio", "iso",
+    "lzh", "lzma", "rar", "wim", "xar", "ntfs", "udf", "z", "zl", "zli", "zlib",
+    "tar", "gz", "tar.gz", "tgz", "taz", "xz", "tar.xz", "txz", "zst", "zstd",
+    "tar.zst", "tar.zstd", "bz2", "tar.bz2", "tbz2", "tbz", "lz4", "tar.lz4", "deb",
+)
+private val PackageExts = setOf(
+    "apk", "apk.1", "apex", "apks", "xapk", "apkm", "jar", "mtp",
+    "dex", "arsc", "odex", "oat",
+)
+private val CodeExts = setOf(
+    "htm", "html", "c", "h", "js", "py", "cc", "go", "kt", "bat", "php",
+    "cpp", "hpp", "lua", "java", "smali", "rs", "sh", "rc", "zshrc",
+    "bashrc", "bash_history", "xml", "kml", "json", "yml", "yaml", "css",
+    "plist", "iml", "mtcr",
+)
+private val TextExts = setOf(
+    "txt", "log", "md", "mf", "sf", "mtd", "mtl", "mtsx", "m3u", "csv",
+    "cfg", "ini", "conf", "prop", "properties",
+)
+private val SubtitleExts = setOf("ass", "ssa", "srt", "vtt", "ttml")
+private val DocExts = setOf("doc", "docx")
+private val SheetExts = setOf("xls", "xlsx")
+private val SlideExts = setOf("ppt", "pptx")
+private val FontExts = setOf("ttf", "ttc", "otf", "woff")
+private val BinaryExts = setOf(
+    "class", "bks", "jks", "keystore", "torrent", "img", "om", "so", "bin", "elf",
+)
+
+private fun fileKind(name: String): FileKind {
+    val dot = name.lastIndexOf('.')
+    val ext = if (dot in 0 until name.length - 1) name.substring(dot + 1).lowercase() else ""
+    return when {
+        ext.isEmpty() -> FileKind.OTHER
+        ext in ImageExts -> FileKind.IMAGE
+        ext in VideoExts -> FileKind.VIDEO
+        ext in AudioExts -> FileKind.AUDIO
+        ext in ArchiveExts -> FileKind.ARCHIVE
+        ext in PackageExts -> FileKind.PACKAGE
+        ext in CodeExts -> FileKind.CODE
+        ext == "pdf" -> FileKind.PDF
+        ext in DocExts -> FileKind.DOC
+        ext in SheetExts -> FileKind.SHEET
+        ext in SlideExts -> FileKind.SLIDES
+        ext in FontExts -> FileKind.FONT
+        ext in BinaryExts -> FileKind.BINARY
+        ext in SubtitleExts -> FileKind.TEXT
+        ext in TextExts -> FileKind.TEXT
+        else -> FileKind.OTHER
+    }
+}
+
+/** 每种类型一个色，和 MT 一样"不看名字也知道是什么"。 */
+private fun kindTint(kind: FileKind): Color = when (kind) {
+    FileKind.IMAGE -> Color(0xFF34C759)
+    FileKind.VIDEO -> Color(0xFFFF9500)
+    FileKind.AUDIO -> Color(0xFF32ADE6)
+    FileKind.ARCHIVE -> Color(0xFFA98A5B)
+    FileKind.PACKAGE -> Color(0xFF1F9D55)
+    FileKind.CODE -> Color(0xFF2F6FED)
+    FileKind.TEXT -> Color(0xFF2F6FED)
+    FileKind.PDF -> Color(0xFFFF3B30)
+    FileKind.DOC -> Color(0xFF007AFF)
+    FileKind.SHEET -> Color(0xFF00A699)
+    FileKind.SLIDES -> Color(0xFFFFB300)
+    FileKind.FONT -> Color(0xFFBF5AF2)
+    FileKind.BINARY -> Color(0xFF636366)
+    FileKind.OTHER -> Color(0xFF9A9AA0)
+}
+
+/**
+ * 文件夹保持原样；文件按类型画「折角纸 + 类别记号 + 类别色」。
+ * 之前所有非目录都画同一个圆角方块，所以 jpg / zip / apk / sh 长得一模一样。
+ */
+/**
+ * 目录保持原来的文件夹造型；文件统一成「圆角方片 + 类别色 + 类别记号」，
+ * 一看形状就知道是什么：图片有山和太阳，视频是播放键，音频是音符，
+ * 压缩包是拉链，安卓应用直接画安卓机器人，代码是 `</>`，字体是 A。
+ */
+/**
+ * 文件夹：**原样不动**（原来的顶盖 + 圆角矩形，原来的颜色）。
+ * 文件：按后缀取 Material Symbols 开源图标（Apache-2.0），并配该格式的品牌色。
+ * 有真图的（图片/视频/APK）仍然优先显示真图。
+ */
 @Composable
-private fun FileGlyph(isDir: Boolean, selected: Boolean, modifier: Modifier = Modifier) {
+private fun FileGlyph(
+    isDir: Boolean,
+    kind: FileKind,
+    name: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!isDir) {
+        val spec = fileIconSpec(name, kind)
+        Icon(
+            painter = painterResource(spec.res),
+            contentDescription = null,
+            tint = if (selected) FtAccent else spec.tint,
+            modifier = modifier,
+        )
+        return
+    }
     val fill = if (selected) FtAccent.copy(alpha = 0.9f) else AppleSecondary.copy(alpha = 0.62f)
     Canvas(modifier) {
         val r = CornerRadius(size.width * 0.12f, size.width * 0.12f)
-        if (isDir) {
-            val tabH = size.height * 0.2f
-            drawRoundRect(
-                color = fill,
-                topLeft = Offset(0f, tabH * 0.6f),
-                size = Size(size.width * 0.46f, tabH * 1.4f),
-                cornerRadius = r,
-            )
-            drawRoundRect(
-                color = fill,
-                topLeft = Offset(0f, tabH * 1.2f),
-                size = Size(size.width, size.height - tabH * 1.2f),
-                cornerRadius = r,
-            )
-        } else {
-            drawRoundRect(
-                color = fill,
-                topLeft = Offset(size.width * 0.16f, 0f),
-                size = Size(size.width * 0.68f, size.height),
-                cornerRadius = r,
-            )
+        val tabH = size.height * 0.2f
+        drawRoundRect(
+            color = fill,
+            topLeft = Offset(0f, tabH * 0.6f),
+            size = Size(size.width * 0.46f, tabH * 1.4f),
+            cornerRadius = r,
+        )
+        drawRoundRect(
+            color = fill,
+            topLeft = Offset(0f, tabH * 1.2f),
+            size = Size(size.width, size.height - tabH * 1.2f),
+            cornerRadius = r,
+        )
+    }
+}
+
+private data class FileIconSpec(val res: Int, val tint: Color)
+
+/**
+ * 后缀 → 图标 + 颜色。**"html 就该是 html 的图标"**，不再让所有代码文件共用一个。
+ */
+private fun fileIconSpec(name: String, kind: FileKind): FileIconSpec {
+    val dot = name.lastIndexOf('.')
+    val ext = if (dot in 0 until name.length - 1) name.substring(dot + 1).lowercase() else ""
+    return when (ext) {
+        "html", "htm", "xhtml", "shtml" ->
+            FileIconSpec(R.drawable.ic_file_html, Color(0xFFE44D26))
+        "css", "scss", "sass", "less", "styl" ->
+            FileIconSpec(R.drawable.ic_file_css, Color(0xFF2A7DE1))
+        "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte" ->
+            FileIconSpec(R.drawable.ic_file_javascript, Color(0xFFD9B300))
+        "json", "json5", "yml", "yaml", "toml", "ini", "conf", "cfg",
+        "prop", "properties", "plist", "iml", "mtd", "mtl", "mtsx" ->
+            FileIconSpec(R.drawable.ic_file_data, Color(0xFF00A699))
+        "md", "markdown", "mdx" ->
+            FileIconSpec(R.drawable.ic_file_markdown, Color(0xFF4285F4))
+        "sh", "bash", "zsh", "zshrc", "bashrc", "bash_history", "rc", "fish", "ps1" ->
+            FileIconSpec(R.drawable.ic_file_terminal, Color(0xFF3FA34D))
+        "bat", "cmd" ->
+            FileIconSpec(R.drawable.ic_file_terminal, Color(0xFF4C6EF5))
+        "py", "pyc", "ipynb" ->
+            FileIconSpec(R.drawable.ic_file_code, Color(0xFF3776AB))
+        "c", "h", "cpp", "cc", "cxx", "hpp", "m", "mm" ->
+            FileIconSpec(R.drawable.ic_file_code, Color(0xFF5C6BC0))
+        "rs" -> FileIconSpec(R.drawable.ic_file_code, Color(0xFFB7410E))
+        "go" -> FileIconSpec(R.drawable.ic_file_code, Color(0xFF00ACD7))
+        "java", "class", "dex", "smali", "kt", "kts", "gradle" ->
+            FileIconSpec(R.drawable.ic_file_code, Color(0xFFB07219))
+        "php" -> FileIconSpec(R.drawable.ic_file_code, Color(0xFF6C7EB7))
+        "rb" -> FileIconSpec(R.drawable.ic_file_code, Color(0xFFCC342D))
+        "lua" -> FileIconSpec(R.drawable.ic_file_code, Color(0xFF2C2D72))
+        "xml", "xsd", "svg", "kml", "mtcr", "arsc" ->
+            FileIconSpec(R.drawable.ic_file_code, Color(0xFF7E57C2))
+        "db", "sql", "sqlite", "db3", "realm" ->
+            FileIconSpec(R.drawable.ic_file_database, Color(0xFF8E7CC3))
+        "pdf" -> FileIconSpec(R.drawable.ic_file_pdf, Color(0xFFFF3B30))
+        "doc", "docx", "rtf", "odt" ->
+            FileIconSpec(R.drawable.ic_file_doc, Color(0xFF007AFF))
+        "xls", "xlsx", "csv", "ods", "numbers" ->
+            FileIconSpec(R.drawable.ic_file_sheet, Color(0xFF00A699))
+        "ppt", "pptx", "odp", "key" ->
+            FileIconSpec(R.drawable.ic_file_slides, Color(0xFFFFB300))
+        "ttf", "ttc", "otf", "woff", "woff2" ->
+            FileIconSpec(R.drawable.ic_file_font, Color(0xFFBF5AF2))
+        "apk", "apks", "xapk", "apkm", "apex", "aab", "jar" ->
+            FileIconSpec(R.drawable.ic_file_package, Color(0xFF3DDC84))
+        "zip", "rar", "7z", "tar", "gz", "tgz", "xz", "bz2", "zst", "lz4",
+        "iso", "cab", "deb", "rpm", "mtz", "hwt", "chm", "lzh", "cpio", "arj", "wim" ->
+            FileIconSpec(R.drawable.ic_file_archive, Color(0xFFB08840))
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "ico", "heic", "heif",
+        "tif", "tiff", "tga", "raw", "dng", "avif" ->
+            FileIconSpec(R.drawable.ic_file_image, Color(0xFF34C759))
+        "mp4", "mkv", "mov", "avi", "webm", "flv", "wmv", "m4v", "3gp",
+        "mpg", "mpeg", "ts", "rmvb", "ogv", "asf" ->
+            FileIconSpec(R.drawable.ic_file_movie, Color(0xFFFF9500))
+        "mp3", "flac", "wav", "aac", "m4a", "ogg", "oga", "opus", "wma",
+        "amr", "mid", "midi" ->
+            FileIconSpec(R.drawable.ic_file_audio, Color(0xFF32ADE6))
+        "srt", "ass", "ssa", "vtt", "ttml" ->
+            FileIconSpec(R.drawable.ic_file_text, Color(0xFF8E8E93))
+        "txt", "log", "out", "mf", "sf", "m3u" ->
+            FileIconSpec(R.drawable.ic_file_text, Color(0xFF8E8E93))
+        "so", "bin", "elf", "oat", "odex", "img", "torrent", "bks", "jks", "keystore" ->
+            FileIconSpec(R.drawable.ic_file_binary, Color(0xFF636366))
+        else -> when (kind) {
+            FileKind.IMAGE -> FileIconSpec(R.drawable.ic_file_image, Color(0xFF34C759))
+            FileKind.VIDEO -> FileIconSpec(R.drawable.ic_file_movie, Color(0xFFFF9500))
+            FileKind.AUDIO -> FileIconSpec(R.drawable.ic_file_audio, Color(0xFF32ADE6))
+            FileKind.ARCHIVE -> FileIconSpec(R.drawable.ic_file_archive, Color(0xFFB08840))
+            FileKind.PACKAGE -> FileIconSpec(R.drawable.ic_file_package, Color(0xFF3DDC84))
+            FileKind.CODE -> FileIconSpec(R.drawable.ic_file_code, Color(0xFF7E57C2))
+            FileKind.TEXT -> FileIconSpec(R.drawable.ic_file_text, Color(0xFF8E8E93))
+            FileKind.PDF -> FileIconSpec(R.drawable.ic_file_pdf, Color(0xFFFF3B30))
+            FileKind.DOC -> FileIconSpec(R.drawable.ic_file_doc, Color(0xFF007AFF))
+            FileKind.SHEET -> FileIconSpec(R.drawable.ic_file_sheet, Color(0xFF00A699))
+            FileKind.SLIDES -> FileIconSpec(R.drawable.ic_file_slides, Color(0xFFFFB300))
+            FileKind.FONT -> FileIconSpec(R.drawable.ic_file_font, Color(0xFFBF5AF2))
+            FileKind.BINARY -> FileIconSpec(R.drawable.ic_file_binary, Color(0xFF636366))
+            FileKind.OTHER -> FileIconSpec(R.drawable.ic_file_other, Color(0xFF9A9AA0))
         }
     }
+}
+
+/** 缩略图/应用图标的缓存：按「路径 + 修改时间」当键，换代自动失效。 */
+private val ThumbBytes = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+}
+
+private fun thumbKey(file: File): String = "${file.absolutePath}@${file.lastModified()}"
+
+/**
+ * 有真图就显示真图：APK 显示应用自己的图标，图片显示缩略图，视频显示首帧。
+ * 拿不到才退回按类型画的方块 —— 这就是 MT 的做法（它也有"显示缩略图"的开关）。
+ */
+@Composable
+private fun FileThumb(
+    file: File,
+    kind: FileKind,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val key = thumbKey(file)
+    val cached = ThumbBytes.get(key)
+    val bitmap by produceState<Bitmap?>(initialValue = cached, key) {
+        if (value != null) return@produceState
+        val loaded = withContext(Dispatchers.IO) { loadThumb(context, file, kind) }
+        if (loaded != null) ThumbBytes.put(key, loaded)
+        value = loaded
+    }
+    val bmp = bitmap
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(6.dp)),
+        )
+    } else {
+        FileGlyph(isDir = false, kind = kind, name = file.name, selected = selected, modifier = modifier)
+    }
+}
+
+private fun loadThumb(context: Context, file: File, kind: FileKind): Bitmap? = runCatching {
+    when (kind) {
+        FileKind.IMAGE -> decodeSampled(file, 160)
+        FileKind.VIDEO -> videoFrame(file)
+        FileKind.PACKAGE -> apkIcon(context, file)
+        else -> null
+    }
+}.getOrNull()
+
+private fun decodeSampled(file: File, target: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) sample *= 2
+    val opts = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return BitmapFactory.decodeFile(file.absolutePath, opts)
+}
+
+private fun videoFrame(file: File): Bitmap? {
+    val mmr = MediaMetadataRetriever()
+    return try {
+        mmr.setDataSource(file.absolutePath)
+        mmr.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (t: Throwable) {
+        null
+    } finally {
+        runCatching { mmr.release() }
+    }
+}
+
+/** APK 用它自己声明的图标（这就是"应用的图标"，不是我们画的通用图标）。 */
+private fun apkIcon(context: Context, file: File): Bitmap? {
+    val pm = context.packageManager
+    val info = pm.getPackageArchiveInfo(file.absolutePath, 0) ?: return null
+    val app = info.applicationInfo ?: return null
+    app.sourceDir = file.absolutePath
+    app.publicSourceDir = file.absolutePath
+    val drawable = runCatching { app.loadIcon(pm) }.getOrNull() ?: return null
+    return drawableToBitmap(drawable, 128)
+}
+
+private fun drawableToBitmap(drawable: Drawable, size: Int): Bitmap {
+    val w = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else size
+    val h = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else size
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bmp)
+    drawable.setBounds(0, 0, canvas.width, canvas.height)
+    drawable.draw(canvas)
+    return if (w == size && h == size) bmp else Bitmap.createScaledBitmap(bmp, size, size, true)
 }
 
 @Composable
 private fun BrowserToolbar(
     modifier: Modifier = Modifier,
-    carried: Carried?,
-    selectionCount: Int,
     canGoBack: Boolean,
     canForward: Boolean,
     canGoUp: Boolean,
@@ -853,46 +1280,23 @@ private fun BrowserToolbar(
     onUp: () -> Unit,
     onNewFolder: () -> Unit,
     onRefresh: () -> Unit,
-    onCopy: () -> Unit,
-    onMove: () -> Unit,
-    onDelete: () -> Unit,
-    onCancel: () -> Unit,
-    onPaste: () -> Unit,
-    pasteLabel: String,
 ) {
-    LiquidGlassSurface(
+    GlassPane(
         modifier = modifier.fillMaxWidth().height(58.dp),
         shape = RoundedCornerShape(29.dp),
-        strength = 0.58f,
-        rimAlpha = 0.56f,
-        elevation = 5.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            when {
-                carried != null -> {
-                    ToolText(text = pasteLabel, onClick = onPaste)
-                    ToolText(text = "取消", onClick = onCancel)
-                }
-
-                selectionCount > 0 -> {
-                    ToolText(text = "复制 $selectionCount", onClick = onCopy)
-                    ToolText(text = "移动 $selectionCount", onClick = onMove)
-                    ToolText(text = "删除", onClick = onDelete)
-                    ToolText(text = "取消", onClick = onCancel)
-                }
-
-                else -> {
-                    ToolIcon(kind = ToolKind.BACK, enabled = canGoBack, onClick = onBack)
-                    ToolIcon(kind = ToolKind.FORWARD, enabled = canForward, onClick = onForward)
-                    ToolIcon(kind = ToolKind.ADD, enabled = true, onClick = onNewFolder)
-                    ToolIcon(kind = ToolKind.REFRESH, enabled = true, onClick = onRefresh)
-                    ToolIcon(kind = ToolKind.UP, enabled = canGoUp, onClick = onUp)
-                }
-            }
+            // 底部只负责「导航」，不放任何操作按钮：复制/移动/删除/重命名全部在长按菜单里，
+            // 结果也在菜单里给，避免底部突然换一排按钮、让人以为误触。
+            ToolIcon(kind = ToolKind.BACK, enabled = canGoBack, onClick = onBack)
+            ToolIcon(kind = ToolKind.FORWARD, enabled = canForward, onClick = onForward)
+            ToolIcon(kind = ToolKind.ADD, enabled = true, onClick = onNewFolder)
+            ToolIcon(kind = ToolKind.REFRESH, enabled = true, onClick = onRefresh)
+            ToolIcon(kind = ToolKind.UP, enabled = canGoUp, onClick = onUp)
         }
     }
 }
@@ -989,6 +1393,246 @@ private fun NewFolderDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
     )
 }
 
+/** 行内第二行：文件是「大小 · 修改时间」，目录只给时间。 */
+private fun entryDetail(file: File): String {
+    val stamp = formatStamp(file.lastModified())
+    if (file.isDirectory) return stamp
+    return "${formatBytes(file.length())} · $stamp"
+}
+
+/** 安卓侧：交给系统里能打开它的应用（看图 / 看视频 / 装 APK / 看文本）。 */
+private fun openWithSystem(context: Context, file: File) {
+    if (file.isDirectory) return
+    val ext = file.extension.lowercase()
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    val uri = runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }.getOrNull()
+    if (uri == null) {
+        Toast.makeText(context, "打不开 ${file.name}", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(context, "没有能打开 ${file.name} 的应用", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareFile(context: Context, file: File) {
+    if (file.isDirectory) return
+    val ext = file.extension.lowercase()
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    val uri = runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }.getOrNull() ?: return
+    val intent = Intent(Intent.ACTION_SEND)
+        .setType(mime)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(Intent.createChooser(intent, file.name)) }
+}
+
+/**
+ * 弹层也走液态玻璃：不自建一套 Material 对话框，和关于页/首页同一层材质。
+ * 点遮罩关闭，点卡片本身不关。
+ */
+/** 玻璃弹层里的一个动作格子（长按菜单是两列，不是一竖列）。 */
+@Composable
+private fun GlassAction(
+    label: String,
+    danger: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val tint = if (danger) Color(0xFFB91C1C) else AppleInk
+    Box(
+        modifier = modifier
+            .height(42.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (danger) Color(0x14B91C1C) else Color(0x0F000000))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/**
+ * 长按弹出的操作菜单，照 MT 管理器：打开 / 复制 / 移动 / 重命名 / 属性 / 删除 / 分享。
+ *
+ * 「复制 / 移动」不再关掉菜单去底部等粘贴 —— 菜单自己进第二页，写清目标目录，
+ * 点「复制」当场执行，结果也在这张卡片里，所以不会出现"下面突然冒出一排按钮"的错觉。
+ */
+@Composable
+private fun FileActionSheet(
+    file: File,
+    isLinux: Boolean,
+    destLabel: String,
+    onTransfer: (EditMode) -> Unit,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onInfo: () -> Unit,
+    onDelete: () -> Unit,
+    onShare: () -> Unit,
+) {
+    val isDir = file.isDirectory
+    var pending by remember { mutableStateOf<EditMode?>(null) }
+
+    GlassDialog(onDismiss = { if (pending != null) pending = null else onDismiss() }) {
+        val mode = pending
+        if (mode != null) {
+            val head = if (mode == EditMode.MOVE) "移动" else "复制"
+            Text(
+                text = "$head「${file.name}」到",
+                color = AppleInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = destLabel,
+                color = AppleSecondary,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassAction("取消", modifier = Modifier.weight(1f), onClick = { pending = null })
+                GlassAction(
+                    if (mode == EditMode.MOVE) "移动" else "复制",
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        onTransfer(mode)
+                        pending = null
+                        onDismiss()
+                    },
+                )
+            }
+            return@GlassDialog
+        }
+
+        Text(
+            text = file.name,
+            color = AppleSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        val actions: List<Pair<String, () -> Unit>> = buildList {
+            if (!isDir) {
+                if (isLinux) add("属性" to onInfo) else add("打开" to onOpen)
+            }
+            // 复制 / 移动：同一个文件就是把自己传过去，多选时传已选的那批
+            add("复制" to { pending = EditMode.COPY })
+            add("移动" to { pending = EditMode.MOVE })
+            add("重命名" to { onRename(); onDismiss() })
+            add("属性" to { onInfo(); onDismiss() })
+            if (!isDir && !isLinux) add("分享" to { onShare(); onDismiss() })
+            add("删除" to { onDelete(); onDismiss() })
+        }
+        // 两列排，不再是一根竖条
+        actions.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { (label, action) ->
+                    GlassAction(
+                        label = label,
+                        danger = label == "删除",
+                        modifier = Modifier.weight(1f),
+                        onClick = action,
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun FileInfoDialog(
+    file: File,
+    onDismiss: () -> Unit,
+    onCopyToAndroid: (() -> Unit)? = null,
+) {
+    val kind = if (file.isDirectory) "文件夹" else fileKind(file.name).label()
+    val rows = listOf(
+        "名称" to file.name,
+        "类型" to kind,
+        "大小" to if (file.isDirectory) "${file.listFiles()?.size ?: 0} 项" else formatBytes(file.length()),
+        "时间" to formatStamp(file.lastModified()),
+        "路径" to file.absolutePath,
+    )
+    GlassDialog(onDismiss = onDismiss) {
+        Text("属性", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        rows.forEach { (k, v) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(k, color = AppleSecondary, fontSize = 11.sp, modifier = Modifier.width(40.dp))
+                Text(
+                    v,
+                    color = AppleInk,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onCopyToAndroid != null) {
+                GlassAction("复制到安卓", modifier = Modifier.weight(1f), onClick = onCopyToAndroid)
+            }
+            GlassAction("关闭", modifier = Modifier.weight(1f), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by remember { mutableStateOf(current) }
+    GlassDialog(onDismiss = onDismiss) {
+        Text("重命名", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassAction("取消", modifier = Modifier.weight(1f), onClick = onDismiss)
+            GlassAction(
+                "确定",
+                modifier = Modifier.weight(1f),
+                onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
+            )
+        }
+    }
+}
+
+private fun FileKind.label(): String = when (this) {
+    FileKind.IMAGE -> "图片"
+    FileKind.VIDEO -> "视频"
+    FileKind.AUDIO -> "音频"
+    FileKind.ARCHIVE -> "压缩包"
+    FileKind.PACKAGE -> "安装包"
+    FileKind.CODE -> "代码"
+    FileKind.TEXT -> "文本"
+    FileKind.PDF -> "PDF"
+    FileKind.DOC -> "文档"
+    FileKind.SHEET -> "表格"
+    FileKind.SLIDES -> "演示文稿"
+    FileKind.FONT -> "字体"
+    FileKind.BINARY -> "二进制"
+    FileKind.OTHER -> "文件"
+}
+
 /** Linux 侧把 XDG 目录按桌面惯例显示成中文，其余原样。 */
 private val LinuxDirLabels = mapOf(
     "Desktop" to "桌面",
@@ -1037,13 +1681,15 @@ private fun TransferDivider() {
  * Linux 侧是给人用的家目录：先给桌面/下载/音乐这些 XDG 目录，隐藏项不铺出来。
  */
 private fun listEntries(dir: File, side: PaneSide): List<File> {
-    val all = dir.listFiles() ?: return emptyList()
-    if (side == PaneSide.ANDROID) return all.sortedBy { it.name }
-    val order = listOf("Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos", "Public", "Templates")
-    val visible = all.filterNot { it.name.startsWith(".") }
-    val head = order.mapNotNull { name -> visible.firstOrNull { it.name == name } }
-    val rest = visible.filter { it !in head }.sortedBy { it.name.lowercase() }
-    return head + rest
+    val all = dir.listFiles()?.toList() ?: return emptyList()
+    val visible = if (side == PaneSide.ANDROID) all else all.filterNot { it.name.startsWith(".") }
+    // 目录永远在前（MT 的排序），Linux 侧再让 XDG 那几个常用目录排最前。
+    val preferred = listOf("Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos", "Public", "Templates")
+    return visible.sortedWith(
+        compareByDescending<File> { it.isDirectory }
+            .thenBy { if (side == PaneSide.LINUX) preferred.indexOf(it.name).let { i -> if (i < 0) 99 else i } else 0 }
+            .thenBy { it.name.lowercase() },
+    )
 }
 
 private fun formatBytes(bytes: Long): String {

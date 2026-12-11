@@ -4,7 +4,60 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
-## [0.0.40] - 2026-12-06
+## 12 月 11 日夜间的改动（文件与交互补丁）
+
+> **批注**：本轮只改应用层 UI 与交互。运行时（Husk 0.0.40 / `libld.so`）与系统镜像一行未动 ——
+> 可覆盖安装，不需要重新初始化，不涉及 139。`versionCode 202` 不变，桌面家族仍是 Myth-Zeus。
+
+### 一、本轮改动（最新）
+
+#### 1. 文件图标按后缀区分，不再全员一个方块
+
+- 新增 14 组 **Material Symbols**（Google 开源，Apache-2.0）矢量图标，随包内置在 `res/drawable/ic_file_*.xml`。
+- 后缀各自成套：`html / css / js·ts / json·yaml·toml·ini / md / sh / db / py / C·C++ / rs / go / java·kt / php / lua / xml / pdf / doc / xls / ppt / ttf / apk / 压缩包 / 图片 / 视频 / 音频 / 字幕 / 二进制 / 未知`，每种配该格式的品牌色。
+- `png / jpg / mp4 / apk` 仍然优先显示**真图**（缩略图 / 视频首帧 / 应用自己的图标），取不到才退回类型图标。
+- 文件夹**造型与颜色未改**，仍为原实现（顶盖 + 圆角矩形，`AppleSecondary × 0.62`），只把尺寸对齐到与其他行同一槽位。
+
+#### 2. 长按菜单成为唯一操作入口，底部不再换成一排按钮
+
+- 底部条现在只负责**导航**：返回 / 前进 / 新建文件夹 / 刷新 / 上一级。选中文件、等待粘贴这些状态不会再让底部变出一排「复制 N / 移动 N / 删除 / 取消」。
+- 「复制 / 移动」在**菜单内进第二页**：标题写明 `复制「文件名」到`，下一行写目标目录，两个按钮 `取消 / 复制`，当场执行。
+- 目标目录 = **另一栏当前所在的目录**（双栏同屏，与 MT 的双栏逻辑一致）。
+- 理由：原来点「移动」后菜单关掉、底部突然换一排按钮，用户会以为误触或失败。现在提示与结果都在同一张卡片里。
+
+#### 3. 文件可以用系统应用打开
+
+- 新增 `FileProvider`（authority `${applicationId}.files`）与 `res/xml/linuxhub_file_paths.xml`。
+- 安卓侧单击文件走系统打开（按 MIME 派发），Linux 侧单击给出属性页。
+
+#### 4. 弹窗玻璃改在呈现场景的 overlay 层渲染（全应用生效）
+
+- 根因：本库的玻璃画的是“场景录下来的底片”，不是实时模糊。**page 层的底片只有背景那张白渐变**，所以放在页面里的弹窗永远是白卡、还把下面的列表整块盖住；**overlay 层的底片是 `background + page` 合成**，才是真“透出下面内容”。
+- 因此弹窗不再就地渲染，改为注册到 `ModalHost`，由 `LiquidGlassScene` 的 overlay 最末层统一画出（`GlassDialogHost()`）。
+- `Dialog` / `Popup` 那条路彻底废弃：独立窗口采不到底片，出来就是死灰卡。
+- 影响面：设置页、关于页、远程桌面页、文件页的弹窗**一起**从白卡变成玻璃。
+
+#### 5. 玻璃参数收敛到单一来源
+
+- 新增 `LinuxHubGlass.kt`：`GlassStyle`（strength 0.62 / rimAlpha 0.70 / elevation 8dp / 圆角 26dp / `surfaceTint = 透明`）+ `GlassPane` + `GlassDialog`。
+- 此前各页面各自写一套参数（0.54～0.70 / 0.50～0.82 / 4～8dp，十来个版本），同样材质在不同页面手感不一致。现在任何地方要玻璃都走 `GlassPane`，不再直接调 `LiquidGlassSurface`。
+
+### 二、之前已完成（已含在本版）
+
+- Husk 0.0.40 运行时：三层路径缓存、`execve` 策略注入（主进程与 `--type=` 子进程幂等注入 `--no-sandbox`）、`/sdcard` 上的 `..` 词法折叠、`env -i` 不再被 seccomp 打死。
+- 呈现链统一处理首帧可见性、Surface 尺寸变化与窗口消失后的空帧，修复黑屏、残影、桌面停止后残留进程。
+- 远程桌面：硬失步看门狗（有客户端 + 正在输入 + 2.5 s 无新帧 → 自动重建呈现）、输入零失败、H.264 硬编 + WebCodecs 播放、编码器随窗口尺寸重配。
+- 容器：DNS 跟随手机当前网络（去掉 `rotate` 与硬编码 8.8.8.8）、`/tmp` 补 1777、统一注入 `XDG_RUNTIME_DIR`、`su` 提权位自相矛盾修复、Claude Code 目录 0755 与启动归位。
+- 初始化：整包镜像一次解压（约 132～154 s 进桌面），5 项真实进度，覆盖升级、中断回准备页。
+- 桌面：GNOME 46 / Mutter 46 / Wayland 直连 SurfaceFlinger；Adreno 走 Zink→Turnip→KGSL，Mali 走 Zink→PanVK→kbase，失败回退 llvmpipe。
+- 应用：Electron 系（VSCode / Claude Desktop / Chromium）移出镜像，改由 `.lhapp` 增量分发（APK 3.4 GB → 1.8 GB）。
+
+### 三、无法解决（内核与平台决定）
+
+- **glibc 静态程序 `rc=159`**：seccomp 在内核态拦 `rseq` / `set_robust_list`，loader 够不着；静态程序只能走 musl / Rust。
+- **Chromium 系必须 `--no-sandbox`**：本机内核没有 user namespace，`unshare --user` 直接 EINVAL。
+
+## 12 月 06 日夜间的改动（Husk 0.0.40）
 
 本轮同时动了两层：**Husk 运行时（0.0.40）** 和 **应用侧打包口径**。安装包版本号仍是 `versionCode 202 / Myth-Zeus`，未递增。
 
@@ -98,7 +151,7 @@ ELECTRON_RUNTIME_PASS  chromium=5/5  vscode=edit+terminal  claude=login-page
 - [ ] Android 16 上 ~15.7 µs 地板的成因（推断是 seccomp / SIGSYS 成本，未验证）。
 - [ ] Chromium 视频与 3D 是否能在打开 GL 合成后改善（GL 4.6 已具备，未验）。
 
-## [2.0.0-myth-zeus] - 2026-12-01
+## 12 月 01 日的改动（2.0.0 · Myth-Zeus）
 
 ### 安装方式（2026-12-02 改）
 
@@ -196,7 +249,7 @@ ELECTRON_RUNTIME_PASS  chromium=5/5  vscode=edit+terminal  claude=login-page
 - New home screen, file transfer, remote desktop, about and settings flows.
 - USB / LAN remote desktop remains optional and uses hardware H.264 plus browser WebCodecs.
 
-## [2.0.0-myth-prometheus] - 2026-11-22
+## 11 月 22 日的改动（2.0.0 · Myth-Prometheus）
 
 ### Desktop
 

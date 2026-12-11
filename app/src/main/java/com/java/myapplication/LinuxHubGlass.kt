@@ -1,0 +1,144 @@
+package com.java.myapplication
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import ai.lotus.liquidglass.LiquidGlassSurface
+
+/**
+ * 全应用唯一一处液态玻璃参数。
+ *
+ * 之前每个页面各写一套 `strength / rimAlpha / elevation`（0.54～0.70、0.50～0.82、4～8dp，
+ * 一共十来个版本），同样的材质在不同页面手感完全不同。现在只有这里定义：
+ * 任何地方要玻璃，就 `GlassPane { }`，不要再直接调 LiquidGlassSurface。
+ */
+internal object GlassStyle {
+    /** 表面强度：越高越"磨砂"，越低越透。 */
+    const val strength = 0.62f
+
+    /** 边缘高光的亮度。 */
+    const val rimAlpha = 0.70f
+
+    /** 投影高度。 */
+    val elevation = 8.dp
+
+    /**
+     * 面板本身的底色。默认**透明** —— 这是"液态玻璃"和"白卡片"的唯一区别：
+     * 之前没传这个参数，库给的是白色，所以不管怎么调强度，看着都是一张白卡。
+     */
+    val surfaceTint = Color.Transparent
+
+    /** 常规卡片圆角。 */
+    val cardShape: Shape = RoundedCornerShape(26.dp)
+
+    /** 弹层（在选择项之上再悬浮一层，用同一个材质，不另立一套）。 */
+    val scrim = Color(0x1F000000)
+}
+
+@Composable
+internal fun GlassPane(
+    modifier: Modifier = Modifier,
+    shape: Shape = GlassStyle.cardShape,
+    surfaceTint: Color = GlassStyle.surfaceTint,
+    content: @Composable () -> Unit,
+) {
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = shape,
+        strength = GlassStyle.strength,
+        rimAlpha = GlassStyle.rimAlpha,
+        elevation = GlassStyle.elevation,
+        surfaceTint = surfaceTint,
+    ) {
+        content()
+    }
+}
+
+/**
+ * 玻璃弹层。
+ *
+ * 关键：**必须画在 LiquidGlassScene 的 overlay 层里**。
+ *
+ * 这个库的玻璃不是"实时模糊背后的像素"，而是拿 `LiquidGlassScene` 录下来的图层当底片：
+ * - page 层的玻璃，底片只有 background（那张白渐变）→ 所以放在 page 里的弹窗永远是白卡，
+ *   而且会把底下的列表整块盖住。之前就是这样。
+ * - overlay 层的玻璃，底片是 background + page 合成 → 才是真的"透出下面的内容"。
+ *
+ * 所以这里不直接就地渲染，而是把卡片注册到 [ModalHost]，由 MainActivity 的
+ * overlay 层统一画出来。`Dialog` / `Popup` 也不行——独立窗口采不到底片。
+ */
+internal class ModalEntry(val render: @Composable () -> Unit)
+
+internal object ModalHost {
+    val stack = mutableStateListOf<ModalEntry>()
+}
+
+@Composable
+internal fun GlassDialog(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val dismissState = rememberUpdatedState(onDismiss)
+    val contentState = rememberUpdatedState(content)
+    DisposableEffect(Unit) {
+        val entry = ModalEntry {
+            GlassDialogBody(onDismiss = { dismissState.value() }) {
+                contentState.value.invoke(this)
+            }
+        }
+        ModalHost.stack.add(entry)
+        onDispose { ModalHost.stack.remove(entry) }
+    }
+}
+
+@Composable
+internal fun GlassDialogHost() {
+    ModalHost.stack.lastOrNull()?.render()
+}
+
+@Composable
+private fun GlassDialogBody(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val noRipple = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(GlassStyle.scrim)
+            .clickable(interactionSource = noRipple, indication = null, onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 26.dp)
+                .widthIn(max = 380.dp)
+                .clickable(interactionSource = noRipple, indication = null) {},
+        ) {
+            GlassPane(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}

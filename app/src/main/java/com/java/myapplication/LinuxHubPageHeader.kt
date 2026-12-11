@@ -42,12 +42,12 @@ internal fun LinuxHubBackButton(onClick: () -> Unit) {
         modifier = Modifier.size(44.dp),
         pressedScale = 0.92f,
     ) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.size(44.dp),
             shape = CircleShape,
-            strength = 0.62f,
-            rimAlpha = 0.72f,
-            elevation = 3.dp,
+
+
+
         ) {
             // 表面内容是 BoxScope，Canvas 不居中的话箭头会贴在圆的左上角（看起来“歪了”）。
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -174,12 +174,12 @@ internal fun HomePage(
             // 完整缓存加速。点进去就清掉提示，不留一块常驻 UI。
             if (cacheRestartHint) {
                 item {
-                    LiquidGlassSurface(
+                    GlassPane(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        strength = 0.56f,
-                        rimAlpha = 0.54f,
-                        elevation = 7.dp,
+
+
+
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
                             HomeServiceRow(
@@ -201,12 +201,12 @@ internal fun HomePage(
 
             if (initIssue != null) {
                 item {
-                    LiquidGlassSurface(
+                    GlassPane(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        strength = 0.56f,
-                        rimAlpha = 0.54f,
-                        elevation = 7.dp,
+
+
+
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
                             HomeServiceRow(
@@ -380,12 +380,12 @@ private fun HomeServicesCard(
     onOpenDesktop: () -> Unit,
     onOpenFileTransfer: () -> Unit,
 ) {
-    LiquidGlassSurface(
+    GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        strength = 0.56f,
-        rimAlpha = 0.54f,
-        elevation = 7.dp,
+
+
+
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
             HomeServiceRow(
@@ -479,12 +479,12 @@ private fun HomeSystemInfoCard(
     username: String,
 ) {
     LinuxHubPressable {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
+
+
+
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)) {
                 HomeInfoRow("设备", deviceName.ifBlank { "Android" })
@@ -532,12 +532,12 @@ private fun HomeEnvironmentCard(
 ) {
     val shape = RoundedCornerShape(28.dp)
     LinuxHubPressable(onClick = onClick) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            strength = 0.58f,
-            rimAlpha = 0.56f,
-            elevation = 8.dp,
+
+
+
         ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -625,12 +625,12 @@ private fun HomeMetricCard(
     modifier: Modifier = Modifier,
 ) {
     LinuxHubPressable(modifier = modifier.height(156.dp)) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(24.dp),
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
+
+
+
         ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp),
@@ -791,12 +791,12 @@ private fun HomeConnectionCard(
         onClick = onClick,
         modifier = modifier.height(116.dp),
     ) {
-        LiquidGlassSurface(
+        GlassPane(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
-            strength = 0.54f,
-            rimAlpha = 0.52f,
-            elevation = 6.dp,
+
+
+
         ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 14.dp),
