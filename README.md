@@ -52,6 +52,22 @@
 
 ---
 
+## 最新补丁 · 12 月 11 日夜间
+
+> **这一轮只动应用层 UI 与交互，运行时（Husk 0.0.40 / `libld.so`）与系统镜像一行未动**：可直接覆盖安装，不需要重新初始化，不涉及 139。`versionCode 202` 不变。
+
+1. **文件页按后缀出图标**：`html / css / js / json / md / sh / db / py / C·C++ / rs / go / java / xml / pdf / doc / xls / ppt / ttf / apk / 压缩包 / 图片 / 视频 / 音频` 各自一套 Material Symbols（Apache-2.0），真图（缩略图 / 视频首帧 / APK 图标）优先；文件夹造型与颜色未改。
+2. **长按菜单成为唯一操作入口**：底部条只留导航（返回 / 前进 / 新建文件夹 / 刷新 / 上一级）；`复制 / 移动` 在菜单内进第二页，写明目标目录后当场执行，目标 = 另一栏当前目录。
+3. **文件可交给系统应用打开**：新增 `FileProvider` 与 `linuxhub_file_paths.xml`。
+4. **弹窗改用 overlay 层渲染玻璃**（全应用生效）：page 层底片只有背景白渐变，所以弹窗只能是白卡并盖住内容；overlay 层底片是 `background + page` 合成，才是真透出。
+5. **玻璃参数收敛到一处**：`LinuxHubGlass.kt` 的 `GlassStyle / GlassPane / GlassDialog`。
+
+**无法解决（内核与平台决定）**：glibc 静态程序 `rc=159`（seccomp 内核态拦 `rseq` / `set_robust_list`）；Chromium 系必须 `--no-sandbox`（本机内核无 user namespace）。
+
+逐条细节见 [CHANGELOG](CHANGELOG.md)。
+
+---
+
 ## LinuxHub 2.0 · Myth-Zeus
 
 > **在普通应用权限下，把 Ubuntu 用户态直接跑在 Android 内核上：没有 root、没有虚拟机、没有第二套内核。桌面、应用、终端和文件都在手机本地，USB / 局域网远程桌面只是可选入口。**
