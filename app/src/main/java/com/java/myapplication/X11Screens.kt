@@ -87,6 +87,26 @@ fun TerminalSettingsPage() {
     val touchMode = rememberStringPreference(prefs, "touchMode", "1")
     val availability = settingsAvailability(displayMode, touchMode)
     var labsOpen by remember { mutableStateOf(false) }
+    // 老版本存过 "auto"（自动旋转，会直接把桌面弄死）：一次性改成横屏，
+    // 否则这一项会显示成原始值 "auto"，用户以为还是自动。
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("doroOrientationNoAutoV1", false)) {
+            val cur = prefs.getString("forceOrientation", "landscape")
+            if (cur != "landscape" && cur != "portrait") {
+                prefs.edit().putString("forceOrientation", "landscape").apply()
+            }
+            prefs.edit().putBoolean("doroOrientationNoAutoV1", true).apply()
+        }
+    }
+    // 直接触摸（3）已从 UI 摘掉：存量用户一次性迁到「模拟触摸」（2），
+    // 否则这一项会显示成原始值 "3"，而且会继续走那条有 bug 的路径。
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("doroTouchModeNoDirectV1", false)) {
+            val cur = prefs.getString("touchMode", "1")
+            if (cur != "1" && cur != "2") prefs.edit().putString("touchMode", "2").apply()
+            prefs.edit().putBoolean("doroTouchModeNoDirectV1", true).apply()
+        }
+    }
     if (labsOpen) {
         LabsPage(onBack = { labsOpen = false })
         return
@@ -151,12 +171,17 @@ fun TerminalSettingsPage() {
              * 同时也要求编码器和 Wi-Fi 跟得上，所以放在显示输出里，改完重启桌面生效。 */
             ChoiceSetting("桌面帧率", "desktopFps", listOf("60 帧" to "60", "90 帧" to "90", "120 帧" to "120", "不限" to "0"), prefs)
             SwitchSetting("全屏", "fullscreen", true, prefs)
-            ChoiceSetting("强制方向", "forceOrientation", listOf("自动" to "auto", "横屏" to "landscape", "竖屏" to "portrait"), prefs)
+            // 自动方向（SCREEN_ORIENTATION_UNSPECIFIED）在 WD 路径上必死：桌面尺寸在建环时
+            // 固定，转屏只是把同一份画面贴到新 Surface 上，mutter 侧直接崩。只留能用的两档。
+            ChoiceSetting("强制方向", "forceOrientation", listOf("横屏" to "landscape", "竖屏" to "portrait"), prefs)
             SwitchSetting("延伸到挖孔区域", "hideCutout", true, prefs)
             SwitchSetting("保持屏幕常亮", "keepScreenOn", true, prefs)
 
             SettingSection("指针输入")
-            ChoiceSetting("触摸模式", "touchMode", listOf("触摸板" to "1", "模拟触摸" to "2", "直接触摸" to "3"), prefs)
+            // 「直接触摸」暂时从设置里摘掉：它的窗口/图标拖动在 guest 侧还有 bug
+            // （拖窗口飞最左、拖图标弹回），放出来只会让人踩坑。
+            // 实现没删，WdTouchInput 里 mode "3" 的分支仍然完整，修好后再放回这一项。
+            ChoiceSetting("触摸模式", "touchMode", listOf("触摸板" to "1", "模拟触摸" to "2"), prefs)
             if (availability.showScaleTouchpad) {
                 SwitchSetting("缩放触摸板", "scaleTouchpad", true, prefs)
             }
@@ -752,10 +777,11 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                     else show(WindowInsetsCompat.Type.systemBars())
                 }
             }
+            // 只有横/竖两档。历史遗留的 "auto" 或任何未知值都按横屏处理 ——
+            // SCREEN_ORIENTATION_UNSPECIFIED 在 WD 路径上会随系统转屏，桌面直接死。
             when (prefs.getString("forceOrientation", "landscape")) {
-                "landscape" -> activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 "portrait" -> activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                else -> activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else -> activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
 
         }
