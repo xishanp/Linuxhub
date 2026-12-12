@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--paper:rgba(255,255,255,.09);--line:rgba(255,255,255,.18);--muted:#a7a7ad}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08080a;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#08080a;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
 #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#08080a}
 canvas{display:block;width:100%;height:100%;outline:none;background:#08080a;touch-action:none;cursor:none}
 button{border:1px solid var(--line);border-radius:999px;background:rgba(20,20,24,.62);backdrop-filter:blur(18px);color:#fff;padding:9px 14px;font:inherit;cursor:pointer}
@@ -459,14 +459,35 @@ button:active{transform:scale(.96)}
      （button 4/5），deltaX 直接丢掉，所以横向滑动在 GNOME 抽屉里表现为
      "翻一页又弹回来"；而且每个事件发两次按键，鼠标滚轮也变卡。
      现在统一发连续轴事件（含横向），宿主侧走 WdBridge.pointerAxis。 */
-  canvas.addEventListener('wheel', ev => {
-    ev.preventDefault();
-    const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? 400 : 1);
-    const dx = (ev.deltaX || 0) * unit;
-    const dy = (ev.deltaY || 0) * unit;
+  /*
+   * 滚轮：挂在 document 上（capture），不只挂 canvas。
+   *
+   * 以前只挂 canvas，而且只发非零 delta：macOS 触控板/鼠标第一次滚的时候
+   * 事件可能落在 canvas 之外的节点上（滚动条、浏览器边缘），或者单次只有
+   * 1~3 像素 —— 主机侧按「一格 10 单位」换算，太小的值直接被丢，表现就是
+   * 「滚轮没反应，得先点一下右边那条滚动条」。现在统一在 document 上拦，
+   * 并且把不足半格的值攒起来再发。
+   */
+  let wheelDx = 0, wheelDy = 0, wheelShift = false, wheelTimer = 0;
+  function flushWheel(){
+    const dx = wheelDx, dy = wheelDy;
+    wheelDx = 0; wheelDy = 0;
     if (!dx && !dy) return;
-    send({type:'axis', dx, dy, shift: ev.shiftKey});
-  }, {passive:false});
+    send({type:'axis', dx, dy, shift: wheelShift});
+  }
+  document.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    if (!connected || !login.classList.contains('hidden')) return;
+    const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? 400 : 1);
+    wheelDx += (ev.deltaX || 0) * unit;
+    wheelDy += (ev.deltaY || 0) * unit;
+    wheelShift = ev.shiftKey;
+    if (Math.abs(wheelDx) >= 10 || Math.abs(wheelDy) >= 10) {
+      flushWheel();
+    } else if (!wheelTimer) {
+      wheelTimer = setTimeout(() => { wheelTimer = 0; flushWheel(); }, 90);
+    }
+  }, {passive:false, capture:true});
   /*
    * 键盘：发 ev.code（物理键位，KeyA / Digit1 / Numpad5 / IntlBackslash …），
    * 不发 ev.key（字符）。之前只认 ev.key 且映射表只有 a-z0-9 和几个符号，

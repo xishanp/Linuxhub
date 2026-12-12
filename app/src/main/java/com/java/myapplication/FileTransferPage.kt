@@ -1447,15 +1447,22 @@ private fun GlassAction(
     onClick: () -> Unit,
 ) {
     val tint = if (danger) Color(0xFFB91C1C) else AppleInk
-    Box(
-        modifier = modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (danger) Color(0x14B91C1C) else Color(0x0F000000))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    // 弹层里的每个操作也是玻璃：外框有折射、里面却是一块死色块，看着就是两张皮。
+    // 这里用同一个 GlassPane（圆角 14dp），危险项只加一层淡红 tint，不改材质。
+    LinuxHubPressable(
+        onClick = onClick,
+        modifier = modifier.height(42.dp),
+        pressedScale = 0.96f,
     ) {
-        Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        GlassPane(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(14.dp),
+            surfaceTint = if (danger) Color(0x1FB91C1C) else Color.Transparent,
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }
 

@@ -1,10 +1,13 @@
 package com.java.myapplication
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,8 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,6 +32,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +49,9 @@ import ai.lotus.liquidglass.LiquidGlassStyle
 import ai.lotus.liquidglass.LiquidGlassTab
 import ai.lotus.liquidglass.LocalLiquidGlassStyle
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.doro.terminal.shell.R
 
 internal val AppleCanvas = Color(0xFFF5F5F7)
 internal val AppleSurface = Color(0xFFFFFFFF)
@@ -63,13 +73,32 @@ internal enum class AppleDockDestination {
 @Composable
 internal fun AppleLiquidGlassScene(
     page: @Composable BoxScope.() -> Unit,
+    /**
+     * 画在 background 层里的装饰（水印之类）。
+     *
+     * page 层的玻璃采样的是 background 这一层的底片，所以想要玻璃「透出水印」，
+     * 水印必须放在这里；放进 page 层就只是被玻璃盖住，玻璃里还是白的。
+     */
+    backgroundArt: @Composable BoxScope.() -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { AppWallpaper.load(context) }
     LiquidGlassScene(
         modifier = Modifier.fillMaxSize(),
         background = {
             Box(Modifier.fillMaxSize().background(AppleCanvas)) {
-                Canvas(Modifier.fillMaxSize()) {
+                val wallpaper = rememberWallpaperBitmap(AppWallpaper.path)
+                if (wallpaper != null) {
+                    Image(
+                        bitmap = wallpaper,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    // 壁纸上压一层很淡的白纱：字压在图上也读得清，玻璃也不至于糊成一片。
+                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.28f)))
+                } else Canvas(Modifier.fillMaxSize()) {
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(Color.White, AppleCanvas, Color.White),
@@ -87,11 +116,37 @@ internal fun AppleLiquidGlassScene(
                         center = Offset(size.width * 0.24f, size.height * 0.12f),
                     )
                 }
+                backgroundArt()
             }
         },
         page = page,
         overlay = overlay,
     )
+}
+
+/**
+ * 默认背景上的 Husk 六边形 H 标志（用户选了自定义壁纸就不画）。
+ *
+ * 必须挂在 [AppleLiquidGlassScene] 的 `backgroundArt` 里 —— page 层的玻璃采样的就是
+ * background 这一层的底片，挂在 page 里只会被玻璃盖住，玻璃里依然是白的。
+ */
+@Composable
+internal fun HuskWatermark() {
+    // 只在「默认背景」下出现：用户一旦选了自己的壁纸，这一层就让位。
+    if (AppWallpaper.path != null) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        Image(
+            painter = painterResource(R.drawable.husk_mark),
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = -width * 0.14f)
+                .size(width * 0.72f)
+                .alpha(0.24f),
+            contentScale = ContentScale.Fit,
+        )
+    }
 }
 
 @Composable
@@ -172,104 +227,40 @@ internal fun AppleLiquidGlassDock(
 
 @Composable
 private fun HomeGlyph(color: Color) {
-    Canvas(Modifier.size(23.dp)) {
-        val stroke = 1.8.dp.toPx()
-        val path = Path().apply {
-            moveTo(size.width * 0.14f, size.height * 0.48f)
-            lineTo(size.width * 0.50f, size.height * 0.17f)
-            lineTo(size.width * 0.86f, size.height * 0.48f)
-            moveTo(size.width * 0.24f, size.height * 0.43f)
-            lineTo(size.width * 0.24f, size.height * 0.83f)
-            lineTo(size.width * 0.76f, size.height * 0.83f)
-            lineTo(size.width * 0.76f, size.height * 0.43f)
-        }
-        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.43f, size.height * 0.83f),
-            end = Offset(size.width * 0.43f, size.height * 0.61f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.57f, size.height * 0.61f),
-            end = Offset(size.width * 0.57f, size.height * 0.83f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_home),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(23.dp),
+    )
 }
 
 @Composable
 private fun TerminalGlyph(color: Color) {
-    Canvas(Modifier.size(23.dp)) {
-        val stroke = 1.8.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.10f, size.height * 0.14f),
-            size = Size(size.width * 0.80f, size.height * 0.72f),
-            cornerRadius = CornerRadius(5.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        val path = Path().apply {
-            moveTo(size.width * 0.25f, size.height * 0.36f)
-            lineTo(size.width * 0.39f, size.height * 0.49f)
-            lineTo(size.width * 0.25f, size.height * 0.62f)
-            moveTo(size.width * 0.47f, size.height * 0.65f)
-            lineTo(size.width * 0.71f, size.height * 0.65f)
-        }
-        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_terminal),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(23.dp),
+    )
 }
 
 @Composable
 private fun SettingsGlyph(color: Color) {
-    Canvas(Modifier.size(23.dp)) {
-        val stroke = 1.8.dp.toPx()
-        val ys = listOf(0.25f, 0.50f, 0.75f)
-        val knobs = listOf(0.36f, 0.66f, 0.44f)
-        ys.zip(knobs).forEach { (y, x) ->
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.14f, size.height * y),
-                end = Offset(size.width * 0.86f, size.height * y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = color,
-                radius = 2.4.dp.toPx(),
-                center = Offset(size.width * x, size.height * y),
-            )
-        }
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_settings),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(23.dp),
+    )
 }
 
 @Composable
 private fun DisplayGlyph(color: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        val stroke = 1.8.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.12f, size.height * 0.17f),
-            size = Size(size.width * 0.76f, size.height * 0.56f),
-            cornerRadius = CornerRadius(3.5.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.50f, size.height * 0.73f),
-            end = Offset(size.width * 0.50f, size.height * 0.84f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.34f, size.height * 0.84f),
-            end = Offset(size.width * 0.66f, size.height * 0.84f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_display),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(24.dp),
+    )
 }

@@ -693,6 +693,11 @@ private fun SetupApp(
     }
 
     AppleLiquidGlassScene(
+        backgroundArt = {
+            // 全应用共用：主页 / 设置 / 关于 / 文件传输 都吃同一张默认背景。
+            // 选了自定义壁纸时 [HuskWatermark] 自己让位。
+            HuskWatermark()
+        },
         page = {
             Surface(
                 modifier = Modifier.fillMaxSize(),

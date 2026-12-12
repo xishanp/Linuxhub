@@ -14,8 +14,8 @@ android {
         applicationId = "com.linuxhub.myth"
         minSdk = 28
         targetSdk = 28
-        versionCode = 202
-        versionName = "Myth-Zeus"
+        versionCode = 203
+        versionName = "Myth-Hades"
 
         // 测试副本：`-PtestSuffix=.test` 会产出**另一个包名**的 release 包
         // （同一签名、非 debuggable、独立数据目录），与正式包并存互不影响。

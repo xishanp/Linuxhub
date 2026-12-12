@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ubuntu Circle of Friends（官方标志，Canonical 商标）— UbuntuCoF.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+        <path
+            android:pathData="M5,50 a45,45 0 1,0 90,0 a45,45 0 1,0 -90,0 Z" android:fillColor="#FFF47421" />
+        <path
+            android:pathData="M28.175,50 a21.825,21.825 0 1,0 43.65,0 a21.825,21.825 0 1,0 -43.65,0 Z" android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.55" />
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:rotation="0">
+        <path
+            android:pathData="M10.9624,50 a8.4376,8.4376 0 1,0 16.8752,0 a8.4376,8.4376 0 1,0 -16.8752,0 Z" android:fillColor="#FFF47421" />
+        <path
+            android:pathData="M67,50H77"
+            android:strokeColor="#FFF47421"
+            android:strokeWidth="3.2378" />
+        <path
+            android:pathData="M13.3925,50 a6.00745,6.00745 0 1,0 12.0149,0 a6.00745,6.00745 0 1,0 -12.0149,0 Z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:rotation="120">
+        <path
+            android:pathData="M10.9624,50 a8.4376,8.4376 0 1,0 16.8752,0 a8.4376,8.4376 0 1,0 -16.8752,0 Z" android:fillColor="#FFF47421" />
+        <path
+            android:pathData="M67,50H77"
+            android:strokeColor="#FFF47421"
+            android:strokeWidth="3.2378" />
+        <path
+            android:pathData="M13.3925,50 a6.00745,6.00745 0 1,0 12.0149,0 a6.00745,6.00745 0 1,0 -12.0149,0 Z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:rotation="240">
+        <path
+            android:pathData="M10.9624,50 a8.4376,8.4376 0 1,0 16.8752,0 a8.4376,8.4376 0 1,0 -16.8752,0 Z" android:fillColor="#FFF47421" />
+        <path
+            android:pathData="M67,50H77"
+            android:strokeColor="#FFF47421"
+            android:strokeWidth="3.2378" />
+        <path
+            android:pathData="M13.3925,50 a6.00745,6.00745 0 1,0 12.0149,0 a6.00745,6.00745 0 1,0 -12.0149,0 Z" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

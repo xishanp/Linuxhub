@@ -15,6 +15,17 @@ import org.json.JSONObject
 internal object RemoteWdInput {
 
     /**
+     * 最后一次已知的指针位置。
+     *
+     * Wayland 里滚轮是投给「指针当前所在 surface」的。如果指针还没进过任何窗口
+     * （刚连上、或者只在浏览器里滚了滚没动过鼠标），轴事件会被合成器丢掉，
+     * 表现为「滚轮没反应，点了窗口一下才能滚」。所以发轴事件前先把指针按原位
+     * 重投一次，保证它在正确的窗口上。
+     */
+    private var lastX = Float.NaN
+    private var lastY = Float.NaN
+
+    /**
      * 返回 false 表示这条消息不是输入事件，或者键位没映射上。
      *
      * 浏览器给的是**视频帧坐标**（`frameW × frameH`），可 guest 的桌面缓冲可能是
@@ -36,6 +47,8 @@ internal object RemoteWdInput {
             } else {
                 val x = scaleTo(rawX, frameWidth, desktopWidth)
                 val y = scaleTo(rawY, frameHeight, desktopHeight)
+                lastX = x
+                lastY = y
                 WdBridge.pointerMotion(x, y)
                 true
             }
@@ -72,6 +85,9 @@ internal object RemoteWdInput {
             if (dx.isNaN() || dy.isNaN() || (dx == 0.0 && dy == 0.0)) {
                 false
             } else {
+                if (!lastX.isNaN() && !lastY.isNaN()) {
+                    WdBridge.pointerMotion(lastX, lastY)
+                }
                 if (dy != 0.0) {
                     val value = (-dy / 10.0).coerceIn(-120.0, 120.0).toFloat()
                     WdBridge.pointerAxis(WdBridge.Input.AXIS_VERTICAL, value,

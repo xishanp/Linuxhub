@@ -49,8 +49,8 @@ private const val AuthorUrl = "https://github.com/xishanp"
 private const val FeedbackEmail = "g15013815279@outlook.com"
 
 // 两棵树各自发版，跟 App 的 versionName 无关，所以单独标出来；升级时同步改这两个常量。
-private const val HuskCoreVersion = "0.0.40"
-private const val HuskWdVersion = "0.1.8"
+private const val HuskCoreVersion = "0.0.41"
+private const val HuskWdVersion = "0.1.9"
 
 @Composable
 internal fun LinuxHubAboutPage(
@@ -60,7 +60,7 @@ internal fun LinuxHubAboutPage(
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Prometheus" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Hades" }
 
     Box(
         modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),

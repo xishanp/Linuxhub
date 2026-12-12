@@ -65,6 +65,10 @@ import com.doro.terminal.shell.linux.ContainerConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
 
 private val HomeReady = Color(0xFF2E9D57)
 private val HomeWarning = Color(0xFFB25000)
@@ -309,25 +313,25 @@ internal fun HomePage(
                     )
                 }
                 item {
-                    Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("状态概览")
-                }
-                item {
-                    HomeMetricsRow(
-                        live = live,
-                        memoryFraction = memoryFraction,
-                        storageFraction = storageFraction,
+                    HomeDesktopCard(
+                        state = desktopState,
+                        detail = desktopDetail,
+                        warning = live.desktop?.lastError != null,
+                        onClick = onOpenDesktop,
                     )
                 }
                 item {
-                    HomeServicesCard(
-                        desktopState = desktopState,
-                        desktopDetail = desktopDetail,
-                        desktopWarning = live.desktop?.lastError != null,
+                    Spacer(Modifier.height(2.dp))
+                    HomeSectionTitle("运行状态")
+                }
+                item {
+                    HomeResourceCard(
+                        live = live,
+                        memoryFraction = memoryFraction,
+                        storageFraction = storageFraction,
                         transferredCount = transfers.count { it.phase == TransferPhase.DONE },
                         transferringCount = transfers.count { it.phase == TransferPhase.RUNNING || it.phase == TransferPhase.PENDING },
                         onOpenFileTransfer = onOpenFileTransfer,
-                        onOpenDesktop = onOpenDesktop,
                     )
                 }
                 item {
@@ -335,7 +339,7 @@ internal fun HomePage(
                     HomeSectionTitle("连接")
                 }
                 item {
-                    HomeConnectionsRow(
+                    HomeRemoteCard(
                         live = live,
                         onOpenUsb = onOpenUsb,
                         onOpenLan = onOpenLan,
@@ -403,6 +407,141 @@ private fun HomeServicesCard(
                 detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
                 icon = { HomeTransferGlyph(it) },
                 onClick = onOpenFileTransfer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeDesktopCard(
+    state: String,
+    detail: String,
+    warning: Boolean,
+    onClick: () -> Unit,
+) {
+    GlassPane(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+            HomeServiceRow(
+                title = "Ubuntu 桌面",
+                value = state,
+                detail = detail,
+                icon = { HomeDisplayGlyph(it) },
+                warning = warning,
+                onClick = onClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeResourceCard(
+    live: HomeLiveState,
+    memoryFraction: Float,
+    storageFraction: Float,
+    transferredCount: Int,
+    transferringCount: Int,
+    onOpenFileTransfer: () -> Unit,
+) {
+    val context = LocalContext.current
+    GlassPane(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                HomeResourceMetric(
+                    label = "可用内存",
+                    value = live.availableMemory.asFileSize(context, "读取中"),
+                    detail = "共 ${live.totalMemory.asFileSize(context, "读取中")}",
+                    fraction = memoryFraction,
+                    modifier = Modifier.weight(1f),
+                )
+                HomeResourceMetric(
+                    label = "可用存储",
+                    value = live.availableStorage.asFileSize(context, "读取中"),
+                    detail = "共 ${live.totalStorage.asFileSize(context, "读取中")}",
+                    fraction = storageFraction,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            HomeDivider()
+            HomeServiceRow(
+                title = "文件传输",
+                value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
+                detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
+                icon = { HomeTransferGlyph(it) },
+                onClick = onOpenFileTransfer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeResourceMetric(
+    label: String,
+    value: String,
+    detail: String,
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        HomeProgressRing(fraction)
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = AppleSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(
+            text = value,
+            color = AppleInk,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = detail,
+            color = AppleSecondary,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeRemoteCard(
+    live: HomeLiveState,
+    onOpenUsb: () -> Unit,
+    onOpenLan: () -> Unit,
+) {
+    GlassPane(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+            HomeServiceRow(
+                title = "USB 连接",
+                value = "端口转发",
+                detail = "电脑浏览器 · HTTPS",
+                icon = { HomeUsbGlyph(it) },
+                onClick = onOpenUsb,
+            )
+            HomeDivider()
+            HomeServiceRow(
+                title = "局域网",
+                value = "浏览器访问",
+                detail = if (live.network.connected) "同一 Wi‑Fi · HTTPS" else "请先连接 Wi‑Fi",
+                warning = !live.network.connected,
+                icon = { HomeNetworkGlyph(it) },
+                onClick = onOpenLan,
             )
         }
     }
@@ -694,7 +833,7 @@ private fun HomeProgressRing(fraction: Float) {
     val percentage = (fraction.coerceIn(0f, 1f) * 100).toInt()
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(84.dp)
             .semantics { contentDescription = "已使用 $percentage%" },
         contentAlignment = Alignment.Center,
     ) {
@@ -724,7 +863,7 @@ private fun HomeProgressRing(fraction: Float) {
         Text(
             text = "$percentage%",
             color = AppleInk,
-            fontSize = 10.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
         )
     }
@@ -886,179 +1025,73 @@ private fun HomeInfoRow(label: String, value: String, last: Boolean = false) {
 
 @Composable
 private fun HomeMemoryGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val stroke = 1.4.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.18f, size.height * 0.18f),
-            size = Size(size.width * 0.64f, size.height * 0.64f),
-            cornerRadius = CornerRadius(2.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        listOf(0.34f, 0.50f, 0.66f).forEach { x ->
-            drawLine(color, Offset(size.width * x, 0f), Offset(size.width * x, size.height * 0.18f), stroke)
-            drawLine(color, Offset(size.width * x, size.height * 0.82f), Offset(size.width * x, size.height), stroke)
-        }
-        listOf(0.34f, 0.50f, 0.66f).forEach { y ->
-            drawLine(color, Offset(0f, size.height * y), Offset(size.width * 0.18f, size.height * y), stroke)
-            drawLine(color, Offset(size.width * 0.82f, size.height * y), Offset(size.width, size.height * y), stroke)
-        }
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_memory),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(16.dp),
+    )
 }
 
 @Composable
 private fun HomeStorageGlyph(color: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val stroke = 1.4.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.18f, size.height * 0.15f),
-            size = Size(size.width * 0.64f, size.height * 0.70f),
-            cornerRadius = CornerRadius(size.width * 0.16f),
-            style = Stroke(stroke),
-        )
-        listOf(0.36f, 0.56f).forEach { y ->
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.28f, size.height * y),
-                end = Offset(size.width * 0.72f, size.height * y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_storage),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(16.dp),
+    )
 }
 
 
 @Composable
 private fun HomeTransferGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.04f, size.height * 0.22f),
-            size = Size(size.width * 0.34f, size.height * 0.56f),
-            cornerRadius = CornerRadius(2.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.62f, size.height * 0.22f),
-            size = Size(size.width * 0.34f, size.height * 0.56f),
-            cornerRadius = CornerRadius(2.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        drawLine(color, Offset(size.width * 0.42f, size.height * 0.40f),
-            Offset(size.width * 0.58f, size.height * 0.40f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(size.width * 0.42f, size.height * 0.62f),
-            Offset(size.width * 0.58f, size.height * 0.62f), stroke, StrokeCap.Round)
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_transfer),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
 private fun HomeDisplayGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.10f, size.height * 0.16f),
-            size = Size(size.width * 0.80f, size.height * 0.58f),
-            cornerRadius = CornerRadius(2.5.dp.toPx()),
-            style = Stroke(stroke),
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.50f, size.height * 0.74f),
-            Offset(size.width * 0.50f, size.height * 0.86f),
-            stroke,
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.34f, size.height * 0.86f),
-            Offset(size.width * 0.66f, size.height * 0.86f),
-            stroke,
-            StrokeCap.Round,
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_display),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
 private fun HomeSettingsGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val ys = listOf(0.24f, 0.50f, 0.76f)
-        val knobs = listOf(0.36f, 0.66f, 0.44f)
-        ys.zip(knobs).forEach { (y, x) ->
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.12f, size.height * y),
-                end = Offset(size.width * 0.88f, size.height * y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = color,
-                radius = 2.2.dp.toPx(),
-                center = Offset(size.width * x, size.height * y),
-            )
-        }
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_settings),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
 private fun HomeNetworkGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val left = Offset(size.width * 0.24f, size.height * 0.27f)
-        val right = Offset(size.width * 0.76f, size.height * 0.27f)
-        val bottom = Offset(size.width * 0.50f, size.height * 0.76f)
-        drawLine(color, left, bottom, stroke, StrokeCap.Round)
-        drawLine(color, right, bottom, stroke, StrokeCap.Round)
-        drawLine(color, left, right, stroke, StrokeCap.Round)
-        listOf(left, right, bottom).forEach { center ->
-            drawCircle(color, radius = 2.25.dp.toPx(), center = center)
-        }
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_lan),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
 private fun HomeUsbGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val stroke = 1.5.dp.toPx()
-        val stemTop = Offset(size.width * 0.50f, size.height * 0.14f)
-        val stemBottom = Offset(size.width * 0.50f, size.height * 0.82f)
-        drawLine(
-            color,
-            stemTop,
-            stemBottom,
-            stroke,
-            StrokeCap.Round,
-        )
-        val arrow = Path().apply {
-            moveTo(size.width * 0.42f, size.height * 0.24f)
-            lineTo(size.width * 0.58f, size.height * 0.24f)
-            lineTo(size.width * 0.50f, size.height * 0.10f)
-            close()
-        }
-        drawPath(arrow, color)
-        val branches = Path().apply {
-            moveTo(size.width * 0.50f, size.height * 0.60f)
-            lineTo(size.width * 0.26f, size.height * 0.43f)
-            lineTo(size.width * 0.26f, size.height * 0.28f)
-            moveTo(size.width * 0.50f, size.height * 0.46f)
-            lineTo(size.width * 0.74f, size.height * 0.30f)
-            lineTo(size.width * 0.74f, size.height * 0.21f)
-        }
-        drawPath(branches, color, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawCircle(color, radius = 2.15.dp.toPx(), center = Offset(size.width * 0.26f, size.height * 0.26f))
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(size.width * 0.69f, size.height * 0.14f),
-            size = Size(size.width * 0.10f, size.height * 0.14f),
-            cornerRadius = CornerRadius(0.8.dp.toPx()),
-        )
-        drawCircle(color, radius = 2.25.dp.toPx(), center = stemBottom)
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_msg_usb),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 private fun readHomeLiveState(context: Context): HomeLiveState {

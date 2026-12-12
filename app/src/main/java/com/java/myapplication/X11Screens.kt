@@ -13,6 +13,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -132,6 +134,22 @@ fun TerminalSettingsPage() {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
         ) {
+            SettingSection("外观")
+            val scope = rememberCoroutineScope()
+            val pickWallpaper = rememberLauncherForActivityResult(
+                ActivityResultContracts.GetContent()
+            ) { uri ->
+                if (uri != null) {
+                    scope.launch { AppWallpaper.importFrom(context, uri) }
+                }
+            }
+            ActionSetting(
+                "背景壁纸",
+                if (AppWallpaper.path != null) "已自定义" else "默认渐变",
+            ) { pickWallpaper.launch("image/*") }
+            if (AppWallpaper.path != null) {
+                ActionSetting("恢复默认背景", "清除") { AppWallpaper.clear(context) }
+            }
             SettingSection("实验室")
             ActionSetting("实验室功能", "Shizuku · 自由窗口 · 安卓应用") { labsOpen = true }
 
