@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus"><img alt="Release: Myth-Zeus" src="https://img.shields.io/badge/release-Myth--Zeus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 202" src="https://img.shields.io/badge/versionCode-202-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hades"><img alt="Release: Myth-Hades" src="https://img.shields.io/badge/release-Myth--Hades-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 203" src="https://img.shields.io/badge/versionCode-203-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -52,23 +52,7 @@
 
 ---
 
-## 最新补丁 · 12 月 11 日夜间
-
-> **这一轮只动应用层 UI 与交互，运行时（Husk 0.0.40 / `libld.so`）与系统镜像一行未动**：可直接覆盖安装，不需要重新初始化，不涉及 139。`versionCode 202` 不变。
-
-1. **文件页按后缀出图标**：`html / css / js / json / md / sh / db / py / C·C++ / rs / go / java / xml / pdf / doc / xls / ppt / ttf / apk / 压缩包 / 图片 / 视频 / 音频` 各自一套 Material Symbols（Apache-2.0），真图（缩略图 / 视频首帧 / APK 图标）优先；文件夹造型与颜色未改。
-2. **长按菜单成为唯一操作入口**：底部条只留导航（返回 / 前进 / 新建文件夹 / 刷新 / 上一级）；`复制 / 移动` 在菜单内进第二页，写明目标目录后当场执行，目标 = 另一栏当前目录。
-3. **文件可交给系统应用打开**：新增 `FileProvider` 与 `linuxhub_file_paths.xml`。
-4. **弹窗改用 overlay 层渲染玻璃**（全应用生效）：page 层底片只有背景白渐变，所以弹窗只能是白卡并盖住内容；overlay 层底片是 `background + page` 合成，才是真透出。
-5. **玻璃参数收敛到一处**：`LinuxHubGlass.kt` 的 `GlassStyle / GlassPane / GlassDialog`。
-
-**无法解决（内核与平台决定）**：glibc 静态程序 `rc=159`（seccomp 内核态拦 `rseq` / `set_robust_list`）；Chromium 系必须 `--no-sandbox`（本机内核无 user namespace）。
-
-逐条细节见 [CHANGELOG](CHANGELOG.md)。
-
----
-
-## LinuxHub 2.0 · Myth-Zeus
+## LinuxHub 2.0 · Myth-Hades
 
 > **在普通应用权限下，把 Ubuntu 用户态直接跑在 Android 内核上：没有 root、没有虚拟机、没有第二套内核。桌面、应用、终端和文件都在手机本地，USB / 局域网远程桌面只是可选入口。**
 
@@ -81,16 +65,16 @@
 | 发布信息 | 当前值 |
 | --- | --- |
 | 桌面家族 | `Myth` |
-| 版本名 | `Myth-Zeus` |
+| 版本名 | `Myth-Hades` |
 | 显示名 | `LinuxHub` |
 | applicationId | `com.linuxhub.myth` |
-| versionCode | `202` |
+| versionCode | `203` |
 | 系统 | Android 9 / API 28 及以上 |
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | 运行时 | Husk 0.0.40（loader `32152529…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
-| 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
+| 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---
 
@@ -140,7 +124,23 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 
 任何程序把环境清空再起子进程，此前子进程会 `Bad system call`（rc=159）。根因是加载器自己的运行参数（`NR_ROOTFS` / `NR_LD` / `NR_LIBRARY_PATH`）跟着环境一起没了，子进程绕过加载器裸跑。现在这些参数由加载器自己补回去。
 
-### 5. 已知限制
+### 5. GPU 驱动按 arch 选路，不按 SoC 名单
+
+Mali 的驱动能力是按 GPU 架构代号（arch）分档的，不是按芯片型号。0.0.40 起在会话启动前用一个探针问驱动"你是什么 arch"，再决定挂哪一份 ICD：
+
+```text
+husk-gpu-probe libvulkan_panfrost_newgen.so   →  status=ok arch=13 name=… devices=1
+```
+
+| 探针结果 | 用的驱动 | 说明 |
+| --- | --- | --- |
+| `arch >= 11` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | 天玑 9200/9300/9400/9500 系 |
+| `arch <= 10` | 现役旧驱动（FristOneRR 1.2.0） | 天玑 700–1200、G710 |
+| 探针缺失 / 跑不起来 / `arch=-1` | 一律回旧驱动 | 最坏等于今天，不会让任何现有机器变差 |
+
+旧档还会自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
+
+### 6. 已知限制
 
 下面这几条不是"以后会修"，是 Android 内核和厂商策略定死的 —— 改不了，只能绕。
 
@@ -291,6 +291,25 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - Mesa 27 修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
 - Chromium 系目前带 `--disable-gpu`（没有 ANGLE 路径，走 SwiftShader 软光栅），**Zink 可用不等于浏览器 GPU 加速可用**。
 
+### 天玑这一档怎么选（0.0.40 新增）
+
+天玑的驱动能力按 **GPU 架构代号（arch）** 分档，不按芯片型号。安装后由探针自动认，用户不需要选：
+
+| GPU 架构 | 代表芯片 | 挂哪份驱动 |
+| --- | --- | --- |
+| v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 |
+| v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 |
+| v10 | G710（天玑 9000 / 9000+） | 现役旧驱动 |
+| v11 | G715 / G615（天玑 9200 / 8300 / 8350） | **universal 新驱动** |
+| v12 | G720（天玑 9300 系） | **universal 新驱动** |
+| v13 | G925 / Immortalis（天玑 9400 系、9500S） | **universal 新驱动** |
+| v14 | G1-Ultra（天玑 9500 / 9500 Pro） | **universal 新驱动** |
+
+- universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
+- 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
+- 只要探针拿不到 arch（文件缺失、跑不起来、`arch=-1`），一律回旧驱动：**最坏等于今天，不会让任何现有机器变差**。
+- 天玑 9500S（arch v13）目前的状态：驱动侧已确认可枚举、PanProbe 41 项全过；**整条 Zink/EGL 链路仍在实机上验证中**，没验完就不写"已支持"。
+
 ## 七、USB 与局域网远程桌面
 
 - 电脑通过浏览器直接连接手机桌面，不安装客户端。
@@ -349,8 +368,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 ## 十二、版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Zeus`
-- 包名 `com.linuxhub.myth`，versionCode `202`，仅 ARM64
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
+- 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
 - APK Signature Scheme v3 签名，安装包约 1.8 GB
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
@@ -412,7 +431,7 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9，失败自动回退 llvmpipe |
+| GPU | Adreno / Mali 两条驱动链；天玑按 arch 自动选驱动（v≤10 旧驱动 / v≥11 universal 新驱动）；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9），失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
@@ -452,6 +471,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Zeus</strong><br>
+  <strong>LinuxHub · Myth-Hades</strong><br>
   <sub>Android ARM64 上的原生 Ubuntu GNOME 桌面。</sub>
 </p>

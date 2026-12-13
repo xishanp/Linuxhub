@@ -4,6 +4,38 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
+## 12 月 13 日（Myth-Hades · versionCode 203）
+
+> 桌面家族第一个新版本名。本轮改动**不碰运行时与系统镜像**，覆盖安装即可，不需要重新初始化。
+
+### 一、初始化体验重做
+
+- **首屏重写**：大图标（居中偏上）+ `LinuxHub` + 一行副文 + 一行「约 1–2 分钟 · 需要 6 GB 可用空间」，底部一颗液态玻璃圆钮进入下一步。原来那三段落技术介绍删除。
+- **新增「环境检查」页**（运行准备之后、创建用户之前）：只回答一件事 —— **这台机器能不能把 husk 跑起来**。
+  - 把 APK 里的 `libld.so` 解到 cache、给执行位、**真 exec 一次**；`SIGILL` / `SIGSEGV` / `126` / `127` 判失败并挡住下一步。
+  - 可用空间 < 6 GB 判失败；内存 < 4 GB 只警告。
+  - **不判断 GPU**：软件渲染一样能进桌面，不能拿 GPU 把人挡在门外。
+- **初始化流程转场**：五个步骤原来是同层交叉淡入（白底同构图，看起来像瞬间换屏），改成按步骤序号左右滑（320ms）。
+
+### 二、天玑新驱动（arch 分档）
+
+- 新增 universal 驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`），随包内置 33.9 MB。
+- 会话启动前用 `husk-gpu-probe` 读驱动自报的 arch：**≥11 用新驱动，≤10 用旧驱动**，探针失败一律回旧（最坏等于今天）。
+- 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` / `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（上游 panvk CI 同款）。
+- 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。9500S 仍在实机验证中。
+
+### 三、其它
+
+- **报错面板统一**：所有失败态换成 systemd 风格（`[ FAILED ]` 标题 + 原因 + 建议动作），不再是一个冷冰冰的退出码。
+- **主页背景**：默认 Husk 标志水印，设置里可换任意壁纸；被换掉之后水印不再回来。
+- **远程桌面滚轮**：USB / 局域网连接下滚轮默认可用，不必先拖右侧滚动条。
+- **设置精简**：摘掉「自动方向」与「直接触摸」两个入口（后者代码保留，仅关闭 UI 通道），存量值一次性迁移。
+
+### 四、明确做不到（内核与平台决定）
+
+- glibc 静态程序 `rc=159`：seccomp 在内核态拦 `rseq` / `set_robust_list`，加载器够不着。
+- Chromium 系必须 `--no-sandbox`：本机内核没有 user namespace。
+
 ## 12 月 11 日夜间的改动（文件与交互补丁）
 
 > **批注**：本轮只改应用层 UI 与交互。运行时（Husk 0.0.40 / `libld.so`）与系统镜像一行未动 ——
