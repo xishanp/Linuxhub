@@ -84,7 +84,7 @@
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | 运行时 | Husk 0.0.41（loader `91711f0b…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
-| GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
+| GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK（**按家族逐档的真实进度见 [GPU 兼容矩阵](docs/gpu-compat-matrix.md)**） |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---

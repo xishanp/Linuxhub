@@ -84,7 +84,7 @@ The parts we cannot do are stated just as plainly: this kernel has no user names
 | Architecture | ARM64 |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
 | Runtime | Husk 0.0.41 (loader `91711f0b…`) + Ubuntu 24.04.4 ARM64 + HuskWD 0.1.9 |
-| GPU | Qualcomm Adreno Zink / Turnip, MediaTek Mali Zink / PanVK |
+| GPU | Qualcomm Adreno Zink / Turnip, MediaTek Mali Zink / PanVK (per-family status: [GPU compatibility matrix](docs/gpu-compat-matrix.md)) |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---
