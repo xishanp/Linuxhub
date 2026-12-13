@@ -53,8 +53,28 @@ object WdGeometry {
         }
         val swap = WdSettings.adjustResolution(prefs) &&
             ((w0 < h0 && w > h) || (w0 > h0 && w < h))
-        return (if (swap) h else w).coerceAtLeast(2) to (if (swap) w else h).coerceAtLeast(2)
+        val finalW = (if (swap) h else w).coerceAtLeast(2)
+        val finalH = (if (swap) w else h).coerceAtLeast(2)
+
+        /* Mali 的呈现缓冲是 AFBC 压缩的，超块 16×16（部分格式 32×8）。WSI 的 pitch
+         * 不落在超块边界上时，panvk 会在画面上打出"每 16 行一条白横线"——
+         * 驱动二进制里自带这条报错：`WSI pitch is not aligned on an AFBC tile`。
+         *
+         * 所以把客人尺寸吸附到超块边界：宽度按 32（16 和 32 都能过）、高度按 16。
+         * 代价最多 31 像素（<3%），且只在 exact / custom / scaled 三种模式下生效。
+         *
+         * `native` 不动：那是视图尺寸，改了会改变等比缩放的黑边比例，也会让
+         * "桌面 = 屏幕"这件事不再成立。
+         */
+        return if (WdSettings.displayResolutionMode(prefs) == "native") {
+            finalW to finalH
+        } else {
+            alignUp(finalW, 32) to alignUp(finalH, 16)
+        }
     }
+
+    private fun alignUp(value: Int, unit: Int): Int =
+        ((value + unit - 1) / unit) * unit
 
     /**
      * 视口矩形（视图坐标系）：等价 `LorieView` 里
