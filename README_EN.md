@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.40 · HuskWD · Adreno / Mali · USB / LAN remote desktop
+  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · USB / LAN remote desktop
 </p>
 
 <p align="center">
@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus"><img alt="Release: Myth-Zeus" src="https://img.shields.io/badge/release-Myth--Zeus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 202" src="https://img.shields.io/badge/versionCode-202-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hades"><img alt="Release: Myth-Hades" src="https://img.shields.io/badge/release-Myth--Hades-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 203" src="https://img.shields.io/badge/versionCode-203-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -32,7 +32,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.40" src="https://img.shields.io/badge/Runtime-Husk%200.0.40%20%2B%20HuskWD-6B7280?style=flat-square">
+  <img alt="Husk 0.0.41" src="https://img.shields.io/badge/Runtime-Husk%200.0.41%20%2B%20HuskWD-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=flat-square">
@@ -50,41 +50,52 @@
   <img src="assets/screenshots/screenshot-2.jpg" alt="VS Code and Codex desktop apps running side by side on the same phone, with native app icons in the Dock" width="100%">
 </p>
 
+## Two product lines
+
+One runtime (Husk 0.0.41 + HuskWD 0.1.9), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+
+| Product line | Desktop | Version | Status |
+| --- | --- | --- | --- |
+| LinuxHub 2.0 · Myth-Hades | Ubuntu 24.04.4 + GNOME 46 | versionCode `203` | **current release in this repository** |
+| LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | in development, not released |
+
+Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
+
 ---
 
-## LinuxHub 2.0 · Myth-Zeus
+## LinuxHub 2.0 · Myth-Hades
 
 > **The Ubuntu userland runs directly on the Android kernel under ordinary app permissions: no root, no virtual machine, no second kernel. Desktop, apps, terminal and files all run on the phone; USB / LAN remote desktop is an optional entry point.**
 
 "Near-native" is a measurable claim, not an adjective: path-related syscalls go from "re-translate every time" to "mostly cache hits", and on the same rootfs `stat` costs a fraction of PRoot's. But the multiplier is device-scoped — an Android 16 syscall floor is roughly four times higher than an Android 13 one, which eats most of the cache gain. Numbers in [Performance](#performance); the methodology is stated in that section.
 
-The parts we cannot do are stated just as plainly: this kernel has no user namespaces, so Chromium-based apps need `--no-sandbox`; statically linked glibc programs cannot run under Android seccomp; the path layer guarantees that "the program sees a self-consistent world", **not** security isolation. Every one of these boundaries is written out in [Runtime mechanisms](#runtime-mechanisms-husk-0040).
+The parts we cannot do are stated just as plainly: this kernel has no user namespaces, so Chromium-based apps need `--no-sandbox`; statically linked glibc programs cannot run under Android seccomp; the path layer guarantees that "the program sees a self-consistent world", **not** security isolation. Every one of these boundaries is written out in [Runtime mechanisms](#runtime-mechanisms-husk-0041).
 
 > Browsing this repo with an agent: read [`AGENTS.md`](AGENTS.md) first — positioning, red lines, repo map and reading order live there.
 
 | Release | Value |
 | --- | --- |
 | Desktop family | `Myth` |
-| Version name | `Myth-Zeus` |
+| Version name | `Myth-Hades` |
 | Display name | `LinuxHub` |
 | applicationId | `com.linuxhub.myth` |
-| versionCode | `202` |
+| versionCode | `203` |
 | Android | 9 / API 28 and above |
 | Architecture | ARM64 |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| Runtime | Husk 0.0.40 (loader `32152529…`) + Ubuntu 24.04.4 ARM64 + HuskWD |
+| Runtime | Husk 0.0.41 (loader `5818d8c1…`) + Ubuntu 24.04.4 ARM64 + HuskWD 0.1.9 |
 | GPU | Qualcomm Adreno Zink / Turnip, MediaTek Mali Zink / PanVK |
 | Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
 
 ---
 
-## Runtime mechanisms (Husk 0.0.40)
+## Runtime mechanisms (Husk 0.0.41)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
 ### 1. Three-layer path cache
 
-Every `stat` / `open` in the guest has to translate a guest path into a real host path. 0.0.40 caches the three most expensive repeated computations on that chain:
+Every `stat` / `open` in the guest has to translate a guest path into a real host path. This runtime caches the three most expensive repeated computations on that chain:
 
 | Layer | Cached | Saving |
 | --- | --- | --- |
@@ -104,7 +115,7 @@ Correctness side of the same coin — the boundaries of "cache may" and "cache m
 
 ### 2. `execve` policy injection
 
-Per-app wrapper scripts used to add the required flags, which meant a bypassed wrapper lost them. 0.0.40 moves this into the exec layer: one rule for every child, and it survives `env -i` (the loader re-injects its own runtime parameters into the child).
+Per-app wrapper scripts used to add the required flags, which meant a bypassed wrapper lost them. This runtime moves this into the exec layer: one rule for every child, and it survives `env -i` (the loader re-injects its own runtime parameters into the child).
 
 | Target | Injected | Why |
 | --- | --- | --- |
@@ -182,7 +193,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - It reads the guest's own `/etc/ld.so.cache` so the host's library cache is never used by mistake.
 - `/proc/version`, `/proc/sys/kernel/osrelease` and friends are synthesised, and `stat()` / `statx()` agree with what a read returns.
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
-- Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there (see [Runtime mechanisms](#runtime-mechanisms-husk-0040)).
+- Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there (see [Runtime mechanisms](#runtime-mechanisms-husk-0041)).
 
 ### 2. Wayland / HuskWD presentation
 
@@ -329,18 +340,18 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Zeus`
-- Package `com.linuxhub.myth`, versionCode `202`, ARM64 only
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hades`
+- Package `com.linuxhub.myth`, versionCode `203`, ARM64 only
 - APK Signature Scheme v3, installer ≈1.8 GB
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.40 (asset revision r3, build commit 38e62e7)
-Husk loader SHA-256  321525292c8ca07d7a485580477dbddaca202e92e0371f206e3d7b8f6fe898a2
+Husk runtime         0.0.41 (asset revision husk-runtime-pathfast-20261208)
+Husk loader SHA-256  5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 ```
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.40).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.41).
 
 ## Architecture
 
@@ -427,6 +438,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Zeus</strong><br>
+  <strong>LinuxHub · Myth-Hades</strong><br>
   <sub>A native Ubuntu desktop on Android ARM64.</sub>
 </p>

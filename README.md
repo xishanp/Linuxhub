@@ -50,6 +50,17 @@
   <img src="assets/screenshots/screenshot-2.jpg" alt="同一台手机上同时运行 VS Code 与 Codex 桌面应用，Dock 收纳原生应用图标" width="100%">
 </p>
 
+## 两条产品线
+
+同一个运行时（Husk 0.0.41 + HuskWD 0.1.9），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+
+| 产品线 | 桌面 | 版本 | 状态 |
+| --- | --- | --- | --- |
+| LinuxHub 2.0 · Myth-Hades | Ubuntu 24.04.4 + GNOME 46 | versionCode `203` | **本仓库当前发布版** |
+| LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 开发中，未发布 |
+
+两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
+
 ---
 
 ## LinuxHub 2.0 · Myth-Hades
@@ -374,8 +385,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.41（资产修订 r4，构建提交待填）
-Husk loader SHA-256  321525292c8ca07d7a485580477dbddaca202e92e0371f206e3d7b8f6fe898a2
+Husk 运行时          0.0.41（资产修订 husk-runtime-pathfast-20261208）
+Husk loader SHA-256  5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 ```
 
