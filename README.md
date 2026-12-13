@@ -57,7 +57,7 @@
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
 | LinuxHub 2.0 · Myth-Hades | Ubuntu 24.04.4 + GNOME 46 | versionCode `203` | **本仓库当前发布版** |
-| LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 开发中，未发布 |
+| LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
 
