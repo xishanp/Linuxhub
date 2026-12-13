@@ -1,0 +1,18 @@
+name: docs consistency
+
+# 只在文档与产物之间做断言，不构建 APK（1.9 GB 的包不适合每次 push 都打）。
+# 被戳过两次的形态：README 写 loader A 而包里装 B、中文改了英文没改、
+# PENDING 说没做但代码已经做了。这里把"版本号 / loader / libc / 分发链接"钉死。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: version / loader / libc / tag 一致性
+        run: sh tools/ci/check-doc-consistency.sh

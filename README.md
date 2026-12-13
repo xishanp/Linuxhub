@@ -388,6 +388,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 Husk 运行时          0.0.41（资产修订 husk-runtime-pathfast-20261208）
 Husk loader SHA-256  91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
+Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
+                     与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
 运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.41) 的 `SHA256SUMS` 为准。

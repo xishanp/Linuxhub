@@ -349,6 +349,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 Husk runtime         0.0.41 (asset revision husk-runtime-pathfast-20261208)
 Husk loader SHA-256  91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
+Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
+                     identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
 Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.41).

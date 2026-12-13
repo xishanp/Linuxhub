@@ -26,7 +26,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 ### 二·补、加载器随包更换（12 月 13 日夜）
 
-- `assets/husk/arm64-v8a/libld.so`：`5818d8c1…` → **`91711f0b…`**（1,398,272 B，Husk 0.0.41 发行包同源，同机连编两次同哈希）。
+- `assets/husk/arm64-v8a/libld.so`：`5818d8c1…` → **`91711f0b3c11…`**（1,398,272 B，Husk 0.0.41 发行包同源，同机连编两次同哈希）。
 - 补上 **`openat2` 入口**与 **`syscall(437)` 分发**：Android app 域 seccomp 直接拦 437，GNU tar 的目录 fd 缓存拿不到 → 嵌套解包必 139；glibc 2.39 又不导出 `openat2` 符号，想用它的程序只能自己发裸号。
 - 覆盖安装即生效：`ensureInstalled` 按 `LOADER_SHA256` 自愈，不需要重新初始化。`libc` 一行未动（仍是 `49a8d415…`）。
 

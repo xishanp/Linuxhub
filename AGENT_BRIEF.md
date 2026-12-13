@@ -34,7 +34,7 @@
 
 ### 2.1 身份与版本
 - `applicationId = com.linuxhub.myth`，`versionCode = 203`，`versionName = Myth-Hades`（已发布 2026-12-13）
-- 运行时 `Husk 0.0.41`：loader `91711f0b…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-pathfast-20261208`
+- 运行时 `Husk 0.0.41`：loader `91711f0b3c11…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-pathfast-20261208`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
 
