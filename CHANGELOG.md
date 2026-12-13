@@ -24,6 +24,12 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` / `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（上游 panvk CI 同款）。
 - 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。9500S 仍在实机验证中。
 
+### 二·补、加载器随包更换（12 月 13 日夜）
+
+- `assets/husk/arm64-v8a/libld.so`：`5818d8c1…` → **`91711f0b…`**（1,398,272 B，Husk 0.0.41 发行包同源，同机连编两次同哈希）。
+- 补上 **`openat2` 入口**与 **`syscall(437)` 分发**：Android app 域 seccomp 直接拦 437，GNU tar 的目录 fd 缓存拿不到 → 嵌套解包必 139；glibc 2.39 又不导出 `openat2` 符号，想用它的程序只能自己发裸号。
+- 覆盖安装即生效：`ensureInstalled` 按 `LOADER_SHA256` 自愈，不需要重新初始化。`libc` 一行未动（仍是 `49a8d415…`）。
+
 ### 三、其它
 
 - **报错面板统一**：所有失败态换成 systemd 风格（`[ FAILED ]` 标题 + 原因 + 建议动作），不再是一个冷冰冰的退出码。

@@ -73,7 +73,7 @@ class HuskRuntime(
             val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
             return stamp == ASSET_REVISION
         }
-        const val LOADER_SHA256 = "5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb"
+        const val LOADER_SHA256 = "91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
