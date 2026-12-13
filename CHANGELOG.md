@@ -6,7 +6,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 ## 12 月 13 日（Myth-Hades · versionCode 203）
 
-> 桌面家族第一个新版本名。本轮改动**不碰运行时与系统镜像**，覆盖安装即可，不需要重新初始化。
+> 桌面家族第一个新版本名。运行时标号推进到 **Husk 0.0.41**（GPU 分档随这一版一起发）。本轮 App 侧改动不碰系统镜像，覆盖安装即可，不需要重新初始化。
 
 ### 一、初始化体验重做
 

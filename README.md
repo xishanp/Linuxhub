@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.40 · HuskWD · Adreno / Mali · USB / 局域网远程桌面
+  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · USB / 局域网远程桌面
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.40" src="https://img.shields.io/badge/Runtime-Husk%200.0.40%20%2B%20HuskWD-6B7280?style=flat-square">
+  <img alt="Husk 0.0.41" src="https://img.shields.io/badge/Runtime-Husk%200.0.41%20%2B%20HuskWD-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=flat-square">
@@ -58,7 +58,7 @@
 
 "接近原生"不是形容词，是可以量的：路径相关的 syscall 从"每次都要重新翻译"降到"多数命中缓存"，同一份 rootfs 上 `stat` 的开销降到 PRoot 的几分之一；但具体倍数和机型绑定，Android 16 的 syscall 地板比 Android 13 高四倍左右，缓存收益会被吃掉大半 —— 数字见[性能](#二性能)，口径写在那一节里。
 
-已知限制同样写清楚：本机内核没有 user namespace，Chromium 系必须 `--no-sandbox`；glibc 静态程序在 Android seccomp 下跑不起来；路径层保证的是"程序看到的世界自洽"，**不是**安全隔离。这些边界都在[运行时机制](#一运行时机制husk-0040)里逐条写明。
+已知限制同样写清楚：本机内核没有 user namespace，Chromium 系必须 `--no-sandbox`；glibc 静态程序在 Android seccomp 下跑不起来；路径层保证的是"程序看到的世界自洽"，**不是**安全隔离。这些边界都在[运行时机制](#一运行时机制husk-0041)里逐条写明。
 
 > 用 Agent 翻这个仓库的话：动手前先看 [`AGENTS.md`](AGENTS.md) —— 定位、红线、仓库地图、阅读顺序都在那儿。
 
@@ -72,13 +72,13 @@
 | 系统 | Android 9 / API 28 及以上 |
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| 运行时 | Husk 0.0.40（loader `32152529…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
+| 运行时 | Husk 0.0.41（loader `32152529…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---
 
-## 一、运行时机制（Husk 0.0.40）
+## 一、运行时机制（Husk 0.0.41）
 
 这一版真正动的是 **路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -126,7 +126,7 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 
 ### 5. GPU 驱动按 arch 选路，不按 SoC 名单
 
-Mali 的驱动能力是按 GPU 架构代号（arch）分档的，不是按芯片型号。0.0.40 起在会话启动前用一个探针问驱动"你是什么 arch"，再决定挂哪一份 ICD：
+Mali 的驱动能力是按 GPU 架构代号（arch）分档的，不是按芯片型号。0.0.41 起在会话启动前用一个探针问驱动"你是什么 arch"，再决定挂哪一份 ICD：
 
 ```text
 husk-gpu-probe libvulkan_panfrost_newgen.so   →  status=ok arch=13 name=… devices=1
@@ -202,7 +202,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 读取 guest 自己的 `/etc/ld.so.cache`，避免误用 Android 宿主的库缓存。
 - 合成 `/proc/version`、`/proc/sys/kernel/osrelease` 等视图，并让 `stat()` / `statx()` 与读取内容一致。
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
-- 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层（见[运行时机制](#一运行时机制husk-0040)）。
+- 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层（见[运行时机制](#一运行时机制husk-0041)）。
 
 ### 2. Wayland / HuskWD 呈现
 
@@ -291,7 +291,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - Mesa 27 修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
 - Chromium 系目前带 `--disable-gpu`（没有 ANGLE 路径，走 SwiftShader 软光栅），**Zink 可用不等于浏览器 GPU 加速可用**。
 
-### 天玑这一档怎么选（0.0.40 新增）
+### 天玑这一档怎么选（0.0.41 新增）
 
 天玑的驱动能力按 **GPU 架构代号（arch）** 分档，不按芯片型号。安装后由探针自动认，用户不需要选：
 
@@ -374,12 +374,12 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.40（资产修订 r3，构建提交 38e62e7）
+Husk 运行时          0.0.41（资产修订 r4，构建提交待填）
 Husk loader SHA-256  321525292c8ca07d7a485580477dbddaca202e92e0371f206e3d7b8f6fe898a2
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 ```
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.40) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.41) 的 `SHA256SUMS` 为准。
 
 ## 技术架构
 
