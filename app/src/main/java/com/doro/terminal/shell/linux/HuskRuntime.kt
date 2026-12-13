@@ -118,6 +118,28 @@ class HuskRuntime(
         )
 
         /**
+         * 新一代 Mali（arch v11 起）的 universal PanVK：一颗覆盖 v6–v14。
+         *
+         * 旧驱动是"单档"实现（只对 G77/v9 调通）：型号表没有 G925（v13 会误报 G725）、
+         * `case 11`（G715/G615，天玑9200/8300 系）落 default 直接硬拒。
+         * 这一颗来自 zenithblue-oss/panvk-kbase-android `panvk-kbase-v26.3.1`，
+         * glibc aarch64、只依赖 libc/libm、带 xcb/xlib/wayland WSI，详见
+         * docs/vendor-panvk-newgen.md。
+         *
+         * 装它不动默认行为：gpu-env 仍指旧 ICD，只有会话启动脚本按 arch 切换
+         * (GpuRuntimeEnvironment)。探针失败/认不出一律回旧路径。
+         */
+        private val newgenVkFiles = listOf(
+            Triple("libvulkan_panfrost_newgen.so", "usr/lib/aarch64-linux-gnu",
+                "063bcf0cacd6605458f01530e7fc4f4de43cda7d7a995d9518e1a6e38f5d0db6"),
+            Triple("husk_panvk_newgen.json", "usr/share/vulkan/icd.d",
+                "a1d9852720bee373aa8f301cfb9f8deaafaf3c596844edccf7ce97019c5acc3e"),
+            // 探针：dlopen ICD 问 deviceName → 输出 arch，供会话脚本选路。
+            Triple("husk-gpu-probe", "usr/local/bin",
+                "39fa3aee89dea6055e09dc1d453e4c8dc4bce53624c7dbca72b5674013ffe9ab"),
+        )
+
+        /**
          * VA（视频硬解）资产。
          *
          * 四份都是设备内原生编译/适配出来的：离线包里没有 Ubuntu 的
@@ -725,14 +747,23 @@ class HuskRuntime(
      * 失败就抛，不静默退回软件渲染。
      */
     private fun installMaliVk(copyAsset: (String, File) -> Unit) {
-        maliVkFiles.forEach { (name, dir, want) ->
+        installVkAssets(copyAsset, "husk/mali-vk", maliVkFiles)
+        installVkAssets(copyAsset, "husk/mali-vk-newgen", newgenVkFiles)
+    }
+
+    private fun installVkAssets(
+        copyAsset: (String, File) -> Unit,
+        assetPrefix: String,
+        files: List<Triple<String, String, String>>,
+    ) {
+        files.forEach { (name, dir, want) ->
             val dest = File(rootfsDir, "$dir/$name")
             val current = if (dest.isFile) sha256(dest) else null
             if (current != want) {
                 dest.parentFile?.mkdirs()
-                copyAsset("husk/mali-vk/$name", dest)
+                copyAsset("$assetPrefix/$name", dest)
                 dest.setReadable(true, false)
-                if (name.endsWith(".so")) dest.setExecutable(true, false)
+                if (name.endsWith(".so") || name == "husk-gpu-probe") dest.setExecutable(true, false)
                 val got = sha256(dest)
                 check(got == want) {
                     "PanVK 安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
