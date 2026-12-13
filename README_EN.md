@@ -83,9 +83,9 @@ The parts we cannot do are stated just as plainly: this kernel has no user names
 | Android | 9 / API 28 and above |
 | Architecture | ARM64 |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| Runtime | Husk 0.0.41 (loader `5818d8c1…`) + Ubuntu 24.04.4 ARM64 + HuskWD 0.1.9 |
+| Runtime | Husk 0.0.41 (loader `91711f0b…`) + Ubuntu 24.04.4 ARM64 + HuskWD 0.1.9 |
 | GPU | Qualcomm Adreno Zink / Turnip, MediaTek Mali Zink / PanVK |
-| Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-zeus) |
+| Distribution | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---
 
@@ -347,7 +347,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 ```text
 Husk runtime         0.0.41 (asset revision husk-runtime-pathfast-20261208)
-Husk loader SHA-256  5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb
+Husk loader SHA-256  91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 ```
 

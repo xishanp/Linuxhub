@@ -83,7 +83,7 @@
 | 系统 | Android 9 / API 28 及以上 |
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| 运行时 | Husk 0.0.41（loader `32152529…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
+| 运行时 | Husk 0.0.41（loader `91711f0b…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
 | GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
@@ -386,7 +386,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 ```text
 Husk 运行时          0.0.41（资产修订 husk-runtime-pathfast-20261208）
-Husk loader SHA-256  5818d8c10082075a2cdd76915681af8b6b6b8bf26b6af1d8daf39e20eb658edb
+Husk loader SHA-256  91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 ```
 
