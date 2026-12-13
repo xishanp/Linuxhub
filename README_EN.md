@@ -262,6 +262,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 | Post-install | The installer refreshes launchers once (no APT `Post-Invoke` hook) |
 | Third-party apps | MIME associations added after install; GPU flags injected by the session |
 | APK upgrade migration | New or updated vendor apps are installed by content fingerprint |
+| Upgrading from 1.2.0 / Myth-Prometheus (201) | **Uninstall first.** That generation predates the formal release signing key (`c8624295`), so its certificate differs from Zeus 202 / Hades 203 and the system rejects an overwrite install (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstalling wipes container data |
+| Do not re-sign | Re-signing or repacking (MT Manager, APK Editor, …) can rewrite bundled assets; the initializer then reports `内置资源校验失败` (asset digest mismatch). That is the integrity check catching a modified package, not a bug |
 | Self-repair | Initialisation, upgrade or missing assets are re-verified and completed by content fingerprint |
 | Repeat-check control | Later desktop starts do not re-run a completed full verification |
 
