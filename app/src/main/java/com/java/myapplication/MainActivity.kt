@@ -1451,21 +1451,14 @@ private fun InstallingPage(
         }
 
         if (deploymentFailed) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("部署已暂停，可以重试", color = MainText.copy(alpha = 0.8f), fontSize = 15.sp)
-                Spacer(Modifier.weight(1f))
-                InlineGlassAction(
-                    text = "重试",
-                    onClick = onRetry,
-                    color = Accent,
-                )
-                Spacer(Modifier.width(8.dp))
-                InlineGlassAction(
-                    text = "返回账号",
-                    onClick = onReturnToAccount,
-                    color = MainText.copy(alpha = 0.8f),
-                )
+            val failedSummary = failureMessage ?: failedTasks.joinToString("\n") { task ->
+                task.label + "：" + task.detail.ifBlank { "失败" }
             }
+            FailurePanel(
+                report = failureReportFrom(failedSummary, fallbackHeadline = "系统部署没能完成"),
+                onRetry = onRetry,
+                onBack = onReturnToAccount,
+            )
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("看门狗：运行中", color = Color(0xFF2E7D32), fontSize = 15.sp)
@@ -1942,13 +1935,11 @@ private fun InitializationRepairPage(
         Spacer(Modifier.height(5.dp))
         Text(diagnostics.completedStep ?: "未知", color = MainText, fontSize = 15.sp)
         Spacer(Modifier.height(14.dp))
-        Text("失败原因", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(5.dp))
-        Text(
-            diagnostics.failedMessage?.takeIf { it.isNotBlank() } ?: "没有记录到失败原因",
-            color = MainText,
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
+        FailurePanel(
+            report = failureReportFrom(
+                diagnostics.failedMessage,
+                fallbackHeadline = "初始化卡在「" + (diagnostics.completedStep ?: "未知步骤") + "」",
+            ),
         )
         Spacer(Modifier.height(14.dp))
         Text("日志尾部（最近 200 行）", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)

@@ -838,36 +838,19 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.Black)) {
         when {
-            error != null -> Column(
+            error != null -> Box(
                 Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+                contentAlignment = Alignment.Center,
             ) {
-                Text(error.orEmpty(), color = Color.White, fontSize = 12.sp)
-                Spacer(Modifier.height(18.dp))
-                LiquidGlassSurface(
-                    modifier = Modifier
-                        .height(48.dp)
-                        .then(errorBackPress.modifier),
-                    shape = errorBackShape,
-                    strength = 0.58f,
-                    rimAlpha = 0.66f,
-                    elevation = 5.dp,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = errorBackPress.interaction,
-                                indication = null,
-                                role = androidx.compose.ui.semantics.Role.Button,
-                                onClick = onBack,
-                            )
-                            .padding(horizontal = 22.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("返回 LinuxHub", color = Color(0xFF15161A))
-                    }
-                }
+                FailurePanel(
+                    report = failureReportFrom(error, fallbackHeadline = "GNOME 桌面没能起来"),
+                    onRetry = {
+                        error = null
+                        desktopLaunchGuard.set(false)
+                        launchDesktopSession()
+                    },
+                    onBack = onBack,
+                )
             }
             !serverReady -> Column(
                 Modifier.fillMaxSize(),

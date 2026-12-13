@@ -409,12 +409,19 @@ private fun RemoteStatusCard(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Text(
-                desktopError ?: status.lastError ?: "桌面、输入和网页服务都在手机本机运行。",
-                color = if (desktopError != null || status.lastError != null) ConnectionDanger else AppleSecondary,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-            )
+            val failureText = desktopError ?: status.lastError
+            if (failureText != null) {
+                FailurePanel(
+                    report = failureReportFrom(failureText, fallbackHeadline = "远程桌面没能就绪"),
+                )
+            } else {
+                Text(
+                    text = "桌面、输入和网页服务都在手机本机运行。",
+                    color = AppleSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+            }
             if (status.pairingCode != null) {
                 Spacer(Modifier.height(15.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
