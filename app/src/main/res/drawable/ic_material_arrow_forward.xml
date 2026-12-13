@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Material Icons · arrow_forward
+  来源：https://fonts.google.com/icons?selected=Material+Icons:arrow_forward
+  许可：Apache License 2.0（Copyright Google Inc.）
+  路径未改动，24x24 canvas。着色由 Compose ColorFilter 负责，不在此处写 tint。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z" />
+</vector>

@@ -25,6 +25,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -51,6 +52,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +72,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -93,7 +96,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 // X11 remains embedded in the Compose desktop page.
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -121,6 +131,7 @@ import com.doro.terminal.shell.linux.InstallComponent
 import com.doro.terminal.shell.linux.InstallationTaskProgress
 import com.doro.terminal.shell.linux.InstallationTaskStatus
 import com.doro.terminal.shell.linux.LinuxAccount
+import com.doro.terminal.shell.linux.HuskPreflight
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.linux.LinuxProcessSession
 import com.doro.terminal.shell.linux.SetupCatalog
@@ -142,7 +153,7 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -815,11 +826,14 @@ private fun SetupApp(
                         start()
                     }
                 },
-                onContinue = { page = SetupPage.ACCOUNT }
+                onContinue = { page = SetupPage.ENV_CHECK }
             )
             SetupPage.WELCOME -> WelcomePage {
                 page = SetupPage.PERMISSIONS
             }
+            SetupPage.ENV_CHECK -> EnvCheckPage(
+                onPassed = { page = SetupPage.ACCOUNT },
+            )
             SetupPage.ACCOUNT -> AccountPage(
                 initialUsername = username,
                 error = error,
@@ -916,6 +930,7 @@ private fun SetupApp(
             // 玻璃弹层统一画在 overlay 的最末尾：只有这一层能采样到 background + page
             // 的合成底片，放在 page 里就只是盖一张白卡、还把下面的内容挡住。
             GlassDialogHost()
+            FloatingHostRender()
         }
     )
 }
@@ -924,6 +939,11 @@ private fun SetupApp(
 private fun PageFrame(
     currentStep: Int,
     compact: Boolean = false,
+    /**
+     * true = 内容区一直铺到屏幕最下沿（连导航栏那段也铺），页面底部不留一条白。
+     * 只有「列表 + 浮空按钮」这种版式才需要；其它页面保持原来的安全边距。
+     */
+    bleedBottom: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
@@ -951,9 +971,9 @@ private fun PageFrame(
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .navigationBarsPadding()
+                .then(if (bleedBottom) Modifier else Modifier.navigationBarsPadding())
                 .padding(horizontal = horizontalPadding)
-                .padding(top = topPadding, bottom = bottomPadding),
+                .padding(top = topPadding, bottom = if (bleedBottom) 0.dp else bottomPadding),
             horizontalAlignment = Alignment.Start
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1013,7 +1033,7 @@ private fun PermissionPage(
     onRequestKeyboard: () -> Unit,
     onContinue: () -> Unit,
 ) {
-    PageFrame(currentStep = 1, compact = true) {
+    PageFrame(currentStep = 1, compact = true, bleedBottom = true) {
         Text("运行准备", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
@@ -1023,10 +1043,25 @@ private fun PermissionPage(
             lineHeight = 20.sp,
         )
         Spacer(Modifier.height(12.dp))
+        Box(Modifier.weight(1f)) {
         Column(
             Modifier
-                .weight(1f)
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                // 底部虚化淡出：卡片滚到视口最下沿时不再被硬切一刀（"电池优化白名单"只剩半张），
+                // 而是逐渐透明融进页面。DstIn 遮罩改的是内容自己的 alpha，不叠任何白色遮罩。
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.00f to Color.Black,
+                            0.92f to Color.Black,
+                            1.00f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
         ) {
             Text("内置组件", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
@@ -1126,18 +1161,33 @@ private fun PermissionPage(
             )
             Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(10.dp))
-        PrimaryButton(
-            text = when {
-                !hasFileAccess && selectedGpuProfile == null -> "请选择 GPU 线路并授权所有文件"
-                !hasFileAccess -> "请先授权所有文件"
-                selectedGpuProfile == null -> "请选择 GPU 线路"
-                else -> "继续创建 Linux 用户"
-            },
-            onClick = onContinue,
-            enabled = hasFileAccess && selectedGpuProfile != null,
-            fillWidth = true,
-        )
+        /* 底部什么都不铺：没有渐隐、没有白底、没有遮罩，卡片一路滚到底从按钮下面穿过。
+         * 按钮本身也不能画在这一层 —— page 层的玻璃采不到页内内容，只会是一张白卡。
+         * 所以注册到 overlay（FloatingSlot），由 AppleLiquidGlassScene 的 overlay 层画出来。 */
+        FloatingSlot {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    PrimaryButton(
+                        text = when {
+                            !hasFileAccess && selectedGpuProfile == null -> "请选择 GPU 线路并授权所有文件"
+                            !hasFileAccess -> "请先授权所有文件"
+                            selectedGpuProfile == null -> "请选择 GPU 线路"
+                            else -> "继续创建 Linux 用户"
+                        },
+                        onClick = onContinue,
+                        enabled = hasFileAccess && selectedGpuProfile != null,
+                        centered = true,
+                    )
+                }
+            }
+        }
+        }
     }
 }
 
@@ -1220,49 +1270,216 @@ private fun PermissionCard(
 
 @Composable
 private fun WelcomePage(onContinue: () -> Unit) {
-    PageFrame(currentStep = 0, compact = true) {
-        Text(
-            "Husk",
-            modifier = Modifier.fillMaxWidth(),
-            fontSize = 34.sp,
-            color = MainText,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Start
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val shortScreen = maxHeight < 700.dp
+        val tablet = maxWidth >= 600.dp
+        val contentWidth = when {
+            maxWidth >= 1000.dp -> 560.dp
+            tablet -> 500.dp
+            else -> maxWidth
+        }
+        // 图标跟着屏幕放大，但封顶：手机约 120dp，平板约 180dp。
+        val iconSize = (minOf(maxWidth, maxHeight) * 0.30f).coerceIn(104.dp, 180.dp)
+
+        Column(
+            modifier = Modifier
+                .width(contentWidth)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp)
+                .padding(top = if (shortScreen) 20.dp else 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(0.5f))
+            Image(
+                painter = painterResource(R.drawable.home_linuxhub_mark),
+                contentDescription = "LinuxHub",
+                modifier = Modifier.size(iconSize),
+            )
+            Spacer(Modifier.height(if (shortScreen) 16.dp else 24.dp))
+            Text(
+                text = "LinuxHub",
+                color = MainText,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Android 上的原生 Linux 工作区",
+                color = MainText.copy(alpha = 0.78f),
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "约 1–2 分钟 · 需要 6 GB 可用空间",
+                color = MainText.copy(alpha = 0.45f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.weight(0.85f))
+            ArrowNextButton(onClick = onContinue)
+            Spacer(Modifier.height(if (shortScreen) 44.dp else 76.dp))
+        }
+    }
+}
+
+/**
+ * 首屏唯一的主动作：一颗液态玻璃圆钮 + Material 官方箭头。
+ *
+ * 箭头是 Google Material Icons 的 arrow_forward（Apache-2.0，见 drawable 里的来源注释），
+ * 不手绘 —— 自己画的图形在这套 UI 里一直是扣分项。
+ */
+@Composable
+private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
+    val shape = CircleShape
+    val press = rememberLiquidPress(shape, scale = 1.06f, strength = 0.70f)
+    GlassPane(
+        modifier = Modifier
+            .size(76.dp)
+            .then(if (enabled) press.modifier else Modifier),
+        shape = shape,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(1.dp, AppleHairline.copy(alpha = if (enabled) 0.85f else 0.42f), shape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = press.interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_material_arrow_forward),
+                contentDescription = "继续",
+                modifier = Modifier.size(28.dp),
+                colorFilter = ColorFilter.tint(MainText.copy(alpha = if (enabled) 1f else 0.25f)),
+            )
+        }
+    }
+}
+
+/**
+ * 第三页 · 环境检查。
+ *
+ * 只回答一个问题：这台机器能不能把 husk 跑起来。**不判断 GPU** —— 软件渲染一样能进
+ * 桌面，玄戒 O3 这类没有可识别 GPU 的机器也能用，不该在这里拦人。
+ *
+ * 三项顺序执行，每拿到一条就点亮一行；有 blocking 失败时箭头变灰、点不动。
+ */
+@Composable
+private fun EnvCheckPage(onPassed: () -> Unit) {
+    val context = LocalContext.current
+    val passColor = Color(0xFF34A853)
+    val warnColor = Color(0xFFB26A00)
+    val failColor = Color(0xFFD93025)
+    var items by remember {
+        mutableStateOf(
+            listOf("husk 载入器", "可用空间", "内存").map {
+                HuskPreflight.Item(it, "检测中…", HuskPreflight.State.RUNNING)
+            }
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Android 上的原生 Linux 工作区",
-            modifier = Modifier.fillMaxWidth(),
-            color = MainText.copy(alpha = 0.80f),
-            fontSize = 19.sp,
-            lineHeight = 26.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Start
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Ubuntu 24.04  ·  GNOME 46  ·  glibc  ·  Wayland 桌面",
-            modifier = Modifier.fillMaxWidth(),
-            color = Accent,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 23.sp,
-            textAlign = TextAlign.Start
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            "Husk 在 Android 内核上直接运行 Linux 用户态：不靠 PRoot 重写系统调用，也不是第二台虚拟机。" +
-                "桌面由 Husk 承接——GNOME 合成器在容器里跑，画面通过 Wayland 直接交给 Android 的显示合成，" +
-                "鼠标、键盘、剪贴板与音频走同一条通道。相机、麦克风、传感器与定位通过同 UID 硬件端点接入。" +
-                "\n\n首次初始化通常需要约 5–10 分钟，请预留至少 6 GB 可用空间。",
-            modifier = Modifier.fillMaxWidth(),
-            color = MainText,
-            fontSize = 16.sp,
-            lineHeight = 25.sp,
-            textAlign = TextAlign.Start
-        )
-        Spacer(Modifier.weight(1f))
-        PrimaryButton("开始初始化", onClick = onContinue)
+    }
+    LaunchedEffect(Unit) {
+        val collected = items.toMutableList()
+        HuskPreflight.checks(context).forEachIndexed { index, check ->
+            collected[index] = withContext(Dispatchers.IO) { check() }
+            items = collected.toList()
+            delay(200)
+        }
+    }
+    val failed = items.any { it.blocking && it.state == HuskPreflight.State.FAIL }
+    val finished = items.all { it.state != HuskPreflight.State.RUNNING }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val contentWidth = when {
+            maxWidth >= 1000.dp -> 560.dp
+            maxWidth >= 600.dp -> 500.dp
+            else -> maxWidth
+        }
+        Column(
+            modifier = Modifier
+                .width(contentWidth)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("环境检查", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "只读检测，不改任何设置",
+                color = MainText.copy(alpha = 0.55f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(28.dp))
+            items.forEach { item ->
+                GlassPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.title,
+                                color = MainText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                item.detail,
+                                color = AppleSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            text = when (item.state) {
+                                HuskPreflight.State.RUNNING -> "检测中"
+                                HuskPreflight.State.OK -> "通过"
+                                HuskPreflight.State.WARN -> "注意"
+                                HuskPreflight.State.FAIL -> "不通过"
+                            },
+                            color = when (item.state) {
+                                HuskPreflight.State.RUNNING -> AppleSecondary.copy(alpha = 0.7f)
+                                HuskPreflight.State.OK -> passColor
+                                HuskPreflight.State.WARN -> warnColor
+                                HuskPreflight.State.FAIL -> failColor
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (failed) {
+                Text(
+                    "这台设备暂时跑不起来 husk，先别继续初始化",
+                    color = failColor,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            ArrowNextButton(onClick = onPassed, enabled = finished && !failed)
+            Spacer(Modifier.height(64.dp))
+        }
     }
 }
 
@@ -1797,14 +2014,31 @@ private fun ColumnScope.PrimaryButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     fillWidth: Boolean = false,
+    centered: Boolean = false,
 ) {
     val shape = RoundedCornerShape(32.dp)
-    val press = rememberLiquidPress(shape, scale = 1.025f, strength = 0.78f)
+    /* 按压反馈只做缩放，**不再叠 liquidGlassPress**。
+     * 那个 modifier 会在同一块形状里再 drawBackdrop 一次，等于把底片又糊一层白：
+     * 实测卡片文字透过按钮只剩 ~170/255（几乎看不见）。去掉之后只剩面板自己那一次采样。 */
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1.025f else 1f,
+        animationSpec = tween(120),
+        label = "primaryPress",
+    )
     val surfaceModifier = Modifier
-        .align(if (fillWidth) Alignment.CenterHorizontally else Alignment.End)
+        // 贴底的一条满宽玻璃在纯白页面上就是一块"白布"。默认改成内容宽度的小胶囊、
+        // 居中浮着；只有明确要通栏的页面才传 fillWidth。
+        .align(
+            when {
+                centered || fillWidth -> Alignment.CenterHorizontally
+                else -> Alignment.End
+            }
+        )
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
         .height(58.dp)
-        .then(if (enabled) press.modifier else Modifier)
+        .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
 
     GlassPane(
         modifier = surfaceModifier,
@@ -1819,7 +2053,7 @@ private fun ColumnScope.PrimaryButton(
                 .fillMaxHeight()
                 .clickable(
                     enabled = enabled,
-                    interactionSource = press.interaction,
+                    interactionSource = interaction,
                     indication = null,
                     role = Role.Button,
                     onClick = onClick,
@@ -1871,6 +2105,7 @@ private fun InlineGlassAction(
 private fun pageDepth(page: SetupPage): Int = when (page) {
     SetupPage.WELCOME,
     SetupPage.PERMISSIONS,
+    SetupPage.ENV_CHECK,
     SetupPage.ACCOUNT,
     SetupPage.INSTALLING,
     SetupPage.COMPLETE,
@@ -1880,7 +2115,39 @@ private fun pageDepth(page: SetupPage): Int = when (page) {
     else -> 1
 }
 
+/**
+ * 初始化流程内部的步骤序号；非流程页返回 null。
+ *
+ * 这一串页面在 `pageDepth` 里都是第 0 层，所以以前走的是"同层交叉淡入"。
+ * 可它们五页全是白底同一个构图，纯淡入在眼睛看来就是"啪一下换了一屏"——
+ * 用户直接说"跟其他地方对不齐、生硬"。所以流程内部改成按序号左右滑。
+ */
+private fun setupStep(page: SetupPage): Int? = when (page) {
+    SetupPage.WELCOME -> 0
+    SetupPage.PERMISSIONS -> 1
+    SetupPage.ENV_CHECK -> 2
+    SetupPage.ACCOUNT -> 3
+    SetupPage.INSTALLING -> 4
+    SetupPage.COMPLETE -> 5
+    else -> null
+}
+
 private fun linuxHubPageTransition(initial: SetupPage, target: SetupPage): ContentTransform {
+    val fromStep = setupStep(initial)
+    val toStep = setupStep(target)
+    if (fromStep != null && toStep != null) {
+        val slide = tween<androidx.compose.ui.unit.IntOffset>(320, easing = FastOutSlowInEasing)
+        val fade = tween<Float>(220, easing = FastOutSlowInEasing)
+        return if (toStep >= fromStep) {
+            (slideInHorizontally(slide) { full -> full } + fadeIn(fade)).togetherWith(
+                slideOutHorizontally(slide) { full -> -full / 4 } + fadeOut(tween(180))
+            )
+        } else {
+            (slideInHorizontally(slide) { full -> -full / 4 } + fadeIn(fade)).togetherWith(
+                slideOutHorizontally(slide) { full -> full } + fadeOut(tween(180))
+            )
+        }
+    }
     val forward = pageDepth(target) > pageDepth(initial)
     val backward = pageDepth(target) < pageDepth(initial)
     return when {

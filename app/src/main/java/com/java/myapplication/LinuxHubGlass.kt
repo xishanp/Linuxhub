@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.lotus.liquidglass.LiquidGlassSurface
 
@@ -58,6 +59,14 @@ internal fun GlassPane(
     modifier: Modifier = Modifier,
     shape: Shape = GlassStyle.cardShape,
     surfaceTint: Color = GlassStyle.surfaceTint,
+    /**
+     * 0.dp = 不投影。
+     *
+     * Compose 的 `shadow(clip = false)` 阴影会从**透明表面内部**透出来，实测把按钮内部
+     * 压暗约 4/255（255 → 251），在纯白背景上看起来就是"按钮自带一层灰底"。
+     * 液态玻璃不该有底色，所以玻璃按钮一律 elevation = 0。
+     */
+    elevation: Dp = GlassStyle.elevation,
     content: @Composable () -> Unit,
 ) {
     LiquidGlassSurface(
@@ -65,7 +74,7 @@ internal fun GlassPane(
         shape = shape,
         strength = GlassStyle.strength,
         rimAlpha = GlassStyle.rimAlpha,
-        elevation = GlassStyle.elevation,
+        elevation = elevation,
         surfaceTint = surfaceTint,
     ) {
         content()
@@ -140,5 +149,33 @@ private fun GlassDialogBody(
                 )
             }
         }
+    }
+}
+
+/**
+ * 浮空控件槽位 —— 和弹层同一个道理，必须画在 overlay 层。
+ *
+ * page 层的玻璃采样的是 background 那层的底片，页内自己的卡片它看不见，
+ * 所以放在 page 里的按钮永远是一张"白卡"（用户原话：不透、下面还有一层底）。
+ * 注册到 overlay 之后，底片是 background + page 的合成，按钮才真的透出下面的内容。
+ */
+internal class FloatingEntry(val render: @Composable () -> Unit)
+
+internal object FloatingHost {
+    val stack = mutableStateListOf<FloatingEntry>()
+}
+
+@Composable
+internal fun FloatingHostRender() {
+    FloatingHost.stack.lastOrNull()?.render()
+}
+
+@Composable
+internal fun FloatingSlot(content: @Composable () -> Unit) {
+    val state = rememberUpdatedState(content)
+    DisposableEffect(Unit) {
+        val entry = FloatingEntry { state.value() }
+        FloatingHost.stack.add(entry)
+        onDispose { FloatingHost.stack.remove(entry) }
     }
 }
