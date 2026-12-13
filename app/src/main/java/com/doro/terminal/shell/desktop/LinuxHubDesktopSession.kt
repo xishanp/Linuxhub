@@ -144,7 +144,14 @@ object LinuxHubDesktopSession {
         }
         if (managed != null && !alive && startedAt > 0 && lastError == null) {
             val code = runCatching { managed.exitValue() }.getOrDefault(-1)
-            lastError = "GNOME 已退出，退出码 $code"
+            val details = desktopFailureDetails(context)
+            lastError = buildString {
+                append("GNOME 已退出，退出码 $code")
+                if (details.isNotEmpty()) {
+                    append('\n')
+                    append(details.joinToString("\n"))
+                }
+            }
         }
         val now = System.currentTimeMillis()
         val transport = runtime(context)
@@ -164,6 +171,28 @@ object LinuxHubDesktopSession {
             stoppedByUser = stoppedByUser && !alive,
             outputTail = synchronized(logLock) { output.toString() },
         )
+    }
+
+    private fun desktopFailureDetails(context: Context): List<String> {
+        val manager = LinuxContainerManager(context)
+        fun tail(path: String, count: Int): List<String> = runCatching {
+            val file = manager.resolveContainerFile(path, mustExist = false)
+            if (!file.isFile) emptyList()
+            else file.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .takeLast(count)
+                .map { it.take(240) }
+        }.getOrDefault(emptyList())
+
+        val selection = tail("/tmp/doro-gpu-selection.log", 3)
+        val probeError = tail("/tmp/doro-gpu-probe.log", 2)
+        val shell = tail("/tmp/doro-gnome-shell.log", 4)
+        return buildList {
+            if (selection.isNotEmpty()) add("GPU: ${selection.joinToString(" | ")}")
+            probeError.firstOrNull { it.startsWith("status=err") }?.let { add("探针: $it") }
+            shell.forEach { add("GNOME: $it") }
+        }
     }
 
     fun stop(context: Context): Status {

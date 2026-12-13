@@ -145,6 +145,12 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun panvkSelectionScriptHasValidShellSyntax() {
+        assertShellSyntax(GpuRuntimeEnvironment.gnomeSessionShell(GpuRenderMode.PANVK))
+        assertShellSyntax(GpuRuntimeEnvironment.profileScript())
+    }
+
+    @Test
     fun panvkMakesTheWholeDesktopSessionUseMaliHardware() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.PANVK)
         assertTrue(script.contains("DORO_GPU_RUNTIME=1"))
@@ -152,7 +158,13 @@ class GnomeDesktopCompatibilityTest {
         assertTrue(script.contains("doro_gpu_capability=panvk"))
         assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"))
         assertTrue(script.contains("GALLIUM_DRIVER=zink"))
-        assertTrue(script.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"))
+        assertTrue(script.contains("doro_icd=/usr/share/vulkan/icd.d/husk_panvk_guest.json"))
+        assertTrue(script.contains("husk_panvk_newgen.json"))
+        assertTrue(script.contains("-ge 10"))
+        assertTrue(script.contains("authority"))
+        assertTrue(script.contains("--vk"))
+        assertTrue(script.contains("newgen_vk_unavailable"))
+        assertTrue(script.contains("husk_panvk_newgen.json"))
         assertTrue(script.contains("PANVK_DXVK_COMPAT=0"))
         assertTrue(script.contains("MESA_GLES_VERSION_OVERRIDE=3.2"))
         assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))

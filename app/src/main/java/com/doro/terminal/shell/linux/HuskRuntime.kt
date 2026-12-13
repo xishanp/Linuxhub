@@ -54,7 +54,7 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        private const val ASSET_REVISION = "husk-runtime-pathfast-20261208"
+        private const val ASSET_REVISION = "husk-runtime-pathfast-20261214"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -118,12 +118,13 @@ class HuskRuntime(
         )
 
         /**
-         * 新一代 Mali（arch v11 起）的 universal PanVK：一颗覆盖 v6–v14。
+         * 新一代 Mali universal PanVK：一颗覆盖 v6–v14，arch v10 起默认使用。
          *
          * 旧驱动是"单档"实现（只对 G77/v9 调通）：型号表没有 G925（v13 会误报 G725）、
          * `case 11`（G715/G615，天玑9200/8300 系）落 default 直接硬拒。
          * 这一颗来自 zenithblue-oss/panvk-kbase-android `panvk-kbase-v26.3.1`，
-         * glibc aarch64、只依赖 libc/libm、带 xcb/xlib/wayland WSI，详见
+         * glibc aarch64，带 xcb/xlib/wayland WSI；它的 DT_NEEDED 还需要 rootfs
+         * 提供 libSPIRV-Tools.so 等运行库。SPIRV-Tools 单独随资产安装，详见
          * docs/vendor-panvk-newgen.md。
          *
          * 装它不动默认行为：gpu-env 仍指旧 ICD，只有会话启动脚本按 arch 切换
@@ -132,11 +133,27 @@ class HuskRuntime(
         private val newgenVkFiles = listOf(
             Triple("libvulkan_panfrost_newgen.so", "usr/lib/aarch64-linux-gnu",
                 "063bcf0cacd6605458f01530e7fc4f4de43cda7d7a995d9518e1a6e38f5d0db6"),
+            // 上游 glibc ICD 动态链接 libSPIRV-Tools.so；缺它会 dlopen 失败。
+            // 由 Ubuntu 24.04 arm64 spirv-tools 2023.6~rc1-2 的静态库重建为
+            // shared object，16K/64K 页对齐，见 docs/vendor-panvk-newgen.md。
+            Triple("libSPIRV-Tools.so", "usr/lib/aarch64-linux-gnu",
+                "079f334481513a281b73d982e019a98bf33cf733748acc10babe7ecc5230216c"),
+            // 上游 ICD 是按 Wayland 1.24 / libxcb 1.17 编译的；Ubuntu 24.04
+            // 原 rootfs 的 1.22/1.15 虽然有同名 SONAME，但缺
+            // wl_fixes_interface、wl_display_create_queue_with_name、
+            // xcb_dri3_import_syncobj_checked 等符号，dlopen 会直接失败。
+            // 因此把这三份 ABI 兼容的较新运行库随驱动一起钉死安装。
+            Triple("libwayland-client.so.0", "usr/lib/aarch64-linux-gnu",
+                "71579a32aec5488db877ac97cef27b5e2abe5839c8aaba7747ea843d1bcdec11"),
+            Triple("libxcb-dri3.so.0", "usr/lib/aarch64-linux-gnu",
+                "4570e7ca83e089c71372812b736b4af3a11dfe1921ed9e0226a2bc520dc953b9"),
+            Triple("libxcb-present.so.0", "usr/lib/aarch64-linux-gnu",
+                "b0f5da60c75def9f56d66fbc471e6da0416679d3fb137774001c30d4f4b0c706"),
             Triple("husk_panvk_newgen.json", "usr/share/vulkan/icd.d",
                 "a1d9852720bee373aa8f301cfb9f8deaafaf3c596844edccf7ce97019c5acc3e"),
-            // 探针：dlopen ICD 问 deviceName → 输出 arch，供会话脚本选路。
+            // 探针：优先读 kbase RAW_GPU_ID 得到 arch；arch>=10 时再用 --vk 实测候选 ICD 能否枚举设备。
             Triple("husk-gpu-probe", "usr/local/bin",
-                "39fa3aee89dea6055e09dc1d453e4c8dc4bce53624c7dbca72b5674013ffe9ab"),
+                "0958212591e69982d76b0a2ad55ae05afb69f9b1383fb8f766dd4526dd4086c9"),
         )
 
         /**
@@ -364,8 +381,18 @@ class HuskRuntime(
         val libDir = File(rootfsDir, "usr/lib/aarch64-linux-gnu")
         fun icd(name: String) = File(icdDir, name).takeIf { it.isFile }?.let { "/usr/share/vulkan/icd.d/$name" }
 
-        val panfrost = listOf("libvulkan_panfrost_husk.so", "libvulkan_panfrost.so")
-            .firstOrNull { File(libDir, it).isFile }
+        val panfrost = listOf(
+            "libvulkan_panfrost_husk.so",
+            "libvulkan_panfrost.so",
+            "libvulkan_panfrost_newgen.so",
+        ).firstOrNull { File(libDir, it).isFile }
+        val panvkIcd = listOf(
+            "libvulkan_panfrost_husk.so" to "husk_panvk_guest.json",
+            "libvulkan_panfrost_newgen.so" to "husk_panvk_newgen.json",
+            "libvulkan_panfrost.so" to "panfrost_icd.json",
+        ).firstNotNullOfOrNull { (library, manifest) ->
+            if (File(libDir, library).isFile) icd(manifest) else null
+        }
         // The Turnip we build for kgsl lands as libvulkan_freedreno.so; the
         // distro's own freedreno driver enumerates no device on kgsl, so its
         // manifest is only a last resort before giving up.
@@ -395,9 +422,9 @@ class HuskRuntime(
         when {
             preferMali && panfrost != null -> {
                 family = "mali-kbase"
-                val selected = icd("husk_panvk_guest.json")
+                val selected = panvkIcd
                 check(selected != null) {
-                    "$panfrost is present but usr/share/vulkan/icd.d/husk_panvk_guest.json is not; " +
+                    "$panfrost is present but no Husk PanVK ICD manifest is in usr/share/vulkan/icd.d; " +
                         "the session would silently fall back to llvmpipe"
                 }
                 lines += "VK_ICD_FILENAMES=$selected"
@@ -442,7 +469,7 @@ class HuskRuntime(
             }
             panfrost != null -> {
                 family = "mali-kbase"
-                val selected = icd("husk_panvk_guest.json")
+                val selected = panvkIcd
                 check(selected != null) { "PanVK library present without ICD manifest" }
                 lines += "VK_ICD_FILENAMES=$selected"
                 lines += "VK_DRIVER_FILES=$selected"

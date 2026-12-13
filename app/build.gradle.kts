@@ -60,6 +60,9 @@ android {
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
             }
+            // README promises APK Signature Scheme v3. minSdk is 28
+            // (Android 9), where v3 is supported for the install/update chain.
+            enableV3Signing = true
         }
     }
 

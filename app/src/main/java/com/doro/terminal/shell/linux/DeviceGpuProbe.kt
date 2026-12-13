@@ -44,9 +44,22 @@ internal object DeviceGpuProbe {
 
     internal const val PANVK_ICD =
         "usr/share/vulkan/icd.d/husk_panvk_guest.json"
+    internal const val PANVK_NEWGEN_ICD =
+        "usr/share/vulkan/icd.d/husk_panvk_newgen.json"
+    internal const val PANVK_NEWGEN_LIB =
+        "usr/lib/aarch64-linux-gnu/libvulkan_panfrost_newgen.so"
+    internal const val PANVK_NEWGEN_SPIRV =
+        "usr/lib/aarch64-linux-gnu/libSPIRV-Tools.so"
+    internal val PANVK_NEWGEN_RUNTIME_LIBS = listOf(
+        PANVK_NEWGEN_SPIRV,
+        "usr/lib/aarch64-linux-gnu/libwayland-client.so.0",
+        "usr/lib/aarch64-linux-gnu/libxcb-dri3.so.0",
+        "usr/lib/aarch64-linux-gnu/libxcb-present.so.0",
+    )
 
     private val panvkGuestDrivers = listOf(
         PANVK_ICD to "usr/lib/aarch64-linux-gnu/libvulkan_panfrost_husk.so",
+        PANVK_NEWGEN_ICD to PANVK_NEWGEN_LIB,
         "usr/share/vulkan/icd.d/husk_panvk_frist370_execva.json" to
             "usr/lib/aarch64-linux-gnu/libvulkan_panfrost_x11.so",
         "usr/share/vulkan/icd.d/panfrost_icd.json" to
@@ -57,6 +70,16 @@ internal object DeviceGpuProbe {
         "usr/lib/aarch64-linux-gnu/dri/virpipe_dri.so",
     )
 
+    data class Detection(
+        val mode: GpuRenderMode,
+        val identity: String,
+        val kgslDevice: Boolean,
+        val maliDevice: Boolean,
+        val qualcommStack: Boolean,
+        val panvkStack: Boolean,
+        val virglStack: Boolean,
+    )
+
     fun select(
         gpuIdentity: String,
         hasKgslDevice: Boolean,
@@ -64,16 +87,34 @@ internal object DeviceGpuProbe {
         hasVirglGuestStack: Boolean = false,
         hasMaliDevice: Boolean = false,
         hasPanvkGuestStack: Boolean = false,
-    ): GpuRenderMode = when {
-        isQualcomm(gpuIdentity) && hasKgslDevice && hasDriverStack -> GpuRenderMode.ZINK
-        isMali(gpuIdentity) && hasMaliDevice && hasPanvkGuestStack -> GpuRenderMode.PANVK
-        isMediaTek(gpuIdentity) && hasVirglGuestStack -> GpuRenderMode.VIRGL
-        else -> GpuRenderMode.SOFTWARE
+    ): GpuRenderMode {
+        // Device nodes are stronger evidence than Android's model strings.
+        // A device may report a generic SoC name while still exposing a usable
+        // /dev/mali0 or /dev/kgsl-3d0; that must not silently force software.
+        val preferMali = when {
+            hasMaliDevice && !hasKgslDevice -> true
+            hasKgslDevice && !hasMaliDevice -> false
+            isMali(gpuIdentity) || isMediaTek(gpuIdentity) -> true
+            isQualcomm(gpuIdentity) -> false
+            else -> hasMaliDevice && hasPanvkGuestStack
+        }
+        return when {
+            preferMali && hasMaliDevice && hasPanvkGuestStack -> GpuRenderMode.PANVK
+            !preferMali && hasKgslDevice && hasDriverStack -> GpuRenderMode.ZINK
+            isMediaTek(gpuIdentity) && hasVirglGuestStack -> GpuRenderMode.VIRGL
+            // Identity strings can be absent or wrong on vendor ROMs. If the
+            // kernel node and a complete guest stack are present, trust them.
+            hasMaliDevice && hasPanvkGuestStack -> GpuRenderMode.PANVK
+            hasKgslDevice && hasDriverStack -> GpuRenderMode.ZINK
+            else -> GpuRenderMode.SOFTWARE
+        }
     }
 
-    fun resolve(profile: GpuProfile, rootfsDir: File): GpuRenderMode {
-        val detected = detect(rootfsDir)
-        return when (profile) {
+    fun resolve(profile: GpuProfile, rootfsDir: File): GpuRenderMode =
+        resolve(profile, detect(rootfsDir))
+
+    fun resolve(profile: GpuProfile, detected: GpuRenderMode): GpuRenderMode =
+        when (profile) {
             GpuProfile.AUTO -> detected
             GpuProfile.QUALCOMM -> detected.takeIf { it == GpuRenderMode.ZINK } ?: GpuRenderMode.SOFTWARE
             GpuProfile.MEDIATEK -> detected.takeIf {
@@ -81,9 +122,8 @@ internal object DeviceGpuProbe {
             } ?: GpuRenderMode.SOFTWARE
             GpuProfile.SOFTWARE -> GpuRenderMode.SOFTWARE
         }
-    }
 
-    fun detect(rootfsDir: File): GpuRenderMode {
+    fun detectDetails(rootfsDir: File): Detection {
         val identity = hardwareIdentity()
         val driverStack = listOf(KGSL_DRI, TURNIP_DRIVER, TURNIP_ICD)
             .all { File(rootfsDir, it).isFile }
@@ -92,7 +132,7 @@ internal object DeviceGpuProbe {
         val maliDevice = isUsableMaliDevice(File(MALI_DEVICE))
         val virglGuest = hasVirglGuestDriver(rootfsDir)
         val panvkGuest = hasPanvkGuestDriver(rootfsDir)
-        return select(
+        val mode = select(
             gpuIdentity = identity,
             hasKgslDevice = kgslDevice,
             hasDriverStack = driverStack,
@@ -100,7 +140,18 @@ internal object DeviceGpuProbe {
             hasMaliDevice = maliDevice,
             hasPanvkGuestStack = panvkGuest,
         )
+        return Detection(
+            mode = mode,
+            identity = identity,
+            kgslDevice = kgslDevice,
+            maliDevice = maliDevice,
+            qualcommStack = driverStack,
+            panvkStack = panvkGuest,
+            virglStack = virglGuest,
+        )
     }
+
+    fun detect(rootfsDir: File): GpuRenderMode = detectDetails(rootfsDir).mode
 
     fun hardwareIdentity(): String = buildList {
         add(readProperty("ro.hardware.egl"))
@@ -119,7 +170,10 @@ internal object DeviceGpuProbe {
 
     fun hasPanvkGuestDriver(rootfsDir: File): Boolean =
         panvkGuestDrivers.any { (icd, library) ->
-            File(rootfsDir, icd).isFile && File(rootfsDir, library).isFile
+            val baseReady = File(rootfsDir, icd).isFile && File(rootfsDir, library).isFile
+            if (!baseReady) false
+            else if (library != PANVK_NEWGEN_LIB) true
+            else PANVK_NEWGEN_RUNTIME_LIBS.all { File(rootfsDir, it).isFile }
         }
 
     internal fun isUsableKgslDevice(file: File): Boolean =
@@ -134,7 +188,9 @@ internal object DeviceGpuProbe {
             identity.contains("qti", ignoreCase = true)
 
     private fun isMali(identity: String): Boolean =
-        identity.contains("mali", ignoreCase = true)
+        identity.contains("mali", ignoreCase = true) ||
+            identity.contains("immortalis", ignoreCase = true) ||
+            identity.contains("panfrost", ignoreCase = true)
 
     private fun isMediaTek(identity: String): Boolean =
         identity.contains("mediatek", ignoreCase = true) ||

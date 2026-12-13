@@ -12,49 +12,95 @@ internal object GpuRuntimeEnvironment {
     const val MODE_FILE = "/etc/doro-gpu-mode"
     private const val PANVK_ICD = "/usr/share/vulkan/icd.d/husk_panvk_guest.json"
 
-    /* 新一代 Mali（arch v11 起）用 universal 驱动；v9/v10 仍走已验证的旧驱动。
-     * 选路靠探针问驱动"你是什么 arch"，不靠 SoC 名单 —— 和高通那条一样是能力探测。 */
+    /* 新一代 Mali universal 驱动覆盖 v6–v14；v10 起用它，v9 及以下保留已验证的旧驱动。
+     * 选路靠 kbase 的 GPU_ID 能力探测，不靠 SoC 名单。 */
     private const val PANVK_ICD_NEWGEN = "/usr/share/vulkan/icd.d/husk_panvk_newgen.json"
     private const val PANVK_NEWGEN_LIB =
         "/usr/lib/aarch64-linux-gnu/libvulkan_panfrost_newgen.so"
+    private const val PANVK_NEWGEN_SPIRV =
+        "/usr/lib/aarch64-linux-gnu/libSPIRV-Tools.so"
+    private const val PANVK_NEWGEN_WAYLAND =
+        "/usr/lib/aarch64-linux-gnu/libwayland-client.so.0"
+    private const val PANVK_NEWGEN_XCB_DRI3 =
+        "/usr/lib/aarch64-linux-gnu/libxcb-dri3.so.0"
+    private const val PANVK_NEWGEN_XCB_PRESENT =
+        "/usr/lib/aarch64-linux-gnu/libxcb-present.so.0"
     private const val GPU_PROBE = "/usr/local/bin/husk-gpu-probe"
+    private const val PROBE_LOG = "/tmp/doro-gpu-probe.log"
+    private const val SELECTION_LOG = "/tmp/doro-gpu-selection.log"
+    private const val VK_PROBE_LOG = "/tmp/doro-gpu-vk-probe.log"
 
     private fun legacySoftwareExports(): String =
         "unset MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES VK_DRIVER_FILES " +
             "MESA_VK_WSI_PRESENT_MODE FD_KGSL_ENABLE_DMABUF VTEST_SOCKET " +
             "LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE PANVK_DXVK_COMPAT " +
-            "MESA_GLES_VERSION_OVERRIDE; " +
+            "MESA_GLES_VERSION_OVERRIDE PAN_I_WANT_A_BROKEN_VULKAN_DRIVER " +
+            "MESA_VK_IGNORE_CONFORMANCE_WARNING; " +
             "export GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1; "
 
     private fun gnomeSoftwareExports(mode: GpuRenderMode): String =
         "unset VK_ICD_FILENAMES VK_DRIVER_FILES " +
             "MESA_VK_WSI_PRESENT_MODE FD_KGSL_ENABLE_DMABUF VTEST_SOCKET " +
             "LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE ZINK_DESCRIPTORS TU_DEBUG " +
-            "PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE; " +
+            "PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE " +
+            "PAN_I_WANT_A_BROKEN_VULKAN_DRIVER MESA_VK_IGNORE_CONFORMANCE_WARNING; " +
             "export MESA_LOADER_DRIVER_OVERRIDE=swrast GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1; " +
             "export GJS_DISABLE_JIT=1; " +
             "export doro_gpu_mode=software doro_gpu_capability=${mode.id}; "
 
     /**
-     * 按 arch 选 ICD。探针输出 `status=ok arch=13 name=...`，这里只取 arch 与 11 比较。
+     * 选路只接受 kbase `RAW_GPU_ID` 得到的 arch。Vulkan `deviceName` 只在探针输出里
+     * 作为诊断信息（`source=vk_name / authority=fallback_name`），绝不参与 ICD 选择；
+     * 否则又退回到按型号字符串猜硬件。完整输出固定落在
+     * /tmp/doro-gpu-probe.log，失败原因不再被 2>/dev/null 丢掉。
      *
-     * 失败即回旧路径：探针不存在 / 跑不起来 / arch=-1 / 小于 11 → husk_panvk_guest.json。
-     * 这条路最坏等于今天，不会让任何现有机器变差。
+     * 失败即回旧路径：探针不存在 / 跑不起来 / 内核 UAPI 不可用 / 认不出 arch /
+     * 缺少 universal 驱动依赖 / universal ICD 无法枚举 Vulkan 物理设备 →
+     * husk_panvk_guest.json，不会静默冒充新驱动。
      */
     private fun panvkIcdExports(): String {
-        val d = "\$"
-        return "doro_icd=$PANVK_ICD; " +
-            "if [ -x $GPU_PROBE ]; then " +
-            "doro_arch=$d($GPU_PROBE $PANVK_NEWGEN_LIB 2>/dev/null " +
-            "| sed -n 's/.*arch=\\(-*[0-9][0-9]*\\).*/\\1/p'); " +
-            "case $d{doro_arch:-none} in none|-1|'') ;; " +
-            "*) [ $d{doro_arch} -ge 11 ] 2>/dev/null && doro_icd=$PANVK_ICD_NEWGEN ;; esac; " +
-            "fi; " +
-            /* 旧驱动只在 v6/v7/v9/v14 上要求显式放行（上游 CI 同款）；新一代驱动不需要。 */
-            "if [ \"$d{doro_icd}\" = \"$PANVK_ICD\" ]; then " +
-            "export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 " +
-            "MESA_VK_IGNORE_CONFORMANCE_WARNING=1; fi; " +
-            "export VK_ICD_FILENAMES=$d{doro_icd} VK_DRIVER_FILES=$d{doro_icd}; "
+        val d = "$"
+        return buildString {
+            append("doro_icd=$PANVK_ICD; doro_arch=-1; doro_source=missing; ")
+            append("doro_authority=missing; doro_probe_rc=127; doro_reason=not_run; ")
+            append("doro_vk_rc=127; doro_vk_reason=not_run; ")
+            append("if [ -x $GPU_PROBE ]; then ")
+            append("if $GPU_PROBE $PANVK_NEWGEN_LIB >$PROBE_LOG 2>&1; then doro_probe_rc=0; ")
+            append("else doro_probe_rc=$d?; fi; ")
+            append("doro_arch=$d(sed -n 's/^status=ok .*arch=\\(-*[0-9][0-9]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
+            append("doro_source=$d(sed -n 's/.*source=\\([^ ]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
+            append("doro_authority=$d(sed -n 's/.*authority=\\([^ ]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
+            append("else printf 'status=err reason=missing_probe\n' >$PROBE_LOG; fi; ")
+            append("doro_source=$d{doro_source:-missing}; ")
+            append("doro_authority=$d{doro_authority:-missing}; ")
+            append("doro_dep=missing; if [ -f $PANVK_ICD_NEWGEN ] && [ -f $PANVK_NEWGEN_LIB ] && ")
+            append("[ -f $PANVK_NEWGEN_SPIRV ] && [ -f $PANVK_NEWGEN_WAYLAND ] && ")
+            append("[ -f $PANVK_NEWGEN_XCB_DRI3 ] && [ -f $PANVK_NEWGEN_XCB_PRESENT ]; then doro_dep=ok; fi; ")
+            append("if [ \"$d{doro_source}\" = kbase ] && [ \"$d{doro_authority}\" = authoritative_arch ]; then ")
+            append("case $d{doro_arch:-none} in ")
+            append("none|-1|'') doro_reason=no_arch ;; ")
+            append("*) if [ $d{doro_arch} -ge 10 ] 2>/dev/null; then ")
+            append("if [ \"$d{doro_dep}\" = ok ]; then ")
+            append("if $GPU_PROBE --vk $PANVK_NEWGEN_LIB >$VK_PROBE_LOG 2>&1; then ")
+            append("doro_vk_rc=0; doro_vk_reason=vk_enumerated; ")
+            append("doro_icd=$PANVK_ICD_NEWGEN; doro_reason=kbase_newgen; ")
+            append("else doro_vk_rc=$d?; ")
+            append("doro_vk_reason=$d(sed -n 's/.*vk_err=\\([^ ]*\\).*/\\1/p' $VK_PROBE_LOG | tail -n1); ")
+            append("doro_vk_reason=$d{doro_vk_reason:-vk_probe_failed}; ")
+            append("doro_reason=newgen_vk_unavailable; fi; ")
+            append("else doro_reason=missing_newgen_runtime_libs; fi; ")
+            append("else doro_reason=kbase_oldgen; fi ;; esac; ")
+            append("else doro_reason=not_authoritative_kbase; fi; ")
+            append("printf 'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s\n' ")
+            append("\"$d{doro_probe_rc}\" \"$d{doro_source}\" \"$d{doro_authority}\" ")
+            append("\"$d{doro_arch}\" \"$d{doro_icd}\" \"$d{doro_reason}\" ")
+            append("\"$d{doro_vk_rc}\" \"$d{doro_vk_reason}\" >>$SELECTION_LOG; ")
+            append("if [ \"$d{doro_icd}\" = \"$PANVK_ICD\" ]; then ")
+            append("export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 ")
+            append("MESA_VK_IGNORE_CONFORMANCE_WARNING=1; ")
+            append("else unset PAN_I_WANT_A_BROKEN_VULKAN_DRIVER MESA_VK_IGNORE_CONFORMANCE_WARNING; fi; ")
+            append("export VK_ICD_FILENAMES=$d{doro_icd} VK_DRIVER_FILES=$d{doro_icd}; ")
+        }
     }
 
     private fun panvkExports(): String =

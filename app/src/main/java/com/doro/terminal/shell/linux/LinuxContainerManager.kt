@@ -1025,8 +1025,9 @@ class LinuxContainerManager(private val context: Context) {
                     "qualcomm_drivers=$drivers requested=${requestedProfile.id}"
             )
         }
+        val detection = DeviceGpuProbe.detectDetails(paths.rootfsDir)
         val requestedMode = if (enabled) {
-            DeviceGpuProbe.resolve(requestedProfile, paths.rootfsDir)
+            DeviceGpuProbe.resolve(requestedProfile, detection.mode)
         } else {
             GpuRenderMode.SOFTWARE
         }
@@ -1047,6 +1048,15 @@ class LinuxContainerManager(private val context: Context) {
             writeText("${resolvedMode.id}\n")
         }
         File(paths.rootfsDir, "etc/doro-gpu-backend").writeText("${resolvedMode.id}\n")
+        val selectionLog = File(paths.rootfsDir, "tmp/doro-gpu-selection.log")
+        selectionLog.parentFile?.mkdirs()
+        selectionLog.writeText(
+            "mode=${resolvedMode.id} requested=${requestedProfile.id} " +
+                "detected=${detection.mode.id} identity=[${detection.identity}] " +
+                "kgsl_rw=${detection.kgslDevice} mali_rw=${detection.maliDevice} " +
+                "qualcomm_stack=${detection.qualcommStack} " +
+                "panvk_stack=${detection.panvkStack} virgl_stack=${detection.virglStack}\n"
+        )
         val profile = File(paths.rootfsDir, "etc/profile.d/doro-gpu.sh")
         profile.parentFile?.mkdirs()
         profile.writeText(GpuRuntimeEnvironment.profileScript())

@@ -7,22 +7,22 @@
 
 | # | 台阶 | 判据 |
 |---|---|---|
-| 1 | Probe | `husk-gpu-probe` 能 dlopen ICD、读出 `arch` / `deviceName`（`status=ok`） |
+| 1 | Probe | `husk-gpu-probe` 优先从 kbase `RAW_GPU_ID` 读 arch（`source=kbase authority=authoritative_arch scope=arch`）；该结果只证明 arch，不证明 Vulkan/EGL/Mutter；UAPI 不可用时 `source=vk_name authority=fallback_name` 仅用于诊断，不参与选路；universal 路径另需随包钉死的 `libSPIRV-Tools.so`、Wayland 1.24、libxcb 1.17 DRI3/Present |
 | 2 | Vulkan | `vulkaninfo --summary` 能枚举出物理设备（不是 `VK_ERROR_INITIALIZATION_FAILED`） |
 | 3 | EGL / Zink | `eglinfo -B` 在 `EGL_PLATFORM=surfaceless` 下不报 `failed to create dri2 screen` |
 | 4 | Mutter | `gnome-shell` 起到合成器（进程活着 + 真出窗口，不是只活不画） |
 | 5 | Presentation | 画面真的上屏（截图 / 远程桌面流里能看到完整桌面） |
 | 6 | Stability | 连续 ≥30 分钟不崩、不闪、不花 |
 
-## 现状（2026-12-13）
+## 现状（2026-12-14）
 
 | 家族 | arch | 驱动线路 | 1 Probe | 2 Vulkan | 3 EGL/Zink | 4 Mutter | 5 Presentation | 6 Stability |
 |---|---|---|---|---|---|---|---|---|
 | Mali-G77 MC9（RMX3357 / MT6893） | 9 | 旧 `fristonerr-1.2.0` | ✅ | ✅ | ✅ | ✅ | ✅ 2400×1080 | ✅ 30 min / 60.69 fps（HuskWD 378–380） |
 | Adreno 825（PLE110 / SM8735） | — | Turnip `d211037c` | ✅ | ✅ | ✅ | ✅ | ✅ 2362×1080 | 🟡 有过长跑，未按本表口径重测 |
-| Mali-G710（天玑 9000S 用户报） | 10 | 旧驱动（白名单放行） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ❌ 报"进不去桌面"，未取日志 | UNKNOWN |
-| Mali-G715 / G615（天玑 9200 / 8300） | 11 | 旧驱动 **硬拒绝**（`default:` 分支）→ 必须新驱动 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
-| Mali-G720 | 12 | 旧驱动放行 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| Mali-G710（天玑 9000S 用户报） | 10 | universal 新驱动（arch 10） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ❌ 报"进不去桌面"，未取日志 | UNKNOWN |
+| Mali-G715 / G615（天玑 9200 / 8300） | 11 | universal 新驱动（arch 11） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| Mali-G720 | 12 | 新 universal（arch 12） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
 | Mali-G925 / G725（9400e / 9500S） | 13 | 新 `panvk-kbase` universal 33.9 MB | ✅ 9500S：`41 pass / 0 fail`、`gpu_id 0xd8300015` | ❌ 旧驱动 `VK_ERROR_INITIALIZATION_FAILED`；新驱动的那台未取 | UNKNOWN | UNKNOWN | 🟡 9400e 二次转述：换新驱动后能起桌面，但**白横线**（截图截不到） | UNKNOWN |
 | Mali v14 | 14 | 新驱动 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
 

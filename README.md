@@ -137,17 +137,20 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 
 ### 5. GPU 驱动按 arch 选路，不按 SoC 名单
 
-Mali 的驱动能力是按 GPU 架构代号（arch）分档的，不是按芯片型号。0.0.41 起在会话启动前用一个探针问驱动"你是什么 arch"，再决定挂哪一份 ICD：
+Mali 的驱动能力是按 GPU 架构代号（arch）分档的，不是按芯片型号。0.0.41 起在会话启动前先读内核 kbase 的 `GPU_ID`，再决定挂哪一份 ICD：
 
 ```text
-husk-gpu-probe libvulkan_panfrost_newgen.so   →  status=ok arch=13 name=… devices=1
+husk-gpu-probe libvulkan_panfrost_newgen.so
+→ status=ok arch=12 source=kbase authority=authoritative_arch scope=arch gpu_id=0x00000000c8700010 backend=CSF uapi=1.30 vk=skipped
 ```
+
+`arch` 按 Mesa 的 `pan_arch()` 规则计算（现代 Mali 取 `(gpu_id >> 28) & 0xf`，并保留 Midgard 特例），不靠 `deviceName` 或 SoC 名单。`authority=authoritative_arch` **只对 arch 负责，不代表 Vulkan/EGL/Mutter 已可用**。内核 UAPI 可用时，第一次探针只读 arch（日志写 `vk=skipped`）；当 arch ≥ 10 时，选路还会再跑一次 `husk-gpu-probe --vk ...`，只有候选 ICD 真正枚举到 Vulkan 物理设备才启用 universal 驱动，否则记录 `reason=newgen_vk_unavailable` 并回旧驱动。内核 `GET_GPUPROPS` 不可用时，Vulkan `deviceName` 只会作为 `source=vk_name / authority=fallback_name` 的诊断信息，**绝不参与 ICD 选择**；此时回旧驱动。探针原始输出固定写入 `/tmp/doro-gpu-probe.log`，Vulkan 闸门写入 `/tmp/doro-gpu-vk-probe.log`，最终选路写入 `/tmp/doro-gpu-selection.log`，并记录 `reason / vk_rc / vk_reason`，失败原因不会再被静默吞掉。universal ICD 还依赖随资产安装的 `libSPIRV-Tools.so`、Wayland 1.24 和 libxcb 1.17 运行库；缺任一依赖都不会误报新驱动可用。
 
 | 探针结果 | 用的驱动 | 说明 |
 | --- | --- | --- |
-| `arch >= 11` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | 天玑 9200/9300/9400/9500 系 |
-| `arch <= 10` | 现役旧驱动（FristOneRR 1.2.0） | 天玑 700–1200、G710 |
-| 探针缺失 / 跑不起来 / `arch=-1` | 一律回旧驱动 | 最坏等于今天，不会让任何现有机器变差 |
+| `arch >= 10` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | G710、天玑 9200/9300/9400/9500 系 |
+| `arch <= 9` | 现役旧驱动（FristOneRR 1.2.0） | 天玑 700–1200、G77/G78 系 |
+| 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | 一律回旧驱动 | 不按 `deviceName` 猜档，最坏等于今天 |
 
 旧档还会自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
 
@@ -310,7 +313,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 | --- | --- | --- |
 | v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 |
 | v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 |
-| v10 | G710（天玑 9000 / 9000+） | 现役旧驱动 |
+| v10 | G710（天玑 9000 / 9000+） | universal 新驱动 |
 | v11 | G715 / G615（天玑 9200 / 8300 / 8350） | **universal 新驱动** |
 | v12 | G720（天玑 9300 系） | **universal 新驱动** |
 | v13 | G925 / Immortalis（天玑 9400 系、9500S） | **universal 新驱动** |
@@ -387,7 +390,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.41（资产修订 husk-runtime-pathfast-20261208）
+Husk 运行时          0.0.41（资产修订 husk-runtime-pathfast-20261214）
 Husk loader SHA-256  91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
@@ -446,7 +449,7 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；天玑按 arch 自动选驱动（v≤10 旧驱动 / v≥11 universal 新驱动）；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9），失败自动回退 llvmpipe |
+| GPU | Adreno / Mali 两条驱动链；天玑按 arch 自动选驱动（v≤9 旧驱动 / v≥10 universal 新驱动）；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9），失败自动回退 llvmpipe |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |

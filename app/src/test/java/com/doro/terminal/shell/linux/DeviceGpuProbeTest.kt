@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class DeviceGpuProbeTest {
     @Test fun productDefaultIsSoftwareRendering() {
@@ -91,5 +92,42 @@ class DeviceGpuProbeTest {
     @Test fun readableWritableCharacterDeviceIsAcceptedAsGpuHandle() {
         assertTrue(DeviceGpuProbe.isUsableKgslDevice(File("/dev/null")))
         assertTrue(DeviceGpuProbe.isUsableMaliDevice(File("/dev/null")))
+    }
+
+    @Test fun maliKernelNodeWinsOverGenericAndroidIdentity() {
+        assertEquals(
+            GpuRenderMode.PANVK,
+            DeviceGpuProbe.select(
+                gpuIdentity = "Android generic device",
+                hasKgslDevice = false,
+                hasDriverStack = false,
+                hasMaliDevice = true,
+                hasPanvkGuestStack = true,
+            ),
+        )
+    }
+
+    @Test fun newgenPanvkStackCountsAsACompleteMaliStack() {
+        val root = Files.createTempDirectory("linuxhub-gpu-probe").toFile()
+        try {
+            File(root, DeviceGpuProbe.PANVK_NEWGEN_ICD).apply {
+                parentFile?.mkdirs()
+                writeText("{}")
+            }
+            File(root, DeviceGpuProbe.PANVK_NEWGEN_LIB).apply {
+                parentFile?.mkdirs()
+                writeText("")
+            }
+            assertTrue(!DeviceGpuProbe.hasPanvkGuestDriver(root))
+            DeviceGpuProbe.PANVK_NEWGEN_RUNTIME_LIBS.forEach { path ->
+                File(root, path).apply {
+                    parentFile?.mkdirs()
+                    writeText("")
+                }
+            }
+            assertTrue(DeviceGpuProbe.hasPanvkGuestDriver(root))
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

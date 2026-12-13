@@ -20,7 +20,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 ### 二、天玑新驱动（arch 分档）
 
 - 新增 universal 驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`），随包内置 33.9 MB。
-- 会话启动前用 `husk-gpu-probe` 读驱动自报的 arch：**≥11 用新驱动，≤10 用旧驱动**，探针失败一律回旧（最坏等于今天）。
+- 会话启动前用 `husk-gpu-probe` 直接读取 kbase `RAW_GPU_ID`，按 Mesa `pan_arch()` 规则计算 arch：**≥10 用新驱动，≤9 用旧驱动**；内核结果标记为 `authority=authoritative_arch scope=arch`，只对 arch 负责。内核 UAPI 可用时不初始化候选 Vulkan 驱动（`vk=skipped`）；UAPI 不可用时，`deviceName` 只作为 `fallback_name` 诊断，不参与 ICD 选择。探针与最终选路分别写入 `/tmp/doro-gpu-probe.log`、`/tmp/doro-gpu-selection.log`；arch ≥ 10 时还会用 `--vk` 实测候选 ICD 能否枚举 Vulkan 物理设备，失败记录 `newgen_vk_unavailable` 并回旧驱动。
 - 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` / `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（上游 panvk CI 同款）。
 - 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。9500S 仍在实机验证中。
 
