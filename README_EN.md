@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>Near-native speed without root — turn an ARM64 Android phone into an Ubuntu desktop.</strong>
+  <strong>Near-native performance overhead without root — turn an ARM64 Android phone into an Ubuntu desktop.</strong>
 </p>
 
 <p align="center">
-  A real glibc userland: run <code>apt</code>, compile, and launch VS Code / Claude Code directly; official GNOME 46 desktop; Adreno via Zink→Turnip and Mali via Zink→PanVK; on MediaTek a kbase probe selects by GPU arch, with v10+ defaulting to the universal new driver and authoritative v9 or below using the legacy driver; rendered natively on the phone — not streamed.
+  A real glibc userland: run <code>apt</code>, compile, and launch VS Code / Claude Code directly; official GNOME 46 desktop; Adreno via Zink→Turnip and Mali via Zink→PanVK; on MediaTek a kbase probe selects by GPU arch, with v10+ defaulting to the universal new driver and authoritative v9 or below using the legacy driver; rendered natively on the phone — not streamed. On RMX3357, path-syscall <code>stat</code> is 5.7× faster than PRoot and <code>open+close</code> is 6.8× faster; methodology in <a href="#performance">Performance</a>.
 </p>
 
 <p align="center">

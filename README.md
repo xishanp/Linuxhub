@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>无 root，也能接近原生效率 —— 让一台 ARM64 的 Android 手机直接变成 Ubuntu 桌面。</strong>
+  <strong>无 root，也能接近原生性能开销 —— 让一台 ARM64 的 Android 手机直接变成 Ubuntu 桌面。</strong>
 </p>
 
 <p align="center">
-  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；手机本地原生渲染，不是串流。
+  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；手机本地原生渲染，不是串流。RMX3357 上路径 syscall 的 <code>stat</code> 比 PRoot 快 5.7×、<code>open+close</code> 快 6.8×，口径见<a href="#二性能">性能</a>。
 </p>
 
 <p align="center">
