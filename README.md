@@ -458,12 +458,21 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（v9）、Mali-G610（v10）、Mali-G615（天玑 8300 系 / v11）、Mali-G720 MC12（v12 整档）与 Mali-G925 MC12（v13 整档）；G710、G715（天玑 9200）、v14 尚无成功实测样本 |
+| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已有实机数据的档位全部确认可进入 GNOME 桌面，逐档证据见 [GPU 兼容矩阵](docs/gpu-compat-matrix.md) |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
 
-**参考机（已实测，都能起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1 2+6 @4.32GHz，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB）、天玑 9500S（Mali-G925，arch v13）与天玑 8200（Mali-G610，arch v10）用户实机。
+### GPU 实机状态（2026-12-14）
+
+| 状态 | 档位 |
+| --- | --- |
+| ✅ 已确认可进入桌面 | Adreno 825、Adreno 830v1；Mali-G77 MC9（v9）；Mali-G610（天玑 8200 / v10）；Mali-G615（天玑 8300 系 / v11）；Mali-G720 MC12（v12 整档：天玑 9300 / 9300+ / 9400E）；Mali-G925 MC12（v13 整档：天玑 9400 / 9500S） |
+| 🟡 尚无成功实机数据，保持 UNKNOWN | Mali-G710（v10）、Mali-G715（天玑 9200 / v11）、Mali v14 |
+
+“已确认”指用户实机端到端进入 GNOME 桌面并可正常使用；六台阶原始日志没采齐的格子仍写 UNKNOWN / 🟡，两个方面分开记。**没有任何成功数据不等于已经判定跑不通。**
+
+**参考机（已实测，都能起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1 2+6 @4.32GHz，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB），以及天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、v12 整档（G720 MC12）和 v13 整档（G925 MC12）的用户实机。
 
 > 页大小是厂商内核的编译选项（`CONFIG_ARM64_PAGE_SHIFT`），不是 SoC 属性 —— 这台骁龙 8 至尊的出厂内核版本串就是 `…-4k`，不是被应用强制成 4 KiB。16 KiB / 64 KiB 的机器仍按上表按真机兼容为准。
 

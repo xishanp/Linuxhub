@@ -413,10 +413,19 @@ flowchart TB
 | Husk kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages depend on the device (not verified) |
 | Static binaries | musl / Rust static ELF works; **glibc static binaries cannot run under Android seccomp** |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; verified Adreno 825 / 830v1, Mali-G77 MC9 (v9), Mali-G610 (v10), Mali-G615 (Dimensity 8300 family / v11), the whole Mali-G720 MC12 v12 family and the whole Mali-G925 MC12 v13 family; G710, G715 (Dimensity 9200) and v14 still have no successful sample |
+| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; every family with real-device data currently has a confirmed end-to-end GNOME desktop result; per-family evidence is in the [GPU compatibility matrix](docs/gpu-compat-matrix.md) |
 | Remote desktop | USB or same LAN |
 | Browser | Chrome / Edge 109+ and any browser with WebCodecs |
 | Storage | App-private rootfs plus Android shared storage binding |
+
+### GPU real-device status (2026-12-14)
+
+| Status | Families |
+| --- | --- |
+| ✅ Confirmed to reach the desktop | Adreno 825 / 830v1; Mali-G77 MC9 (v9); Mali-G610 (Dimensity 8200 / v10); Mali-G615 (Dimensity 8300 family / v11); the whole Mali-G720 MC12 v12 family (Dimensity 9300 / 9300+ / 9400E); the whole Mali-G925 MC12 v13 family (Dimensity 9400 / 9500S) |
+| 🟡 No successful real-device sample yet; remains UNKNOWN | Mali-G710 (v10), Mali-G715 (Dimensity 9200 / v11), Mali v14 |
+
+"Confirmed" means end-to-end entry into the GNOME desktop and normal use on a user device. Missing raw logs for any of the six evidence stages remain UNKNOWN / 🟡. **No successful sample does not mean the family is known to be broken.**
 
 ## Scope
 

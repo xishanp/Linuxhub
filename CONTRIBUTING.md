@@ -40,6 +40,18 @@ docs: update GNOME architecture
 - 修改初始化链路需验证全新安装和 APK 覆盖安装。
 - 公共行为变化需同步更新 README、ARCHITECTURE 和 CHANGELOG。
 
+## 实机测试贡献（不需要会写代码）
+
+如果你参与了新 GPU 驱动、桌面启动、远程桌面或稳定性验证，可以只提交一份真实设备报告，不需要修改应用代码：
+
+1. Fork 仓库，从 `main` 创建 `docs/device-<设备名>` 分支。
+2. 复制 [设备报告模板](docs/device-reports/TEMPLATE.md)，保存为 `docs/device-reports/<GitHub用户名>-<设备名>.md`。
+3. 按模板填写设备、SoC、GPU、arch、Android 版本、APK 版本、实际结果和脱敏证据。
+4. 如果报告足以改变支持结论，再同步修改 `docs/gpu-compat-matrix.md`；数据不足的格子继续写 `UNKNOWN`。
+5. 提交 Pull Request，并在描述里写明“实机测试贡献”。
+
+**关于 GitHub 贡献榜：**只有真实文件变更的 PR 合并进 `main` 后，仓库 Contributors 和贡献图才会计入。没有文件变更的 PR 无法提交；空 commit 也不是有效贡献。提交者要把 commit 邮箱绑定到自己的 GitHub 账号，合并后才会归到该用户名。
+
 ## 构建
 
 ```bash

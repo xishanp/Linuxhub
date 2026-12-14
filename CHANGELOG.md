@@ -41,6 +41,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - **主页背景**：默认 Husk 标志水印，设置里可换任意壁纸；被换掉之后水印不再回来。
 - **远程桌面滚轮**：USB / 局域网连接下滚轮默认可用，不必先拖右侧滚动条。
 - **设置精简**：摘掉「自动方向」与「直接触摸」两个入口（后者代码保留，仅关闭 UI 通道），存量值一次性迁移。
+- **兼容性台账与实机贡献流程**：已有成功实机数据的 GPU 档位全部确认可进入桌面；G710、G715（天玑 9200）和 Mali v14 没有成功样本，继续标为 UNKNOWN，不判定跑不通。新增[设备报告模板](docs/device-reports/TEMPLATE.md)与贡献说明，实机测试者可提交真实文档 PR，合并后计入 GitHub Contributors。
 
 ### 四、明确做不到（内核与平台决定）
 
