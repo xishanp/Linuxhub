@@ -226,7 +226,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Touch, touchpad, mouse, wheel, hardware keyboard and soft keyboard all enter the session.
 - Single-finger movement drives the pointer; tap, long-press and drag map to mouse buttons.
-- Pointer capture, stylus-as-mouse, direct touch and emulated touch are supported.
+- Pointer capture, stylus-as-mouse and emulated touch are supported. Direct-touch remains in code but is no longer exposed in the UI.
 - Native resolution, scaling, exact resolution and custom resolution are supported.
 - Nearest-neighbour and bilinear filtering; display compression when the keyboard is up.
 - Clipboard syncs both ways between Android and the Wayland desktop.
@@ -299,6 +299,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - Keyboard, mouse, touch, wheel and dynamic frame size are supported.
 - Bitrate adapts to latency and backlog; on congestion old frames are dropped and a keyframe is requested.
 - `drop-input-frames` reduces latency under input backlog.
+- Both USB and LAN pages can route remote audio to the phone speaker or the computer speaker. Computer playback uses a dedicated audio WebSocket plus Web Audio scheduling, while local phone output is paused.
 - The local desktop does not depend on the remote service: closing it leaves the native session running.
 
 ## Initialisation and in-place upgrades
@@ -326,7 +327,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Native resolution, scaling, exact resolution, custom resolution.
 - Nearest-neighbour and bilinear filtering; display compression when the keyboard is up.
-- Touchpad, emulated touch, direct touch; pointer speed, pointer capture and capture-direction conversion.
+- Touchpad and emulated touch; pointer speed, pointer capture and capture-direction conversion. Direct-touch implementation remains in code but is no longer exposed in the UI.
 - Stylus as mouse; hardware keyboard compatibility, scan codes, DeX Meta key and character input.
 - Clipboard sync; up-swipe, down-swipe and back-key actions.
 
@@ -348,8 +349,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hades`
 - Package `com.linuxhub.myth`, versionCode `203`, ARM64 only
-- APK Signature Scheme v3, installer 1,957,247,354 B
-- APK SHA-256: `0c170acbed5040ae9846e6b34d8968bfa0155f1fc348c0025db199781581d42e`
+- APK Signature Scheme v3, installer 1,957,270,422 B
+- APK SHA-256: `c25c75ca049dc05c0f59815290b11265b76352c4daa307df596db6516a43acb0`
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text

@@ -1,10 +1,13 @@
 package com.doro.terminal.shell.wd
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.doro.terminal.shell.desktop.GuestCursor
 import android.view.Surface
 import com.doro.terminal.shell.display.DesktopTransport
+import com.doro.terminal.shell.linux.DeviceGpuProbe
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.x11.X11Runtime
 import com.doro.terminal.shell.x11.X11State
@@ -43,6 +46,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
         /** 「不限」时给 guest 的刷新提示：取一个足够高的值，等于不 pacing。 */
         const val UNBOUNDED_HINT_HZ = 240
+
+        /** Wait for the guest's complete kbase probe before choosing the first presenter. */
+        private const val GPU_SELECTION_WAIT_MS = 5_000L
+        private const val GPU_SELECTION_POLL_MS = 50L
     }
 
     data class Status(
@@ -76,6 +83,8 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     @Volatile private var density = 160
     @Volatile private var surface: Surface? = null
     @Volatile private var hostPresentNewgen = false
+    private val selectionWaitStarted = AtomicBoolean(false)
+    @Volatile private var selectionWaitCompleted = false
 
     override fun start() {
         if (!WdBridge.available) {
@@ -191,11 +200,90 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         WdGpuSelectionLog.latest(log)
     }.getOrNull()
 
+    private fun waitForSelectionThenAttach(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+    ) {
+        try {
+            val deadline = System.nanoTime() + GPU_SELECTION_WAIT_MS * 1_000_000L
+            while (System.nanoTime() < deadline) {
+                if (!surface.isValid || this.surface !== surface || !started.get()) return
+                if (selectedGpu()?.isAuthoritativeArch == true) {
+                    selectionWaitCompleted = true
+                    Handler(Looper.getMainLooper()).post {
+                        if (surface.isValid && this.surface === surface) {
+                            attachSurfaceInternal(surface, width, height, densityDpi, waitForProbe = false)
+                        }
+                    }
+                    return
+                }
+                Thread.sleep(GPU_SELECTION_POLL_MS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return
+        }
+        /* A broken/missing probe must not leave the desktop permanently black.
+         * The desktop is new-driver-first, so timeout means the safe default is
+         * the new host-AHB presenter, not the old direct path. */
+        selectionWaitCompleted = true
+        Log.w(TAG, "GPU selection probe timed out; using newgen host-present default")
+        Handler(Looper.getMainLooper()).post {
+            if (surface.isValid && this.surface === surface) {
+                attachSurfaceInternal(surface, width, height, densityDpi, waitForProbe = false)
+            }
+        }
+    }
+
+    private fun scheduleSelectionWait(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+    ) {
+        if (!selectionWaitStarted.compareAndSet(false, true)) return
+        Thread(
+            { waitForSelectionThenAttach(surface, width, height, densityDpi) },
+            "WdGpuSelectionWait",
+        ).apply {
+            isDaemon = true
+            start()
+        }
+    }
+
     override fun attachSurface(surface: Surface, width: Int, height: Int, densityDpi: Int) {
+        attachSurfaceInternal(surface, width, height, densityDpi, waitForProbe = true)
+    }
+
+    private fun attachSurfaceInternal(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+        waitForProbe: Boolean,
+    ) {
+        if (this.surface !== surface) {
+            selectionWaitStarted.set(false)
+            selectionWaitCompleted = false
+        }
         this.surface = surface
         this.density = densityDpi
         val selection = selectedGpu()
-        hostPresentNewgen = selection?.newgenMaliHostPresent == true
+        val maliFamily = DeviceGpuProbe.isMaliFamily() || selection?.source == "kbase"
+        if (waitForProbe && !selectionWaitCompleted && maliFamily && selection?.isAuthoritativeArch != true) {
+            state = X11State.ATTACHING
+            Log.i(
+                TAG,
+                "GPU selection wait: source=${selection?.source ?: "missing"} " +
+                    "authority=${selection?.authority ?: "missing"} arch=${selection?.arch ?: -1} " +
+                    "reason=${selection?.reason ?: "missing"}",
+            )
+            scheduleSelectionWait(surface, width, height, densityDpi)
+            return
+        }
+        hostPresentNewgen = shouldUseHostPresent(selection, maliFamily)
         /* HUSK_FIX: 旧驱动/高通仍以真实 Surface 尺寸为准。新版 Mali 的 host-present
          * 后端则保留会话启动时按设置计算出的桌面尺寸（native 环尺寸），SurfaceView
          * 只负责按系统规则缩放显示。*/
@@ -207,7 +295,9 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
             TAG,
             "GPU selection attach: hostPresentNewgen=$hostPresentNewgen " +
                 "source=${selection?.source ?: "missing"} authority=${selection?.authority ?: "missing"} " +
-                "arch=${selection?.arch ?: -1} reason=${selection?.reason ?: "missing"}",
+                "arch=${selection?.arch ?: -1} reason=${selection?.reason ?: "missing"} " +
+                "maliFamily=$maliFamily authoritative=${selection?.isAuthoritativeArch == true} " +
+                "waitedForProbe=$waitForProbe",
         )
         state = X11State.ATTACHING
         if (attach(surface)) {
@@ -239,11 +329,15 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     override fun detachSurface() {
         WdBridge.detach()
         surface = null
+        selectionWaitStarted.set(false)
+        selectionWaitCompleted = false
         state = X11State.RUNNING_HEADLESS
     }
 
     override fun stop() {
         started.set(false)
+        selectionWaitStarted.set(false)
+        selectionWaitCompleted = false
         clipboard.stopListening()
         WdBridge.setClipboardTarget(null)
         WdBridge.stop()

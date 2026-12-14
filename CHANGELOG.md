@@ -24,7 +24,8 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` / `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（上游 panvk CI 同款）。
 - 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。用户侧 2026-12-14 已确认：天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、**v12 整档（G720 MC12，含天玑 9300 / 9300+ / 9400E）**与 **v13 整档（G925 MC12，含天玑 9400 / 9500S）**均可正常使用；9500S PanProbe 为 41 项全过。v12 早期白横线不再作为阻塞项。
 - 撤回全局 32/16 客户区对齐：该规避会同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。9400E 小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实，但 V12 整档已由用户确认可用；历史 9500S 小窗 139 也不再作为 V13 的发布阻塞项。
-- **新代 Mali 本地宿主呈现**：权威 `arch >= 10` 时复用远程呈现的宿主线性 AHB 环。guest 只渲染进宿主分配的线性 buffer；宿主 `AHardwareBuffer_lock` 后上传到 GL，由 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率继续使用设置页 `desktopFps`，分辨率继续使用 `native / scaled / exact / custom`。高通、旧 Mali v9 和远程编码器的 ES2 路径不变。v9 实机已确认仍走原直连路径；v12/v13 两整档已由用户侧确认可用，原始白线、残影、转屏与帧率日志仍可后续补测。
+- **Mali 首次上屏严格按权威探针选路**：WD 在第一次 attach 前等待完整 kbase 结果，不再先把新驱动画面挂上去再重判。`probe_rc=0 / source=kbase / authority=authoritative_arch / arch>=0` 才算权威；旧档 `arch<=9 + 旧 ICD` 首次直接走 `direct`，新档 `arch>=10` 走宿主线性 AHB 的 `host-ahb`。探针缺失最多等 5 秒，之后按新驱动安全默认上屏，并把原因写入日志。高通不进入这套 Mali 策略。
+- **新代 Mali 本地宿主呈现**：权威 `arch >= 10` 时复用远程呈现的宿主线性 AHB 环。guest 只渲染进宿主分配的线性 buffer；宿主 `AHardwareBuffer_lock` 后上传到 GL，由 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率继续使用设置页 `desktopFps`，分辨率继续使用 `native / scaled / exact / custom`。高通、旧 Mali v9 和远程编码器的 ES2 路径不变。RMX3357 全新初始化已抓到 `hostPresentNewgen=false / arch=9 / waitedForProbe=true`，最终 `后端=direct`；v12/v13 两整档已由用户侧确认可用，原始白线、残影、转屏与帧率日志仍可后续补测。
 
 ### 二·补、加载器随包更换（12 月 13 日夜）
 
@@ -34,6 +35,8 @@ The format follows Keep a Changelog. Public release names use the project mythol
 
 ### 三、其它
 
+- **远程声音可切到电脑扬声器**：USB / 局域网远程桌面新增「手机扬声器 / 电脑扬声器」二选一。默认仍走手机 `AudioTrack`；切到电脑后暂停手机本地播放，把同一份 44.1 kHz 双声道 PCM 经独立 `/audio` WebSocket 送到浏览器，用 Web Audio 连续排程播放；断开或切回手机时自动恢复本地输出。两处远程页共用同一状态，不改变视频编码链路。
+- **文件传输二级 / 三级菜单恢复真正玻璃模糊**：操作菜单与「复制 / 移动」确认页共用同一张 `GlassDialog`，单独把 `strength` 设为 `0.48f`；只影响文件操作弹层，其他设置、关于、远程弹层仍保持默认 `0.62f`。
 - **报错面板统一**：所有失败态换成 systemd 风格（`[ FAILED ]` 标题 + 原因 + 建议动作），不再是一个冷冰冰的退出码。
 - **主页背景**：默认 Husk 标志水印，设置里可换任意壁纸；被换掉之后水印不再回来。
 - **远程桌面滚轮**：USB / 局域网连接下滚轮默认可用，不必先拖右侧滚动条。
@@ -247,7 +250,7 @@ ELECTRON_RUNTIME_PASS  chromium=5/5  vscode=edit+terminal  claude=login-page
 ### Desktop and interaction
 
 - Full GNOME desktop, Dock, application grid, desktop icons, workspaces and window management.
-- Touch, touchpad, direct touch, external mouse, hardware keyboard and on-screen keyboard.
+- Touch, touchpad, external mouse, hardware keyboard and on-screen keyboard. Direct-touch remains in code but is not exposed in the UI.
 - 二级页面的系统返回键统一回主页：文件传输、修复、USB / 局域网远程桌面之前没人接管返回键，按一下会直接结束应用落到安卓桌面；传输浏览页里按「当前这一步」逐级退（对话框 → 选中 → 上一层目录 → 列表）。
 - 声音不再拖累画面：音频搬运从 0.25 s 整块改成约 23 ms 一片，工作线程提到音频级优先级，AudioTrack 缓冲 0.5 s → 0.25 s；PulseAudio 的写阻塞不再忽快忽慢，播放器的音频时钟稳定，「一开声音视频就一阵一阵」消失。
 - 触摸板成为桌面默认输入语义（`touchMode` 默认 `1`）：相对指针，滑动手感与笔记本一致；想用「点哪指哪」的人在设置里切回模拟触摸，已改过的偏好不受影响。

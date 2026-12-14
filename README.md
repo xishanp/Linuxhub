@@ -152,7 +152,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 | `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系；本地呈现保持原直连路径 |
 | 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | universal 新驱动（默认） | 不按 `deviceName` 猜档，原因写入 `doro-gpu-selection.log` |
 
-2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。用户侧同日报回：v10 的天玑 8200（G610）、v11 的天玑 8300 系（G615）、整个 v12 档（G720 MC12，含天玑 9300 / 9300+ / 9400E）和整个 v13 档（G925 MC12，含天玑 9400 / 9500S）均可正常使用。当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。
+2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，WD 首次 attach 记录 `hostPresentNewgen=false authority=authoritative_arch waitedForProbe=true`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`、显示后端 `direct`，GNOME 成功进桌面。用户侧同日报回：v10 的天玑 8200（G610）、v11 的天玑 8300 系（G615）、整个 v12 档（G720 MC12，含天玑 9300 / 9300+ / 9400E）和整个 v13 档（G925 MC12，含天玑 9400 / 9500S）均可正常使用。当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。
 
 新代 Mali（权威 `arch >= 10`）的本地呈现不再把 SurfaceView 的 BufferQueue 直接交给 guest，而是复用远程呈现已有的宿主 AHB 环：guest 写入宿主分配的线性 AHB，宿主先锁存并同步 cache，再用 GL 上传并通过 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率使用设置页 `desktopFps`，桌面尺寸继续使用 `native / scaled / exact / custom` 计算值。该路径只在新代 Mali 命中，高通 Turnip、旧 Mali v9 与远程编码器的 ES2 路径不变。
 
@@ -253,7 +253,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 触摸、触控板、鼠标、滚轮、硬件键盘和软键盘统一进入桌面会话。
 - 单指移动控制指针，点击、长按和拖拽映射为鼠标按钮。
-- 支持指针捕获、手写笔作为鼠标、直接触摸和模拟触摸。
+- 支持指针捕获、手写笔作为鼠标和模拟触摸；直接触摸实现保留在代码中，但不再提供 UI 入口。
 - 支持原生分辨率、缩放、精确分辨率和自定义分辨率。
 - 支持最近邻、双线性过滤，以及键盘弹出时压缩显示。
 - 剪贴板在 Android 与 Wayland 桌面之间双向同步。
@@ -342,6 +342,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 支持键盘、鼠标、触摸、滚轮和动态画面尺寸。
 - 根据延迟和积压自动调整码率；队列拥塞时丢弃旧帧并请求关键帧。
 - 支持 `drop-input-frames`，降低远程操作积压延迟。
+- USB / 局域网页都可在「手机扬声器」和「电脑扬声器」之间切换；电脑端通过独立音频 WebSocket + Web Audio 播放，手机本地输出自动暂停。
 - 本地桌面不依赖远程服务；关闭远程后原生会话继续运行。
 
 ## 八、初始化与覆盖升级
@@ -371,7 +372,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 原生分辨率、缩放、精确分辨率和自定义分辨率。
 - 最近邻、双线性过滤；键盘弹出时压缩显示。
-- 触摸板、模拟触摸、直接触摸；指针速度、指针捕获和捕获方向转换。
+- 触摸板、模拟触摸；指针速度、指针捕获和捕获方向转换。直接触摸仅保留代码，不再提供 UI 入口。
 - 手写笔作为鼠标；硬件键盘兼容、扫描码、DeX Meta 键和字符输入。
 - 剪贴板同步；上滑、下滑和返回键动作配置。
 
@@ -393,8 +394,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
 - 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包 1,957,247,354 B
-- APK SHA-256：`0c170acbed5040ae9846e6b34d8968bfa0155f1fc348c0025db199781581d42e`
+- APK Signature Scheme v3 签名，安装包 1,957,270,422 B
+- APK SHA-256：`c25c75ca049dc05c0f59815290b11265b76352c4daa307df596db6516a43acb0`
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import android.util.Log
+import com.doro.terminal.shell.linux.ContainerAudioOutput
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.wd.WdBridge
@@ -65,8 +66,22 @@ class RemoteDesktopServer private constructor(context: Context) {
         val frameReady: Boolean,
         val inputReady: Boolean,
         val clients: Int,
+        val audioOnComputer: Boolean,
         val lastError: String?,
     )
+
+    private class AudioSubscriber {
+        private val queue = ArrayBlockingQueue<ByteArray>(8)
+
+        fun offer(samples: ByteArray) {
+            if (!queue.offer(samples)) {
+                queue.poll()
+                queue.offer(samples)
+            }
+        }
+
+        fun poll(timeout: Long, unit: TimeUnit): ByteArray? = queue.poll(timeout, unit)
+    }
 
     private class VideoSubscriber {
         data class Outbound(
@@ -153,6 +168,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     @Volatile private var frameReady = false
     @Volatile private var inputReady = false
     @Volatile private var lastError: String? = null
+    @Volatile private var audioOnComputer = false
     @Volatile private var cachedPageStamp: String? = null
     @Volatile private var requestedVideoWidth = 0
     @Volatile private var requestedVideoHeight = 0
@@ -237,6 +253,7 @@ class RemoteDesktopServer private constructor(context: Context) {
             inputWriter = null
             runCatching { inputProcess?.destroy() }
             inputProcess = null
+            setAudioOnComputer(false)
             writeWatchdogThread = null
             writeStartedAt.clear()
             runCatching { videoEncoder?.stop() }
@@ -260,8 +277,15 @@ class RemoteDesktopServer private constructor(context: Context) {
         frameReady = frameReady,
         inputReady = inputReady,
         clients = clients.size,
+        audioOnComputer = audioOnComputer,
         lastError = lastError,
     )
+
+    fun setAudioOnComputer(enabled: Boolean) {
+        audioOnComputer = enabled
+        ContainerAudioOutput.routeToRemote(enabled)
+        appendLog(if (enabled) "音频输出：电脑扬声器" else "音频输出：手机扬声器")
+    }
 
     fun logTail(): String = synchronized(logLines) {
         logLines.joinToString("\n")
@@ -578,6 +602,13 @@ class RemoteDesktopServer private constructor(context: Context) {
                     }
                     openWebSocket(client, input, output, headers)
                 }
+                method == "GET" && path == "/audio" && isWebSocket(headers) -> {
+                    if (!pairingMatches(query["code"])) {
+                        writeHttp(output, 401, "text/plain; charset=utf-8", "配对码错误".toByteArray())
+                        return
+                    }
+                    openAudioWebSocket(client, input, output, headers)
+                }
                 method == "GET" && path == "/frame" -> {
                     writeHttp(
                         output,
@@ -723,6 +754,85 @@ class RemoteDesktopServer private constructor(context: Context) {
             videoSubscribers.remove(subscriber)
             if (videoSubscribers.isEmpty()) videoEncoder?.setStreamingActive(false)
             clients.remove(client)
+            runCatching { client.close() }
+        }
+    }
+
+    /** Browser PCM channel used only when the user selects computer speakers. */
+    private fun openAudioWebSocket(
+        client: Socket,
+        input: BufferedInputStream,
+        output: BufferedOutputStream,
+        headers: Map<String, String>,
+    ) {
+        val key = headers["sec-websocket-key"] ?: return
+        val accept = Base64.getEncoder().encodeToString(
+            MessageDigest.getInstance("SHA-1").digest(
+                (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray(StandardCharsets.US_ASCII),
+            ),
+        )
+        synchronized(clientWriteLock) {
+            output.write(
+                ("HTTP/1.1 101 Switching Protocols\r\n" +
+                    "Upgrade: websocket\r\n" +
+                    "Connection: Upgrade\r\n" +
+                    "Sec-WebSocket-Accept: $accept\r\n\r\n")
+                    .toByteArray(StandardCharsets.US_ASCII),
+            )
+            output.flush()
+        }
+        client.soTimeout = 80
+
+        val subscriber = AudioSubscriber()
+        val registration = ContainerAudioOutput.addListener { samples -> subscriber.offer(samples) }
+        val closed = AtomicBoolean(false)
+        val format = JSONObject()
+            .put("type", "audio-format")
+            .put("format", "s16le")
+            .put("sampleRate", ContainerAudioOutput.SAMPLE_RATE)
+            .put("channels", ContainerAudioOutput.CHANNELS)
+            .toString()
+            .toByteArray(StandardCharsets.UTF_8)
+
+        val writer = Thread({
+            try {
+                synchronized(clientWriteLock) { writeWebSocketFrame(output, 0x1, format) }
+                while (running.get() && !closed.get()) {
+                    val pcm = subscriber.poll(100, TimeUnit.MILLISECONDS) ?: continue
+                    synchronized(clientWriteLock) { writeWebSocketFrame(output, 0x2, pcm) }
+                }
+            } catch (failure: Exception) {
+                if (running.get()) appendLog("音频推送断开：${failure.message}")
+            } finally {
+                closed.set(true)
+                runCatching { client.close() }
+            }
+        }, "linuxhub-remote-audio-writer").apply {
+            isDaemon = true
+            start()
+        }
+
+        try {
+            while (running.get() && !closed.get()) {
+                val frame = try {
+                    readWebSocketFrame(input)
+                } catch (_: SocketTimeoutException) {
+                    continue
+                } catch (_: EOFException) {
+                    break
+                }
+                if (frame == null) break
+                when (frame.first) {
+                    0x8 -> break
+                    0x9 -> synchronized(clientWriteLock) {
+                        runCatching { writeWebSocketFrame(output, 0xA, frame.second) }
+                    }
+                }
+            }
+        } finally {
+            closed.set(true)
+            writer.interrupt()
+            registration.close()
             runCatching { client.close() }
         }
     }

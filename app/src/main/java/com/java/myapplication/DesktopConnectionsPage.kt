@@ -247,6 +247,15 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                         }
                     }
                     item {
+                        RemoteAudioRouteCard(
+                            onComputer = status.audioOnComputer,
+                            onSelect = { onComputer ->
+                                server.setAudioOnComputer(onComputer)
+                                scope.launch { refreshSnapshot() }
+                            },
+                        )
+                    }
+                    item {
                         RemoteActions(
                             running = status.running,
                             onToggle = {
@@ -266,6 +275,80 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                     item { RemoteLogCard(logs = logs) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RemoteAudioRouteCard(
+    onComputer: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    GlassPane(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                "远程声音",
+                color = AppleInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (onComputer) "声音从电脑扬声器播放，手机本地静音" else "声音从手机扬声器播放",
+                color = AppleSecondary,
+                fontSize = 11.sp,
+                lineHeight = 17.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                AudioRouteButton(
+                    label = "手机扬声器",
+                    selected = !onComputer,
+                    onClick = { onSelect(false) },
+                    modifier = Modifier.weight(1f),
+                )
+                AudioRouteButton(
+                    label = "电脑扬声器",
+                    selected = onComputer,
+                    onClick = { onSelect(true) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioRouteButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LinuxHubPressable(
+        onClick = onClick,
+        modifier = modifier.height(42.dp),
+        pressedScale = 0.97f,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                if (selected) AppleInk else AppleSurface.copy(alpha = 0.72f),
+                RoundedCornerShape(14.dp),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = if (selected) Color.White else AppleInk,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

@@ -1488,7 +1488,10 @@ private fun FileActionSheet(
     val isDir = file.isDirectory
     var pending by remember { mutableStateOf<EditMode?>(null) }
 
-    GlassDialog(onDismiss = { if (pending != null) pending = null else onDismiss() }) {
+    GlassDialog(
+        onDismiss = { if (pending != null) pending = null else onDismiss() },
+        strength = 0.48f,
+    ) {
         val mode = pending
         if (mode != null) {
             val head = if (mode == EditMode.MOVE) "移动" else "复制"

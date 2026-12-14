@@ -79,6 +79,9 @@ button:active{transform:scale(.96)}
   let codecConfigured = false;
   let decodedFrames = 0;
   let fpsWindowAt = performance.now();
+  let audioSocket = null;
+  let audioContext = null;
+  let nextAudioAt = 0;
 
   /* 左上角那块「已连接 · N FPS · 分辨率」和「全屏/缩小」按钮已经整块删掉：
    * 用户明确说不要那个显示分辨率的、也不要那个放大缩小的按钮。状态信息
@@ -251,6 +254,7 @@ button:active{transform:scale(.96)}
     socket.binaryType = 'arraybuffer';
     socket.onopen = () => {
       connected = true;
+      startAudio();
       setStatus('正在等待 H.264 首帧…');
       send({type:'hello', page: PAGE_STAMP});
       if (qualityMode === 'auto') sendViewport(); else sendQuality();
@@ -262,6 +266,7 @@ button:active{transform:scale(.96)}
     socket.onerror = () => setStatus('连接失败');
     socket.onclose = () => {
       connected = false;
+      stopAudio();
       resetDecoder();
       setStatus('已断开，正在重试…');
       retryTimer = setTimeout(connect, 1800);
@@ -269,6 +274,60 @@ button:active{transform:scale(.96)}
   }
   function send(payload){
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  }
+  function resumeAudio(){
+    if (!audioContext) {
+      try {
+        audioContext = new AudioContext({latencyHint:'interactive'});
+      } catch (_) { return; }
+    }
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  }
+  function startAudio(){
+    resumeAudio();
+    if (!audioContext || !code) return;
+    if (audioSocket && audioSocket.readyState < WebSocket.CLOSING) return;
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = `${scheme}://${location.host}/audio?code=${encodeURIComponent(code)}`;
+    audioSocket = new WebSocket(url);
+    audioSocket.binaryType = 'arraybuffer';
+    audioSocket.onopen = () => { resumeAudio(); nextAudioAt = 0; };
+    audioSocket.onmessage = ev => {
+      if (typeof ev.data === 'string') return; // audio-format control
+      playPcm(ev.data);
+    };
+    audioSocket.onclose = () => {
+      audioSocket = null;
+      if (connected) setTimeout(startAudio, 1800);
+    };
+    audioSocket.onerror = () => {};
+  }
+  function stopAudio(){
+    if (audioSocket) {
+      try { audioSocket.close(); } catch (_) {}
+      audioSocket = null;
+    }
+    nextAudioAt = 0;
+  }
+  function playPcm(data){
+    if (!audioContext) return;
+    const pcm = new Int16Array(data);
+    const frames = Math.floor(pcm.length / 2);
+    if (!frames) return;
+    const buffer = audioContext.createBuffer(2, frames, 44100);
+    const left = buffer.getChannelData(0);
+    const right = buffer.getChannelData(1);
+    for (let i = 0, j = 0; i < frames; i++, j += 2) {
+      left[i] = pcm[j] / 32768;
+      right[i] = pcm[j + 1] / 32768;
+    }
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioContext.destination);
+    const now = audioContext.currentTime;
+    if (nextAudioAt < now + 0.03 || nextAudioAt > now + 0.6) nextAudioAt = now + 0.04;
+    source.start(nextAudioAt);
+    nextAudioAt += buffer.duration;
   }
   function pct(arr, p){
     if (!arr.length) return -1;
@@ -353,6 +412,7 @@ button:active{transform:scale(.96)}
   document.getElementById('enter').onclick = () => {
     code = codeInput.value.trim();
     if (code.length !== 6) return;
+    resumeAudio();
     history.replaceState(null, '', `?code=${encodeURIComponent(code)}`);
     connect();
   };
@@ -436,6 +496,7 @@ button:active{transform:scale(.96)}
    * 而且任何压在上面的元素都会吃掉那一块的 pointermove，表现就是"指针走到某个
    * 区域就不动了"。 */
   document.addEventListener('pointermove', handleMove, {passive:true});
+  document.addEventListener('pointerdown', resumeAudio, {passive:true});
   canvas.addEventListener('pointerenter', () => resyncPointer());
   canvas.addEventListener('pointerdown', ev => {
     if (!login.classList.contains('hidden')) return;

@@ -165,6 +165,15 @@ internal object DeviceGpuProbe {
         }
     }.filter(String::isNotBlank).joinToString(" ")
 
+    /**
+     * Host-side family check for presentation routing only. It does not choose
+     * the Vulkan ICD or override the authoritative guest probe.
+     */
+    fun isMaliFamily(): Boolean {
+        val identity = hardwareIdentity()
+        return isMali(identity) || isUsableMaliDevice(File(MALI_DEVICE))
+    }
+
     fun hasVirglGuestDriver(rootfsDir: File): Boolean =
         virglGuestDrivers.any { File(rootfsDir, it).isFile }
 

@@ -58,6 +58,7 @@ internal object GlassStyle {
 internal fun GlassPane(
     modifier: Modifier = Modifier,
     shape: Shape = GlassStyle.cardShape,
+    strength: Float = GlassStyle.strength,
     surfaceTint: Color = GlassStyle.surfaceTint,
     /**
      * 0.dp = 不投影。
@@ -72,7 +73,7 @@ internal fun GlassPane(
     LiquidGlassSurface(
         modifier = modifier,
         shape = shape,
-        strength = GlassStyle.strength,
+        strength = strength,
         rimAlpha = GlassStyle.rimAlpha,
         elevation = elevation,
         surfaceTint = surfaceTint,
@@ -103,13 +104,18 @@ internal object ModalHost {
 @Composable
 internal fun GlassDialog(
     onDismiss: () -> Unit,
+    strength: Float = GlassStyle.strength,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismissState = rememberUpdatedState(onDismiss)
+    val strengthState = rememberUpdatedState(strength)
     val contentState = rememberUpdatedState(content)
     DisposableEffect(Unit) {
         val entry = ModalEntry {
-            GlassDialogBody(onDismiss = { dismissState.value() }) {
+            GlassDialogBody(
+                onDismiss = { dismissState.value() },
+                strength = strengthState.value,
+            ) {
                 contentState.value.invoke(this)
             }
         }
@@ -126,6 +132,7 @@ internal fun GlassDialogHost() {
 @Composable
 private fun GlassDialogBody(
     onDismiss: () -> Unit,
+    strength: Float,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val noRipple = remember { MutableInteractionSource() }
@@ -142,7 +149,7 @@ private fun GlassDialogBody(
                 .widthIn(max = 380.dp)
                 .clickable(interactionSource = noRipple, indication = null) {},
         ) {
-            GlassPane(modifier = Modifier.fillMaxWidth()) {
+            GlassPane(modifier = Modifier.fillMaxWidth(), strength = strength) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                     content = content,

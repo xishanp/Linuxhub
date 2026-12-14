@@ -60,9 +60,10 @@ internal object WdBridge {
     /**
      * 把已经在跑的呈现链接到 Surface 上；可重复调用。
      *
-     * [hostPresentNewgen] 只有在权威 kbase 探针确认新版 Mali arch>=10 时才为 true。
-     * 此时 guest 渲染到宿主自有线性 AHB 环，再由 GL + eglSwapBuffers 输出到
-     * SurfaceView，让 gralloc cache sync 和 Android render fence 都由宿主接上。
+     * [hostPresentNewgen] 在 Mali 上默认开启；只有权威 kbase 探针明确判定旧代
+     * （arch<=9 且选择旧 ICD）时才关闭，回到已验证的 direct 链路。此时 guest
+     * 渲染到宿主自有线性 AHB 环，再由 GL + eglSwapBuffers 输出到 SurfaceView，
+     * 让 gralloc cache sync 和 Android render fence 都由宿主接上。
      */
     fun attach(surface: Surface, hostPresentNewgen: Boolean = false, targetFps: Int = 0): Boolean {
         if (loadResult.isFailure || !surface.isValid) return false

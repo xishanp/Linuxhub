@@ -130,6 +130,7 @@ internal class ContainerAudioBridge(
             // pulsesink 的时钟跟着跳。AudioTrack 自己的缓冲仍然给到 0.25 s 以上。
             val chunkBytes = 4096
             val buffer = ByteArray(chunkBytes)
+            var localPlaying = false
             var statReads = 0L
             var statBytes = 0L
             var statMaxGapMs = 0L
@@ -140,7 +141,6 @@ internal class ContainerAudioBridge(
                     "pipe=$pipeCapacityBytes"
             )
             try {
-                track.play()
                 while (isCurrent(workerGeneration)) {
                     if (!openPipeUntilReady(workerGeneration)) break
                     try {
@@ -171,11 +171,25 @@ internal class ContainerAudioBridge(
                                     statMaxGapMs = 0L
                                 }
                                 if (count < 0) break
-                                var offset = 0
-                                while (offset < count && isCurrent(workerGeneration)) {
-                                    val written = track.write(buffer, offset, count - offset, AudioTrack.WRITE_BLOCKING)
-                                    if (written <= 0) break
-                                    offset += written
+                                val pcm = buffer.copyOf(count)
+                                ContainerAudioOutput.publish(pcm)
+                                if (ContainerAudioOutput.remoteEnabled) {
+                                    if (localPlaying) {
+                                        runCatching { track.pause() }
+                                        runCatching { track.flush() }
+                                        localPlaying = false
+                                    }
+                                } else {
+                                    if (!localPlaying) {
+                                        track.play()
+                                        localPlaying = true
+                                    }
+                                    var offset = 0
+                                    while (offset < count && isCurrent(workerGeneration)) {
+                                        val written = track.write(buffer, offset, count - offset, AudioTrack.WRITE_BLOCKING)
+                                        if (written <= 0) break
+                                        offset += written
+                                    }
                                 }
                             }
                         }

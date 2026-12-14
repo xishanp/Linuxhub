@@ -6,9 +6,8 @@ import java.io.File
  * One line from `/tmp/doro-gpu-selection.log`, written by
  * [com.doro.terminal.shell.linux.GpuRuntimeEnvironment].
  *
- * The WD host-present routing is deliberately allowed only when the guest
- * kbase probe produced an authoritative arch. Device-name fallbacks never
- * select a different presentation backend.
+ * The WD host-present routing follows the guest's explicit ICD choice. A
+ * device-name fallback is diagnostic only and never selects a backend.
  */
 internal data class WdGpuSelection(
     val probeRc: Int,
@@ -18,10 +17,20 @@ internal data class WdGpuSelection(
     val icd: String,
     val reason: String,
 ) {
-    val newgenMaliHostPresent: Boolean
+    /** A complete kbase result, not the shell's temporary default_newgen line. */
+    val isAuthoritativeArch: Boolean
         get() = probeRc == 0 &&
             source == "kbase" &&
             authority == "authoritative_arch" &&
+            arch >= 0
+
+    val isAuthoritativeOldgen: Boolean
+        get() = isAuthoritativeArch &&
+            arch <= 9 &&
+            icd.endsWith("husk_panvk_guest.json")
+
+    val newgenMaliHostPresent: Boolean
+        get() = isAuthoritativeArch &&
             arch >= 10 &&
             icd.endsWith("husk_panvk_newgen.json")
 }
@@ -54,4 +63,22 @@ internal object WdGpuSelectionLog {
             lines.toList().asReversed().firstNotNullOfOrNull(::parse)
         }
     }.getOrNull()
+}
+
+/**
+ * Host-present routing is intentionally a tri-state policy:
+ * - Mali defaults to the newgen host-AHB path immediately, even when probe
+ *   data is missing or late;
+ * - only a successful authoritative probe that explicitly selected the old
+ *   ICD keeps the proven direct path;
+ * - authoritative or non-authoritative newgen data uses host AHB on Mali;
+ * - Qualcomm never enters this policy.
+ */
+internal fun shouldUseHostPresent(
+    selection: WdGpuSelection?,
+    maliFamily: Boolean,
+): Boolean {
+    if (!maliFamily) return false
+    if (selection == null) return true
+    return !selection.isAuthoritativeOldgen
 }
