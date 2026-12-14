@@ -54,6 +54,13 @@
 #include <GLES2/gl2ext.h>
 #include <dlfcn.h>
 
+#ifndef EGL_OPENGL_ES3_BIT_KHR
+#define EGL_OPENGL_ES3_BIT_KHR 0x00000040
+#endif
+#ifndef GL_UNPACK_ROW_LENGTH
+#define GL_UNPACK_ROW_LENGTH 0x0CF2
+#endif
+
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -113,6 +120,15 @@ struct session {
      * 本地 SurfaceView 暂停：guest 一次只渲染到一个环里，换目标必须重连。 */
     ANativeWindow *remote_window;
     volatile int remote_active;
+    /* Authoritative selection from the guest kbase probe. When this is set,
+     * the local SurfaceView also uses the host-owned linear AHB ring instead
+     * of handing SurfaceView buffers straight to the guest. */
+    volatile int newgen_host_present;
+    /* Settings desktopFps: 0 means unbounded, matching the legacy WD setting. */
+    volatile int local_target_fps;
+    /* SurfaceView geometry; distinct from the desktop ring size in settings. */
+    uint32_t window_w;
+    uint32_t window_h;
     /* 环是会话级单例：只有一份，尺寸变了才重建。
      * 现场（2026-12-06 18:46）：CmaFree=0，CmaTotal=564MB，而一个
      * 2560x1596 的环是 4 块 x 16.3MB ≈ 65MB；同时活过 7 个呈现线程
@@ -148,6 +164,7 @@ struct session {
     EGLImageKHR egl_img[MAX_COLLECT_BUFS];
     GLuint egl_tex;
     GLuint egl_prog;
+    int gl_es3;
     GLint  egl_a_pos;
     GLint  egl_a_uv;
     PFNGLEGLIMAGETARGETTEXTURE2DOESPROC gl_image_target;
@@ -1111,6 +1128,7 @@ static void remote_ring_destroy(struct session *s)
     }
     s->egl_tex = 0;
     s->egl_prog = 0;
+    s->gl_es3 = 0;
     s->egl_surf = EGL_NO_SURFACE;
     s->egl_ctx = EGL_NO_CONTEXT;
     for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
@@ -1131,8 +1149,11 @@ static void remote_ring_destroy(struct session *s)
     s->buf_count = 0;
 }
 
-/* 在这个线程上建 EGL：window surface 直接绑到编码器的 input Surface。 */
-static int remote_egl_init(struct session *s, ANativeWindow *win)
+/* 在这个线程上建 EGL：window surface 直接绑到目标 Surface。
+ * prefer_es3 只给新驱动本地宿主呈现启用；远程编码器继续走原来的 ES2 路径，
+ * 避免改变高通/旧驱动的编码行为。
+ */
+static int remote_egl_init(struct session *s, ANativeWindow *win, int prefer_es3)
 {
     for (int i = 0; i < MAX_COLLECT_BUFS; i++)
         s->egl_img[i] = EGL_NO_IMAGE_KHR;
@@ -1151,29 +1172,55 @@ static int remote_egl_init(struct session *s, ANativeWindow *win)
         LOGE("eglBindAPI(ES) 失败");
         return -1;
     }
-    EGLint cfg_attrs[] = {
+    /* 新驱动本地路径优先 GLES3，用 GL_UNPACK_ROW_LENGTH 直接上传线性 AHB
+     * stride；ES2 保留逐行打包兜底。编码器路径原本就是 ES2，不在这里升级。 */
+    EGLint n = 0;
+    s->gl_es3 = 0;
+    EGLint es3_recordable[] = {
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_RECORDABLE_ANDROID, 1,
         EGL_NONE
     };
-    EGLint n = 0;
-    if (!eglChooseConfig(s->egl_dpy, cfg_attrs, &s->egl_cfg, 1, &n) || n < 1) {
-        /* 有些实现不认 EGL_RECORDABLE_ANDROID，退回不带它的配置 */
-        EGLint fallback[] = {
+    if (prefer_es3 && eglChooseConfig(s->egl_dpy, es3_recordable, &s->egl_cfg, 1, &n) && n >= 1) {
+        s->gl_es3 = 1;
+    } else {
+        EGLint es3_plain[] = {
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
             EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
             EGL_NONE
         };
         n = 0;
-        if (!eglChooseConfig(s->egl_dpy, fallback, &s->egl_cfg, 1, &n) || n < 1) {
-            LOGE("eglChooseConfig 失败: 0x%x", eglGetError());
-            return -1;
+        if (prefer_es3 && eglChooseConfig(s->egl_dpy, es3_plain, &s->egl_cfg, 1, &n) && n >= 1) {
+            s->gl_es3 = 1;
+        } else {
+            EGLint es2_recordable[] = {
+                EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+                EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+                EGL_RECORDABLE_ANDROID, 1,
+                EGL_NONE
+            };
+            n = 0;
+            if (!eglChooseConfig(s->egl_dpy, es2_recordable, &s->egl_cfg, 1, &n) || n < 1) {
+                /* 有些实现不认 EGL_RECORDABLE_ANDROID，退回不带它的配置 */
+                EGLint es2_plain[] = {
+                    EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+                    EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+                    EGL_NONE
+                };
+                n = 0;
+                if (!eglChooseConfig(s->egl_dpy, es2_plain, &s->egl_cfg, 1, &n) || n < 1) {
+                    LOGE("eglChooseConfig 失败: 0x%x", eglGetError());
+                    return -1;
+                }
+            }
         }
     }
-    EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, s->gl_es3 ? 3 : 2, EGL_NONE };
     s->egl_ctx = eglCreateContext(s->egl_dpy, s->egl_cfg, EGL_NO_CONTEXT, ctx_attrs);
     if (s->egl_ctx == EGL_NO_CONTEXT) {
         LOGE("eglCreateContext 失败: 0x%x", eglGetError());
@@ -1191,8 +1238,8 @@ static int remote_egl_init(struct session *s, ANativeWindow *win)
         LOGE("eglMakeCurrent 失败: 0x%x", eglGetError());
         return -1;
     }
-    LOGI("远程 EGL 就绪：EGL %d.%d，画布 %dx%d", major, minor,
-         ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
+    LOGI("宿主呈现 EGL 就绪：EGL %d.%d GLES%d，画布 %dx%d", major, minor,
+         s->gl_es3 ? 3 : 2, ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
 
     GLuint vs = compile_shader(GL_VERTEX_SHADER, REMOTE_VS);
     GLuint fs = compile_shader(GL_FRAGMENT_SHADER, REMOTE_FS);
@@ -1266,27 +1313,39 @@ static int remote_blit(struct session *s, int idx)
     const void *upload = bits;
     const size_t row_bytes = (size_t)s->infos[idx].width * 4u;
     const size_t stride_bytes = (size_t)s->infos[idx].stride;
+    GLint upload_row_length = 0;
     if (stride_bytes > row_bytes && row_bytes > 0) {
-        static uint8_t *pack;
-        static size_t pack_size;
-        const size_t need = row_bytes * (size_t)s->infos[idx].height;
-        if (pack_size < need) {
-            free(pack);
-            pack = (uint8_t *)malloc(need);
-            pack_size = pack ? need : 0;
-        }
-        if (pack) {
-            for (uint32_t y = 0; y < s->infos[idx].height; y++)
-                memcpy(pack + (size_t)y * row_bytes,
-                       (const uint8_t *)bits + (size_t)y * stride_bytes, row_bytes);
-            upload = pack;
+        if (s->gl_es3 && (stride_bytes % 4u) == 0) {
+            /* GLES3 can consume the gralloc row pitch directly. This is the same
+             * lock + direct-stride upload path used by the proven remote presenter,
+             * without the former per-row CPU repack (~10 MB/frame at 1080p). */
+            upload_row_length = (GLint)(stride_bytes / 4u);
+        } else {
+            static uint8_t *pack;
+            static size_t pack_size;
+            const size_t need = row_bytes * (size_t)s->infos[idx].height;
+            if (pack_size < need) {
+                free(pack);
+                pack = (uint8_t *)malloc(need);
+                pack_size = pack ? need : 0;
+            }
+            if (pack) {
+                for (uint32_t y = 0; y < s->infos[idx].height; y++)
+                    memcpy(pack + (size_t)y * row_bytes,
+                           (const uint8_t *)bits + (size_t)y * stride_bytes, row_bytes);
+                upload = pack;
+            }
         }
     }
     glBindTexture(GL_TEXTURE_2D, s->egl_tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    if (s->gl_es3)
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, upload_row_length);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     (GLsizei)s->infos[idx].width, (GLsizei)s->infos[idx].height,
                     GL_RGBA, GL_UNSIGNED_BYTE, upload);
+    if (s->gl_es3)
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
     AHardwareBuffer_unlock(s->remote_ahb[idx], NULL);
     static const GLfloat quad[] = {
         /* x, y, u, v —— v=0 是内存第一行（图像顶部） */
@@ -1316,8 +1375,9 @@ static int remote_blit(struct session *s, int idx)
     return 0;
 }
 
-/* 远程呈现线程：guest 画进我们自己的线性环，我们 blit 进编码器。 */
-static void *remote_present_main(struct session *s, ANativeWindow *win)
+/* 宿主 AHB 环呈现线程：guest 画进我们自己的线性环，我们 blit 到目标 Surface。
+ * is_encoder=1 时目标是 MediaCodec；0 时是本地 SurfaceView。 */
+static void *remote_present_main(struct session *s, ANativeWindow *win, int is_encoder)
 {
     display_ctx *ctx = NULL;
     int egl_ok = 0;
@@ -1326,7 +1386,8 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
     /* 这里以前会把 remote_ahb_count 清零，然后每来一个线程就重新分配 4 块
      * 16MB 的 AHB —— 泄漏线程越多，CMA 掉得越快。现在环由会话持有，不清零。 */
 
-    LOGI("远程呈现：自建线性环 %dx%d", s->width, s->height);
+    LOGI("宿主呈现(%s)：自建线性环 %dx%d", is_encoder ? "编码器" : "SurfaceView",
+         s->width, s->height);
     if (remote_ring_create(s, s->width, s->height) != 0)
         goto out;
 
@@ -1368,9 +1429,10 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
      * 跟它对上；这一步在 eglCreateWindowSurface 之前做完。 */
     int geom_ret = ANativeWindow_setBuffersGeometry(
         win, (int32_t)s->width, (int32_t)s->height, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
-    LOGI("编码器画布 geometry_ret=%d format=%d", geom_ret, ANativeWindow_getFormat(win));
+    LOGI("%s画布 geometry_ret=%d format=%d", is_encoder ? "编码器" : "本地",
+         geom_ret, ANativeWindow_getFormat(win));
 
-    if (remote_egl_init(s, win) != 0)
+    if (remote_egl_init(s, win, !is_encoder) != 0)
         goto out;
     egl_ok = 1;
 
@@ -1386,7 +1448,9 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
         if (hb_now != hb_last) {
             if (hb_last != 0)
-                LOGI("remote hb: frames=%llu misses=%llu blit_fail=%llu fallback=%d slot=%d",
+                LOGI("owned-present hb: target=%s fps=%d frames=%llu misses=%llu blit_fail=%llu fallback=%d slot=%d",
+                     is_encoder ? "encoder" : "local",
+                     is_encoder ? g_target_fps : s->local_target_fps,
                      hb_frames, misses, blit_fail, display_is_fallback(ctx),
                      slot % (s->remote_ahb_count > 0 ? s->remote_ahb_count : 1));
             hb_frames = 0;
@@ -1394,7 +1458,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
         }
 
         /* 帧率闸门：不追帧。落后超过 200ms 就重新对齐，避免限速失效时补帧风暴。 */
-        const int fps_now = g_target_fps;
+        const int fps_now = is_encoder ? g_target_fps : s->local_target_fps;
         const int64_t frame_interval = fps_now > 0 ? (1000000000LL / fps_now) : 0;
         if (frame_interval > 0) {
             const int64_t now_ns = monotonic_ns();
@@ -1482,14 +1546,15 @@ static void *remote_present_main(struct session *s, ANativeWindow *win)
             frames++;
             hb_frames++;
             if (frames == 1)
-                LOGI("远程首帧已编码 slot=%d", use);
+                LOGI("宿主呈现首帧已输出 target=%s slot=%d", is_encoder ? "encoder" : "local", use);
         }
         slot = use + 1;
     }
 
 out:
     if (g_present_gen != my_gen)
-        LOGI("远程呈现线程退出（第 %lu 代被第 %lu 代取代）", my_gen, g_present_gen);
+        LOGI("宿主呈现线程退出 target=%s（第 %lu 代被第 %lu 代取代）",
+             is_encoder ? "encoder" : "local", my_gen, g_present_gen);
     stop_audio_thread();
     pthread_mutex_lock(&g_lock);
     if (s->consumer == ctx)
@@ -1529,6 +1594,7 @@ static void *present_main_body(void *arg)
     /* 两条呈现路径的身份规则不同，必须显式区分，不能让远程的补丁影响本地。 */
     enum { TARGET_LOCAL = 0, TARGET_ENCODER = 1 };
     int target_kind = TARGET_LOCAL;
+    int newgen_host_present = 0;
 
     pthread_mutex_lock(&g_lock);
     if (s->remote_active && s->remote_window) {
@@ -1536,6 +1602,7 @@ static void *present_main_body(void *arg)
         remote_target = 1;
     } else if (s->window) {
         win = s->window;
+        newgen_host_present = s->newgen_host_present;
     }
     if (win)
         ANativeWindow_acquire(win);
@@ -1545,8 +1612,10 @@ static void *present_main_body(void *arg)
         return NULL;
     }
     target_kind = remote_target ? TARGET_ENCODER : TARGET_LOCAL;
-    LOGI("呈现目标=%s（认槽规则=%s）", remote_target ? "远程编码器 Surface（零拷贝）" : "本地 SurfaceView",
-         target_kind == TARGET_ENCODER ? "dev+ino 唯一命中" : "fd/对象指针");
+    LOGI("呈现目标=%s（认槽规则=%s，新驱动宿主环=%d）",
+         remote_target ? "远程编码器 Surface" : "本地 SurfaceView",
+         target_kind == TARGET_ENCODER ? "dev+ino 唯一命中" : "fd/对象指针",
+         newgen_host_present);
 
     /* The Surface size is authoritative. This is also what removes the startup
      * portrait/landscape race: the producer is not told a size until the real
@@ -1558,14 +1627,24 @@ static void *present_main_body(void *arg)
         ANativeWindow_release(win);
         return NULL;
     }
-    LOGI("Surface 已稳定为 %dx%d（监听请求 %ux%u）", screen_w, screen_h, s->width, s->height);
-    s->width = (uint32_t)screen_w;
-    s->height = (uint32_t)screen_h;
-
-    /* 远程：不走 SurfaceView 的 BufferQueue，也不借编码器的 buffer 环。
-     * 自己的线性环 + EGL blit，布局问题从根上不存在。 */
+    LOGI("Surface 已稳定为 %dx%d（桌面请求 %ux%u）",
+         screen_w, screen_h, s->width, s->height);
+    /* 旧驱动/高通保留“Surface 尺寸就是桌面尺寸”的原语义。
+     * 新版 Mali 的 host-present 路径保留设置算出来的桌面尺寸，Surface 只作为
+     * 显示目标，由系统按 SurfaceView 尺寸缩放；否则 exact/custom/scaled 设置
+     * 会被视图尺寸覆盖。 */
     if (target_kind == TARGET_ENCODER) {
-        void *rc = remote_present_main(s, win);
+        s->width = (uint32_t)screen_w;
+        s->height = (uint32_t)screen_h;
+    } else if (!newgen_host_present || s->width == 0 || s->height == 0) {
+        s->width = (uint32_t)screen_w;
+        s->height = (uint32_t)screen_h;
+    }
+
+    /* 新驱动本地 SurfaceView 和远程编码器都走宿主自有线性 AHB 环：
+     * AHardwareBuffer_lock 同步 gralloc cache，eglSwapBuffers 产生显示 fence。 */
+    if (target_kind == TARGET_ENCODER || (target_kind == TARGET_LOCAL && newgen_host_present)) {
+        void *rc = remote_present_main(s, win, target_kind == TARGET_ENCODER);
         ANativeWindow_release(win);
         return rc;
     }
@@ -2170,7 +2249,8 @@ static jboolean start_listening(JNIEnv *env, jstring sock_path, jint width,
     return JNI_TRUE;
 }
 
-static jboolean attach_surface(JNIEnv *env, jobject surface)
+static jboolean attach_surface(JNIEnv *env, jobject surface, jboolean host_present,
+                               jint target_fps)
 {
     if (!surface) {
         LOGE("attach 参数为空");
@@ -2188,6 +2268,9 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         ANativeWindow_release(candidate);
         return JNI_FALSE;
     }
+
+    const int requested_host_present = host_present ? 1 : 0;
+    const int requested_fps = target_fps > 0 ? (int)target_fps : 0;
 
     pthread_mutex_lock(&g_lock);
     if (!g.running) {
@@ -2214,10 +2297,17 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         pthread_mutex_lock(&g_lock);
     }
 
+    const int mode_changed = g.newgen_host_present != requested_host_present ||
+                             g.local_target_fps != requested_fps;
+    g.newgen_host_present = requested_host_present;
+    g.local_target_fps = requested_fps;
+
     if (g.window == candidate && !remote_was_active) {
         ANativeWindow_release(candidate);
-        if (g.width == (uint32_t)w && g.height == (uint32_t)h) {
-            LOGI("WD Surface 未变化 %dx%d", w, h);
+        const int geometry_changed = g.window_w != (uint32_t)w || g.window_h != (uint32_t)h;
+        if (!geometry_changed && !mode_changed) {
+            LOGI("WD Surface 未变化 %dx%d，后端=%s", w, h,
+                 g.newgen_host_present ? "host-ahb" : "direct");
             pthread_mutex_unlock(&g_lock);
             return JNI_TRUE;
         }
@@ -2225,8 +2315,12 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         pthread_mutex_lock(&present_ctl_lock);
         stop_present_thread();
         pthread_mutex_lock(&g_lock);
-        g.width = (uint32_t)w;
-        g.height = (uint32_t)h;
+        g.window_w = (uint32_t)w;
+        g.window_h = (uint32_t)h;
+        if (!g.newgen_host_present) {
+            g.width = (uint32_t)w;
+            g.height = (uint32_t)h;
+        }
         int size_err = start_present_thread_locked();
         pthread_mutex_unlock(&g_lock);
         pthread_mutex_unlock(&present_ctl_lock);
@@ -2249,8 +2343,12 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
         }
     }
     g.window = candidate;
-    g.width = (uint32_t)w;
-    g.height = (uint32_t)h;
+    g.window_w = (uint32_t)w;
+    g.window_h = (uint32_t)h;
+    if (!g.newgen_host_present || g.width == 0 || g.height == 0) {
+        g.width = (uint32_t)w;
+        g.height = (uint32_t)h;
+    }
     pthread_mutex_unlock(&g_lock);
     /* 锁顺序统一为 ctl -> g_lock，避免和远程 attach 路径反向加锁死锁。 */
     pthread_mutex_lock(&present_ctl_lock);
@@ -2265,7 +2363,9 @@ static jboolean attach_surface(JNIEnv *env, jobject surface)
     if (win_err != 0) {
         return JNI_FALSE;
     }
-    LOGI("WD 已挂上 SurfaceView %dx%d（BufferQueue 方向由系统管理）", w, h);
+    LOGI("WD 已挂上 SurfaceView %dx%d，后端=%s，桌面=%ux%u@%d",
+         w, h, g.newgen_host_present ? "host-ahb" : "direct", g.width, g.height,
+         g.local_target_fps);
     return JNI_TRUE;
 }
 
@@ -2482,10 +2582,12 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeListen(JNIEnv *env, jclass clazz,
 
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeAttach(JNIEnv *env, jclass clazz,
-                                                      jobject surface)
+                                                      jobject surface,
+                                                      jboolean host_present,
+                                                      jint target_fps)
 {
     (void)clazz;
-    return attach_surface(env, surface);
+    return attach_surface(env, surface, host_present, target_fps);
 }
 
 JNIEXPORT jboolean JNICALL
@@ -2524,7 +2626,7 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeStart(JNIEnv *env, jclass clazz,
     (void)clazz;
     if (!start_listening(env, sock_path, width, height, refresh))
         return JNI_FALSE;
-    return attach_surface(env, surface);
+    return attach_surface(env, surface, JNI_FALSE, refresh);
 }
 
 JNIEXPORT void JNICALL

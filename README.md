@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；手机本地原生渲染，不是串流。RMX3357 上路径 syscall 的 <code>stat</code> 比 PRoot 快 5.7×、<code>open+close</code> 快 6.8×，口径见<a href="#二性能">性能</a>。
+  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由权威 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；新驱动本地呈现使用宿主线性 AHB 环，分辨率与帧率继续跟随设置页。手机本地原生渲染，不是串流。RMX3357 上路径 syscall 的 <code>stat</code> 比 PRoot 快 5.7×、<code>open+close</code> 快 6.8×，口径见<a href="#二性能">性能</a>。
 </p>
 
 <p align="center">
@@ -148,11 +148,13 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 | 探针结果 | 用的驱动 | 说明 |
 | --- | --- | --- |
-| `arch >= 10` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | 默认走新版；`--vk` 结果只记日志，不再改变选择 |
-| `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系 |
+| `arch >= 10` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | 默认走新版；本地呈现改用宿主线性 AHB 环；`--vk` 结果只记日志，不再改变选择 |
+| `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系；本地呈现保持原直连路径 |
 | 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | universal 新驱动（默认） | 不按 `deviceName` 猜档，原因写入 `doro-gpu-selection.log` |
 
 2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。v10 的天玑 8200（Mali-G610）与 v13 的天玑 9500S（Mali-G925）同日均由用户实机确认“完美运行”；G710、v11、v14 仍以实机桌面回归为准。
+
+新代 Mali（权威 `arch >= 10`）的本地呈现不再把 SurfaceView 的 BufferQueue 直接交给 guest，而是复用远程呈现已有的宿主 AHB 环：guest 写入宿主分配的线性 AHB，宿主先锁存并同步 cache，再用 GL 上传并通过 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率使用设置页 `desktopFps`，桌面尺寸继续使用 `native / scaled / exact / custom` 计算值。该路径只在新代 Mali 命中，高通 Turnip、旧 Mali v9 与远程编码器的 ES2 路径不变。
 
 旧档还会自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
 
@@ -325,7 +327,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
 - 天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）已于 2026-12-14 由用户实机确认“完美运行”；9500S 驱动侧 PanProbe 41 项全过。该结论是用户侧端到端反馈，暂不替代实验室帧率、渲染器与 30 分钟长跑日志。
-- 9400E 的小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最新包复测。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸；后续只有实机日志证明后才按 GPU family 定向处理。
+- 天玑 9400E 是 Immortalis-G720 MC12（arch v12），不是 G925/v13；其早期小窗或大窗 139 与白横线需用最终宿主 AHB 呈现包复测。历史 9500S 小窗 139 同样进入复测范围。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。
 
 ## 七、USB 与局域网远程桌面
 

@@ -46,6 +46,8 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 - 天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）均已由用户实机确认“完美运行”。
 - 这证明 v10 与 v13 的 guest kbase + universal 驱动 + 桌面链路至少各有一条可走通；
   但不等于所有同 arch 机型、长时间稳定性或全程硬件加速都已覆盖。
+- 天玑 9400E 的官方 GPU 是 Immortalis-G720 MC12，`arch v12`，不是 G925/v13；其“能进桌面但切换页面有白横线”的反馈，纳入新代 Mali 宿主 AHB 呈现路径的最终包复测。
+- LinuxHub App 在权威探针确认 `arch >= 10` 后，本地 SurfaceView 复用远程呈现的宿主线性 AHB 环：guest 写入 AHB，宿主 lock / cache sync 后用 GL 上传并由 `eglSwapBuffers` 输出；GLES3 直接按 gralloc stride 上传，GLES2 保留逐行打包兜底。桌面分辨率与 `desktopFps` 仍取设置页。高通、旧 v9 与远程编码器 ES2 路径不变。
 
 ## 尚未验证（UNVERIFIED）
 
@@ -59,7 +61,7 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 
 v10 的天玑 8200 与 v13 的天玑 9500S 已完成用户侧端到端验收；G710、v11、其余 v13 / v14 机型以及长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
 
-2026-12-14 备注：9400E 的小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最新包复测。全局 32/16 客户区对齐已撤回，后续必须按 GPU family 定向处理。
+2026-12-14 备注：9400E（G720 / v12）的早期小窗或大窗 139、白横线与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最终宿主 AHB 呈现包复测。全局 32/16 客户区对齐继续保持撤回，不能改变高通或 MediaTek 的 `exact / custom / scaled` 桌面尺寸。
 
 ## 发布前 ABI/加载检查（2026-12-14）
 

@@ -5,6 +5,7 @@ import android.util.Log
 import com.doro.terminal.shell.desktop.GuestCursor
 import android.view.Surface
 import com.doro.terminal.shell.display.DesktopTransport
+import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.x11.X11Runtime
 import com.doro.terminal.shell.x11.X11State
 import java.util.concurrent.atomic.AtomicBoolean
@@ -74,6 +75,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     @Volatile private var height = 0
     @Volatile private var density = 160
     @Volatile private var surface: Surface? = null
+    @Volatile private var hostPresentNewgen = false
 
     override fun start() {
         if (!WdBridge.available) {
@@ -177,17 +179,36 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         WdBridge.setViewport(r[0], r[1], r[2], r[3])
     }
 
+    /**
+     * Read the newest authoritative kbase probe selection emitted by the guest
+     * session shell. The host-present backend is never selected from a device
+     * name or a speculative GPU list.
+     */
+    private fun selectedGpu(): WdGpuSelection? = runCatching {
+        val manager = LinuxContainerManager(appContext)
+        if (!manager.isInitialized()) return@runCatching null
+        val log = manager.resolveContainerFile("/tmp/doro-gpu-selection.log", mustExist = false)
+        WdGpuSelectionLog.latest(log)
+    }.getOrNull()
+
     override fun attachSurface(surface: Surface, width: Int, height: Int, densityDpi: Int) {
         this.surface = surface
         this.density = densityDpi
-        /* HUSK_FIX: 桌面尺寸必须以真实 Surface 为准。
-         * 启动那一刻 currentWindowMetrics 可能还是竖屏（1080x2362），而 Surface 是
-         * 横屏（2362x1080）；沿用旧值会让 status() 把 desktop 报成 1080x2362，
-         * 触摸板指针横坐标被 clamp 在 1080、scale=1080/2362 → 只能滑到屏幕中间。 */
-        if (width > 0 && height > 0) {
+        val selection = selectedGpu()
+        hostPresentNewgen = selection?.newgenMaliHostPresent == true
+        /* HUSK_FIX: 旧驱动/高通仍以真实 Surface 尺寸为准。新版 Mali 的 host-present
+         * 后端则保留会话启动时按设置计算出的桌面尺寸（native 环尺寸），SurfaceView
+         * 只负责按系统规则缩放显示。*/
+        if (!hostPresentNewgen && width > 0 && height > 0) {
             this.width = width
             this.height = height
         }
+        Log.i(
+            TAG,
+            "GPU selection attach: hostPresentNewgen=$hostPresentNewgen " +
+                "source=${selection?.source ?: "missing"} authority=${selection?.authority ?: "missing"} " +
+                "arch=${selection?.arch ?: -1} reason=${selection?.reason ?: "missing"}",
+        )
         state = X11State.ATTACHING
         if (attach(surface)) {
             // 视口按 prefs 计算后再套用：等价 LorieView 的 viewport
@@ -204,7 +225,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     override fun resize(width: Int, height: Int, densityDpi: Int) {
         this.density = densityDpi
         /* HUSK_FIX: 转屏/改变尺寸后同样以视图尺寸为准，否则指针映射继续用旧尺寸。 */
-        if (width > 0 && height > 0) {
+        if (!hostPresentNewgen && width > 0 && height > 0) {
             this.width = width
             this.height = height
         }
@@ -347,6 +368,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
                 target.setFrameRate(refreshHz.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
             }
         }
-        return WdBridge.attach(target)
+        return WdBridge.attach(
+            target,
+            hostPresentNewgen = hostPresentNewgen,
+            targetFps = refreshHz,
+        )
     }
 }

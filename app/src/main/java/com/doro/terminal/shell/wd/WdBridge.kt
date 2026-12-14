@@ -57,10 +57,17 @@ internal object WdBridge {
             .getOrElse { false }
     }
 
-    /** 把已经在跑的呈现链接到 Surface 上；可重复调用。 */
-    fun attach(surface: Surface): Boolean {
+    /**
+     * 把已经在跑的呈现链接到 Surface 上；可重复调用。
+     *
+     * [hostPresentNewgen] 只有在权威 kbase 探针确认新版 Mali arch>=10 时才为 true。
+     * 此时 guest 渲染到宿主自有线性 AHB 环，再由 GL + eglSwapBuffers 输出到
+     * SurfaceView，让 gralloc cache sync 和 Android render fence 都由宿主接上。
+     */
+    fun attach(surface: Surface, hostPresentNewgen: Boolean = false, targetFps: Int = 0): Boolean {
         if (loadResult.isFailure || !surface.isValid) return false
-        return runCatching { nativeAttach(surface) }.getOrElse { false }
+        return runCatching { nativeAttach(surface, hostPresentNewgen, targetFps) }
+            .getOrElse { false }
     }
 
     /**
@@ -197,7 +204,7 @@ internal object WdBridge {
         refreshHz: Int,
     ): Boolean
 
-    private external fun nativeAttach(surface: Surface): Boolean
+    private external fun nativeAttach(surface: Surface, hostPresentNewgen: Boolean, targetFps: Int): Boolean
 
     private external fun nativeAttachRemote(
         surface: Surface,
