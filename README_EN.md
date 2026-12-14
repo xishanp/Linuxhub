@@ -281,6 +281,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - The two chains diverge only at the GPU driver, Vulkan ICD and device-node layer.
 - Apps never need to know whether they run on Qualcomm or MediaTek.
 - MediaTek routing reads `RAW_GPU_ID` through kbase. The universal new driver is the default; only an authoritative `arch <= 9` result selects the legacy driver. Probe failures retain the new driver and write an explicit reason instead of silently switching.
+- MediaTek Dimensity 9500S (arch v13) has been confirmed entering the GNOME desktop on a user device (2026-12-14). Whether the full path stays on hardware Zink/EGL, plus frame rate and long-run stability, still needs log confirmation.
 - GPU failures fall back explicitly; software rendering is never presented as hardware acceleration.
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**

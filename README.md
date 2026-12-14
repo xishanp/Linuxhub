@@ -324,7 +324,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
-- 天玑 9500S（arch v13）目前的状态：驱动侧已确认可枚举、PanProbe 41 项全过；**整条 Zink/EGL 链路仍在实机上验证中**，没验完就不写"已支持"。
+- 天玑 9500S（arch v13）已于 2026-12-14 由用户实机确认成功进入 GNOME 桌面；驱动侧 PanProbe 41 项全过。当前还不能从“进入桌面”直接推出全程硬件 Zink/EGL，帧率、是否落到 llvmpipe 和长时间稳定性仍待日志与长跑确认。
 
 ## 七、USB 与局域网远程桌面
 

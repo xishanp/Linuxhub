@@ -41,10 +41,15 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 `bmdhacks/malisx2`（v7/v9/v11，最活跃）、`wonderkast02/panvk-g720-kbase-csf`（v10/v12）、
 `Noysz/panvk-g99-jm`（v9）、`LukeValen/panvk-mali-g52`（v7）、`FristOneRR-Panvk-Source`（JM 基础）。
 
+## 2026-12-14 实机进展
+
+- 天玑 9500S（arch v13）已由用户实机确认成功进入 GNOME 桌面。
+- 这证明 v13 的 guest kbase + universal 驱动 + EGL/Zink + Mutter 上屏链路至少有一条可走通；
+  但不等于所有 v13 机型、长时间稳定性或全程硬件加速都已覆盖。
+
 ## 尚未验证（UNVERIFIED）
 
-1. 在我们的 husk 环境（guest 里的 `/dev/mali0` 视图 + seccomp + 自研 loader）下，
-   kbase `GET_GPUPROPS` 能否稳定返回 arch，以及选中的 Vulkan/EGL/Mutter 链路能否真正上屏。
+1. 9500S 已进入桌面，但仍需日志确认会话实际使用的是硬件 Zink/EGL 还是 llvmpipe。
    新探针把“内核 arch 可读”和“候选驱动可枚举”分开记录；`authority=authoritative_arch`
    只对 arch 负责，不能当成桌面可用证明。arch ≥ 10 时还会用 `--vk` 实测候选 ICD；
    枚举失败会记录 `reason=newgen_vk_unavailable_default_newgen`，仍保留新版。`source=vk_name /
@@ -52,7 +57,7 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 2. 桌面（Mutter 46 → Cogl → Zink → PanVK）实际帧率与稳定性。
 3. 与 `mali-vk/`（FristOneRR）在同一次会话里共存时的 ICD 选择结果。
 
-以上必须在 v13/v11 真机上验，不能在已验证的 v9 / 高通机上代替。
+v13 的 9500S 已完成“能进桌面”这一步；v11、其余 v13 机型以及长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
 
 ## 发布前 ABI/加载检查（2026-12-14）
 

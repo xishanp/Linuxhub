@@ -23,7 +23,7 @@
 | Mali-G710（天玑 9000S 用户报） | 10 | universal 新驱动（arch 10） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ❌ 报"进不去桌面"，未取日志 | UNKNOWN |
 | Mali-G715 / G615（天玑 9200 / 8300） | 11 | universal 新驱动（arch 11） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
 | Mali-G720 | 12 | 新 universal（arch 12） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
-| Mali-G925 / G725（9400e / 9500S） | 13 | 新 `panvk-kbase` universal 33.9 MB | ✅ 9500S：`41 pass / 0 fail`、`gpu_id 0xd8300015` | ❌ 旧驱动 `VK_ERROR_INITIALIZATION_FAILED`；新驱动的那台未取 | UNKNOWN | UNKNOWN | 🟡 9400e 二次转述：换新驱动后能起桌面，但**白横线**（截图截不到） | UNKNOWN |
+| Mali-G925 / G725（9400e / 9500S） | 13 | 新 `panvk-kbase` universal 33.9 MB | ✅ 9500S：`41 pass / 0 fail`、`gpu_id 0xd8300015` | 🟡 旧驱动 `VK_ERROR_INITIALIZATION_FAILED`；9500S 新驱动已进入桌面 | 🟡 9500S 已上屏，但未取日志区分硬件 Zink / llvmpipe | ✅ 9500S 已进入 GNOME | ✅ 9500S 用户实机反馈（2026-12-14） | 🟡 9400e 白横线；9500S 长跑未测 |
 | Mali v14 | 14 | 新驱动 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
 
 ## 几条不能省的注解
