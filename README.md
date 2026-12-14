@@ -490,6 +490,7 @@ flowchart TB
 ## 更多文档
 
 - [技术架构](ARCHITECTURE.md)
+- [已确认设备登记与提交指南](docs/device-reports/README.md)
 - [路径层性能记录](docs/performance/path-shim.md)
 - [Husk 运行时机制清单](https://github.com/xishanp/Husk/blob/main/docs/MECHANISMS.md)
 - [离线资源清单](OFFLINE_ASSETS.md)

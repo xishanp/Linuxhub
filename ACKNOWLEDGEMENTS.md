@@ -41,6 +41,6 @@ LinuxHub 本体以 GNU General Public License v3.0 发布，详见 [LICENSE](LIC
 
 Thanks to everyone who contributes code, translations, documentation, compatibility testing, reproductions, and user feedback.
 
-Real-device contributors can submit a report using [docs/device-reports/TEMPLATE.md](docs/device-reports/TEMPLATE.md). A merged report is a real repository contribution and is credited through GitHub Contributors.
+Real-device contributors can submit a report using [实机设备登记指南](docs/device-reports/README.md). A merged report is a real repository contribution and is credited through GitHub Contributors.
 
-感谢所有参与代码、翻译、文档、兼容性测试、问题复现和用户反馈的贡献者。实机测试者可以使用 [设备报告模板](docs/device-reports/TEMPLATE.md) 提交 PR；报告合并后会作为真实仓库贡献计入 GitHub Contributors。
+感谢所有参与代码、翻译、文档、兼容性测试、问题复现和用户反馈的贡献者。实机测试者可以使用 [实机设备登记指南](docs/device-reports/README.md) 提交 PR；报告合并后会作为真实仓库贡献计入 GitHub Contributors。

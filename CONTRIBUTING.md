@@ -40,17 +40,19 @@ docs: update GNOME architecture
 - 修改初始化链路需验证全新安装和 APK 覆盖安装。
 - 公共行为变化需同步更新 README、ARCHITECTURE 和 CHANGELOG。
 
-## 实机测试贡献（不需要会写代码）
+## 实机测试贡献（最简单方式）
 
-如果你参与了新 GPU 驱动、桌面启动、远程桌面或稳定性验证，可以只提交一份真实设备报告，不需要修改应用代码：
+跑通设备不需要写代码，也不需要跑日志。只需在 [已确认设备登记](docs/device-reports/confirmed-devices.md) 的表格末尾追加一行：
 
-1. Fork 仓库，从 `main` 创建 `docs/device-<设备名>` 分支。
-2. 复制 [设备报告模板](docs/device-reports/TEMPLATE.md)，保存为 `docs/device-reports/<GitHub用户名>-<设备名>.md`。
-3. 按模板填写设备、SoC、GPU、arch、Android 版本、APK 版本、实际结果和脱敏证据。
-4. 如果报告足以改变支持结论，再同步修改 `docs/gpu-compat-matrix.md`；数据不足的格子继续写 `UNKNOWN`。
-5. 提交 Pull Request，并在描述里写明“实机测试贡献”。
+```markdown
+| @你的GitHub用户名 | 手机型号 | SoC | GPU | arch（不知道写 UNKNOWN） | Myth-Hades 203 | 已进桌面并正常使用 | 可选备注 |
+```
 
-**关于 GitHub 贡献榜：**只有真实文件变更的 PR 合并进 `main` 后，仓库 Contributors 和贡献图才会计入。没有文件变更的 PR 无法提交；空 commit 也不是有效贡献。提交者要把 commit 邮箱绑定到自己的 GitHub 账号，合并后才会归到该用户名。
+然后提交 PR，标题写 `test: <设备型号> confirmed`。直接编辑入口和社交平台文案见 [实机设备登记指南](docs/device-reports/README.md)。
+
+**关于 GitHub 贡献榜：**PR 必须包含真实文件变更并合并进 `main`，提交者的 commit 邮箱也要绑定到自己的 GitHub 账号。没有文件变更的 PR 无法提交；空 commit 不算有效贡献。
+
+只有愿意补 Probe、Vulkan、EGL、Mutter、画面和稳定性证据时，才需要 [完整报告模板](docs/device-reports/TEMPLATE.md)。
 
 ## 构建
 
