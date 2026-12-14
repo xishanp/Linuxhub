@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；GPU 硬件加速（Adreno→Zink→Turnip、Mali→Zink→PanVK），手机本地原生渲染，不是串流。
+  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；手机本地原生渲染，不是串流。
 </p>
 
 <p align="center">
@@ -84,7 +84,7 @@
 | 架构 | ARM64 |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | 运行时 | Husk 0.0.41（loader `91711f0b…`）+ Ubuntu 24.04.4 ARM64 + HuskWD |
-| GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK（**按家族逐档的真实进度见 [GPU 兼容矩阵](docs/gpu-compat-matrix.md)**） |
+| GPU | 高通 Adreno Zink / Turnip，天玑 Mali Zink / PanVK；universal 新驱动默认，权威 `arch <= 9` 自动走旧驱动（**逐档进度见 [GPU 兼容矩阵](docs/gpu-compat-matrix.md)**） |
 | 分发 | [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades) |
 
 ---
@@ -144,13 +144,15 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 → status=ok arch=12 source=kbase authority=authoritative_arch scope=arch gpu_id=0x00000000c8700010 backend=CSF uapi=1.30 vk=skipped
 ```
 
-`arch` 按 Mesa 的 `pan_arch()` 规则计算（现代 Mali 取 `(gpu_id >> 28) & 0xf`，并保留 Midgard 特例），不靠 `deviceName` 或 SoC 名单。`authority=authoritative_arch` **只对 arch 负责，不代表 Vulkan/EGL/Mutter 已可用**。内核 UAPI 可用时，第一次探针只读 arch（日志写 `vk=skipped`）；当 arch ≥ 10 时，选路还会再跑一次 `husk-gpu-probe --vk ...`，只有候选 ICD 真正枚举到 Vulkan 物理设备才启用 universal 驱动，否则记录 `reason=newgen_vk_unavailable` 并回旧驱动。内核 `GET_GPUPROPS` 不可用时，Vulkan `deviceName` 只会作为 `source=vk_name / authority=fallback_name` 的诊断信息，**绝不参与 ICD 选择**；此时回旧驱动。探针原始输出固定写入 `/tmp/doro-gpu-probe.log`，Vulkan 闸门写入 `/tmp/doro-gpu-vk-probe.log`，最终选路写入 `/tmp/doro-gpu-selection.log`，并记录 `reason / vk_rc / vk_reason`，失败原因不会再被静默吞掉。universal ICD 还依赖随资产安装的 `libSPIRV-Tools.so`、Wayland 1.24 和 libxcb 1.17 运行库；缺任一依赖都不会误报新驱动可用。
+`arch` 按 Mesa 的 `pan_arch()` 规则计算（现代 Mali 取 `(gpu_id >> 28) & 0xf`，并保留 Midgard 特例），不靠 `deviceName` 或 SoC 名单。**universal 新驱动是 Mali 默认路径；只有 kbase 权威 arch 明确 ≤9 时才选旧驱动。** `authority=authoritative_arch` **只对 arch 负责，不代表 Vulkan/EGL/Mutter 已可用**。arch ≥ 10 时会再跑一次 `husk-gpu-probe --vk ...` 作为诊断：成功记录 `kbase_newgen_vk_enumerated`，失败记录 `newgen_vk_unavailable_default_newgen`，但都不会把新版偷偷换成旧版。内核 `GET_GPUPROPS` 不可用时，Vulkan `deviceName` 只作为 `source=vk_name / authority=fallback_name` 诊断，**绝不参与 ICD 选择**；此时仍保留新版并记录 `not_authoritative_kbase_default_newgen`。探针原始输出写入 `/tmp/doro-gpu-probe.log`，Vulkan 诊断写入 `/tmp/doro-gpu-vk-probe.log`，最终选路写入 `/tmp/doro-gpu-selection.log`，记录 `reason / vk_rc / vk_reason / dep`。universal ICD 依赖随资产安装的 `libSPIRV-Tools.so`、Wayland 1.24 和 libxcb 1.17 运行库；缺依赖也会明确记 `missing_newgen_runtime_libs_default_newgen`，不会静默降级。
 
 | 探针结果 | 用的驱动 | 说明 |
 | --- | --- | --- |
-| `arch >= 10` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | G710、天玑 9200/9300/9400/9500 系 |
-| `arch <= 9` | 现役旧驱动（FristOneRR 1.2.0） | 天玑 700–1200、G77/G78 系 |
-| 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | 一律回旧驱动 | 不按 `deviceName` 猜档，最坏等于今天 |
+| `arch >= 10` | universal 新驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`） | 默认走新版；`--vk` 结果只记日志，不再改变选择 |
+| `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系 |
+| 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | universal 新驱动（默认） | 不按 `deviceName` 猜档，原因写入 `doro-gpu-selection.log` |
+
+2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。这条只证明权威 `arch <= 9` 的旧驱动分支可用；v10+ 的 universal 新驱动仍以实机桌面回归为准。
 
 旧档还会自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
 
@@ -321,7 +323,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
-- 只要探针拿不到 arch（文件缺失、跑不起来、`arch=-1`），一律回旧驱动：**最坏等于今天，不会让任何现有机器变差**。
+- 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
 - 天玑 9500S（arch v13）目前的状态：驱动侧已确认可枚举、PanProbe 41 项全过；**整条 Zink/EGL 链路仍在实机上验证中**，没验完就不写"已支持"。
 
 ## 七、USB 与局域网远程桌面
@@ -386,7 +388,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
 - 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包约 1.8 GB
+- APK Signature Scheme v3 签名，安装包 1,957,240,590 B
+- APK SHA-256：`adbf63519160bbc8a370692c5d467133e9d26e5bdc7fd8ed2f4f8fd40136763f`
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
@@ -449,7 +452,7 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；天玑按 arch 自动选驱动（v≤9 旧驱动 / v≥10 universal 新驱动）；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9），失败自动回退 llvmpipe |
+| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9） |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |

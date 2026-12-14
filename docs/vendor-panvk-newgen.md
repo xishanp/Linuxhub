@@ -2,7 +2,7 @@
 
 **状态：已接线。** `app/src/main/assets/husk/mali-vk-newgen/` 由 `HuskRuntime`
 安装，`GpuRuntimeEnvironment` 在会话启动时按 kbase 的 `RAW_GPU_ID` 选路：
-arch ≥ 10 且 universal ICD 能实际枚举 Vulkan 物理设备时使用本目录；arch ≤ 9、arch 不可读或候选 ICD 枚举失败时保留 `mali-vk/`（FristOneRR 1.2.0）。
+universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判定 arch ≤9 时才保留 `mali-vk/`（FristOneRR 1.2.0）。arch 不可读或候选 ICD 枚举失败仍保留新版，并记录明确原因。
 旧路径仍是已验证 v9 设备的保守后备；v10 起使用 universal 驱动。
 
 ## 为什么加这一份
@@ -47,7 +47,7 @@ arch ≥ 10 且 universal ICD 能实际枚举 Vulkan 物理设备时使用本目
    kbase `GET_GPUPROPS` 能否稳定返回 arch，以及选中的 Vulkan/EGL/Mutter 链路能否真正上屏。
    新探针把“内核 arch 可读”和“候选驱动可枚举”分开记录；`authority=authoritative_arch`
    只对 arch 负责，不能当成桌面可用证明。arch ≥ 10 时还会用 `--vk` 实测候选 ICD；
-   枚举失败会记录 `reason=newgen_vk_unavailable` 并回旧驱动。`source=vk_name /
+   枚举失败会记录 `reason=newgen_vk_unavailable_default_newgen`，仍保留新版。`source=vk_name /
    authority=fallback_name` 只用于诊断，**不参与 ICD 选择**。
 2. 桌面（Mutter 46 → Cogl → Zink → PanVK）实际帧率与稳定性。
 3. 与 `mali-vk/`（FristOneRR）在同一次会话里共存时的 ICD 选择结果。

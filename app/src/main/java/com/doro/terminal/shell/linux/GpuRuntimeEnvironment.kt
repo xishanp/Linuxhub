@@ -49,20 +49,19 @@ internal object GpuRuntimeEnvironment {
             "export doro_gpu_mode=software doro_gpu_capability=${mode.id}; "
 
     /**
-     * 选路只接受 kbase `RAW_GPU_ID` 得到的 arch。Vulkan `deviceName` 只在探针输出里
-     * 作为诊断信息（`source=vk_name / authority=fallback_name`），绝不参与 ICD 选择；
-     * 否则又退回到按型号字符串猜硬件。完整输出固定落在
-     * /tmp/doro-gpu-probe.log，失败原因不再被 2>/dev/null 丢掉。
+     * 新版 universal 驱动是 Mali 的默认路径。只有 kbase `RAW_GPU_ID` 得到权威
+     * arch 且明确小于 10 时，才选择旧驱动；探针缺失、内核 UAPI 不可用、认不出
+     * arch 或候选 Vulkan 初始化失败都保留新版并记录明确原因，不再静默降级。
      *
-     * 失败即回旧路径：探针不存在 / 跑不起来 / 内核 UAPI 不可用 / 认不出 arch /
-     * 缺少 universal 驱动依赖 / universal ICD 无法枚举 Vulkan 物理设备 →
-     * husk_panvk_guest.json，不会静默冒充新驱动。
+     * Vulkan `deviceName` 只作为 `source=vk_name / authority=fallback_name` 的
+     * 诊断信息，绝不参与 ICD 选择。`--vk` 只负责验证新版是否能枚举物理设备，
+     * 结果写入日志供回归判断，不改变“新版默认”的选择。
      */
     private fun panvkIcdExports(): String {
         val d = "$"
         return buildString {
-            append("doro_icd=$PANVK_ICD; doro_arch=-1; doro_source=missing; ")
-            append("doro_authority=missing; doro_probe_rc=127; doro_reason=not_run; ")
+            append("doro_icd=$PANVK_ICD_NEWGEN; doro_arch=-1; doro_source=missing; ")
+            append("doro_authority=missing; doro_probe_rc=127; doro_reason=default_newgen; ")
             append("doro_vk_rc=127; doro_vk_reason=not_run; ")
             append("if [ -x $GPU_PROBE ]; then ")
             append("if $GPU_PROBE $PANVK_NEWGEN_LIB >$PROBE_LOG 2>&1; then doro_probe_rc=0; ")
@@ -70,7 +69,7 @@ internal object GpuRuntimeEnvironment {
             append("doro_arch=$d(sed -n 's/^status=ok .*arch=\\(-*[0-9][0-9]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
             append("doro_source=$d(sed -n 's/.*source=\\([^ ]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
             append("doro_authority=$d(sed -n 's/.*authority=\\([^ ]*\\).*/\\1/p' $PROBE_LOG | tail -n1); ")
-            append("else printf 'status=err reason=missing_probe\n' >$PROBE_LOG; fi; ")
+            append("else printf \'status=err reason=missing_probe\\n\' >$PROBE_LOG; fi; ")
             append("doro_source=$d{doro_source:-missing}; ")
             append("doro_authority=$d{doro_authority:-missing}; ")
             append("doro_dep=missing; if [ -f $PANVK_ICD_NEWGEN ] && [ -f $PANVK_NEWGEN_LIB ] && ")
@@ -78,23 +77,22 @@ internal object GpuRuntimeEnvironment {
             append("[ -f $PANVK_NEWGEN_XCB_DRI3 ] && [ -f $PANVK_NEWGEN_XCB_PRESENT ]; then doro_dep=ok; fi; ")
             append("if [ \"$d{doro_source}\" = kbase ] && [ \"$d{doro_authority}\" = authoritative_arch ]; then ")
             append("case $d{doro_arch:-none} in ")
-            append("none|-1|'') doro_reason=no_arch ;; ")
+            append("none|-1|'') doro_reason=no_arch_default_newgen ;; ")
             append("*) if [ $d{doro_arch} -ge 10 ] 2>/dev/null; then ")
             append("if [ \"$d{doro_dep}\" = ok ]; then ")
             append("if $GPU_PROBE --vk $PANVK_NEWGEN_LIB >$VK_PROBE_LOG 2>&1; then ")
-            append("doro_vk_rc=0; doro_vk_reason=vk_enumerated; ")
-            append("doro_icd=$PANVK_ICD_NEWGEN; doro_reason=kbase_newgen; ")
+            append("doro_vk_rc=0; doro_vk_reason=vk_enumerated; doro_reason=kbase_newgen_vk_enumerated; ")
             append("else doro_vk_rc=$d?; ")
             append("doro_vk_reason=$d(sed -n 's/.*vk_err=\\([^ ]*\\).*/\\1/p' $VK_PROBE_LOG | tail -n1); ")
             append("doro_vk_reason=$d{doro_vk_reason:-vk_probe_failed}; ")
-            append("doro_reason=newgen_vk_unavailable; fi; ")
-            append("else doro_reason=missing_newgen_runtime_libs; fi; ")
-            append("else doro_reason=kbase_oldgen; fi ;; esac; ")
-            append("else doro_reason=not_authoritative_kbase; fi; ")
-            append("printf 'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s\n' ")
+            append("doro_reason=newgen_vk_unavailable_default_newgen; fi; ")
+            append("else doro_reason=missing_newgen_runtime_libs_default_newgen; fi; ")
+            append("else doro_icd=$PANVK_ICD; doro_reason=kbase_oldgen; fi ;; esac; ")
+            append("else doro_reason=not_authoritative_kbase_default_newgen; fi; ")
+            append("printf \'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s dep=%s\\n\' ")
             append("\"$d{doro_probe_rc}\" \"$d{doro_source}\" \"$d{doro_authority}\" ")
             append("\"$d{doro_arch}\" \"$d{doro_icd}\" \"$d{doro_reason}\" ")
-            append("\"$d{doro_vk_rc}\" \"$d{doro_vk_reason}\" >>$SELECTION_LOG; ")
+            append("\"$d{doro_vk_rc}\" \"$d{doro_vk_reason}\" \"$d{doro_dep}\" >>$SELECTION_LOG; ")
             append("if [ \"$d{doro_icd}\" = \"$PANVK_ICD\" ]; then ")
             append("export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 ")
             append("MESA_VK_IGNORE_CONFORMANCE_WARNING=1; ")

@@ -347,18 +347,66 @@ pub fn stop_script(username: &str) -> String {
     )
 }
 
+fn panvk_icd_exports() -> String {
+    String::from(
+        r#"doro_icd=/usr/share/vulkan/icd.d/husk_panvk_newgen.json; doro_arch=-1; doro_source=missing; \
+         doro_authority=missing; doro_probe_rc=127; doro_reason=default_newgen; \
+         doro_vk_rc=127; doro_vk_reason=not_run; \
+         if [ -x /usr/local/bin/husk-gpu-probe ]; then \
+         if /usr/local/bin/husk-gpu-probe /usr/lib/aarch64-linux-gnu/libvulkan_panfrost_newgen.so \
+         >/tmp/doro-gpu-probe.log 2>&1; then doro_probe_rc=0; else doro_probe_rc=$?; fi; \
+         doro_arch=$(sed -n 's/^status=ok .*arch=\(-*[0-9][0-9]*\).*/\1/p' \
+         /tmp/doro-gpu-probe.log | tail -n1); \
+         doro_source=$(sed -n 's/.*source=\([^ ]*\).*/\1/p' /tmp/doro-gpu-probe.log | tail -n1); \
+         doro_authority=$(sed -n 's/.*authority=\([^ ]*\).*/\1/p' /tmp/doro-gpu-probe.log | tail -n1); \
+         else printf 'status=err reason=missing_probe\n' >/tmp/doro-gpu-probe.log; fi; \
+         doro_source=${doro_source:-missing}; doro_authority=${doro_authority:-missing}; \
+         doro_dep=missing; \
+         if [ -f /usr/share/vulkan/icd.d/husk_panvk_newgen.json ] && \
+         [ -f /usr/lib/aarch64-linux-gnu/libvulkan_panfrost_newgen.so ] && \
+         [ -f /usr/lib/aarch64-linux-gnu/libSPIRV-Tools.so ] && \
+         [ -f /usr/lib/aarch64-linux-gnu/libwayland-client.so.0 ] && \
+         [ -f /usr/lib/aarch64-linux-gnu/libxcb-dri3.so.0 ] && \
+         [ -f /usr/lib/aarch64-linux-gnu/libxcb-present.so.0 ]; then doro_dep=ok; fi; \
+         if [ "$doro_source" = kbase ] && [ "$doro_authority" = authoritative_arch ]; then \
+         case ${doro_arch:-none} in \
+         none|-1|'') doro_reason=no_arch_default_newgen ;; \
+         *) if [ "$doro_arch" -ge 10 ] 2>/dev/null; then \
+         if [ "$doro_dep" = ok ]; then \
+         if /usr/local/bin/husk-gpu-probe --vk \
+         /usr/lib/aarch64-linux-gnu/libvulkan_panfrost_newgen.so \
+         >/tmp/doro-gpu-vk-probe.log 2>&1; then \
+         doro_vk_rc=0; doro_vk_reason=vk_enumerated; \
+         doro_reason=kbase_newgen_vk_enumerated; \
+         else doro_vk_rc=$?; \
+         doro_vk_reason=$(sed -n 's/.*vk_err=\([^ ]*\).*/\1/p' /tmp/doro-gpu-vk-probe.log | tail -n1); \
+         doro_vk_reason=${doro_vk_reason:-vk_probe_failed}; \
+         doro_reason=newgen_vk_unavailable_default_newgen; fi; \
+         else doro_reason=missing_newgen_runtime_libs_default_newgen; fi; \
+         else doro_icd=/usr/share/vulkan/icd.d/husk_panvk_guest.json; doro_reason=kbase_oldgen; fi ;; esac; \
+         else doro_reason=not_authoritative_kbase_default_newgen; fi; \
+         printf 'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s dep=%s\n' \
+         "$doro_probe_rc" "$doro_source" "$doro_authority" "$doro_arch" "$doro_icd" \
+         "$doro_reason" "$doro_vk_rc" "$doro_vk_reason" "$doro_dep" >>/tmp/doro-gpu-selection.log; \
+         if [ "$doro_icd" = /usr/share/vulkan/icd.d/husk_panvk_guest.json ]; then \
+         export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 MESA_VK_IGNORE_CONFORMANCE_WARNING=1; \
+         else unset PAN_I_WANT_A_BROKEN_VULKAN_DRIVER MESA_VK_IGNORE_CONFORMANCE_WARNING; fi; \
+         export VK_ICD_FILENAMES="$doro_icd" VK_DRIVER_FILES="$doro_icd"; "#,
+    )
+}
+
 fn gpu_environment(mode: GpuMode) -> String {
     if mode == GpuMode::Panvk {
-        return String::from(
+        return format!(
             "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
              ZINK_DESCRIPTORS TU_DEBUG; \
              export DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk \
-             MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink \
-             VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json \
-             VK_DRIVER_FILES=/usr/share/vulkan/icd.d/husk_panvk_guest.json \
-             PANVK_DXVK_COMPAT=0 MESA_GLES_VERSION_OVERRIDE=3.2 \
+             MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink; \
+             {} \
+             export PANVK_DXVK_COMPAT=0 MESA_GLES_VERSION_OVERRIDE=3.2 \
              MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M; \
              export GJS_DISABLE_JIT=1; ",
+            panvk_icd_exports()
         );
     }
 
@@ -465,7 +513,16 @@ mod tests {
         let panvk = session_script(":1", "tester", GpuMode::Panvk);
         assert!(panvk.contains("DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk"));
         assert!(panvk.contains("MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink"));
-        assert!(panvk.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"));
+        assert!(panvk.contains("/usr/local/bin/husk-gpu-probe"));
+        assert!(panvk.contains("--vk"));
+        assert!(panvk.contains("authoritative_arch"));
+        assert!(panvk.contains("newgen_vk_unavailable_default_newgen"));
+        assert!(panvk.contains("reason=default_newgen"));
+        assert!(panvk.contains("doro_icd=/usr/share/vulkan/icd.d/husk_panvk_newgen.json"));
+        assert!(panvk.contains("icd=/usr/share/vulkan/icd.d/husk_panvk_newgen.json"));
+        assert!(panvk.contains("VK_ICD_FILENAMES=\"$doro_icd\""));
+        assert!(!panvk.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"));
+        assert!(panvk.contains("export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1"));
         assert!(panvk.contains("PANVK_DXVK_COMPAT=0"));
         assert!(panvk.contains("MESA_GLES_VERSION_OVERRIDE=3.2"));
         assert!(!panvk.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
