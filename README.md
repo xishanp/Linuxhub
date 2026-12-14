@@ -67,9 +67,10 @@
 
 > **在普通应用权限下，把 Ubuntu 用户态直接跑在 Android 内核上：没有 root、没有虚拟机、没有第二套内核。桌面、应用、终端和文件都在手机本地，USB / 局域网远程桌面只是可选入口。**
 
-"接近原生"不是形容词，是可以量的：路径相关的 syscall 从"每次都要重新翻译"降到"多数命中缓存"，同一份 rootfs 上 `stat` 的开销降到 PRoot 的几分之一；但具体倍数和机型绑定，Android 16 的 syscall 地板比 Android 13 高四倍左右，缓存收益会被吃掉大半 —— 数字见[性能](#二性能)，口径写在那一节里。
+> [!IMPORTANT]
+> **Android 无 root 应用沙箱上限（同一个根因）：** 宿主只给普通 App 开放受限的 Android API，不向 Linux 用户态暴露 `MediaCodec / Codec2 / V4L2` 硬件解码节点，不保证 user namespace 可用，并施加 seccomp / SELinux 约束。因此 **4K 硬件解码、浏览器 DRM/GPU 加速、Chromium 自带沙箱、静态 glibc** 等限制不是几个独立 bug，而是同一个平台权限缺口的几种表现。所有同权限级别的 Linux 容器方案都会遇到；当前无 root、无厂商特权路径已经做到可实现的边界，继续往下需要 root、厂商特权或 Android 侧专用硬件桥接。
 
-已知限制同样写清楚：本机内核没有 user namespace，Chromium 系必须 `--no-sandbox`；glibc 静态程序在 Android seccomp 下跑不起来；路径层保证的是"程序看到的世界自洽"，**不是**安全隔离。这些边界都在[运行时机制](#一运行时机制husk-0041)里逐条写明。
+"接近原生"不是形容词，是可以量的：路径相关的 syscall 从"每次都要重新翻译"降到"多数命中缓存"，同一份 rootfs 上 `stat` 的开销降到 PRoot 的几分之一；但具体倍数和机型绑定，Android 16 的 syscall 地板比 Android 13 高四倍左右，缓存收益会被吃掉大半 —— 数字见[性能](#二性能)，口径写在那一节里。
 
 > 用 Agent 翻这个仓库的话：动手前先看 [`AGENTS.md`](AGENTS.md) —— 定位、红线、仓库地图、阅读顺序都在那儿。
 

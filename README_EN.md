@@ -67,9 +67,10 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 
 > **The Ubuntu userland runs directly on the Android kernel under ordinary app permissions: no root, no virtual machine, no second kernel. Desktop, apps, terminal and files all run on the phone; USB / LAN remote desktop is an optional entry point.**
 
-"Near-native" is a measurable claim, not an adjective: path-related syscalls go from "re-translate every time" to "mostly cache hits", and on the same rootfs `stat` costs a fraction of PRoot's. But the multiplier is device-scoped — an Android 16 syscall floor is roughly four times higher than an Android 13 one, which eats most of the cache gain. Numbers in [Performance](#performance); the methodology is stated in that section.
+> [!IMPORTANT]
+> **The Android non-root app-sandbox ceiling (one root cause):** the host exposes only restricted Android APIs to ordinary apps; it does not expose `MediaCodec / Codec2 / V4L2` hardware-decoding nodes to the Linux userland, does not guarantee user namespaces, and enforces seccomp / SELinux constraints. **4K hardware decoding, browser DRM/GPU acceleration, Chromium's built-in sandbox and static glibc** are therefore different symptoms of the same platform permission gap, not separate LinuxHub bugs. Every Linux-container approach at the same privilege level hits the same wall. The current no-root, no-vendor-privilege path has reached its practical ceiling; going further requires root, vendor privileges or an Android-side dedicated hardware bridge.
 
-The parts we cannot do are stated just as plainly: this kernel has no user namespaces, so Chromium-based apps need `--no-sandbox`; statically linked glibc programs cannot run under Android seccomp; the path layer guarantees that "the program sees a self-consistent world", **not** security isolation. Every one of these boundaries is written out in [Runtime mechanisms](#runtime-mechanisms-husk-0041).
+"Near-native" is a measurable claim, not an adjective: path-related syscalls go from "re-translate every time" to "mostly cache hits", and on the same rootfs `stat` costs a fraction of PRoot's. But the multiplier is device-scoped — an Android 16 syscall floor is roughly four times higher than an Android 13 one, which eats most of the cache gain. Numbers in [Performance](#performance); the methodology is stated in that section.
 
 > Browsing this repo with an agent: read [`AGENTS.md`](AGENTS.md) first — positioning, red lines, repo map and reading order live there.
 
