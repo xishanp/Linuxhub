@@ -152,7 +152,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 | `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系 |
 | 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | universal 新驱动（默认） | 不按 `deviceName` 猜档，原因写入 `doro-gpu-selection.log` |
 
-2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。这条只证明权威 `arch <= 9` 的旧驱动分支可用；v10+ 的 universal 新驱动仍以实机桌面回归为准。
+2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。v10 的天玑 8200（Mali-G610）与 v13 的天玑 9500S（Mali-G925）同日均由用户实机确认“完美运行”；G710、v11、v14 仍以实机桌面回归为准。
 
 旧档还会自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
 
@@ -315,7 +315,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 | --- | --- | --- |
 | v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 |
 | v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 |
-| v10 | G710（天玑 9000 / 9000+） | universal 新驱动 |
+| v10 | G710 / G610（天玑 9000 / 9000+、8200） | universal 新驱动 |
 | v11 | G715 / G615（天玑 9200 / 8300 / 8350） | **universal 新驱动** |
 | v12 | G720（天玑 9300 系） | **universal 新驱动** |
 | v13 | G925 / Immortalis（天玑 9400 系、9500S） | **universal 新驱动** |
@@ -324,8 +324,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
-- 天玑 9500S（arch v13）已于 2026-12-14 由用户实机确认成功进入 GNOME 桌面；驱动侧 PanProbe 41 项全过。当前还不能从“进入桌面”直接推出全程硬件 Zink/EGL，帧率、是否落到 llvmpipe 和长时间稳定性仍待日志与长跑确认。
-- 9400E / 9500S 的小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸；后续只有实机日志证明后才按 GPU family 定向处理。
+- 天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）已于 2026-12-14 由用户实机确认“完美运行”；9500S 驱动侧 PanProbe 41 项全过。该结论是用户侧端到端反馈，暂不替代实验室帧率、渲染器与 30 分钟长跑日志。
+- 9400E 的小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最新包复测。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸；后续只有实机日志证明后才按 GPU family 定向处理。
 
 ## 七、USB 与局域网远程桌面
 
@@ -453,12 +453,12 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9） |
+| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9）、Mali-G610（天玑 8200，arch v10）、Mali-G925（天玑 9500S，arch v13） |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
 
-**参考机（已实测，都能起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1 2+6 @4.32GHz，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB）。
+**参考机（已实测，都能起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1 2+6 @4.32GHz，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB）、天玑 9500S（Mali-G925，arch v13）与天玑 8200（Mali-G610，arch v10）用户实机。
 
 > 页大小是厂商内核的编译选项（`CONFIG_ARM64_PAGE_SHIFT`），不是 SoC 属性 —— 这台骁龙 8 至尊的出厂内核版本串就是 `…-4k`，不是被应用强制成 4 KiB。16 KiB / 64 KiB 的机器仍按上表按真机兼容为准。
 

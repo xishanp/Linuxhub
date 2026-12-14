@@ -22,8 +22,8 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 新增 universal 驱动（Mesa 26.3.1，覆盖 v6–v14，含 `G925-Immortalis`），随包内置 33.9 MB。
 - 会话启动前用 `husk-gpu-probe` 直接读取 kbase `RAW_GPU_ID`，按 Mesa 的 `pan_arch()` 规则计算 arch：**universal 新驱动是默认，只有权威 arch ≤9 才选旧驱动**；内核结果标记为 `authority=authoritative_arch scope=arch`，只对 arch 负责。内核 UAPI 不可用时，`deviceName` 只作为 `fallback_name` 诊断，不参与 ICD 选择，仍保留新版并记录 `not_authoritative_kbase_default_newgen`。探针与最终选路分别写入 `/tmp/doro-gpu-probe.log`、`/tmp/doro-gpu-selection.log`；arch ≥10 时用 `--vk` 实测候选 ICD，失败记录 `newgen_vk_unavailable_default_newgen`，不会再偷偷降级到旧驱动。
 - 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` / `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（上游 panvk CI 同款）。
-- 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。天玑 9500S（arch v13）已由用户实机确认成功进入 GNOME 桌面；9400e 的显示稳定性仍待确认。
-- 撤回全局 32/16 客户区对齐：该规避会同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。9400E / 9500S 小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实，后续只在实机日志证明后按 GPU family 定向处理。
+- 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）已由用户实机确认“完美运行”；9500S PanProbe 为 41 项全过。9400e 的显示稳定性仍待确认。
+- 撤回全局 32/16 客户区对齐：该规避会同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。9400E 小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最新包复测，后续只在实机日志证明后按 GPU family 定向处理。
 
 ### 二·补、加载器随包更换（12 月 13 日夜）
 

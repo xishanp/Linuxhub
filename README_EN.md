@@ -281,8 +281,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - The two chains diverge only at the GPU driver, Vulkan ICD and device-node layer.
 - Apps never need to know whether they run on Qualcomm or MediaTek.
 - MediaTek routing reads `RAW_GPU_ID` through kbase. The universal new driver is the default; only an authoritative `arch <= 9` result selects the legacy driver. Probe failures retain the new driver and write an explicit reason instead of silently switching.
-- MediaTek Dimensity 9500S (arch v13) has been confirmed entering the GNOME desktop on a user device (2026-12-14). Whether the full path stays on hardware Zink/EGL, plus frame rate and long-run stability, still needs log confirmation.
-- The link between 9400E / 9500S small- or large-window exit 139 and AFBC/WSI pitch is unproven. The global 32/16 client-area alignment added on 2026-12-13 has been reverted so it no longer changes desktop dimensions for Qualcomm or MediaTek in `exact / custom / scaled`; any future retry must be GPU-family scoped and backed by device logs.
+- MediaTek Dimensity 9500S (arch v13) and Dimensity 8200 (Mali-G610, arch v10) have been confirmed running normally on user devices (2026-12-14). The 9500S driver probe reports 41 pass / 0 fail. These are end-to-end user reports, not substitutes for lab-captured renderer, frame-rate and 30-minute stability logs.
+- The link between the 9400E small- or large-window exit 139 and AFBC/WSI pitch is unproven; historical 9500S window-crash reports need retesting with the latest package. The global 32/16 client-area alignment added on 2026-12-13 has been reverted so it no longer changes desktop dimensions for Qualcomm or MediaTek in `exact / custom / scaled`; any future retry must be GPU-family scoped and backed by device logs.
 - GPU failures fall back explicitly; software rendering is never presented as hardware acceleration.
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**
@@ -411,7 +411,7 @@ flowchart TB
 | Husk kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages depend on the device (not verified) |
 | Static binaries | musl / Rust static ELF works; **glibc static binaries cannot run under Android seccomp** |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver |
+| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; verified Adreno 825 / 830v1, Mali-G77 MC9 (arch v9), Mali-G610 (Dimensity 8200, arch v10) and Mali-G925 (Dimensity 9500S, arch v13) |
 | Remote desktop | USB or same LAN |
 | Browser | Chrome / Edge 109+ and any browser with WebCodecs |
 | Storage | App-private rootfs plus Android shared storage binding |
