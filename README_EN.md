@@ -348,8 +348,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hades`
 - Package `com.linuxhub.myth`, versionCode `203`, ARM64 only
-- APK Signature Scheme v3, installer 1,957,239,502 B
-- APK SHA-256: `6306364368b94e5e894929e242521a2ad433d89c3e06f175ab0b5289725bce28`
+- APK Signature Scheme v3, installer 1,957,247,354 B
+- APK SHA-256: `0c170acbed5040ae9846e6b34d8968bfa0155f1fc348c0025db199781581d42e`
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text

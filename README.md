@@ -391,8 +391,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
 - 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包 1,957,239,502 B
-- APK SHA-256：`6306364368b94e5e894929e242521a2ad433d89c3e06f175ab0b5289725bce28`
+- APK Signature Scheme v3 签名，安装包 1,957,247,354 B
+- APK SHA-256：`0c170acbed5040ae9846e6b34d8968bfa0155f1fc348c0025db199781581d42e`
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
