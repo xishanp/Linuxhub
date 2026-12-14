@@ -152,7 +152,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 | `arch <= 9` 且 `authority=authoritative_arch` | 现役旧驱动（FristOneRR 1.2.0） | 只有明确旧 arch 才选旧版，天玑 700–1200、G77/G78 系；本地呈现保持原直连路径 |
 | 探针缺失 / 跑不起来 / 内核不可用 / `arch=-1` / 缺 universal 运行库 / universal ICD 枚举不到设备 | universal 新驱动（默认） | 不按 `deviceName` 猜档，原因写入 `doro-gpu-selection.log` |
 
-2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。v10 的天玑 8200（Mali-G610）与 v13 的天玑 9500S（Mali-G925）同日均由用户实机确认“完美运行”；G710、v11、v14 仍以实机桌面回归为准。
+2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`，GNOME 成功进桌面。用户侧同日报回：v10 的天玑 8200（G610）、整个 v12 档（G720 MC12，含天玑 9300 / 9300+ / 9400E）和整个 v13 档（G925 MC12，含天玑 9400 / 9500S）均可正常使用。当前剩余未完成桌面验收的是 G710（v10）、v11 与 v14。
 
 新代 Mali（权威 `arch >= 10`）的本地呈现不再把 SurfaceView 的 BufferQueue 直接交给 guest，而是复用远程呈现已有的宿主 AHB 环：guest 写入宿主分配的线性 AHB，宿主先锁存并同步 cache，再用 GL 上传并通过 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率使用设置页 `desktopFps`，桌面尺寸继续使用 `native / scaled / exact / custom` 计算值。该路径只在新代 Mali 命中，高通 Turnip、旧 Mali v9 与远程编码器的 ES2 路径不变。
 
@@ -313,21 +313,21 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 天玑的驱动能力按 **GPU 架构代号（arch）** 分档，不按芯片型号。安装后由探针自动认，用户不需要选：
 
-| GPU 架构 | 代表芯片 | 挂哪份驱动 |
-| --- | --- | --- |
-| v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 |
-| v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 |
-| v10 | G710 / G610（天玑 9000 / 9000+、8200） | universal 新驱动 |
-| v11 | G715 / G615（天玑 9200 / 8300 / 8350） | **universal 新驱动** |
-| v12 | G720（天玑 9300 系） | **universal 新驱动** |
-| v13 | G925 / Immortalis（天玑 9400 系、9500S） | **universal 新驱动** |
-| v14 | G1-Ultra（天玑 9500 / 9500 Pro） | **universal 新驱动** |
+| GPU 架构 | 代表芯片 | 挂哪份驱动 | 用户侧状态 |
+| --- | --- | --- | --- |
+| v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 | 待逐机回归 |
+| v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 | ✅ 已验证 |
+| v10 | G710 / G610（天玑 9000 / 9000+、8200） | universal 新驱动 | 🟡 G610 已确认；G710 仍失败待查 |
+| v11 | G715 / G615（天玑 9200 / 8300 / 8350） | **universal 新驱动** | 待实机验收 |
+| v12 | G720 MC12（天玑 9300 / 9300+ / 9400E） | **universal 新驱动** | ✅ 用户确认整档可用 |
+| v13 | G925 MC12（天玑 9400 / 9500S） | **universal 新驱动** | ✅ 用户确认整档可用 |
+| v14 | G1-Ultra（天玑 9500 / 9500 Pro） | **universal 新驱动** | 待实机验收 |
 
 - universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
-- 天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）已于 2026-12-14 由用户实机确认“完美运行”；9500S 驱动侧 PanProbe 41 项全过。该结论是用户侧端到端反馈，暂不替代实验室帧率、渲染器与 30 分钟长跑日志。
-- 天玑 9400E 是 Immortalis-G720 MC12（arch v12），不是 G925/v13；其早期小窗或大窗 139 与白横线需用最终宿主 AHB 呈现包复测。历史 9500S 小窗 139 同样进入复测范围。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。
+- 用户侧 2026-12-14 确认：**v12 整档（G720 MC12，天玑 9300 / 9300+ / 9400E）与 v13 整档（G925 MC12，天玑 9400 / 9500S）均可正常使用**。v12 早先的小窗 139 / 白横线不再作为阻塞项；9500S 驱动侧 PanProbe 41 项全过。该结论是用户端到端反馈，实验室渲染器、帧率与 30 分钟长跑原始日志仍可后续补测。
+- 当前真正剩余的桌面支持空白只有 **G710（v10）**、**v11** 和 **v14**，不再把 v12 / v13 列为待复测。2026-12-13 的全局 32/16 客户区对齐保持撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。
 
 ## 七、USB 与局域网远程桌面
 
@@ -455,7 +455,7 @@ flowchart TB
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（arch v9）、Mali-G610（天玑 8200，arch v10）、Mali-G925（天玑 9500S，arch v13） |
+| GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已验证 Adreno 825、**Adreno 830v1**、Mali-G77 MC9（v9）、Mali-G610（v10）、Mali-G720 MC12（v12 整档）与 Mali-G925 MC12（v13 整档）；G710、v11、v14 待补 |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |

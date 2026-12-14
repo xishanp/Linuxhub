@@ -43,15 +43,14 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 
 ## 2026-12-14 实机进展
 
-- 天玑 9500S（arch v13）与天玑 8200（Mali-G610，arch v10）均已由用户实机确认“完美运行”。
-- 这证明 v10 与 v13 的 guest kbase + universal 驱动 + 桌面链路至少各有一条可走通；
-  但不等于所有同 arch 机型、长时间稳定性或全程硬件加速都已覆盖。
-- 天玑 9400E 的官方 GPU 是 Immortalis-G720 MC12，`arch v12`，不是 G925/v13；其“能进桌面但切换页面有白横线”的反馈，纳入新代 Mali 宿主 AHB 呈现路径的最终包复测。
+- 用户侧确认：天玑 8200（Mali-G610 / v10）、**v12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **v13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常使用。
+- v12 早期的小窗 139 / 白横线不再作为阻塞项；9500S PanProbe 为 `41 pass / 0 fail`。
+- 当前剩余桌面支持空白是 G710（v10）、v11、v14；长时间稳定性或全程硬件加速原始日志仍可后续补测。
 - LinuxHub App 在权威探针确认 `arch >= 10` 后，本地 SurfaceView 复用远程呈现的宿主线性 AHB 环：guest 写入 AHB，宿主 lock / cache sync 后用 GL 上传并由 `eglSwapBuffers` 输出；GLES3 直接按 gralloc stride 上传，GLES2 保留逐行打包兜底。桌面分辨率与 `desktopFps` 仍取设置页。高通、旧 v9 与远程编码器 ES2 路径不变。
 
 ## 尚未验证（UNVERIFIED）
 
-1. 9500S / 8200 已由用户实机确认正常使用，但仍需日志确认会话实际使用的是硬件 Zink/EGL 还是 llvmpipe。
+1. v12 / v13 整档与 8200 已由用户侧确认正常使用，但仍需日志确认会话实际使用的是硬件 Zink/EGL 还是 llvmpipe。
    新探针把“内核 arch 可读”和“候选驱动可枚举”分开记录；`authority=authoritative_arch`
    只对 arch 负责，不能当成桌面可用证明。arch ≥ 10 时还会用 `--vk` 实测候选 ICD；
    枚举失败会记录 `reason=newgen_vk_unavailable_default_newgen`，仍保留新版。`source=vk_name /
@@ -59,9 +58,9 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 2. 桌面（Mutter 46 → Cogl → Zink → PanVK）实际帧率与稳定性。
 3. 与 `mali-vk/`（FristOneRR）在同一次会话里共存时的 ICD 选择结果。
 
-v10 的天玑 8200 与 v13 的天玑 9500S 已完成用户侧端到端验收；G710、v11、其余 v13 / v14 机型以及长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
+v10 的天玑 8200、v12 整档与 v13 整档已完成用户侧端到端验收；G710、v11、v14 以及长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
 
-2026-12-14 备注：9400E（G720 / v12）的早期小窗或大窗 139、白横线与 AFBC/WSI pitch 的关系尚未证实；历史 9500S 小窗 139 需按最终宿主 AHB 呈现包复测。全局 32/16 客户区对齐继续保持撤回，不能改变高通或 MediaTek 的 `exact / custom / scaled` 桌面尺寸。
+2026-12-14 备注：用户已确认 V12 整档（含 9400E）可用，早期小窗或大窗 139、白横线不再作为发布阻塞项；具体 AFBC/WSI pitch 根因仍可留作诊断。全局 32/16 客户区对齐继续保持撤回，不能改变高通或 MediaTek 的 `exact / custom / scaled` 桌面尺寸。
 
 ## 发布前 ABI/加载检查（2026-12-14）
 
