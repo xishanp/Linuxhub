@@ -283,7 +283,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - MediaTek routing reads `RAW_GPU_ID` through kbase. The universal new driver is the default; only an authoritative `arch <= 9` result selects the legacy driver. Probe failures retain the new driver and write an explicit reason instead of silently switching.
 - For authoritative Mali `arch >= 10`, the local presenter reuses the mature remote-presenter AHB ring: the guest renders into host-owned linear buffers, the host locks and cache-syncs them, uploads through GLES (direct stride upload in GLES3, row packing fallback in GLES2), and publishes with `eglSwapBuffers`. Settings still control desktop resolution and `desktopFps`; Qualcomm, legacy v9 Mali and the remote encoder ES2 path are unchanged.
 - On 2026-12-14, users confirmed both the **whole v12 family** (Mali-G720 MC12: Dimensity 9300 / 9300+ / 9400E) and the **whole v13 family** (Mali-G925 MC12: Dimensity 9400 / 9500S) as usable end to end. The 9500S driver probe reports 41 pass / 0 fail. Earlier v12 window exit-139 and white-scanline reports are no longer blockers. These remain user reports; lab-captured renderer, frame-rate and 30-minute stability logs can still be added later.
-- The only remaining desktop-support gaps are **G710 (v10)**, **v11** and **v14**. The global 32/16 client-area alignment added on 2026-12-13 remains reverted so it cannot alter `exact / custom / scaled` desktop dimensions for Qualcomm or MediaTek.
+- The Dimensity 8300 family (Mali-G615 / v11) has passed on-device. The devices still without a successful end-to-end sample are **G710 (v10)**, **G715 / Dimensity 9200 (v11)** and **v14**; G710 is untested, not known-broken. The global 32/16 client-area alignment added on 2026-12-13 remains reverted so it cannot alter `exact / custom / scaled` desktop dimensions for Qualcomm or MediaTek.
 - GPU failures fall back explicitly; software rendering is never presented as hardware acceleration.
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**
@@ -412,7 +412,7 @@ flowchart TB
 | Husk kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages depend on the device (not verified) |
 | Static binaries | musl / Rust static ELF works; **glibc static binaries cannot run under Android seccomp** |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
-| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; verified Adreno 825 / 830v1, Mali-G77 MC9 (v9), Mali-G610 (v10), the whole Mali-G720 MC12 v12 family and the whole Mali-G925 MC12 v13 family; G710, v11 and v14 remain to be verified |
+| GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; verified Adreno 825 / 830v1, Mali-G77 MC9 (v9), Mali-G610 (v10), Mali-G615 (Dimensity 8300 family / v11), the whole Mali-G720 MC12 v12 family and the whole Mali-G925 MC12 v13 family; G710, G715 (Dimensity 9200) and v14 still have no successful sample |
 | Remote desktop | USB or same LAN |
 | Browser | Chrome / Edge 109+ and any browser with WebCodecs |
 | Storage | App-private rootfs plus Android shared storage binding |

@@ -43,9 +43,9 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 
 ## 2026-12-14 实机进展
 
-- 用户侧确认：天玑 8200（Mali-G610 / v10）、**v12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **v13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常使用。
+- 用户侧确认：天玑 8200（Mali-G610 / v10）、天玑 8300 系（Mali-G615 / v11）、**v12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **v13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常使用。
 - v12 早期的小窗 139 / 白横线不再作为阻塞项；9500S PanProbe 为 `41 pass / 0 fail`。
-- 当前剩余桌面支持空白是 G710（v10）、v11、v14；长时间稳定性或全程硬件加速原始日志仍可后续补测。
+- 当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。长时间稳定性或全程硬件加速原始日志仍可后续补测。
 - LinuxHub App 在权威探针确认 `arch >= 10` 后，本地 SurfaceView 复用远程呈现的宿主线性 AHB 环：guest 写入 AHB，宿主 lock / cache sync 后用 GL 上传并由 `eglSwapBuffers` 输出；GLES3 直接按 gralloc stride 上传，GLES2 保留逐行打包兜底。桌面分辨率与 `desktopFps` 仍取设置页。高通、旧 v9 与远程编码器 ES2 路径不变。
 
 ## 尚未验证（UNVERIFIED）
@@ -58,7 +58,7 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 2. 桌面（Mutter 46 → Cogl → Zink → PanVK）实际帧率与稳定性。
 3. 与 `mali-vk/`（FristOneRR）在同一次会话里共存时的 ICD 选择结果。
 
-v10 的天玑 8200、v12 整档与 v13 整档已完成用户侧端到端验收；G710、v11、v14 以及长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
+v10 的天玑 8200、v11 的天玑 8300 系、v12 整档与 v13 整档已完成用户侧端到端验收；G710、G715（天玑 9200）与 v14 尚无成功实测样本，长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
 
 2026-12-14 备注：用户已确认 V12 整档（含 9400E）可用，早期小窗或大窗 139、白横线不再作为发布阻塞项；具体 AFBC/WSI pitch 根因仍可留作诊断。全局 32/16 客户区对齐继续保持撤回，不能改变高通或 MediaTek 的 `exact / custom / scaled` 桌面尺寸。
 
@@ -76,7 +76,7 @@ dlopen=ok vk_icdGetInstanceProcAddr=ok
 ```
 
 这证明**动态依赖闭包和 ICD 入口能被加载**，不证明 `/dev/mali0` ioctl、Vulkan 物理设备、
-EGL/Zink 或 Mutter 上屏成功。后者仍必须在 v13/v11 真机验收。首轮检查曾实际发现：
+EGL/Zink 或 Mutter 上屏成功。后者仍必须在新代 Mali 真机验收。首轮检查曾实际发现：
 
 - 原 rootfs 缺 `libSPIRV-Tools.so`；
 - 原 Wayland 1.22 缺 `wl_fixes_interface` / `wl_display_create_queue_with_name`；

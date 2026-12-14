@@ -21,16 +21,17 @@
 | Mali-G77 MC9（RMX3357 / MT6893） | 9 | 旧 `fristonerr-1.2.0` | ✅ | ✅ | ✅ | ✅ | ✅ 2400×1080 | ✅ 30 min / 60.69 fps（HuskWD 378–380） | ✅ 已验证 |
 | Adreno 825（PLE110 / SM8735） | — | Turnip `d211037c` | ✅ | ✅ | ✅ | ✅ | ✅ 2362×1080 | 🟡 有过长跑，未按本表口径重测 | ✅ 已验证 |
 | Mali-G610 MC6（天玑 8200 用户实机） | 10 | universal 新驱动（arch 10） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ✅ 用户实机确认（2026-12-14） | 🟡 用户反馈“完美运行”；未按 30 min 日志口径复核 | ✅ 用户确认 |
-| Mali-G710（天玑 9000S 用户报） | 10 | universal 新驱动（arch 10） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ❌ 报"进不去桌面"，未取日志 | UNKNOWN | ❌ 待修 |
-| Mali-G715 / G615（天玑 9200 / 8300） | 11 | universal 新驱动（arch 11） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 🟡 待实机 |
+| Mali-G710（天玑 9000S 用户报） | 10 | universal 新驱动（arch 10） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN（此前报进不去桌面，未取日志） | UNKNOWN | 🟡 尚无成功实测样本，不判定为跑不通 |
+| Mali-G615（天玑 8300 系用户实机） | 11 | universal 新驱动（arch 11） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ✅ 用户实机确认 | UNKNOWN | ✅ 已实机跑通 |
+| Mali-G715（天玑 9200） | 11 | universal 新驱动（arch 11） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 🟡 尚无成功实测样本 |
 | Mali-G720 MC12（天玑 9300 / 9300+ / 9400E） | 12 | universal 新驱动（arch 12） | 🟡 用户侧通过；原始探针日志待补 | 🟡 家族用户侧通过 | 🟡 家族用户侧通过；硬件链路日志待补 | ✅ 家族用户侧确认 | ✅ 用户确认 V12 整档正常（2026-12-14） | ✅ 用户侧确认；30 min 日志待补 | ✅ V12 整档 |
 | Mali-G925 MC12（天玑 9400 / 9500S） | 13 | 新 `panvk-kbase` universal 33.9 MB | ✅ 9500S：`41 pass / 0 fail`、`gpu_id 0xd8300015` | ✅ 9500S 新驱动实机可用 | 🟡 用户确认正常使用，但未取日志区分硬件 Zink / llvmpipe | ✅ 家族用户侧确认 | ✅ 用户确认 V13 整档正常（2026-12-14） | ✅ 用户侧确认；30 min 日志待补 | ✅ V13 整档 |
 | Mali v14 | 14 | 新驱动 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 🟡 待实机 |
 
 ## 几条不能省的注解
 
-- 2026-12-14 用户实机确认：天玑 8200（G610 / v10）、v12 整档（G720 MC12）与 v13 整档（G925 MC12）均可正常使用。这是用户侧端到端反馈，不等于已经采集完六台阶的全部原始日志；支持结论可以打勾，工程日志仍按 UNKNOWN / 🟡 保留。
-- **当前剩余支持空白只有 G710（v10）、v11 与 v14。**
+- 2026-12-14 用户实机确认：天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、v12 整档（G720 MC12）与 v13 整档（G925 MC12）均可正常使用。这是用户侧端到端反馈，不等于已经采集完六台阶的全部原始日志；支持结论可以打勾，工程日志仍按 UNKNOWN / 🟡 保留。
+- **当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。**
 - **v13 的 `deviceName` 是合并名 `Mali-G725/G925`**：上游 27.0 才拆开，别把它当成"识别错了"。
 - **旧驱动没有 `G925` 这一行**，v13 会落到 `G725` 那行匹配；能匹配 ≠ 能渲染。
 - **9400E 的型号/arch 已校正**：MediaTek 官方规格是 Immortalis-G720 MC12，属 `arch v12`；天玑 9400 / 9500S 才是 Immortalis-G925，属 `arch v13`。不能把 9400E 的历史白线归到 G925 家族。
