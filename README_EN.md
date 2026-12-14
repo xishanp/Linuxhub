@@ -282,6 +282,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - Apps never need to know whether they run on Qualcomm or MediaTek.
 - MediaTek routing reads `RAW_GPU_ID` through kbase. The universal new driver is the default; only an authoritative `arch <= 9` result selects the legacy driver. Probe failures retain the new driver and write an explicit reason instead of silently switching.
 - MediaTek Dimensity 9500S (arch v13) has been confirmed entering the GNOME desktop on a user device (2026-12-14). Whether the full path stays on hardware Zink/EGL, plus frame rate and long-run stability, still needs log confirmation.
+- The link between 9400E / 9500S small- or large-window exit 139 and AFBC/WSI pitch is unproven. The global 32/16 client-area alignment added on 2026-12-13 has been reverted so it no longer changes desktop dimensions for Qualcomm or MediaTek in `exact / custom / scaled`; any future retry must be GPU-family scoped and backed by device logs.
 - GPU failures fall back explicitly; software rendering is never presented as hardware acceleration.
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**
@@ -346,8 +347,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hades`
 - Package `com.linuxhub.myth`, versionCode `203`, ARM64 only
-- APK Signature Scheme v3, installer 1,957,240,590 B
-- APK SHA-256: `adbf63519160bbc8a370692c5d467133e9d26e5bdc7fd8ed2f4f8fd40136763f`
+- APK Signature Scheme v3, installer 1,957,239,502 B
+- APK SHA-256: `6306364368b94e5e894929e242521a2ad433d89c3e06f175ab0b5289725bce28`
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text

@@ -325,6 +325,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
 - 天玑 9500S（arch v13）已于 2026-12-14 由用户实机确认成功进入 GNOME 桌面；驱动侧 PanProbe 41 项全过。当前还不能从“进入桌面”直接推出全程硬件 Zink/EGL，帧率、是否落到 llvmpipe 和长时间稳定性仍待日志与长跑确认。
+- 9400E / 9500S 的小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实。2026-12-13 的全局 32/16 客户区对齐已撤回，避免同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸；后续只有实机日志证明后才按 GPU family 定向处理。
 
 ## 七、USB 与局域网远程桌面
 
@@ -388,8 +389,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
 - 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包 1,957,240,590 B
-- APK SHA-256：`adbf63519160bbc8a370692c5d467133e9d26e5bdc7fd8ed2f4f8fd40136763f`
+- APK Signature Scheme v3 签名，安装包 1,957,239,502 B
+- APK SHA-256：`6306364368b94e5e894929e242521a2ad433d89c3e06f175ab0b5289725bce28`
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
