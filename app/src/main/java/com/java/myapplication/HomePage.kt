@@ -680,18 +680,11 @@ private fun HomeEnvironmentCard(
         ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .background(AppleSurface.copy(alpha = 0.76f), RoundedCornerShape(17.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.home_linuxhub_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(68.dp),
-                    )
-                }
+                Image(
+                    painter = painterResource(R.drawable.home_linuxhub_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(78.dp),
+                )
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
                         text = "当前环境",

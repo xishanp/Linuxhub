@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · USB / LAN remote desktop
+  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · native Android app windows · USB / LAN remote desktop
 </p>
 
 <p align="center">
@@ -245,6 +245,15 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - Battery and storage: Android system services → desktop status and file views.
 - Every bridge runs under the LinuxHub app UID and only uses permissions the user has granted; none of it is a privilege-escalation channel.
 
+### 7. Native Android app windows (vendor-neutral)
+
+- Open **Lab → Native APK apps**, authorise Shizuku, then use the dedicated selector to search and tick individual apps; nothing is added by default and the drawer can be cleared at any time.
+- Each selected app runs in its own GNOME window: Shizuku creates a virtual display, MediaCodec streams H.264, and GNOME / Mutter provides the title bar, move, resize and multi-window behaviour. This is not a mirrored phone screen.
+- It does not require the vendor `FEATURE_FREEFORM_WINDOW_MANAGEMENT` feature or a per-ROM freeform whitelist. Shizuku is the only external prerequisite; no root, unlocked bootloader or system-partition writes are needed.
+- The default content area is roughly 9:20 and remains freely resizable. The virtual display follows the real content allocation, DPI scales with the window, the picture keeps its aspect ratio, and widening the window no longer rotates the whole image automatically.
+- Mouse / touchpad clicks, drag, wheel, hardware keyboard and text input are injected into that app's display. Dock entries use the real app icon and Wayland `app_id`; up to four windows can be open at once.
+- Current scope is video and input. Window-level bidirectional file drag-and-drop, clipboard sharing and notification sync are not promised in this build.
+
 ## Download, networking and installation
 
 | Stage | Implementation |
@@ -352,8 +361,8 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hades`
 - Package `com.linuxhub.myth`, versionCode `203`, ARM64 only
-- APK Signature Scheme v3, installer 1,957,270,422 B
-- APK SHA-256: `c25c75ca049dc05c0f59815290b11265b76352c4daa307df596db6516a43acb0`
+- APK Signature Scheme v3, installer 1,957,430,258 B
+- APK SHA-256: `e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09`
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
@@ -417,6 +426,7 @@ flowchart TB
 | Static binaries | musl / Rust static ELF works; **glibc static binaries cannot run under Android seccomp** |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno and Mali; MediaTek defaults to the universal new driver, with authoritative `arch <= 9` using the legacy driver; every family with real-device data currently has a confirmed end-to-end GNOME desktop result; per-family evidence is in the [GPU compatibility matrix](docs/gpu-compat-matrix.md) |
+| Android app windows | Requires Shizuku installed and authorised; no root, no unlocked bootloader, no vendor freeform feature |
 | Remote desktop | USB or same LAN |
 | Browser | Chrome / Edge 109+ and any browser with WebCodecs |
 | Storage | App-private rootfs plus Android shared storage binding |
@@ -436,6 +446,7 @@ flowchart TB
 - The main path is Wayland + HuskWD; Xwayland only serves compatible apps.
 - No root, no unlocked bootloader, no virtual machine.
 - Both GPU vendors share one desktop and one presentation interface.
+- Android app windows use Shizuku plus virtual displays; a ROM freeform whitelist is not a prerequisite.
 - Hardware access only uses permissions Android has granted to LinuxHub.
 - Performance is always stated with the device: what reproduces is "N× faster than PRoot on device X", never an unconditional multiplier.
 - This is a userland environment, not a security sandbox.

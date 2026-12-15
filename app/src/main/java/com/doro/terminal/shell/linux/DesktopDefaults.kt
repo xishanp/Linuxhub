@@ -95,6 +95,11 @@ internal object DesktopDefaults {
             executable = true,
         ),
         ProfileAsset(
+            "$ASSET_ROOT/husk-android-window.py",
+            "husk-android-window",
+            executable = true,
+        ),
+        ProfileAsset(
             "$ASSET_ROOT/linuxhub-deb-installer.sh",
             "linuxhub-deb-installer",
             executable = true,

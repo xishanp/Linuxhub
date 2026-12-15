@@ -1,9 +1,9 @@
 package com.java.myapplication
 
-import android.os.Handler
-import android.os.Looper
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.view.WindowManager
@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,15 +27,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import ai.lotus.liquidglass.LiquidGlassSurface
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import ai.lotus.liquidglass.rememberLiquidPress
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -49,8 +59,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,13 +102,12 @@ internal val XBackground = AppleCanvas
 internal val XText = AppleInk
 
 @Composable
-fun TerminalSettingsPage() {
+fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
     val displayMode = rememberStringPreference(prefs, "displayResolutionMode", "native")
     val touchMode = rememberStringPreference(prefs, "touchMode", "1")
     val availability = settingsAvailability(displayMode, touchMode)
-    var labsOpen by remember { mutableStateOf(false) }
     // 老版本存过 "auto"（自动旋转，会直接把桌面弄死）：一次性改成横屏，
     // 否则这一项会显示成原始值 "auto"，用户以为还是自动。
     LaunchedEffect(Unit) {
@@ -109,11 +128,6 @@ fun TerminalSettingsPage() {
             prefs.edit().putBoolean("doroTouchModeNoDirectV1", true).apply()
         }
     }
-    if (labsOpen) {
-        LabsPage(onBack = { labsOpen = false })
-        return
-    }
-
     // 图形路线由设备能力探测决定，不由用户选择。换机型、换 ROM 后自动跟着变，
     // 不存在「选错了就黑屏」这种状态。高通和天玑共用这一个字段。
     var detectedGpu by remember { mutableStateOf<GpuRenderMode?>(null) }
@@ -151,7 +165,7 @@ fun TerminalSettingsPage() {
                 ActionSetting("恢复默认背景", "清除") { AppWallpaper.clear(context) }
             }
             SettingSection("实验室")
-            ActionSetting("实验室功能", "Shizuku · 自由窗口 · 安卓应用") { labsOpen = true }
+            ActionSetting("实验室功能", "Shizuku · 原生窗口 · 安卓应用") { onOpenLabs() }
 
             SettingSection("图形路线")
             val gpu = detectedGpu
@@ -238,64 +252,97 @@ private fun shizukuText(state: ShizukuBridge.State): String = when (state) {
 }
 
 /**
- * 实验室：一个入口，一个功能。
+ * 实验室 · 原生 APK 应用（设置页的二级页面）。
  *
- * 只放还没上主线、但已经能用清楚的东西。现在只有一项「原生 APK 应用」——
- * 前置条件（Shizuku、自由窗口）全部收在这一项里面，不单独占位。
+ * 页面本身就是应用选择器：上方只保留 Shizuku 状态，下面是可搜索、可滚到底的
+ * 应用列表。不再把所有内容塞进设置页的纵向滚动区，也不自动选择全部应用。
+ */
+/**
+ * 实验室（二级页）。
  *
- * 2026-12-05：原来的「deb 应用上桌面」和「自检」两条入口已按用户要求撤掉，
- * 只剩这一项。自检引擎（[EnvironmentSelfCheck]）还留在树里，没接 UI。
+ * 由设置页通过 SetupPage.LABS 真正导航进来，不叠加在设置页里，所以底部导航栏不会出现。
  */
 @Composable
-private fun LabsPage(onBack: () -> Unit) {
+internal fun LabsPage(
+    onBack: () -> Unit,
+    onOpenNativeApps: () -> Unit,
+) {
     val context = LocalContext.current
-    var appsOpen by remember { mutableStateOf(false) }
-    if (appsOpen) {
-        LabsNativeApkPage(onBack = { appsOpen = false })
-        return
-    }
+    val selectedCount = AndroidAppsToDesktop.selected(context).size
+    BackHandler(onBack = onBack)
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .statusBarsPadding().navigationBarsPadding()
         ) {
-            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
-            LinuxHubPageHeader("实验室")
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+            Row(
+                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingSection("功能")
-                ActionSetting(
-                    "原生 APK 应用",
-                    if (AndroidAppsToDesktop.isEnabled(context)) "已开启" else "未开启",
-                ) { appsOpen = true }
-                Spacer(Modifier.height(20.dp))
+                LinuxHubBackButton(onBack)
+                Spacer(Modifier.width(12.dp))
                 Text(
-                    "把安卓应用放进「打开应用」抽屉，点开就是原生窗口。默认关闭，不写任何东西。",
-                    color = XText, fontSize = 12.sp,
+                    "实验室",
+                    color = XText,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
                 )
-                Spacer(Modifier.height(112.dp))
+            }
+
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenNativeApps,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "原生 APK 应用",
+                                color = XText,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                if (selectedCount > 0) "已选择 $selectedCount 个应用" else "Shizuku 授权 · 选择要放进抽屉的应用",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/**
- * 实验室 · 原生 APK 应用。
- *
- * 一个功能，三段：窗口能力（Shizuku + 自由窗口）→ 读列表 → 写抽屉。
- * 默认什么都不做；读不到应用列表就明确说读不到，不塞一半。
- */
 @Composable
-private fun LabsNativeApkPage(onBack: () -> Unit) {
+internal fun LabsNativeApkPage(
+    onBack: () -> Unit,
+    onOpenPicker: () -> Unit,
+) {
     val context = LocalContext.current
     var shizuku by remember { mutableStateOf(ShizukuBridge.state(context)) }
-    var freeform by remember { mutableStateOf(ShizukuBridge.freeformEnabled(context)) }
-    var resizable by remember { mutableStateOf(ShizukuBridge.forceResizableEnabled(context)) }
-    var enabled by remember { mutableStateOf(AndroidAppsToDesktop.isEnabled(context)) }
-    var scanned by remember { mutableStateOf<Int?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var selectedCount by remember { mutableStateOf(AndroidAppsToDesktop.selected(context).size) }
     var note by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onBack)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -307,86 +354,39 @@ private fun LabsNativeApkPage(onBack: () -> Unit) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
             ) {
-                SettingSection("自检")
-                ActionSetting("运行自检", if (busy) "…" else "点这里") {
-                    if (busy) return@ActionSetting
-                    busy = true
-                    note = "自检中…"
-                    Thread {
-                        val text = ShizukuBridge.probeFreeform(context) +
-                            "\n应用列表：" + runCatching { AndroidAppBridge.list(context).size }
-                                .getOrDefault(0) + " 个"
-                        Handler(Looper.getMainLooper()).post {
-                            busy = false
-                            note = text
-                        }
-                    }.apply { isDaemon = true }.start()
-                }
-
-                SettingSection("① 窗口能力")
+                SettingSection("① Shizuku")
                 NoteSetting("Shizuku", shizukuText(shizuku))
                 ActionSetting(
                     "授权 / 刷新",
-                    if (shizuku == ShizukuBridge.State.READY) "已授权" else "申请",
+                    when (shizuku) {
+                        ShizukuBridge.State.READY -> "已授权"
+                        ShizukuBridge.State.NO_PERMISSION -> "申请"
+                        else -> "刷新"
+                    },
                 ) {
                     if (shizuku != ShizukuBridge.State.READY) {
                         ShizukuBridge.request()
-                        note = "已在 Shizuku 里发起授权，回来再点一次本行刷新"
+                        note = "已在 Shizuku 里发起授权；返回后再点一次本行刷新"
                     }
                     shizuku = ShizukuBridge.state(context)
                 }
-                NoteSetting("自由窗口", if (freeform && resizable) "已开启" else "未开启")
-                ActionSetting("开启自由窗口", "重启后生效") {
-                    val ok = ShizukuBridge.setFreeform(context, true)
-                    freeform = ShizukuBridge.freeformEnabled(context)
-                    resizable = ShizukuBridge.forceResizableEnabled(context)
-                    note = if (ok) "已写入，重启一次生效" else "写入失败：需要 Shizuku 授权"
-                }
 
-                SettingSection("② 应用列表")
-                NoteSetting(
-                    "读取状态",
-                    when {
-                        scanned != null -> "已读取 $scanned 个"
-                        enabled -> "已开启"
-                        else -> "未读取"
-                    },
-                )
+                SettingSection("② 应用")
                 ActionSetting(
-                    "读取应用列表权限",
-                    if (busy) "读取中…" else "点击授权并扫描",
-                ) {
-                    if (busy) return@ActionSetting
-                    busy = true
-                    note = null
-                    Thread {
-                        val count = runCatching { AndroidAppBridge.list(context).size }.getOrDefault(0)
-                        val synced = if (count > 0) {
-                            AndroidAppsToDesktop.setEnabled(context, true)
-                            AndroidAppsToDesktop.sync(context)
-                        } else {
-                            null
-                        }
-                        Handler(Looper.getMainLooper()).post {
-                            busy = false
-                            scanned = count
-                            enabled = AndroidAppsToDesktop.isEnabled(context)
-                            note = if (count == 0) {
-                                "读不到应用列表：确认系统里没有限制本应用查询应用"
-                            } else {
-                                "已读到 $count 个应用" +
-                                    (synced?.error?.let { "；写入：$it" } ?: "；已写入「打开应用」")
-                            }
-                        }
-                    }.apply { isDaemon = true }.start()
-                }
+                    "选择应用",
+                    if (selectedCount > 0) "已选择 $selectedCount 个" else "未选择",
+                ) { onOpenPicker() }
+                NoteSetting(
+                    "抽屉状态",
+                    if (selectedCount > 0) "已写入「打开应用」" else "未写入",
+                )
 
-                SettingSection("③ 写入抽屉")
-                NoteSetting("当前", if (enabled) "已开启" else "未开启")
-                ActionSetting("关闭并清理", "撤回已写入的图标") {
-                    AndroidAppsToDesktop.setEnabled(context, false)
-                    enabled = false
-                    note = "已清理，抽屉回到原样"
+                SettingSection("③ 抽屉")
+                NoteSetting("已选择", "$selectedCount 个应用")
+                ActionSetting("清空抽屉", "移除全部") {
+                    AndroidAppsToDesktop.clear(context)
+                    selectedCount = 0
+                    note = "已清空「打开应用」里的安卓应用"
                 }
 
                 note?.let {
@@ -395,14 +395,338 @@ private fun LabsNativeApkPage(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    "写入位置：~/.local/share/applications（「打开应用」网格读取的目录）。" +
-                        "点开图标会起真正的安卓应用窗口，不是嵌进桌面的镜像。",
-                    color = XText, fontSize = 12.sp,
+                    "自己选择要放进「打开应用」抽屉的安卓应用；点开后会在 GNOME 桌面里打开独立窗口。",
+                    color = XText,
+                    fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(112.dp))
             }
         }
     }
+}
+
+/**
+ * 选择应用（第三级页面）。
+ *
+ * 搜索框和完整应用列表只在这里出现；主页面只保留 Shizuku、选择应用入口和抽屉控制。
+ */
+@Composable
+internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    var selected by remember { mutableStateOf(AndroidAppsToDesktop.selected(context)) }
+    var apps by remember { mutableStateOf<List<AndroidAppBridge.Entry>?>(null) }
+    var query by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val scanApps: () -> Unit = {
+        if (!busy) {
+            busy = true
+            error = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { AndroidAppBridge.list(context) }.getOrNull()
+                }
+                apps = result
+                busy = false
+                if (result == null) error = "读取应用列表失败，点刷新重试"
+            }
+        }
+    }
+
+    val toggleApp: (AndroidAppBridge.Entry, Boolean) -> Unit = { entry, choose ->
+        val flattened = entry.component.flattenToString()
+        selected = AndroidAppsToDesktop.setSelected(context, flattened, choose)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { AndroidAppsToDesktop.sync(context) }
+            error = result.error?.let { "写入抽屉失败：$it" }
+        }
+    }
+
+    val clearSelection: () -> Unit = {
+        AndroidAppsToDesktop.clear(context)
+        selected = emptySet()
+        error = null
+    }
+
+    LaunchedEffect(Unit) { scanApps() }
+    BackHandler(onBack = onBack)
+
+    val normalizedQuery = query.trim()
+    val filteredApps = remember(apps, normalizedQuery) {
+        val all = apps.orEmpty()
+        if (normalizedQuery.isEmpty()) {
+            all
+        } else {
+            all.filter { entry ->
+                entry.label.contains(normalizedQuery, ignoreCase = true) ||
+                    entry.packageName.contains(normalizedQuery, ignoreCase = true)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .statusBarsPadding().navigationBarsPadding().imePadding()
+        ) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
+            LinuxHubPageHeader("选择应用")
+
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                        singleLine = true,
+                        textStyle = TextStyle(color = XText, fontSize = 15.sp),
+                        cursorBrush = SolidColor(XAccent),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        "搜索应用名称或包名",
+                                        color = XText.copy(alpha = 0.42f),
+                                        fontSize = 14.sp,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    )
+                    if (query.isNotEmpty()) {
+                        LinuxHubPressable(
+                            onClick = { query = "" },
+                            modifier = Modifier.padding(start = 4.dp),
+                            pressedScale = 0.94f,
+                        ) {
+                            Text(
+                                "清除",
+                                color = XAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
+                shape = RoundedCornerShape(26.dp),
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                    val total = apps?.size ?: 0
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            when {
+                                apps == null && busy -> "正在读取应用列表…"
+                                apps == null -> "尚未读取应用列表"
+                                normalizedQuery.isNotEmpty() ->
+                                    "已选择 ${selected.size} 个 · 找到 ${filteredApps.size} 个"
+                                else -> "已选择 ${selected.size} 个 · 共 $total 个应用"
+                            },
+                            color = XText.copy(alpha = 0.58f),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selected.isNotEmpty()) {
+                            LinuxHubPressable(
+                                onClick = clearSelection,
+                                modifier = Modifier.padding(start = 4.dp),
+                                pressedScale = 0.94f,
+                            ) {
+                                Text(
+                                    "清空",
+                                    color = XAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                        LinuxHubPressable(
+                            onClick = { if (!busy) scanApps() },
+                            modifier = Modifier.padding(start = 4.dp),
+                            pressedScale = 0.94f,
+                        ) {
+                            Text(
+                                if (busy) "读取中" else "刷新",
+                                color = if (busy) XText.copy(alpha = 0.32f) else XAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                    error?.let {
+                        Text(
+                            it,
+                            color = Color(0xFFB91C1C),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                    }
+
+                    val loaded = apps
+                    when {
+                        loaded == null -> {
+                            Box(
+                                Modifier.fillMaxWidth().weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (busy) "正在读取应用列表…" else "应用列表尚未读取",
+                                    color = XText.copy(alpha = 0.48f),
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                        loaded.isEmpty() -> {
+                            Box(
+                                Modifier.fillMaxWidth().weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "没有可选择的安卓应用",
+                                    color = XText.copy(alpha = 0.48f),
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                        filteredApps.isEmpty() -> {
+                            Box(
+                                Modifier.fillMaxWidth().weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "没有找到匹配的应用，换个关键词试试",
+                                    color = XText.copy(alpha = 0.48f),
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = 2.dp,
+                                    bottom = 20.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                items(filteredApps) { entry ->
+                                    val flattened = entry.component.flattenToString()
+                                    val checked = flattened in selected
+                                    val iconKey = flattened + "#" + entry.user.hashCode()
+                                    val iconBitmap = remember(iconKey, entry.icon) {
+                                        entry.icon?.let { drawable ->
+                                            runCatching { drawable.toAppIconBitmap(128) }.getOrNull()
+                                        }
+                                    }
+                                    LinuxHubPressable(
+                                        onClick = { toggleApp(entry, !checked) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        pressedScale = 0.985f,
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(
+                                                    if (checked) {
+                                                        XAccent.copy(alpha = 0.09f)
+                                                    } else {
+                                                        Color.Transparent
+                                                    }
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = checked,
+                                                onCheckedChange = null,
+                                                colors = CheckboxDefaults.colors(
+                                                    checkedColor = XAccent,
+                                                    uncheckedColor = XText.copy(alpha = 0.32f),
+                                                ),
+                                            )
+                                            if (iconBitmap != null) {
+                                                Image(
+                                                    bitmap = iconBitmap,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(42.dp)
+                                                        .clip(RoundedCornerShape(11.dp)),
+                                                )
+                                            } else {
+                                                Box(
+                                                    Modifier.size(42.dp)
+                                                        .clip(RoundedCornerShape(11.dp))
+                                                        .background(XAccent.copy(alpha = 0.10f)),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        entry.label.take(1).uppercase(),
+                                                        color = XAccent,
+                                                        fontSize = 16.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                }
+                                            }
+                                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                                Text(
+                                                    entry.label,
+                                                    color = XText,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    entry.packageName,
+                                                    color = XText.copy(alpha = 0.50f),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Drawable.toAppIconBitmap(size: Int): ImageBitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    setBounds(0, 0, size, size)
+    draw(canvas)
+    return bitmap.asImageBitmap()
 }
 
 @Composable

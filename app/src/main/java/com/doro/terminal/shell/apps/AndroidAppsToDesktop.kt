@@ -2,60 +2,74 @@ package com.doro.terminal.shell.apps
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.preference.PreferenceManager
 import com.doro.terminal.shell.linux.ContainerPaths
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Properties
 
 /**
- * 把安卓应用摆进 Linux 一侧的「应用抽屉」（GNOME 的显示应用程序网格）。
+ * 把用户选中的安卓应用写进 Linux 一侧的「应用抽屉」（GNOME 的显示应用程序网格）。
  *
- * 形态：写 `~/.local/share/applications/husk-android-*.desktop`，这是 XDG 标准
- * 位置，GNOME / KDE / Xfce 都认，不需要改任何桌面代码。图标在
- * `~/.local/share/husk-android/icons/`。
+ * 形态：`~/.local/share/applications/husk-android-*.desktop`，图标在
+ * `~/.local/share/husk-android/icons/`。用户勾选哪些应用才生成哪些，不再一次性
+ * 把整台手机的应用全塞进抽屉。
  *
- * 双击之后不是「在桌面里嵌一个安卓窗口」——那要 ActivityView，拿不到权限
- * （见 [AndroidAppBridge]）——而是把启动请求投给宿主，由宿主起真实的安卓应用。
- * 所以点开就是原生应用：它自己的进程、自己的窗口，中间没有任何编码或转发。
- *
- * 只写文件，不碰容器、不碰会话。
+ * 点开后由 `/usr/local/bin/husk-android-window` 在 GNOME 里创建一个独立 GTK 窗口；
+ * 画面和输入通过 [AndroidWindowHost] 与 Shizuku 的虚拟显示器交换，不再走
+ * freeform 或把 App 直接拉到 Android 前台。
  */
 internal object AndroidAppsToDesktop {
 
-    /** 旧版放桌面的位置，现在只用来清理。 */
     private const val LEGACY_DESKTOP_FOLDER = "Desktop/安卓应用"
     private const val LAUNCHER_RELATIVE = "usr/local/bin/husk-android-launch"
+    private const val WINDOW_CLIENT_RELATIVE = "usr/local/bin/husk-android-window"
+    private const val WINDOW_CLIENT_ASSET = "desktop/profile/husk-android-window.py"
     private const val DESKTOP_PREFIX = "husk-android-"
     private const val MANIFEST_NAME = "manifest.txt"
+    private const val MANIFEST_VERSION = "drawer-v6-wayland-app-id"
     private const val ICON_PX = 96
+    private const val ICON_RENDER_PX = 144
+    private const val ICON_CORNER_RADIUS_RATIO = 0.225f
+    private const val PREF_SELECTED = "labsAndroidAppsSelected"
+    private const val PREF_LEGACY_ENABLED = "labsAndroidApps"
 
-    /** 实验室里「安卓应用原生加载」的开关。默认关：不碰抽屉、不写任何文件。 */
-    const val PREF_ENABLED = "labsAndroidApps"
+    private fun preferences(context: Context) =
+        PreferenceManager.getDefaultSharedPreferences(context)
 
-    fun isEnabled(context: Context): Boolean = runCatching {
-        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean(PREF_ENABLED, false)
-    }.getOrDefault(false)
+    /** 用户勾选的组件名集合（`pkg/cls`）。空集合就是抽屉里一个安卓应用也不放。 */
+    fun selected(context: Context): Set<String> = runCatching {
+        preferences(context).getStringSet(PREF_SELECTED, emptySet())?.toSet().orEmpty()
+    }.getOrDefault(emptySet())
 
-    fun setEnabled(context: Context, enabled: Boolean) {
-        runCatching {
-            android.preference.PreferenceManager.getDefaultSharedPreferences(context)
-                .edit().putBoolean(PREF_ENABLED, enabled).apply()
-        }
-        if (!enabled) clear(context)
+    fun isEnabled(context: Context): Boolean = selected(context).isNotEmpty()
+
+    /** 返回更新后的选中集合。选择按具体 LauncherActivity 存，避免把同包入口吞掉。 */
+    fun setSelected(context: Context, flattened: String, choose: Boolean): Set<String> {
+        val next = selected(context).toMutableSet()
+        if (choose) next += flattened else next -= flattened
+        preferences(context).edit()
+            .putStringSet(PREF_SELECTED, HashSet(next))
+            .remove(PREF_LEGACY_ENABLED)
+            .apply()
+        return next.toSet()
     }
 
-    /** 关掉时把手写进去的东西全撤掉，抽屉回到原样。 */
+    /** 清空用户选择并撤掉所有生成的抽屉条目/图标。 */
+    @Synchronized
     fun clear(context: Context) {
-        runCatching {
-            applicationsDir(context)?.listFiles { file -> file.name.startsWith(DESKTOP_PREFIX) }
-                ?.forEach { it.delete() }
-            val store = storeDir(context)
-            File(store ?: return@runCatching, "icons").listFiles()?.forEach { it.delete() }
-            File(store ?: return@runCatching, MANIFEST_NAME).delete()
-        }
+        preferences(context).edit()
+            .remove(PREF_SELECTED)
+            .remove(PREF_LEGACY_ENABLED)
+            .apply()
+        removeGenerated(context)
     }
 
     data class Result(
@@ -78,60 +92,104 @@ internal object AndroidAppsToDesktop {
         File(paths.rootfsDir, "home/$username/.local/share/$child")
     }.getOrNull()
 
-    /** 请求落盘的目录（guest 侧写、宿主侧读）。 */
-    fun requestsDir(context: Context): File? = runCatching {
-        val paths = ContainerPaths(context)
-        if (!paths.rootfsDir.isDirectory) return null
-        val username = username(context) ?: return null
-        File(paths.rootfsDir, "home/$username/.local/share/husk-android/requests")
-    }.getOrNull()
-
+    @Synchronized
     fun sync(context: Context): Result {
-        if (!isEnabled(context)) return Result(0, false, null, "实验室未开启")
         val appsDir = applicationsDir(context) ?: return Result(0, false, null, "容器未就绪")
         val store = storeDir(context) ?: return Result(0, false, null, "容器未就绪")
         return try {
             appsDir.mkdirs()
             val iconDir = File(store, "icons").apply { mkdirs() }
-            requestsDir(context)?.let { makeGuestWritable(it.parentFile); makeGuestWritable(it) }
             makeGuestReadable(appsDir)
             makeGuestReadable(store)
             installLauncher(context)
+            installWindowClient(context)
             removeLegacyDesktopFolder(context)
 
-            val apps = AndroidAppBridge.list(context)
-            val signature = apps.joinToString("|") { it.component.flattenToString() }
+            val guestIconDir = "/home/${username(context)}/.local/share/husk-android/icons"
+            val wanted = selected(context)
+            val allApps = AndroidAppBridge.list(context)
+            val apps = if (wanted.isEmpty()) {
+                emptyList()
+            } else {
+                allApps.filter { it.component.flattenToString() in wanted }
+            }
+            val signature = buildString {
+                append(MANIFEST_VERSION)
+                append('|')
+                append(apps.joinToString("|") {
+                    "${it.component.flattenToString()}=${it.label.replace("|", "_")}"
+                })
+            }
             val manifest = File(store, MANIFEST_NAME)
             val previous = if (manifest.isFile) manifest.readText().trim() else ""
-            if (apps.isEmpty()) return Result(0, false, appsDir.absolutePath, "应用列表为空")
-            if (signature == previous) return Result(apps.size, false, appsDir.absolutePath, null)
+            val expectedDesktop = apps.map { desktopFileNameFor(it) }.toSet()
+            val expectedIcons = apps.map { iconNameFor(it) }.toSet()
 
-            val keep = HashSet<String>(apps.size * 2)
-            for (entry in apps) {
-                val slug = slugFor(entry)
-                val iconFile = File(iconDir, "$slug.png")
-                writeIcon(entry.icon, iconFile)
-                makeGuestReadable(iconFile)
-                val desktopFile = File(appsDir, "$DESKTOP_PREFIX$slug.desktop")
-                desktopFile.writeText(desktopEntry(entry, iconFile))
-                makeGuestReadable(desktopFile)
-                desktopFile.setExecutable(true, false)
-                keep += desktopFile.name
-                keep += iconFile.name
-            }
-            // 卸载掉的应用：抽屉里的条目和图标一起清掉。
+            var removed = false
             appsDir.listFiles { file -> file.name.startsWith(DESKTOP_PREFIX) }
-                ?.filterNot { it.name in keep }
-                ?.forEach { it.delete() }
-            iconDir.listFiles()?.filterNot { it.name in keep }?.forEach { it.delete() }
-            manifest.writeText(signature)
-            Result(apps.size, true, appsDir.absolutePath, null)
+                ?.filterNot { it.name in expectedDesktop }
+                ?.forEach { if (it.delete()) removed = true }
+            iconDir.listFiles()
+                ?.filterNot { it.name in expectedIcons }
+                ?.forEach { if (it.delete()) removed = true }
+
+            val signatureChanged = signature != previous
+            var generated = false
+            if (signatureChanged || removed || !manifest.isFile) {
+                for (entry in apps) writeEntry(entry, appsDir, iconDir, guestIconDir)
+                manifest.writeText(signature)
+                generated = true
+            } else {
+                // 即使用户列表没变，也补回被误删或更新时丢掉的单个文件。
+                for (entry in apps) {
+                    val desktopFile = File(appsDir, desktopFileNameFor(entry))
+                    val iconFile = File(iconDir, iconNameFor(entry))
+                    if (!desktopFile.isFile || !iconFile.isFile) {
+                        writeEntry(entry, appsDir, iconDir, guestIconDir)
+                        generated = true
+                    }
+                }
+            }
+            Result(
+                apps.size,
+                signatureChanged || removed || generated,
+                appsDir.absolutePath,
+                null,
+            )
         } catch (failure: Throwable) {
             Result(0, false, appsDir.absolutePath, failure.message ?: failure.javaClass.simpleName)
         }
     }
 
-    private fun desktopEntry(entry: AndroidAppBridge.Entry, icon: File): String {
+    private fun writeEntry(
+        entry: AndroidAppBridge.Entry,
+        appsDir: File,
+        iconDir: File,
+        guestIconDir: String,
+    ) {
+        val iconFile = File(iconDir, iconNameFor(entry))
+        writeIcon(entry.icon, iconFile)
+        makeGuestReadable(iconFile)
+        val desktopFile = File(appsDir, desktopFileNameFor(entry))
+        desktopFile.writeText(desktopEntry(entry, "$guestIconDir/${iconFile.name}"))
+        makeGuestReadable(desktopFile)
+        desktopFile.setExecutable(true, false)
+    }
+
+    private fun removeGenerated(context: Context) {
+        runCatching {
+            applicationsDir(context)?.listFiles { file -> file.name.startsWith(DESKTOP_PREFIX) }
+                ?.forEach { it.delete() }
+        }
+        runCatching {
+            storeDir(context)?.let { store ->
+                File(store, "icons").listFiles()?.forEach { it.delete() }
+                File(store, MANIFEST_NAME).delete()
+            }
+        }
+    }
+
+    private fun desktopEntry(entry: AndroidAppBridge.Entry, guestIconPath: String): String {
         val flattened = entry.component.flattenToString()
         return buildString {
             appendLine("[Desktop Entry]")
@@ -139,16 +197,26 @@ internal object AndroidAppsToDesktop {
             appendLine("Version=1.1")
             appendLine("Name=${entry.label.replace("\n", " ")}")
             appendLine("Comment=安卓应用 · ${entry.packageName}")
-            appendLine("Exec=/usr/local/bin/husk-android-launch \"$flattened\"")
-            appendLine("Icon=${icon.absolutePath}")
+            appendLine("Exec=/usr/local/bin/husk-android-launch \"$flattened\" \"${wmClassFor(entry)}\"")
+            appendLine("TryExec=/usr/local/bin/husk-android-window")
+            appendLine("StartupWMClass=${wmClassFor(entry)}")
+            // Icon 是 guest 内路径；写宿主 filesDir 绝对路径时，PRoot 里的 GNOME 看不到，Dock 就退化成齿轮。
+            appendLine("Icon=$guestIconPath")
             appendLine("Terminal=false")
             appendLine("StartupNotify=false")
             appendLine("Categories=Utility;")
             appendLine("NoDisplay=false")
             appendLine("X-Husk-Android=true")
+            appendLine("X-Husk-Window=virtual-display")
             appendLine("X-Husk-Package=${entry.packageName}")
         }
     }
+
+    private fun desktopFileNameFor(entry: AndroidAppBridge.Entry): String =
+        "${wmClassFor(entry)}.desktop"
+
+    private fun iconNameFor(entry: AndroidAppBridge.Entry): String =
+        "${slugFor(entry)}-${MANIFEST_VERSION}.png"
 
     private fun slugFor(entry: AndroidAppBridge.Entry): String {
         val pkg = entry.packageName
@@ -156,20 +224,44 @@ internal object AndroidAppsToDesktop {
         return "${pkg}_$cls".replace(Regex("[^A-Za-z0-9_.-]"), "_").take(120)
     }
 
+    private fun wmClassFor(entry: AndroidAppBridge.Entry): String =
+        "husk-android-${slugFor(entry).take(96)}"
+
     private fun writeIcon(icon: Drawable?, target: File) {
         if (icon == null) {
             target.delete()
             return
         }
+        // 先按原图完整渲染到高分辨率画布，再等比缩到 96×96 做圆角裁切。
+        // 不能用 BitmapShader 直接画到更小矩形：BitmapShader 默认按 1:1
+        // 像素坐标映射，不设 Matrix 会把 144px 原图左上角 96×96 截出来，
+        // 图标会变成放大、缺边、只剩一角的丑陋样子。
+        val rendered = Bitmap.createBitmap(ICON_RENDER_PX, ICON_RENDER_PX, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, ICON_RENDER_PX, ICON_RENDER_PX)
+        icon.draw(Canvas(rendered))
+
         val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        icon.setBounds(0, 0, ICON_PX, ICON_PX)
-        icon.draw(canvas)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val shader = BitmapShader(rendered, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply {
+                val scale = ICON_PX.toFloat() / ICON_RENDER_PX.toFloat()
+                setScale(scale, scale)
+            })
+        }
+        paint.shader = shader
+        val radius = ICON_PX * ICON_CORNER_RADIUS_RATIO
+        Canvas(bitmap).drawRoundRect(
+            RectF(0f, 0f, ICON_PX.toFloat(), ICON_PX.toFloat()),
+            radius,
+            radius,
+            paint,
+        )
+        rendered.recycle()
         FileOutputStream(target).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
 
-    /** guest 侧的一行启动器：把请求原子落盘，宿主 150ms 收一次。 */
+    /** guest 侧的一行启动器：直接交给 GTK 窗口客户端。 */
     private fun installLauncher(context: Context) {
         val paths = ContainerPaths(context)
         val target = File(paths.rootfsDir, LAUNCHER_RELATIVE)
@@ -177,18 +269,26 @@ internal object AndroidAppsToDesktop {
             #!/bin/sh
             # husk-android-launch <pkg/cls> —— 由 AndroidAppsToDesktop 生成，请勿手改
             [ -n "${'$'}1" ] || exit 2
-            dir="${'$'}{XDG_DATA_HOME:-${'$'}HOME/.local/share}/husk-android/requests"
-            mkdir -p "${'$'}dir" 2>/dev/null || exit 1
-            tmp="${'$'}dir/.$$.tmp"
-            printf '%s\n' "${'$'}1" > "${'$'}tmp" || exit 1
-            mv "${'$'}tmp" "${'$'}dir/$(date +%s%N)-$$.req" || exit 1
+            exec /usr/local/bin/husk-android-window "${'$'}1" "${'$'}2"
         """.trimIndent() + "\n"
-        if (target.isFile && target.readText() == body) {
-            target.setExecutable(true, false)
-            return
+        if (!target.isFile || target.readText() != body) {
+            target.parentFile?.mkdirs()
+            target.writeText(body)
         }
-        target.parentFile?.mkdirs()
-        target.writeText(body)
+        target.setReadable(true, false)
+        target.setExecutable(true, false)
+    }
+
+    /** 把 guest 侧的 GTK/GStreamer 窗口客户端同步到 rootfs。 */
+    private fun installWindowClient(context: Context) {
+        val paths = ContainerPaths(context)
+        val target = File(paths.rootfsDir, WINDOW_CLIENT_RELATIVE)
+        val bytes = context.assets.open(WINDOW_CLIENT_ASSET).use { it.readBytes() }
+        if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+        target.setReadable(true, false)
         target.setExecutable(true, false)
     }
 
@@ -200,8 +300,8 @@ internal object AndroidAppsToDesktop {
     }
 
     /**
-     * 安卓给应用数据目录的是 0700/0600（umask 0077），guest 里的 husk 用户读不到。
-     * 抽屉这一份必须让 guest 能读，否则图标和 .desktop 都是"看不见的文件"。
+     * Android 给应用数据目录的是 0700/0600（umask 0077），guest 里的用户读不到。
+     * 抽屉这一份必须让 guest 能读，否则图标和 .desktop 都是“看不见的文件”。
      */
     private fun makeGuestReadable(target: File) {
         if (target.isDirectory) {
@@ -210,15 +310,6 @@ internal object AndroidAppsToDesktop {
         } else {
             target.setReadable(true, false)
         }
-    }
-
-    /** 请求目录反过来：guest 要往里写，所以放开写权限。 */
-    private fun makeGuestWritable(dir: File?) {
-        if (dir == null) return
-        dir.mkdirs()
-        dir.setReadable(true, false)
-        dir.setWritable(true, false)
-        dir.setExecutable(true, false)
     }
 
     fun username(context: Context): String? = runCatching {

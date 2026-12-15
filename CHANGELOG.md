@@ -4,9 +4,9 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
-## 12 月 14 日（Myth-Hades · versionCode 203）
+## 12 月 15 日（Myth-Hades · versionCode 203）
 
-> 桌面家族第一个新版本名。运行时标号推进到 **Husk 0.0.41**（GPU 分档随这一版一起发）。12 月 13 日首包后，按实机选路结果于 12 月 14 日重打；App 侧不碰系统镜像，覆盖安装即可，不需要重新初始化。
+> 桌面家族第一个新版本名。运行时标号推进到 **Husk 0.0.41**（GPU 分档随这一版一起发）。12 月 14 日首包后，12 月 15 日追加 Android 原生应用独立窗口并重打最终包；App 侧不碰系统镜像，覆盖安装即可，不需要重新初始化。
 
 ### 一、初始化体验重做
 
@@ -43,7 +43,17 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - **设置精简**：摘掉「自动方向」与「直接触摸」两个入口（后者代码保留，仅关闭 UI 通道），存量值一次性迁移。
 - **兼容性台账与实机贡献流程**：已有成功实机数据的 GPU 档位全部确认可进入桌面；G710、G715（天玑 9200）和 Mali v14 没有成功样本，继续标为 UNKNOWN，不判定跑不通。新增[已确认设备登记](docs/device-reports/confirmed-devices.md)：普通用户只需追加设备型号一行并提交 PR，不要求写代码或跑完整日志；合并后计入 GitHub Contributors。
 
-### 四、明确做不到（内核与平台决定）
+### 四、能力通用：Android 原生应用进入 GNOME
+
+- **用户自己选应用**：「实验室 → 原生 APK 应用」里先授权 Shizuku，再进入独立选择页搜索、逐项勾选；默认不全选，可清空抽屉，不再一次性把整台手机的应用全塞进去。
+- **真正独立窗口**：Shizuku 为每个 App 创建 public virtual display，helper 用 MediaCodec 编码 H.264，guest 用 GTK + GStreamer 在 GNOME / Mutter 中显示标题栏、移动、缩放和关闭；最多同时 4 个窗口。
+- **不挑系统自由窗口**：不依赖 `FEATURE_FREEFORM_WINDOW_MANAGEMENT` 或厂商小窗白名单，只依赖 Shizuku；不 root、不解 BL、不改系统分区，国内 ROM 也能走同一条链路。
+- **Dock 与多窗口修正**：`.desktop`、图标和 Wayland `app_id` 对齐到真实应用，Dock 不再显示通用齿轮；逐帧顺序推送 SPS/PPS/IDR，修复第二 / 第三个窗口黑屏和花屏。
+- **比例与旋转修正**：首次握手等 GTK 给出真实内容区 allocation，默认约 9:20；虚拟屏随窗口尺寸和 DPI 同步缩放，保留画面比例；移除 `ROTATES_WITH_CONTENT`，拉宽窗口不再自动旋转；鼠标 / 滚轮坐标按实际视频矩形归一化。
+- **输入链路**：点击、拖拽、滚轮、硬件键盘和文本注入都发往对应 display。
+- **边界**：当前提供画面、窗口与输入；窗口级双向文件拖放、剪贴板和通知同步不在本包承诺内。
+
+### 五、明确做不到（内核与平台决定）
 
 - glibc 静态程序 `rc=159`：seccomp 在内核态拦 `rseq` / `set_robust_list`，加载器够不着。
 - Chromium 系必须 `--no-sandbox`：本机内核没有 user namespace。

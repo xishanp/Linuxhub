@@ -153,7 +153,7 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -693,6 +693,9 @@ private fun SetupApp(
     // 安卓桌面。桌面（LOCAL_DESKTOP）自己管返回（默认呼出软键盘），不在这里列。
     BackHandler(
         enabled = page == SetupPage.SETTINGS ||
+            page == SetupPage.LABS ||
+            page == SetupPage.LAB_NATIVE_APPS ||
+            page == SetupPage.LAB_NATIVE_APP_PICKER ||
             page == SetupPage.TERMINAL ||
             page == SetupPage.ABOUT ||
             page == SetupPage.FILE_TRANSFER ||
@@ -700,7 +703,12 @@ private fun SetupApp(
             page == SetupPage.USB_DESKTOP ||
             page == SetupPage.LAN_DESKTOP
     ) {
-        page = SetupPage.HOME
+        page = when (page) {
+            SetupPage.LAB_NATIVE_APP_PICKER -> SetupPage.LAB_NATIVE_APPS
+            SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
+            SetupPage.LABS -> SetupPage.SETTINGS
+            else -> SetupPage.HOME
+        }
     }
 
     AppleLiquidGlassScene(
@@ -880,7 +888,24 @@ private fun SetupApp(
                 manager = terminalManager,
                 workspace = terminalWorkspace,
             )
-            SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) { TerminalSettingsPage() }
+            SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                TerminalSettingsPage(onOpenLabs = { page = SetupPage.LABS })
+            }
+            SetupPage.LABS -> SwipeBack(onBack = { page = SetupPage.SETTINGS }) {
+                LabsPage(
+                    onBack = { page = SetupPage.SETTINGS },
+                    onOpenNativeApps = { page = SetupPage.LAB_NATIVE_APPS },
+                )
+            }
+            SetupPage.LAB_NATIVE_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsNativeApkPage(
+                    onBack = { page = SetupPage.LABS },
+                    onOpenPicker = { page = SetupPage.LAB_NATIVE_APP_PICKER },
+                )
+            }
+            SetupPage.LAB_NATIVE_APP_PICKER -> SwipeBack(onBack = { page = SetupPage.LAB_NATIVE_APPS }) {
+                LabsNativeApkPickerPage(onBack = { page = SetupPage.LAB_NATIVE_APPS })
+            }
             SetupPage.FILE_TRANSFER -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 FileTransferPage { page = SetupPage.HOME }
             }

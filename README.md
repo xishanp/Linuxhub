@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · USB / 局域网远程桌面
+  Ubuntu 24.04.4 · GNOME 46 · Husk 0.0.41 · HuskWD · Adreno / Mali · Android 原生应用窗口 · USB / 局域网远程桌面
 </p>
 
 <p align="center">
@@ -272,6 +272,15 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 - 电池与存储：Android 系统服务 → 桌面状态与文件视图。
 - 所有硬件桥运行在 LinuxHub 的应用 UID 下，只使用用户已授予的权限，不是提权通道。
 
+### 7. Android 原生应用窗口（能力通用）
+
+- 在「实验室 → 原生 APK 应用」里授权 Shizuku，再进入独立选择页搜索、逐项勾选要放进抽屉的应用；默认不全选，可随时清空。
+- 每个选中的应用在 GNOME 里都是独立窗口：Shizuku 创建虚拟显示器，MediaCodec 送 H.264 流，GNOME / Mutter 负责标题栏、移动、缩放和多窗口，不是把手机整屏投进来。
+- 不依赖厂商的 `FEATURE_FREEFORM_WINDOW_MANAGEMENT` 或小窗白名单，只依赖 Shizuku；不 root、不解 BL、不写系统分区，因此跨机型通用。
+- 默认内容区约 9:20，可自由拉宽 / 缩窄；虚拟屏跟随真实内容区，DPI 随窗口调整，画面保持比例，拉宽时不再自动旋转。
+- 鼠标 / 触摸板点击、拖拽、滚轮、硬件键盘和文本输入都注入该应用自己的 display；Dock 使用真实应用图标与 Wayland `app_id`，最多同时打开 4 个窗口。
+- 当前能力边界是画面与输入；窗口级双向文件拖放、剪贴板和通知同步不在本包承诺内。
+
 ## 五、下载、联网与安装链路
 
 | 阶段 | 实现 |
@@ -396,8 +405,8 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hades`
 - 包名 `com.linuxhub.myth`，versionCode `203`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包 1,957,270,422 B
-- APK SHA-256：`c25c75ca049dc05c0f59815290b11265b76352c4daa307df596db6516a43acb0`
+- APK Signature Scheme v3 签名，安装包 1,957,430,258 B
+- APK SHA-256：`e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09`
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
@@ -461,6 +470,7 @@ flowchart TB
 | 静态程序 | 非 glibc 静态 ELF 可用（bionic 静态程序已真机实测；musl / Rust 同类路线）；**glibc 静态程序在 Android seccomp 下不可用（rc=159）** |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno / Mali 两条驱动链；天玑默认 universal 新驱动，仅权威 arch≤9 选旧驱动；已有实机数据的档位全部确认可进入 GNOME 桌面，逐档证据见 [GPU 兼容矩阵](docs/gpu-compat-matrix.md) |
+| Android 应用窗口 | 需安装并授权 Shizuku；不 root、不解 BL，不依赖系统自由窗口特性 |
 | 远程桌面 | USB 或同一局域网 |
 | 浏览器 | Chrome / Edge 109+ 等支持 WebCodecs 的浏览器 |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
@@ -485,6 +495,7 @@ flowchart TB
 - 桌面主链路是 Wayland + HuskWD，Xwayland 只服务兼容应用。
 - 不要求 root、不解 BL、不使用虚拟机。
 - 双芯片 GPU 共用同一套桌面与呈现接口。
+- Android 应用窗口走 Shizuku + 虚拟显示，不把 ROM 自由窗口白名单当成前提。
 - 硬件能力只使用 Android 已授予 LinuxHub 的权限。
 - 性能数字必须带机型：可复现的是"某机型上 1.45×～1.76×"，不是"快 5 倍"。
 - 这是用户态运行环境，不是安全沙箱。
