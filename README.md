@@ -5,7 +5,8 @@
 </p>
 
 <p align="center">
-  真 glibc 用户态：能 <code>apt</code>、能编译、能直接跑 VS Code / Claude Code；官方 GNOME 46 桌面；Adreno 走 Zink→Turnip，Mali 走 Zink→PanVK；天玑由权威 kbase 探针按 GPU arch 选路，v10+ 默认 universal 新驱动，权威 v9 及以下自动走旧驱动；新驱动本地呈现使用宿主线性 AHB 环，分辨率与帧率继续跟随设置页。手机本地原生渲染，不是串流。RMX3357 上路径 syscall 的 <code>stat</code> 比 PRoot 快 5.7×、<code>open+close</code> 快 6.8×，口径见<a href="#二性能">性能</a>。
+  真 glibc 用户态 · 官方 GNOME 46 · 手机本地原生渲染，不经串流 · Adreno / Mali GPU<br>
+  天玑 Mali GPU 深度适配全网覆盖最广：内置 universal PanVK，驱动覆盖 Mali arch v6–v14；Mali-G77、G610、G615、G720、G925（v9–v13）已实机确认正常进入 GNOME 桌面。
 </p>
 
 <p align="center">
@@ -317,7 +318,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 | GPU 架构 | 代表芯片 | 挂哪份驱动 | 用户侧状态 |
 | --- | --- | --- | --- |
 | v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 | 待逐机回归 |
-| v9 | G57 / G77 / G78（天玑 700–1200） | 现役旧驱动 | ✅ 已验证 |
+| v9 | G77 MC9（天玑 700 系） | 现役旧驱动 | ✅ 已实机跑通 |
 | v10 | G610（天玑 8200） | universal 新驱动 | ✅ 已实机跑通 |
 | v10 | G710（天玑 9000S 用户报） | universal 新驱动 | 🟡 尚无成功实测样本，不判定为跑不通 |
 | v11 | G615（天玑 8300 系） | **universal 新驱动** | ✅ 已实机跑通 |
@@ -326,7 +327,7 @@ LinuxHub 不是简单启动一个终端或套一层仿桌面。Android 与 glibc
 | v13 | G925 MC12（天玑 9400 / 9500S） | **universal 新驱动** | ✅ 用户确认整档可用 |
 | v14 | G1-Ultra（天玑 9500 / 9500 Pro） | **universal 新驱动** | 待实机验收 |
 
-- universal 新驱动是 Mesa 26.3.1（`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份覆盖 v6–v14。
+- **天玑 Mali GPU 深度适配全网覆盖最广**：内置 universal PanVK（Mesa 26.3.1，`panvk-kbase-v26.3.1`，glibc aarch64，含 `G925-Immortalis`、xcb/xlib/wayland WSI），一份驱动覆盖 Mali arch v6–v14；v9–v13 已有实机确认样本。
 - 旧驱动只覆盖到 v13 的"型号匹配"层：它没有 `G925` 这一行，会把 G925 认成 `G725`。新驱动才有真名。
 - 新版驱动默认启用；只有 kbase 权威探针明确给出 `arch <= 9` 才选旧驱动。探针拿不到 arch 或 `--vk` 失败时不会偷偷换旧驱动，而是保留新版并写入明确的 `reason`，供回归判断。
 - 用户侧 2026-12-14 确认：**v12 整档（G720 MC12，天玑 9300 / 9300+ / 9400E）与 v13 整档（G925 MC12，天玑 9400 / 9500S）均可正常使用**。v12 早先的小窗 139 / 白横线不再作为阻塞项；9500S 驱动侧 PanProbe 41 项全过。该结论是用户端到端反馈，实验室渲染器、帧率与 30 分钟长跑原始日志仍可后续补测。

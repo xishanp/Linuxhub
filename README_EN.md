@@ -5,7 +5,8 @@
 </p>
 
 <p align="center">
-  A real glibc userland: run <code>apt</code>, compile, and launch VS Code / Claude Code directly; official GNOME 46 desktop; Adreno via Zink→Turnip and Mali via Zink→PanVK; on MediaTek an authoritative kbase probe selects by GPU arch, with v10+ defaulting to the universal new driver and authoritative v9 or below using the legacy driver; the new-driver local presenter uses a host-owned linear AHB ring while desktop resolution and frame rate still follow Settings. Rendered natively on the phone — not streamed. On RMX3357, path-syscall <code>stat</code> is 5.7× faster than PRoot and <code>open+close</code> is 6.8× faster; methodology in <a href="#performance">Performance</a>.
+  Real glibc userland · official GNOME 46 · native on-device rendering, not streaming · Adreno / Mali GPU<br>
+  Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14; Mali-G77, G610, G615, G720 and G925 (v9–v13) are confirmed entering the GNOME desktop on real devices.
 </p>
 
 <p align="center">
@@ -281,6 +282,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 
 - The two chains diverge only at the GPU driver, Vulkan ICD and device-node layer.
 - Apps never need to know whether they run on Qualcomm or MediaTek.
+- Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14; Mali-G77, G610, G615, G720 and G925 (v9–v13) are verified on real devices, while G710, G715 and Mali v14 still have no successful real-device sample.
 - MediaTek routing reads `RAW_GPU_ID` through kbase. The universal new driver is the default; only an authoritative `arch <= 9` result selects the legacy driver. Probe failures retain the new driver and write an explicit reason instead of silently switching.
 - For authoritative Mali `arch >= 10`, the local presenter reuses the mature remote-presenter AHB ring: the guest renders into host-owned linear buffers, the host locks and cache-syncs them, uploads through GLES (direct stride upload in GLES3, row packing fallback in GLES2), and publishes with `eglSwapBuffers`. Settings still control desktop resolution and `desktopFps`; Qualcomm, legacy v9 Mali and the remote encoder ES2 path are unchanged.
 - On 2026-12-14, users confirmed both the **whole v12 family** (Mali-G720 MC12: Dimensity 9300 / 9300+ / 9400E) and the **whole v13 family** (Mali-G925 MC12: Dimensity 9400 / 9500S) as usable end to end. The 9500S driver probe reports 41 pass / 0 fail. Earlier v12 window exit-139 and white-scanline reports are no longer blockers. These remain user reports; lab-captured renderer, frame-rate and 30-minute stability logs can still be added later.
