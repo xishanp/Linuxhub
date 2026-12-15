@@ -6,6 +6,7 @@
 
 <p align="center">
   真 glibc 用户态 · 官方 GNOME 46 · 手机本地原生渲染，不经串流 · Adreno / Mali GPU<br>
+  Android 原生应用独立窗口（能力通用） · 音频与剪贴板正常可用<br>
   天玑 Mali GPU 深度适配全网覆盖最广：内置 universal PanVK，驱动覆盖 Mali arch v6–v14；Mali-G77、G610、G615、G720、G925（v9–v13）已实机确认正常进入 GNOME 桌面。
 </p>
 

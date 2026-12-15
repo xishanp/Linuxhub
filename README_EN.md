@@ -6,6 +6,7 @@
 
 <p align="center">
   Real glibc userland · official GNOME 46 · native on-device rendering, not streaming · Adreno / Mali GPU<br>
+  Vendor-neutral native Android app windows · audio and clipboard work normally<br>
   Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14; Mali-G77, G610, G615, G720 and G925 (v9–v13) are confirmed entering the GNOME desktop on real devices.
 </p>
 
