@@ -252,7 +252,7 @@ LinuxHub is not "a terminal plus a fake desktop". The capabilities missing betwe
 - It does not require the vendor `FEATURE_FREEFORM_WINDOW_MANAGEMENT` feature or a per-ROM freeform whitelist. Shizuku is the only external prerequisite; no root, unlocked bootloader or system-partition writes are needed.
 - The default content area is roughly 9:20 and remains freely resizable. The virtual display follows the real content allocation, DPI scales with the window, the picture keeps its aspect ratio, and widening the window no longer rotates the whole image automatically.
 - Mouse / touchpad clicks, drag, wheel, hardware keyboard and text input are injected into that app's display. Dock entries use the real app icon and Wayland `app_id`; up to four windows can be open at once.
-- Current scope is video and input. Window-level bidirectional file drag-and-drop, clipboard sharing and notification sync are not promised in this build.
+- Display, input, audio and clipboard work normally; the native Android app window path has been verified on a real device.
 
 ## Download, networking and installation
 

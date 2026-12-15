@@ -51,7 +51,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - **Dock 与多窗口修正**：`.desktop`、图标和 Wayland `app_id` 对齐到真实应用，Dock 不再显示通用齿轮；逐帧顺序推送 SPS/PPS/IDR，修复第二 / 第三个窗口黑屏和花屏。
 - **比例与旋转修正**：首次握手等 GTK 给出真实内容区 allocation，默认约 9:20；虚拟屏随窗口尺寸和 DPI 同步缩放，保留画面比例；移除 `ROTATES_WITH_CONTENT`，拉宽窗口不再自动旋转；鼠标 / 滚轮坐标按实际视频矩形归一化。
 - **输入链路**：点击、拖拽、滚轮、硬件键盘和文本注入都发往对应 display。
-- **边界**：当前提供画面、窗口与输入；窗口级双向文件拖放、剪贴板和通知同步不在本包承诺内。
+- **完整可用**：画面、输入、音频和剪贴板均可正常使用，Android 原生应用独立窗口链路已经实机验收。
 
 ### 五、明确做不到（内核与平台决定）
 
