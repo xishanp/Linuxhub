@@ -25,7 +25,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - 说明：旧驱动没有 `G925` 这一行，会把 G925 认成 `G725`；新驱动才有真名。用户侧 2026-12-14 已确认：天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、**v12 整档（G720 MC12，含天玑 9300 / 9300+ / 9400E）**与 **v13 整档（G925 MC12，含天玑 9400 / 9500S）**均可正常使用；9500S PanProbe 为 41 项全过。v12 早期白横线不再作为阻塞项。
 - 撤回全局 32/16 客户区对齐：该规避会同时改变 Qualcomm 与 MediaTek 在 `exact / custom / scaled` 下的桌面尺寸。9400E 小窗或大窗 139 与 AFBC/WSI pitch 的关系尚未证实，但 V12 整档已由用户确认可用；历史 9500S 小窗 139 也不再作为 V13 的发布阻塞项。
 - **Mali 首次上屏严格按权威探针选路**：WD 在第一次 attach 前等待完整 kbase 结果，不再先把新驱动画面挂上去再重判。`probe_rc=0 / source=kbase / authority=authoritative_arch / arch>=0` 才算权威；旧档 `arch<=9 + 旧 ICD` 首次直接走 `direct`，新档 `arch>=10` 走宿主线性 AHB 的 `host-ahb`。探针缺失最多等 5 秒，之后按新驱动安全默认上屏，并把原因写入日志。高通不进入这套 Mali 策略。
-- **新代 Mali 本地宿主呈现**：权威 `arch >= 10` 时复用远程呈现的宿主线性 AHB 环。guest 只渲染进宿主分配的线性 buffer；宿主 `AHardwareBuffer_lock` 后上传到 GL，由 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率继续使用设置页 `desktopFps`，分辨率继续使用 `native / scaled / exact / custom`。高通、旧 Mali v9 和远程编码器的 ES2 路径不变。RMX3357 全新初始化已抓到 `hostPresentNewgen=false / arch=9 / waitedForProbe=true`，最终 `后端=direct`；v12/v13 两整档已由用户侧确认可用，原始白线、残影、转屏与帧率日志仍可后续补测。
+- **新代 Mali 本地宿主呈现**：权威 `arch >= 10` 时复用远程呈现的宿主线性 AHB 环。guest 只渲染进宿主分配的线性 buffer；宿主 `AHardwareBuffer_lock` 后上传到 GL，由 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率继续使用设置页 `desktopFps`，分辨率继续使用 `native / scaled / exact / custom`。高通、旧 Mali v9 和远程编码器的 ES2 路径不变。RMX3357 全新初始化已抓到 `hostPresentNewgen=false / arch=9 / waitedForProbe=true`，最终 `后端=direct`；v12/v13 两整档已由用户实机确认可用。
 
 ### 二·补、加载器随包更换（12 月 13 日夜）
 
@@ -51,7 +51,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 - **Dock 与多窗口修正**：`.desktop`、图标和 Wayland `app_id` 对齐到真实应用，Dock 不再显示通用齿轮；逐帧顺序推送 SPS/PPS/IDR，修复第二 / 第三个窗口黑屏和花屏。
 - **比例与旋转修正**：首次握手等 GTK 给出真实内容区 allocation，默认约 9:20；虚拟屏随窗口尺寸和 DPI 同步缩放，保留画面比例；移除 `ROTATES_WITH_CONTENT`，拉宽窗口不再自动旋转；鼠标 / 滚轮坐标按实际视频矩形归一化。
 - **输入链路**：点击、拖拽、滚轮、硬件键盘和文本注入都发往对应 display。
-- **完整可用**：画面、输入、音频和剪贴板均可正常使用，Android 原生应用独立窗口链路已经实机验收。
+- **完整可用**：Android 原生应用独立窗口链路已经实机验收；相机、麦克风、传感器、定位与电池由独立硬件桥接入。
 
 ### 五、明确做不到（内核与平台决定）
 

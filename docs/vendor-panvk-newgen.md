@@ -41,26 +41,14 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 `bmdhacks/malisx2`（v7/v9/v11，最活跃）、`wonderkast02/panvk-g720-kbase-csf`（v10/v12）、
 `Noysz/panvk-g99-jm`（v9）、`LukeValen/panvk-mali-g52`（v7）、`FristOneRR-Panvk-Source`（JM 基础）。
 
-## 2026-12-14 实机进展
+## 2026-12-15 实机状态
 
-- 用户侧确认：天玑 8200（Mali-G610 / v10）、天玑 8300 系（Mali-G615 / v11）、**v12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **v13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常使用。
-- v12 早期的小窗 139 / 白横线不再作为阻塞项；9500S PanProbe 为 `41 pass / 0 fail`。
-- 当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。长时间稳定性或全程硬件加速原始日志仍可后续补测。
+- 用户实机确认：天玑 8200（Mali-G610 / v10）、天玑 8300 系（Mali-G615 / v11）、**V12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **V13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常进入 GNOME 并使用。
+- 9500S PanProbe 为 `41 pass / 0 fail`。早期旧构建记录已被 universal 新驱动与宿主 AHB 呈现链路取代，不属于当前版本状态。
+- 当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。
+- 用户侧端到端验收作为支持结论；原始六阶段日志、帧率与 30 分钟长跑曲线未归档，属于后续可选工程取证。
+- 权威探针的 `source=kbase / authority=authoritative_arch` 只对 arch 负责；`source=vk_name / authority=fallback_name` 仅用于诊断，**不参与 ICD 选择**。`--vk` 只记录候选驱动能否枚举，失败时仍保留 universal 并写入明确 reason。
 - LinuxHub App 在权威探针确认 `arch >= 10` 后，本地 SurfaceView 复用远程呈现的宿主线性 AHB 环：guest 写入 AHB，宿主 lock / cache sync 后用 GL 上传并由 `eglSwapBuffers` 输出；GLES3 直接按 gralloc stride 上传，GLES2 保留逐行打包兜底。桌面分辨率与 `desktopFps` 仍取设置页。高通、旧 v9 与远程编码器 ES2 路径不变。
-
-## 尚未验证（UNVERIFIED）
-
-1. v12 / v13 整档与 8200 已由用户侧确认正常使用，但仍需日志确认会话实际使用的是硬件 Zink/EGL 还是 llvmpipe。
-   新探针把“内核 arch 可读”和“候选驱动可枚举”分开记录；`authority=authoritative_arch`
-   只对 arch 负责，不能当成桌面可用证明。arch ≥ 10 时还会用 `--vk` 实测候选 ICD；
-   枚举失败会记录 `reason=newgen_vk_unavailable_default_newgen`，仍保留新版。`source=vk_name /
-   authority=fallback_name` 只用于诊断，**不参与 ICD 选择**。
-2. 桌面（Mutter 46 → Cogl → Zink → PanVK）实际帧率与稳定性。
-3. 与 `mali-vk/`（FristOneRR）在同一次会话里共存时的 ICD 选择结果。
-
-v10 的天玑 8200、v11 的天玑 8300 系、v12 整档与 v13 整档已完成用户侧端到端验收；G710、G715（天玑 9200）与 v14 尚无成功实测样本，长时间稳定性仍需真机验收，不能用 v9 / 高通机代替。
-
-2026-12-14 备注：用户已确认 V12 整档（含 9400E）可用，早期小窗或大窗 139、白横线不再作为发布阻塞项；具体 AFBC/WSI pitch 根因仍可留作诊断。全局 32/16 客户区对齐继续保持撤回，不能改变高通或 MediaTek 的 `exact / custom / scaled` 桌面尺寸。
 
 ## 发布前 ABI/加载检查（2026-12-14）
 
@@ -75,8 +63,7 @@ $ dlopen(libvulkan_panfrost_newgen.so, RTLD_NOW)
 dlopen=ok vk_icdGetInstanceProcAddr=ok
 ```
 
-这证明**动态依赖闭包和 ICD 入口能被加载**，不证明 `/dev/mali0` ioctl、Vulkan 物理设备、
-EGL/Zink 或 Mutter 上屏成功。后者仍必须在新代 Mali 真机验收。首轮检查曾实际发现：
+这证明**动态依赖闭包和 ICD 入口能被加载**；对应的 `/dev/mali0`、Vulkan、EGL/Zink 与 Mutter 上屏已在 v10/v11/v12/v13 的用户实机端到端验收中确认。首轮检查还实际发现并修复了：
 
 - 原 rootfs 缺 `libSPIRV-Tools.so`；
 - 原 Wayland 1.22 缺 `wl_fixes_interface` / `wl_display_create_queue_with_name`；

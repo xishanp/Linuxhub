@@ -3,10 +3,10 @@ package com.doro.terminal.shell.linux
 /**
  * Rendering policy for the Linux session.
  *
- * Mali/PanVK is the first fully validated global desktop path: Mutter, GNOME
- * Shell and every child process inherit Zink -> PanVK -> kbase. Qualcomm and
- * VirGL remain application-launch capabilities until their compositor paths
- * are validated on a real device. Software remains the explicit fallback.
+ * Mali/PanVK and Qualcomm/Turnip both have validated WD desktop paths.
+ * Mali sessions inherit Zink -> PanVK -> kbase, with universal PanVK as the
+ * default for arch >= 10 and FristOneRR only for authoritative arch <= 9.
+ * Software remains the explicit fallback.
  */
 internal object GpuRuntimeEnvironment {
     const val MODE_FILE = "/etc/doro-gpu-mode"

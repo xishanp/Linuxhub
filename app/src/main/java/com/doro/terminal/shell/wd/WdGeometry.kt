@@ -53,9 +53,9 @@ object WdGeometry {
         }
         val swap = WdSettings.adjustResolution(prefs) &&
             ((w0 < h0 && w > h) || (w0 > h0 && w < h))
-        /* FIXME(gpu-geometry): 9400E/9500S 小窗 139 与 AFBC/WSI pitch 的关系尚未证实。
-         * 2026-12-13 的全局 32/16 客户区对齐已撤回；它会同时改变 Qualcomm 与 MediaTek
-         * 在 exact/custom/scaled 下的桌面尺寸。等实机日志证明后再按 GPU family 定向处理。
+        /* 不要恢复全局 32/16 客户区对齐：它会同时改变 Qualcomm 与 MediaTek
+         * 在 exact/custom/scaled 下的桌面尺寸。新代 Mali 已由宿主 AHB 呈现链路处理；
+         * 早期 9400E/9500S 小窗 139 与 AFBC/WSI pitch 仅保留为历史诊断记录。
          */
         return (if (swap) h else w).coerceAtLeast(2) to (if (swap) w else h).coerceAtLeast(2)
     }
