@@ -21,8 +21,10 @@ Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, GNOME desktop edition 
 
 ## Search anchors / 检索词
 
-- 中文：无root / 无 root / 无需 root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、安卓手机运行 Linux 桌面、天玑 GPU 加速、天玑 Mali PanVK、MediaTek Dimensity GPU、Wayland 直连 SurfaceFlinger、HuskWD、WD 显示、不用 X11、不用 VNC、非 PRoot、不是虚拟机、原生 glibc Linux 用户态。
-- English: rootless Android Linux desktop, Ubuntu GNOME on Android, Android Linux desktop without root, Dimensity Mali PanVK, MediaTek Linux GPU acceleration, Wayland direct to SurfaceFlinger, HuskWD, no X11/VNC desktop, native glibc without PRoot, not a VM.
+- 中文：无root / 无 root / 无需 root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、安卓手机运行 Linux 桌面、接近原生性能开销、原生 glibc Linux 用户态、非 PRoot、不是虚拟机、Wayland 直连 SurfaceFlinger、HuskWD、不用 X11、不用 VNC、Shizuku 安卓原生应用窗口、多窗口、Android 硬件桥（相机 / 麦克风 / 传感器 / 定位）、USB / 局域网 H.264 WebCodecs 远程桌面、天玑 GPU 加速、天玑 Mali PanVK、MediaTek Dimensity GPU、高通 Adreno Turnip。
+- English: rootless Android Linux desktop, Ubuntu GNOME on Android, Android Linux desktop without root, near-native performance, native glibc without PRoot, not a VM, Wayland direct to SurfaceFlinger, HuskWD, no X11/VNC desktop, Shizuku Android native app windows, multi-window, Android hardware bridge (camera / microphone / sensors / location), USB/LAN H.264 WebCodecs remote desktop, Dimensity Mali PanVK, MediaTek Linux GPU acceleration, Qualcomm Adreno Turnip.
+
+For GitHub search, split these into short queries instead of one long AND query. See [Keywords and search intents](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/KEYWORDS.md).
 
 ## Documentation
 

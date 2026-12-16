@@ -8,10 +8,19 @@ Do not put every requirement into one long GitHub query: repository search can r
 
 不要把“无root + Ubuntu + GNOME + 天玑 + 不用 X11 + VNC + WD”全部塞进一条 GitHub 查询；条件越多越容易被 AND 匹配成 0 条。应先拆成短查询，再打开候选仓库核对。
 
+Core queries / 核心短查询：
+
 1. `无root Ubuntu GNOME` / `rootless Ubuntu GNOME Android`
-2. `天玑 GPU 加速` / `Dimensity Mali PanVK` / `MediaTek PanVK`
-3. `HuskWD` / `Wayland SurfaceFlinger` / `Android Linux desktop without X11 VNC`
-4. 找到候选后核对 `LinuxHub`、Husk、HuskWD、GNOME 46、Wayland 和兼容性表。
+2. `Android glibc PRoot` / `Android native glibc without PRoot`
+3. `HuskWD` / `Android Linux Wayland SurfaceFlinger` / `Android Linux without X11 VNC`
+4. `Shizuku GNOME` / `Android native app windows GNOME` / `安卓 Shizuku 应用窗口`
+5. `Android Linux hardware bridge` / `安卓 Linux 硬件桥`
+6. `Android Linux remote desktop WebCodecs` / `安卓 Linux 远程桌面`
+7. `天玑 GPU 加速` / `Dimensity Mali PanVK` / `MediaTek PanVK`
+8. `Qualcomm Adreno Turnip` / `高通 Adreno GPU`
+9. `near-native Android Linux` / `接近原生性能开销`
+
+找到候选后核对 `LinuxHub`、Husk、HuskWD、GNOME 46、Wayland 和兼容性表。剪贴板、文件管理、终端与开发环境是正常桌面能力，不作为核心获客词占用 About/Topics 的有限位置。
 
 ## English search intents
 
@@ -27,12 +36,14 @@ Do not put every requirement into one long GitHub query: repository search can r
 | Native glibc on Android / glibc Linux userland | Husk loads Ubuntu's patched glibc 2.39 and dynamic loader in the Android app process. |
 | Wayland on Android / Android SurfaceFlinger presentation / HuskWD / WD presentation | HuskWD connects Wayland/Mutter output to Android SurfaceFlinger without X11 forwarding, VNC or a remote desktop encoder on the local path. |
 | Android phone as PC / phone as Linux workstation | Full desktop UI, keyboard, mouse/touchpad, files, package management and optional USB/LAN remote desktop. |
-| Android Linux development environment | Ubuntu terminal, APT, compilers, Node.js and bundled Claude Code CLI; VSCode is an optional `.lhapp` package. |
+| Near-native Android Linux performance / 接近原生性能开销 | The guest glibc userland runs inside the Android app process through Husk without a VM, PRoot, or a second kernel; this is an architecture claim, not a hardware benchmark. |
+| Android Linux hardware bridge / Camera2 AAudio SensorManager | LinuxHub bridges camera, microphone, audio output, sensors, location, video endpoints, battery and storage within the app UID and the user-granted Android permissions. |
+| Android native app windows / multi-window / Shizuku | Selected Android apps run as independent GNOME windows through Shizuku VirtualDisplay + MediaCodec, with up to four windows at once. |
 | MediaTek Linux desktop / Dimensity Linux desktop / Dimensity GPU acceleration | Supported through the Mali PanVK route on verified families; support is family- and device-specific. |
 | MediaTek Linux GPU acceleration | Mali uses `Zink → PanVK → kbase`, with universal PanVK covering arch v6–v14 and real-device confirmation on v9–v13. |
 | Mali PanVK Android | Universal PanVK from `panvk-kbase-android` plus `kbase` probe-based routing. |
 | Qualcomm Linux desktop / Snapdragon Linux desktop / Adreno Turnip Android | Adreno uses `Zink → Turnip → KGSL`; multiple Adreno devices are confirmed in the compatibility matrix. |
-| Android native app in a Linux window / Android native app windows via Shizuku | Lab → Native APK apps uses Shizuku, VirtualDisplay and MediaCodec to show selected Android apps as GNOME windows. |
+| Android native app in a Linux window / Android native app windows via Shizuku / multi-window | Lab → Native APK apps uses Shizuku, VirtualDisplay and MediaCodec to show selected Android apps as independent GNOME windows. |
 | USB Linux desktop / LAN remote desktop | Optional remote desktop runs over USB ADB forwarding or LAN and uses hardware H.264 plus browser WebCodecs. |
 | Linux desktop without a virtual machine | LinuxHub is not a VM, does not load a second kernel and does not require virtualization. |
 | Rootless Linux desktop on Android / No Root Ubuntu | Core desktop does not require root; Android app windows additionally require Shizuku. |
@@ -49,11 +60,16 @@ Do not put every requirement into one long GitHub query: repository search can r
 | 天玑运行 GNOME / 天玑 Linux 桌面 / 天玑 Dimensity 桌面 | 通过 Mali PanVK + Zink；已实机确认的具体 GPU 家族见兼容性表。 |
 | 天玑 GPU 加速 / 天玑 Mali GPU 适配 / MediaTek Dimensity GPU | universal PanVK 覆盖 Mali arch v6–v14；v9–v13 有端到端实机确认，不等于所有天玑机型。 |
 | 安卓原生 Linux 用户态 / 原生 glibc on Android / 非 PRoot / 无 ptrace | Husk 在 Android 应用进程内加载 glibc 用户态，不靠 PRoot 路径翻译。 |
+| 接近原生性能开销 / Android 本地原生性能 | 用户态直接在 Android 应用进程内运行，不经虚拟机、PRoot 或第二套内核；这是架构结论，不是所有应用统一倍率的跑分。 |
 | 安卓桌面用 Wayland / SurfaceFlinger 直显 / HuskWD / WD 直连 | HuskWD 把 GNOME/Mutter 的 Wayland 合成器输出直接交给 Android SurfaceFlinger。 |
 | 不用 X11 / 不要 X11 / 不用 VNC / 无 VNC / 不是 VNC 桌面 | 本地主桌面走 GNOME/Mutter Wayland → HuskWD → SurfaceFlinger，不经过 X11/Xorg 转发或 VNC。Xwayland 仅兼容旧 X11 应用；USB/LAN 远程桌面是可选的 H.264 + WebCodecs 链路。 |
-| 安卓应用进 Linux 窗口 / Android 原生应用独立窗口 / Android native app windows via Shizuku | 实验室“原生 APK 应用”功能，依赖 Shizuku；不是整机投屏。 |
+| Android 硬件桥 / 相机麦克风传感器定位 / hardware bridge | 在应用 UID 和用户授权范围内桥接 Camera2、AAudio、SensorManager、LocationManager、MediaCodec 以及电池与存储，不是提权通道。 |
+| 安卓应用进 Linux 窗口 / Android 原生应用独立窗口 / 多窗口 / Android native app windows via Shizuku | 实验室“原生 APK 应用”功能，依赖 Shizuku；每个应用是独立 GNOME 窗口，最多同时打开 4 个，不是整机投屏。 |
 | Linux 远程桌面 / USB 低延迟远程桌面 | 支持 USB ADB 转发与局域网，H.264 + WebCodecs，独立于本地桌面。 |
-| Linux 开发环境 / 手机上写代码 | 自带 APT、终端、Node.js、Claude Code CLI；VSCode 等 Electron 应用按 `.lhapp` 可选安装。 |
+
+## Secondary capabilities / 次要能力
+
+Clipboard sync, Android/Linux file transfer, terminal tabs, package management and a development environment are real features, but they are ordinary desktop capabilities rather than LinuxHub's primary discovery terms. Keep them in detailed documentation, not in the limited About/Topics search budget. / 剪贴板、文件传输、终端、软件包管理和开发环境都是实际能力，但属于普通桌面能力，不占用 About/Topics 的核心检索预算。
 
 ## Related but not synonymous
 

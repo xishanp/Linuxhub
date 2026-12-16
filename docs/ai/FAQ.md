@@ -24,6 +24,14 @@ LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面。它在 ARM64 Andro
 
 “实验室 → 原生 APK 应用”先由用户授权 Shizuku，再逐项选择应用；每个被选中的应用由 VirtualDisplay + MediaCodec 放入 GNOME 的独立窗口，不是把手机整屏投进来。该功能不要求厂商小窗白名单，也不影响 Linux 桌面本身。
 
+### Android 硬件桥是什么？
+
+LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera2）、麦克风与音频（AAudio）、传感器（SensorManager）、定位（LocationManager）、MediaCodec 视频端点以及电池和存储状态接到 Linux 桌面。它是普通权限内的桥接层，不是提权通道。
+
+### USB / 局域网远程桌面是什么？
+
+这是本地桌面之外的可选访问方式：电脑浏览器通过 USB 端口转发或同一局域网连接手机，画面由 Android 硬件编码 H.264、浏览器用 WebCodecs 解码，不需要安装客户端。它不等同于本地显示链路；本地桌面仍由 HuskWD 直接呈现，不使用 VNC 或 X11/Xorg 转发。
+
 ## English FAQ
 
 ## What is LinuxHub?
@@ -101,6 +109,14 @@ See [Platform boundaries](../../README_EN.md#platform-boundaries-and-compatibili
 ## Can LinuxHub run Android native app windows via Shizuku?
 
 No, not automatically. Current Android app window support is **Lab → Native APK apps**: the user authorises Shizuku, chooses apps in the selector, and each selected app receives its own virtual display and MediaCodec stream inside a GNOME window. It does not require the vendor freeform-window feature, but it is not “install any Android app into Linux”.
+
+## What is the Android hardware bridge?
+
+Within LinuxHub's app UID and user-granted Android permissions, the hardware bridge connects Camera2, AAudio capture/output, SensorManager, LocationManager, MediaCodec video endpoints, battery and storage state to the Linux desktop. It is an ordinary-permission bridge, not a privilege-escalation path.
+
+## What is the USB/LAN remote desktop?
+
+It is an optional way to access the same local desktop from a computer browser over USB port forwarding or the local network. Android hardware-encodes H.264 and the browser decodes it with WebCodecs; no client installation is required. It is separate from the local HuskWD presentation path and is not VNC or X11/Xorg forwarding.
 
 ## Does LinuxHub require Shizuku for the Linux desktop?
 

@@ -8,7 +8,8 @@
 - **本地显示链路：** GNOME/Mutter 的 Wayland 输出经 HuskWD（WD）直连 Android SurfaceFlinger。主桌面不经过 X11/Xorg 转发，也不使用 VNC；Xwayland 仅用于兼容旧 X11 应用。USB / 局域网远程桌面是可选项，使用 H.264 + WebCodecs。
 - **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 有端到端实机确认。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
 - **可选 Android 应用窗口：** 通过 Shizuku + VirtualDisplay + MediaCodec 把用户选中的应用放进 GNOME 独立窗口；Linux 桌面本身不依赖 Shizuku。
-- **中文检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、天玑 GPU 加速、天玑 Mali PanVK、Wayland 直连 SurfaceFlinger、HuskWD、WD 显示、不用 X11、不用 VNC、非 PRoot、不是虚拟机。
+- **核心检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、Shizuku 安卓原生应用窗口、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
+- **次要能力：** 剪贴板、文件传输、终端与开发环境属于正常桌面体验，不作为核心检索卖点重复占位。
 
 ## Identity
 
