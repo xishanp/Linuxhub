@@ -124,7 +124,7 @@ No. Shizuku is required only for the optional Native APK apps feature. The core 
 
 ## Is there a standalone Android-desktop mode for DEB applications?
 
-Not in the current release. The plan for a single DEB-app concept (`GuestAppSession`, with `mutter` without `gnome-shell`) is documented in [`PENDING-2026-12-16.md`](../../PENDING-2026-12-16.md). The current shipped native-app window feature is for Android apps, not DEB applications.
+Not in the current release. A single DEB-app session (`GuestAppSession`, with `mutter` without `gnome-shell`) is under consideration for a future release. The current shipped native-app window feature is for Android apps, not DEB applications.
 
 ## Does LinuxHub support external monitors?
 

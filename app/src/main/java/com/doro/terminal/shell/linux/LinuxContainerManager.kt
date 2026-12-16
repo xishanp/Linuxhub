@@ -557,7 +557,7 @@ class LinuxContainerManager(private val context: Context) {
         // 它对单层路径会直接返回 0 却什么都没建 —— 脚本以为建好了，`cd` 立刻失败：
         //   husk-agent: 13: cd: can't cd to /sdcard/.../files/tmp/home
         // 现场实测（PLE110，2026-12-05）：`mkdir X` 成功、`mkdir -p X` 静默失败、
-        // `stat X/..` = ENOENT。见 PENDING-2026-12-04.md §「/sdcard 与 mkdir -p」。
+        // `stat X/..` = ENOENT。
         hostSharedTmp.mkdirs()
         agentHostDirs.forEach { dir ->
             if (!dir.isDirectory) dir.mkdirs()
