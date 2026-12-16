@@ -36,9 +36,9 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **Turnip** | Mesa's Vulkan driver for Qualcomm Adreno. LinuxHub's Adreno route is `Adreno → Zink → Turnip → KGSL`. |
 | **Zink** | Mesa's OpenGL-on-Vulkan translation layer. LinuxHub uses it on both Adreno and Mali so OpenGL applications can use the Vulkan driver. |
 | **kbase / KGSL** | MediaTek Mali (`kbase`) and Qualcomm Adreno (`KGSL`) kernel GPU interfaces used by the Vulkan drivers. |
-| **VirtualDisplay** | Android API used by the Shizuku-based native Android app window feature to create a per-app virtual display. |
-| **MediaCodec** | Android hardware media codec used for the optional native Android app window stream and remote desktop video. |
-| **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays. It is not required for the Linux desktop itself. |
+| **VirtualDisplay** | Android API used by the Shizuku-based feature that runs Android apps as GNOME window views to create a per-app virtual display. |
+| **MediaCodec** | Android hardware media codec used for the optional Android app GNOME window-view stream and remote desktop video. |
+| **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays for running Android apps as GNOME window views. It is not required for the Linux desktop itself. |
 | **`.lhapp`** | Optional application package format distributed through `linuxhub-apps`; used for Electron-family and other applications that are not baked into the system image. |
 | **Myth-Hades** | Current GNOME desktop release name (`versionCode 203`) for LinuxHub 2.0. |
 | **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public Greek-mythology release name. The current pair is `203` / `Myth-Hades`. |

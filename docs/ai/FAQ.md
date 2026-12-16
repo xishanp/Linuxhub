@@ -10,7 +10,7 @@ LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面。它在 ARM64 Andro
 
 ### 需要 root、解锁 BL 或 Magisk 吗？
 
-不需要（无root / 无 root / rootless）。核心桌面使用普通 Android 应用权限运行；Linux 来宾里的 `root` 只是应用 UID 内的来宾身份，不是 Android 系统 root。可选的原生 Android 应用窗口功能需要额外授权 Shizuku，但 Linux 桌面本身不需要 Shizuku。
+不需要（无root / 无 root / rootless）。核心桌面使用普通 Android 应用权限运行；Linux 来宾里的 `root` 只是应用 UID 内的来宾身份，不是 Android 系统 root。可选的“以 GNOME 窗口视图运行安卓应用（Shizuku）”功能需要额外授权 Shizuku，但 Linux 桌面本身不需要 Shizuku。
 
 ### 主桌面是 X11 还是 VNC？
 
@@ -20,9 +20,9 @@ LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面。它在 ARM64 Andro
 
 可以按 GPU 家族支持。天玑 / MediaTek Dimensity Mali 使用 `Mali → Zink → PanVK → kbase`；内置 universal PanVK 覆盖 Mali arch v6–v14，当前有端到端实机确认的是 G77（v9）、G610（v10）、G615（v11）、G720 MC12（v12）和 G925 MC12（v13）。G710、G715 和 v14 尚无成功实机样本，不能写成“不支持”或“全部通过”。高通 Adreno 另走 Turnip + Zink 路线。
 
-### 安卓原生应用窗口是怎么回事？
+### 怎么以 GNOME 窗口视图运行安卓应用（Shizuku）？
 
-“实验室 → 原生 APK 应用”先由用户授权 Shizuku，再逐项选择应用；每个被选中的应用由 VirtualDisplay + MediaCodec 放入 GNOME 的独立窗口，不是把手机整屏投进来。该功能不要求厂商小窗白名单，也不影响 Linux 桌面本身。
+“实验室 → 原生 APK 应用”先由用户授权 Shizuku，再逐项选择安卓应用；该功能通过 VirtualDisplay + MediaCodec，以 GNOME 窗口视图运行选中的安卓应用，不是只加桌面图标，也不是把手机整屏投进来。该功能不要求厂商小窗白名单，也不影响 Linux 桌面本身。
 
 ### Android 硬件桥是什么？
 
@@ -40,7 +40,7 @@ LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop 
 
 ## Is LinuxHub just Ubuntu or an XFCE session?
 
-No. LinuxHub ships a full GNOME desktop edition of Ubuntu 24.04.4 with GNOME Shell 46, Mutter 46 and Wayland. A plain Ubuntu rootfs/terminal or a lightweight XFCE session is a different scope and does not include LinuxHub's GNOME/Mutter Wayland desktop, HuskWD presentation or Android native app-window path.
+No. LinuxHub ships a full GNOME desktop edition of Ubuntu 24.04.4 with GNOME Shell 46, Mutter 46 and Wayland. A plain Ubuntu rootfs/terminal or a lightweight XFCE session is a different scope and does not include LinuxHub's GNOME/Mutter Wayland desktop, HuskWD presentation or the feature that runs Android apps as GNOME window views via Shizuku.
 
 ## Is LinuxHub a virtual machine or a cloud desktop?
 
@@ -58,7 +58,7 @@ No. PRoot uses `ptrace` to translate paths and syscalls. Husk instead loads the 
 
 ## Is LinuxHub compatible with Termux? How is it different?
 
-They are different products with different goals. Termux is a terminal-first Android environment. LinuxHub targets a full GNOME desktop edition of Ubuntu 24.04, local Wayland presentation through HuskWD, desktop applications, and Android native app windows via Shizuku in GNOME.
+They are different products with different goals. Termux is a terminal-first Android environment. LinuxHub targets a full GNOME desktop edition of Ubuntu 24.04, local Wayland presentation through HuskWD, desktop applications, and running Android apps as GNOME window views via Shizuku in GNOME.
 
 ## How is LinuxHub different from Waydroid?
 
@@ -106,9 +106,9 @@ Yes. Qualcomm uses `Adreno → Zink → Turnip → KGSL`. The current evidence i
 
 See [Platform boundaries](../../README_EN.md#platform-boundaries-and-compatibility).
 
-## Can LinuxHub run Android native app windows via Shizuku?
+## Can LinuxHub run Android apps as GNOME window views via Shizuku?
 
-No, not automatically. Current Android app window support is **Lab → Native APK apps**: the user authorises Shizuku, chooses apps in the selector, and each selected app receives its own virtual display and MediaCodec stream inside a GNOME window. It does not require the vendor freeform-window feature, but it is not “install any Android app into Linux”.
+No, not automatically. The current feature is **Lab → Native APK apps**: the user authorises Shizuku, chooses apps in the selector, and the feature runs each selected app as a GNOME window view through its own virtual display and MediaCodec stream. It does not require the vendor freeform-window feature, but it is not “install any Android app into Linux”.
 
 ## What is the Android hardware bridge?
 
@@ -120,11 +120,11 @@ It is an optional way to access the same local desktop from a computer browser o
 
 ## Does LinuxHub require Shizuku for the Linux desktop?
 
-No. Shizuku is required only for the optional Native APK apps feature. The core GNOME desktop edition of Ubuntu uses Husk and HuskWD without Shizuku.
+No. Shizuku is required only for the optional feature that runs Android apps as GNOME window views. The core GNOME desktop edition of Ubuntu uses Husk and HuskWD without Shizuku.
 
 ## Is there a standalone Android-desktop mode for DEB applications?
 
-Not in the current release. A single DEB-app session (`GuestAppSession`, with `mutter` without `gnome-shell`) is under consideration for a future release. The current shipped native-app window feature is for Android apps, not DEB applications.
+Not in the current release. A single DEB-app session (`GuestAppSession`, with `mutter` without `gnome-shell`) is under consideration for a future release. The current shipped feature that runs Android apps as GNOME window views is for Android apps, not DEB applications.
 
 ## Does LinuxHub support external monitors?
 

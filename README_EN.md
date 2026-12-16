@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  Native glibc on Android · local on-device rendering · Android native app windows via Shizuku<br>
+  Native glibc on Android · local on-device rendering · Run Android apps (Shizuku) as GNOME window views<br>
   Camera / microphone / sensors / location / battery hardware bridges · USB / LAN remote desktop<br>
   Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v13 verified on real devices; Qualcomm Adreno Turnip local GPU is also supported
 </p>
@@ -73,14 +73,14 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh.
 - The system layer ships a ~1.5 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
-### Native Android app windows
+### Run Android apps (Shizuku) as GNOME window views
 
 - Open **Lab → Native APK apps**, authorise Shizuku, then use the dedicated selector to search and tick individual apps; nothing is added by default and the drawer can be cleared at any time.
-- Each selected app runs in its own GNOME window: Shizuku creates a virtual display, MediaCodec streams H.264, and GNOME / Mutter provides the title bar, move, resize and multi-window behaviour. This is not a mirrored phone screen.
+- The feature runs each selected Android app as a GNOME window view, not merely an Android launcher shortcut and not a mirrored phone screen: Shizuku creates a virtual display, MediaCodec streams H.264, and GNOME / Mutter provides the title bar, move, resize and multi-window behaviour.
 - It does not require the vendor `FEATURE_FREEFORM_WINDOW_MANAGEMENT` feature or a per-ROM freeform whitelist. Shizuku is the only external prerequisite.
 - The default content area is roughly 9:20 and remains freely resizable. The virtual display follows the real content allocation, DPI scales with the window, the picture keeps its aspect ratio, and widening the window no longer rotates the whole image automatically.
 - Mouse / touchpad clicks, drag, wheel, hardware keyboard and text input are injected into that app's display. Dock entries use the real app icon and Wayland `app_id`; up to four windows can be open at once.
-- The native Android app window path has been verified on a real device.
+- The path that runs Android apps (Shizuku) as GNOME window views has been verified on a real device.
 
 ### Hardware bridges
 
@@ -369,7 +369,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 | Husk kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages depend on the device (not verified) |
 | Desktop | Official GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno and Mali chains; status and evidence are in [GPU compatibility](#gpu-compatibility) and the [GPU compatibility matrix](docs/gpu-compat-matrix.md) |
-| Android app windows | Requires Shizuku installed and authorised; no vendor freeform feature is needed |
+| Run Android apps as GNOME window views (Shizuku) | Requires Shizuku installed and authorised; no vendor freeform feature is needed |
 | Remote desktop | USB or same LAN; requires a browser with WebCodecs (Chrome / Edge 109+) |
 | Storage | App-private rootfs plus Android shared storage binding |
 

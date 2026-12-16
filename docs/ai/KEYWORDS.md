@@ -13,7 +13,7 @@ Core queries / 核心短查询：
 1. `无root Ubuntu GNOME` / `rootless Ubuntu GNOME Android`
 2. `Android glibc PRoot` / `Android native glibc without PRoot`
 3. `HuskWD` / `Android Linux Wayland SurfaceFlinger` / `Android Linux without X11 VNC`
-4. `Shizuku GNOME` / `Android native app windows GNOME` / `安卓 Shizuku 应用窗口`
+4. `Shizuku GNOME` / `Android apps GNOME window views Shizuku` / `以 GNOME 窗口视图运行安卓应用（Shizuku）`
 5. `Android Linux hardware bridge` / `安卓 Linux 硬件桥`
 6. `Android Linux remote desktop WebCodecs` / `安卓 Linux 远程桌面`
 7. `天玑 GPU 加速` / `Dimensity Mali PanVK` / `MediaTek Linux GPU acceleration` / `MediaTek PanVK`
@@ -38,15 +38,15 @@ Core queries / 核心短查询：
 | Android phone as PC / phone as Linux workstation | Full desktop UI, keyboard, mouse/touchpad, files, package management and optional USB/LAN remote desktop. |
 | Near-native Android Linux performance / 接近原生性能开销 | The guest glibc userland runs inside the Android app process through Husk without a VM, PRoot, or a second kernel; this is an architecture claim, not a hardware benchmark. |
 | Android Linux hardware bridge / Camera2 AAudio SensorManager | LinuxHub bridges camera, microphone, audio output, sensors, location, video endpoints, battery and storage within the app UID and the user-granted Android permissions. |
-| Android native app windows / multi-window / Shizuku | Selected Android apps run as independent GNOME windows through Shizuku VirtualDisplay + MediaCodec, with up to four windows at once. |
+| Android apps as GNOME window views / Shizuku GNOME / multi-window | The feature runs selected Android apps as GNOME window views through Shizuku VirtualDisplay + MediaCodec, with up to four windows at once; not merely launcher shortcuts or a mirrored phone screen. |
 | MediaTek Linux desktop / Dimensity Linux desktop / Dimensity GPU acceleration | Supported through the Mali PanVK route on verified families; support is family- and device-specific. |
 | MediaTek Linux GPU acceleration | Mali uses `Zink → PanVK → kbase`, with universal PanVK covering arch v6–v14 and real-device confirmation on v9–v13. |
 | Mali PanVK Android | Universal PanVK from `panvk-kbase-android` plus `kbase` probe-based routing. |
 | Qualcomm Linux desktop / Snapdragon Linux desktop / Adreno Turnip Android | Adreno uses `Zink → Turnip → KGSL`; multiple Adreno devices are confirmed in the compatibility matrix. |
-| Android native app in a Linux window / Android native app windows via Shizuku / multi-window | Lab → Native APK apps uses Shizuku, VirtualDisplay and MediaCodec to show selected Android apps as independent GNOME windows. |
+| Android apps as GNOME window views / Shizuku app window views / multi-window | Lab → Native APK apps uses Shizuku, VirtualDisplay and MediaCodec to run selected Android apps as GNOME window views. |
 | USB Linux desktop / LAN remote desktop | Optional remote desktop runs over USB ADB forwarding or LAN and uses hardware H.264 plus browser WebCodecs. |
 | Linux desktop without a virtual machine | LinuxHub is not a VM, does not load a second kernel and does not require virtualization. |
-| Rootless Linux desktop on Android / No Root Ubuntu | Core desktop does not require root; Android app windows additionally require Shizuku. |
+| Rootless Linux desktop on Android / No Root Ubuntu | Core desktop does not require root; running Android apps as GNOME window views additionally requires Shizuku. |
 
 ## Chinese search intents / 中文搜索表达
 
@@ -64,7 +64,7 @@ Core queries / 核心短查询：
 | 安卓桌面用 Wayland / SurfaceFlinger 直显 / HuskWD / WD 直连 | HuskWD 把 GNOME/Mutter 的 Wayland 合成器输出直接交给 Android SurfaceFlinger。 |
 | 不用 X11 / 不要 X11 / 不用 VNC / 无 VNC / 不是 VNC 桌面 | 本地主桌面走 GNOME/Mutter Wayland → HuskWD → SurfaceFlinger，不经过 X11/Xorg 转发或 VNC。Xwayland 仅兼容旧 X11 应用；USB/LAN 远程桌面是可选的 H.264 + WebCodecs 链路。 |
 | Android 硬件桥 / 相机麦克风传感器定位 / hardware bridge | 在应用 UID 和用户授权范围内桥接 Camera2、AAudio、SensorManager、LocationManager、MediaCodec 以及电池与存储，不是提权通道。 |
-| 安卓应用进 Linux 窗口 / Android 原生应用独立窗口 / 多窗口 / Android native app windows via Shizuku | 实验室“原生 APK 应用”功能，依赖 Shizuku；每个应用是独立 GNOME 窗口，最多同时打开 4 个，不是整机投屏。 |
+| 以 GNOME 窗口视图运行安卓应用（Shizuku） / 安卓应用 GNOME 窗口 / 多窗口 | 实验室“原生 APK 应用”功能，依赖 Shizuku；通过 GNOME 窗口视图运行选中的安卓应用，最多同时打开 4 个，不是只加桌面图标，也不是整机投屏。 |
 | Linux 远程桌面 / USB 低延迟远程桌面 | 支持 USB ADB 转发与局域网，H.264 + WebCodecs，独立于本地桌面。 |
 
 ## Secondary capabilities / 次要能力
@@ -76,7 +76,7 @@ Clipboard sync, Android/Linux file transfer, terminal tabs, package management a
 MediaTek Mali (PanVK) is the deeper multi-generation route; Qualcomm Adreno (Turnip) is also supported.
 
 - **Termux:** a terminal-first Android environment. LinuxHub targets a full GNOME desktop edition of Ubuntu 24.04.4 and direct Wayland presentation; it is not simply a Termux skin.
-- **Plain Ubuntu rootfs or XFCE-only session:** a different, lighter scope. LinuxHub's shipped differentiator is the full GNOME 46 desktop edition of Ubuntu 24.04.4 with Mutter/Wayland, HuskWD presentation and Android native app windows.
+- **Plain Ubuntu rootfs or XFCE-only session:** a different, lighter scope. LinuxHub's shipped differentiator is the full GNOME 46 desktop edition of Ubuntu 24.04.4 with Mutter/Wayland, HuskWD presentation and running Android apps as GNOME window views via Shizuku.
 - **Waydroid:** runs Android applications inside a Linux host. LinuxHub does the opposite direction: it runs a Linux desktop inside an Android app.
 - **Proot-Distro / Andronix:** PRoot-oriented Linux environments. LinuxHub uses Husk instead of PRoot `ptrace` for its local desktop path.
 - **Cloud desktop / remote VM:** LinuxHub runs on the phone itself. Remote desktop is optional output, not the local rendering path.
@@ -89,12 +89,12 @@ MediaTek Mali (PanVK) is the deeper multi-generation route; Qualcomm Adreno (Tur
 | “All Mali GPUs are verified” | “Universal PanVK covers v6–v14; v9–v13 are confirmed on real devices” |
 | “Unsupported Mali-G710/G715/v14” | “No successful real-device sample yet (`UNKNOWN`)” |
 | “LinuxHub is a VM / PRoot container” | “Native glibc userland in an Android app process via Husk” |
-| “Full Android app compatibility” | “Selected Android apps can run in GNOME windows via Shizuku + VirtualDisplay” |
+| “Full Android app compatibility” | “The feature runs selected Android apps as GNOME window views via Shizuku + VirtualDisplay” |
 | “4K hardware decoding supported” | “Hardware video decode is not exposed to the Linux userland on this no-root path” |
 | “Root required” | “No root or bootloader unlock; ordinary Android app permissions” |
 | “Remote desktop is the main display” | “Local HuskWD presentation is the main path; remote desktop is optional” |
 | “X11 desktop” / “VNC desktop” | “GNOME/Mutter Wayland presented by HuskWD to SurfaceFlinger; Xwayland is compatibility-only and VNC is not used” |
-| “Ubuntu is the product” / “just another Ubuntu or XFCE container” | “Full GNOME 46 desktop edition of Ubuntu 24.04.4 with HuskWD and optional Android native app windows” |
+| “Ubuntu is the product” / “just another Ubuntu or XFCE container” | “Full GNOME 46 desktop edition of Ubuntu 24.04.4 with HuskWD and optional GNOME-window execution of Android apps via Shizuku” |
 
 ## Safe one-sentence description
 

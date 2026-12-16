@@ -7,8 +7,8 @@
 - **产品定位：** LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面，在 ARM64 Android 手机的应用进程内通过 Husk 运行完整 GNOME 桌面版 Ubuntu 24.04.4（GNOME Shell 46 / Mutter 46 / Wayland）；不要求解锁 BL、Magisk、虚拟机、PRoot 或第二套内核。
 - **本地显示链路：** GNOME/Mutter 的 Wayland 输出经 HuskWD（WD）直连 Android SurfaceFlinger。主桌面不经过 X11/Xorg 转发，也不使用 VNC；Xwayland 仅用于兼容旧 X11 应用。USB / 局域网远程桌面是可选项，使用 H.264 + WebCodecs。
 - **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 有端到端实机确认。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
-- **可选 Android 应用窗口：** 通过 Shizuku + VirtualDisplay + MediaCodec 把用户选中的应用放进 GNOME 独立窗口；Linux 桌面本身不依赖 Shizuku。
-- **核心检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、Shizuku 安卓原生应用窗口、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
+- **可选功能：以 GNOME 窗口视图运行安卓应用（Shizuku）**，通过 Shizuku + VirtualDisplay + MediaCodec 实现；不是只加桌面图标，也不是整机投屏，Linux 桌面本身不依赖 Shizuku。
+- **核心检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、以 GNOME 窗口视图运行安卓应用（Shizuku）、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
 - **次要能力：** 剪贴板、文件传输、终端与开发环境属于正常桌面体验，不作为核心检索卖点重复占位。
 
 ## Identity
@@ -56,7 +56,7 @@ Android app process (LinuxHub)
 ## Capabilities
 
 - Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
-- Android native app windows via Shizuku + VirtualDisplay + MediaCodec inside GNOME; requires user authorization and does not mirror the whole phone screen.
+- The optional feature runs Android apps as GNOME window views via Shizuku + VirtualDisplay + MediaCodec; requires user authorization, and is not merely launcher shortcuts or a mirrored phone screen.
 - Local input through touch, touchpad, mouse, wheel, hardware keyboard, soft keyboard and clipboard.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
@@ -78,7 +78,7 @@ Android app process (LinuxHub)
 - No user namespace on the verified no-root platform path; Chromium-based applications require `--no-sandbox`.
 - Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
 - Android hardware video decode/DRM is not exposed as Linux V4L2/Codec2 nodes; 4K hardware decoding and browser DRM are not provided by this no-root path.
-- Android app windows require Shizuku; the Linux desktop itself does not.
+- Running Android apps as GNOME window views requires Shizuku; the Linux desktop itself does not.
 - A standalone Linux DEB “single-app mode” that launches from the Android home screen is planned, not shipped in the current release.
 - 16 KiB and 64 KiB kernel page sizes are not verified on real devices; 4 KiB pages are the verified reference.
 

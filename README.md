@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  原生 glibc 用户态（native glibc on Android） · 手机本地原生渲染 · Android 原生应用独立窗口（Shizuku）<br>
+  原生 glibc 用户态（native glibc on Android） · 手机本地原生渲染 · 以 GNOME 窗口视图运行安卓应用（Shizuku）<br>
   相机 / 麦克风 / 传感器 / 定位 / 电池硬件桥 · USB / 局域网远程桌面<br>
   天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v13 已实机验证；同时支持高通 Adreno Turnip 本地 GPU
 </p>
@@ -73,14 +73,14 @@
 - 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新。
 - 系统层随 APK 提供约 1.5 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
 
-### Android 原生应用窗口
+### 以 GNOME 窗口视图运行安卓应用（Shizuku）
 
-- 在「实验室 → 原生 APK 应用」里授权 Shizuku，再进入独立选择页搜索、逐项勾选要放进抽屉的应用；默认不全选，可随时清空。
-- 每个选中的应用在 GNOME 里都是独立窗口：Shizuku 创建虚拟显示器，MediaCodec 送 H.264 流，GNOME / Mutter 负责标题栏、移动、缩放和多窗口，不是把手机整屏投进来。
+- 在「实验室 → 原生 APK 应用」里授权 Shizuku，再进入独立选择页搜索、逐项勾选要放进抽屉的安卓应用；默认不全选，可随时清空。
+- 该功能以 GNOME 窗口视图运行选中的安卓应用，不是只放一个 Android 图标，也不是把手机整屏投进来：Shizuku 创建虚拟显示器，MediaCodec 送出 H.264 画面，GNOME / Mutter 提供标题栏、移动、缩放和多窗口。
 - 不依赖厂商的 `FEATURE_FREEFORM_WINDOW_MANAGEMENT` 或小窗白名单，只依赖 Shizuku，因此可跨机型使用。
 - 默认内容区约 9:20，可自由拉宽 / 缩窄；虚拟屏跟随真实内容区，DPI 随窗口调整，画面保持比例，拉宽时不再自动旋转。
 - 鼠标 / 触摸板点击、拖拽、滚轮、硬件键盘和文本输入都注入该应用自己的 display；Dock 使用真实应用图标与 Wayland `app_id`，最多同时打开 4 个窗口。
-- 原生 Android 应用窗口链路已实机验收。
+- “以 GNOME 窗口视图运行安卓应用（Shizuku）”链路已实机验收。
 
 ### 硬件桥
 
@@ -369,7 +369,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 | Husk 内核参考 | Android 13 / kernel 4.19 / 4 KiB 页已验证；16 KiB、64 KiB 页按真机兼容为准（未验证） |
 | 桌面 | 官方 GNOME Shell 46 / Mutter 46 / Wayland |
 | GPU | Adreno / Mali 两条驱动链；逐档状态与证据见[GPU 兼容性](#gpu-兼容性)和 [GPU 兼容矩阵](docs/gpu-compat-matrix.md) |
-| Android 应用窗口 | 需安装并授权 Shizuku；不依赖系统自由窗口特性 |
+| 以 GNOME 窗口视图运行安卓应用（Shizuku） | 需安装并授权 Shizuku；不依赖系统自由窗口特性 |
 | 远程桌面 | USB 或同一局域网；需支持 WebCodecs 的浏览器（Chrome / Edge 109+ 等） |
 | 存储 | 应用私有 rootfs + Android 共享存储绑定 |
 

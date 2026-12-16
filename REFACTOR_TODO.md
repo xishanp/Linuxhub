@@ -69,68 +69,10 @@
 - [x] 初始化页面文案改为 5–6 分钟目标时间，并保留真实进度和 watchdog。
 - [x] 更新 `README.md`、`README_EN.md` 和 `OFFLINE_ASSETS.md`，移除旧版“预装开发环境”“30 分钟”“WhiteSur 图标”等失实说明。
 
-### Lotus 本机 Agent
+### LinuxHub 2.0 范围说明
 
-- [x] 增加仅绑定 `127.0.0.1:38473` 的前台 Agent 服务，使用随机 32 字节 Bearer Token。
-- [x] 统一接口：`/v1/health`、`/v1/tools`、`/v1/tools/call`，以及供容器 CLI 使用的 `/v1/cli/exec`。
-- [x] 首批工具覆盖容器终端、无头 X11/XFCE 启停与状态、根窗口截图、鼠标、键盘、文本和 Shizuku 状态。
-- [x] 无头 X11 使用 Lorie 的 headless 连接，不依赖可见 Activity；桌面默认 `1280x1024`，可调用时指定尺寸。
-- [x] 设置页增加“Lotus的电脑”，展示 Endpoint、Token、服务/桌面状态和 `https://github.com/xishanp/LotusAI`。
-- [x] 启动时安装容器内 `/usr/local/bin/lotusctl` 和 `/etc/lotus-agent/token`，调用不依赖 curl。
-- [x] `lotusctl` 脚本通过 Bash `/dev/tcp` 直接调用本机接口，已通过 `bash -n` 语法检查。
-- [x] 接口文档写入 `docs/LOTUS_AGENT_API.md`。
-- [x] 增加 shell-only 后台唤醒入口：Agent 服务对 `android.permission.DUMP` 持有者导出，ADB/Shizuku shell 可在进程被系统回收后重新启动服务；普通第三方应用无权限启动。
-- [x] App 每次返回前台都会重新同步 Agent 前台服务；无头桌面开关即时生效，不再只写 SharedPreferences 等下次冷启动。
-- [x] 移除嵌入桌面没有消费者的 9 个 Termux:X11 设置项，避免开关显示存在但实际无动作；音频、指针、显示和剪贴板等设置保留真实映射。
-
-#### Lotus Agent 2026-10-25 增强
-
-- [x] 标准 MCP/HTTPS 实验已撤销：本机回环、单条 `https://` URL、零客户端证书预配置和鉴权无法同时满足，不再保留假 HTTPS 或自签证书路线。
-- [x] 增加 `desktop.windows/activate/close/wait`：窗口 ID、标题、WM_CLASS、PID、几何、焦点、EWMH 状态、礼貌关闭和状态等待。
-- [x] 增加 `desktop.clipboard`：读取、写入、清空 X11 CLIPBOARD；XFCE 会话内常驻 owner，工具退出后内容仍可用。
-- [x] 增加 `desktop.window`：移动、缩放、设置几何、最大化/还原、全屏、最小化和恢复；操作后回读窗口状态验证。
-- [x] `desktop.screenshot` 支持窗口选择器和相对窗口的 `region` 裁切，减少全屏图片进入 Agent 上下文。
-- [x] 增加 APK-owned `/usr/local/bin/doro-x11-control`，用 Python `ctypes` 直连 `libX11.so.6`，不依赖 `xdotool/wmctrl/xprop` 或在线安装。
-- [x] `desktop.batch` 支持窗口动作、剪贴板和 `stopOnError`，逐项返回结果、耗时、精确失败索引；JSON `ok=false` 明确表示整体失败。
-- [x] 增加 `android.default_browser`，Android BROWSER role 真机切换为 `com.android.chrome`。
-- [x] `desktop.search` 从当前 Chrome profile 读取默认搜索引擎；用户更换 Bing/Google 等引擎后，Agent 使用同一配置。
-- [x] 修复 XFCE 会话脚本两处非法 `&;`；此前会导致 `dbus-launch/startxfce4` 未执行，只剩 X server 和鼠标。
-- [x] 真机验收窗口：Chrome 与 XFCE Terminal 启动等待、窗口枚举、焦点切换、礼貌关闭和消失等待全部通过。
-- [x] 真机验收剪贴板：`desktop.clipboard set/get` 写入 29 bytes 后读取一致。
-- [x] 真机验收批处理：3 项动作全部成功；注入无效窗口后 `ok=false`、`failedActionIndex=1`、只返回两个已执行动作。
-- [x] 真机验收窗口调整与裁切：Chrome 从 `(689,40)` 移动到 `(729,40)` 后恢复；窗口区域截图返回 `600x400`。
-- [x] 连接信息页面恢复为单一 REST Endpoint 和 Bearer Token，只监听 `127.0.0.1:38473`。
-- [x] 最新单元测试：87 tests，0 failure、0 error、0 skipped；`:app:assembleDebug` 通过。
-- [x] 最新真机证据截图：`/tmp/linuxhub-window-control-final.png`，桌面 `2360x1080`，Chrome 正常显示且 Terminal 已礼貌关闭。
-
-### ADB / Shizuku 本机控制桥（2026-10-24 固定需求）
-
-- [x] 不做无线调试配对、不生成/保存 App 专属 ADB key、不启动外部 adb server；Shizuku 是唯一 Android 特权入口。
-- [x] 通过 Shizuku 的 shell/ADB 身份执行本机 Android 命令，不要求 root；已验证服务 UID `2000`、SELinux `u:r:shell:s0`。
-- [x] 终端内提供 ADB 兼容入口：`devices`、`get-state`、`shell`、`exec-out screencap -p`、`input`、`push`、`pull`、`install`、`uninstall`。
-- [x] 所有结构化操作使用 argv；只有显式 `shell` 子命令接受完整 shell 文本，文档已明确其 shell UID 权限语义。
-- [x] 命令具备超时、输出上限、并发上限、stdout/stderr/exit code 和审计日志；日志不写 Token 或密钥。
-- [x] Agent 工具与容器内 `/usr/local/bin/lotusctl`、`/usr/local/bin/adb` 共用同一 `ShizukuHostBridge` 后端。
-- [x] 真机验收：`android.shell` 返回 UID 2000；Android 截图成功；容器 `adb shell id` 返回 UID 2000；推拉文件 SHA256 一致；输入和 APK 安装/卸载已验证。
-- [x] 无头桌面真实可用：XFCE 后台启动、根窗口截图、`desktop.launch_app` 启动 XFCE About/Chrome 并确认窗口与网络正常。
-- [x] Agent 工具清单中的 Android/桌面工具可调用；失败返回真实错误，不伪造成功。
-- [x] 液态玻璃、模糊、折射、描边、颜色、顶栏和设置页视觉保持冻结，本任务不改这些 UI 材质。
-
-#### 2026-10-25 真机回归证据
-
-- 设备：`PLE110`，Android 16；APK `1.1.906 (74)`，包名 `com.linuxhub.app`。
-- Shizuku：`shizukuRunning=true`、`permissionGranted=true`、`serviceUid=2000`、`shellIdentity=true`。
-- 容器内 `adb shell 'id; getprop ro.product.model; echo container-adb-ok'`：UID `2000`、型号 `PLE110`、退出码 `0`。
-- 容器内 `adb devices`：`LinuxHubShizuku device`；`adb get-state`：`device`；不会再把 host-status JSON 混进 devices 输出。
-- 容器内 `adb exec-out screencap -p`、`lotusctl android-screenshot` 和 `lotusctl screenshot` 均生成有效 PNG；修复了 Base64 中 `\/` 的 JSON 转义导致的解码失败。
-- 无头桌面 stop/start 连续 5 轮全部通过；每轮停止后隔离 `:x11` 进程为 `none`，重启后 `RUNNING_HEADLESS`、截图均为 `2360x1080` PNG。
-- 无头桌面启动 `xfce4-about.desktop` 成功，截图确认 XFCE About 窗口可见；Chrome 的无头启动和 HTTP 网络已有验证记录。
-- 容器文件 → Android `/sdcard/Download` → 容器文件：两端 SHA256 `0035a03454947a1a1046de9be0bcefe35a7bb155a3f05d086e148c3a4f56a8a9`。
-- APK 安装/卸载测试包 `com.linuxhub.adbtest`：安装、确认存在、卸载、确认不存在；ColorOS 可能要求系统安装确认，不宣称静默安装。
-- 2026-10-25 最终冒烟：`/v1/health` 返回 `agentRunning=true`；`android.shell` 返回 UID `2000`；容器 `adb devices/get-state/shell` 通过；Android 截图 `1080x2362`、无头桌面截图 `2360x1080` 均为有效 PNG；无头桌面启动 XFCE About 后可截图确认；容器→Android→容器往返文件 SHA256 均为 `57caca41a50ffc510f43c0ad181c39dc762484882d1b3d44fd89ec2d59d89f1f`。
-- 2026-10-25 测试：`testDebugUnitTest` 共 212 项，0 failure、0 error、0 skipped。
-- 修复了停止后复用已污染 `:x11` 原生状态导致的随机 SIGSEGV/SIGABRT；现在服务销毁时主动退出隔离进程，下一轮从干净进程启动。
-- `libXlorie.so` 必须包含 `captureFrameSize`/`captureFrameNative`；修改 native 后使用 `-PrebuildX11Native=true` 或在验证后刷新 `jniLibs-fallback`。
+- 本文件仅为 LinuxHub 1.x 重构历史，不代表 LinuxHub 2.0 当前功能；部分实验能力已移除。
+- LinuxHub 2.0 的当前功能与公开口径以 `README.md`、`README_EN.md`、`ARCHITECTURE.md` 和 `docs/ai/` 为准。
 
 ## 构建验证
 
