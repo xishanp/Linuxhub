@@ -6,12 +6,12 @@
 
 | Platform | Route | Notes |
 | --- | --- | --- |
-| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip; OpenGL through Zink. |
 | MediaTek Mali | `Mali → Zink → PanVK → kbase` | Vulkan through PanVK; OpenGL through Zink. |
+| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip; OpenGL through Zink. |
 | Mali universal driver | PanVK `panvk-kbase-v26.3.1` package, Mesa 26.3-devel | Covers Mali arch v6–v14; selected by default. |
 | Mali legacy fallback | FristOneRR 1.2.0 PanVK | Only selected when the authoritative kbase probe reports `arch <= 9`. |
 
-The authoritative probe reads kbase `RAW_GPU_ID` and computes arch from the Mesa `pan_arch()` rules. If kbase UAPI is unavailable, `deviceName` is diagnostic only and does not select an ICD; the universal driver remains the default. [`docs/vendor-panvk-newgen.md`](../vendor-panvk-newgen.md) records asset provenance and ABI checks.
+Both MediaTek Mali and Qualcomm Adreno local-GPU routes are supported; MediaTek has broader multi-generation coverage. The authoritative probe reads kbase `RAW_GPU_ID` and computes arch from the Mesa `pan_arch()` rules. If kbase UAPI is unavailable, `deviceName` is diagnostic only and does not select an ICD; the universal driver remains the default. [`docs/vendor-panvk-newgen.md`](../vendor-panvk-newgen.md) records asset provenance and ABI checks.
 
 ## Mali / Dimensity status
 

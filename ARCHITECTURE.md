@@ -99,8 +99,8 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 
 | 平台 | 驱动链 | 说明 |
 | --- | --- | --- |
-| 高通 Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan 通过 Turnip，OpenGL 通过 Zink |
 | 天玑 Mali | `Mali → Zink → PanVK → kbase` | Vulkan 通过 PanVK，OpenGL 通过 Zink |
+| 高通 Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan 通过 Turnip，OpenGL 通过 Zink |
 
 两条路线共用同一套 Wayland、Mutter、HuskWD 和桌面启动逻辑，只在 GPU 驱动、Vulkan ICD 与设备节点层分流。这样上层应用不需要为不同 SoC 维护两套桌面。
 
@@ -266,8 +266,8 @@ HuskWD hands client buffers to the Android compositor and sends touch, mouse, ke
 
 | Platform | Driver path | Notes |
 | --- | --- | --- |
-| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip, OpenGL through Zink |
 | MediaTek Mali | `Mali → Zink → PanVK → kbase` | Vulkan through PanVK, OpenGL through Zink |
+| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip, OpenGL through Zink |
 
 Both paths share Wayland, Mutter, HuskWD and desktop launch logic. Only GPU drivers, Vulkan ICDs and device nodes differ.
 

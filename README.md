@@ -260,12 +260,13 @@ flowchart TB
 
 | 平台 | 应用渲染链 | 策略 |
 | --- | --- | --- |
-| 高通 Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
 | 天玑 Mali | Mesa Zink + PanVK | `Mali → Zink → PanVK → kbase` |
+| 高通 Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
 | 呈现 | HuskWD | 两条链路直接接 Android SurfaceFlinger |
 | 会话 | 共用 | 同一套 GNOME、Wayland、输入和桌面启动逻辑 |
 
-- 两条链路只在 GPU 驱动、Vulkan ICD 与设备节点层分流；上层应用不需要知道自己跑在高通还是天玑设备上。
+- 天玑与高通两条本地 GPU 路线都支持；天玑的多代覆盖更广。
+- 两条链路只在 GPU 驱动、Vulkan ICD 与设备节点层分流；上层应用不需要知道自己跑在天玑还是高通设备上。
 - GPU 能力失败时显式回退，不把软件渲染冒充为硬件加速。
 - Mesa 27 修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
 - Chromium 系目前带 `--disable-gpu`（没有 ANGLE 路径，走 SwiftShader 软光栅），**Zink 可用不等于浏览器 GPU 加速可用**。

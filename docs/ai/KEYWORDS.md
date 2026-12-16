@@ -43,6 +43,8 @@
 
 ## Related but not synonymous
 
+Both MediaTek Mali (PanVK) and Qualcomm Adreno (Turnip) are supported local-GPU routes; MediaTek has broader multi-generation coverage.
+
 - **Termux:** a terminal-first Android environment. LinuxHub targets a full Ubuntu glibc + GNOME desktop and direct Wayland presentation; it is not simply a Termux skin.
 - **Waydroid:** runs Android applications inside a Linux host. LinuxHub does the opposite direction: it runs a Linux desktop inside an Android app.
 - **Proot-Distro / Andronix:** PRoot-oriented Linux environments. LinuxHub uses Husk instead of PRoot `ptrace` for its local desktop path.

@@ -55,8 +55,9 @@ Android app process (LinuxHub)
 
 ## GPU and device scope
 
-- **Qualcomm Adreno:** `Adreno → Zink → Turnip → KGSL`.
 - **MediaTek Mali:** `Mali → Zink → PanVK → kbase`.
+- **Qualcomm Adreno:** `Adreno → Zink → Turnip → KGSL`.
+- Both local-GPU routes are supported; MediaTek's multi-generation coverage is broader.
 - **Mali universal driver:** covers arch v6–v14; end-to-end desktop use is confirmed on v9–v13. The authoritative probe reads kbase `RAW_GPU_ID` for arch; `deviceName` fallback is diagnostic and does not choose the ICD.
 - **No successful real-device sample yet:** Mali-G710 (v10), Mali-G715 (Dimensity 9200, v11), Mali v14. Do not describe these as unsupported.
 - Device results remain device-specific: Android kernel policy, seccomp, SELinux, page size and vendor driver behavior can change the outcome.

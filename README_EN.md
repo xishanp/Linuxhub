@@ -260,12 +260,13 @@ Loader-vs-loader micro-benchmarks are a different method and are **never mixed w
 
 | Platform | Render chain | Strategy |
 | --- | --- | --- |
-| Qualcomm Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
 | MediaTek Mali | Mesa Zink + PanVK | `Mali → Zink → PanVK → kbase` |
+| Qualcomm Adreno | Mesa Zink + Turnip | `Adreno → Zink → Turnip → KGSL` |
 | Presentation | HuskWD | both chains go directly to Android SurfaceFlinger |
 | Session | Shared | one GNOME, Wayland, input and launch path |
 
-- The two chains diverge only at the GPU driver, Vulkan ICD and device-node layer; apps never need to know whether they run on Qualcomm or MediaTek.
+- Both MediaTek and Qualcomm local-GPU routes are supported; MediaTek has the broader multi-generation coverage.
+- The two chains diverge only at the GPU driver, Vulkan ICD and device-node layer; apps never need to know whether they run on MediaTek or Qualcomm.
 - GPU failures fall back explicitly; software rendering is never presented as hardware acceleration.
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**
