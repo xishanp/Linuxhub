@@ -16,7 +16,7 @@ Core queries / 核心短查询：
 4. `Shizuku GNOME` / `Android native app windows GNOME` / `安卓 Shizuku 应用窗口`
 5. `Android Linux hardware bridge` / `安卓 Linux 硬件桥`
 6. `Android Linux remote desktop WebCodecs` / `安卓 Linux 远程桌面`
-7. `天玑 GPU 加速` / `Dimensity Mali PanVK` / `MediaTek PanVK`
+7. `天玑 GPU 加速` / `Dimensity Mali PanVK` / `MediaTek Linux GPU acceleration` / `MediaTek PanVK`
 8. `Qualcomm Adreno Turnip` / `高通 Adreno GPU`
 9. `near-native Android Linux` / `接近原生性能开销`
 

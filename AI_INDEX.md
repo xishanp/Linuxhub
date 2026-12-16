@@ -34,6 +34,7 @@ GitHub repository search is primarily matching the repository name, About descri
 
 ```text
 无root Ubuntu GNOME
+安卓手机运行 Ubuntu GNOME
 rootless Ubuntu GNOME Android
 Android glibc PRoot
 Android Linux Wayland SurfaceFlinger
@@ -47,6 +48,7 @@ Android Linux hardware bridge
 Android Linux remote desktop WebCodecs
 安卓 Linux 远程桌面
 Dimensity Mali PanVK
+MediaTek Linux GPU acceleration
 Qualcomm Adreno Turnip
 near-native Android Linux
 ```
