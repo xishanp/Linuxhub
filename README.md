@@ -394,6 +394,8 @@ Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307e
 
 - [技术架构](ARCHITECTURE.md)
 - [智能体入口](AGENTS.md)
+- [AI 项目索引（English）](AI_INDEX.md)
+- [llms.txt（AI 搜索入口）](llms.txt)
 - [已确认设备登记与提交指南](docs/device-reports/README.md)
 - [路径层性能记录](docs/performance/path-shim.md)
 - [Husk 运行时机制清单](https://github.com/xishanp/Husk/blob/main/docs/MECHANISMS.md)

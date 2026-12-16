@@ -1,88 +1,56 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 使用两层离线部署：先展开 Ubuntu 24.04.4 base rootfs、GNOME、Mesa 和系统依赖，再部署 Chrome、LibreOffice、Thunderbird 等 vendor 应用。初始化不依赖现场访问 Ubuntu APT 源。
+LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
-## Release payload / 发布包内容
+> 当前发布口径：整包镜像约 **1.54 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
-| Asset / 资源 | Purpose / 用途 |
+## 当前随包系统镜像 / Current shipping image
+
+| 项目 | 当前值 |
 | --- | --- |
-| `ubuntu-base-24.04.4-base-arm64.tar` | Ubuntu 24.04.4 ARM64 base rootfs |
-| `gnome-24.04-arm64.tar` | Official Ubuntu GNOME DEB set / 官方 Ubuntu GNOME DEB 集合 |
-| `gnome-packages.txt` | GNOME package manifest / GNOME 软件包清单 |
-| `bootstrap-arm64.tar` | Bootstrap packages and base runtime dependencies / 基础包与运行时依赖 |
-| `bootstrap-packages.txt` | Bootstrap package manifest / 基础包清单 |
-| `rootfs-gnome-arm64.bin` | Complete initialization image with Ubuntu 24.04, GNOME, desktop apps, VSCode, Claude Desktop, Chromium and GPU drivers / 包含 Ubuntu、GNOME、桌面应用、VSCode、Claude Desktop、Chromium 与 GPU 驱动的整包初始化镜像 |
-| `vendor-apps-arm64.tar` | LibreOffice, Thunderbird, VSCode, Claude Desktop, Chromium, and their locked runtime dependencies / LibreOffice、Thunderbird、VSCode、Claude Desktop、Chromium 及其锁定运行库 |
-| `vendor-packages.txt` | Vendor application package manifest / vendor 应用清单 |
-| `vendor-dependencies.txt` | Vendor application dependency manifest / vendor 应用依赖清单 |
-| `vendor-app-tasks.tsv` | Content-addressed vendor application migration tasks / 按内容指纹执行的 vendor 应用迁移任务 |
-| `offline-vendor.lock.json` | Exact vendor DEB versions, SHA-256, dependency closure, and build inputs / vendor DEB 精确版本、SHA-256、依赖闭包与构建输入 |
-| `mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar` | Mesa 27, Zink / Turnip / VirGL / llvmpipe runtime / Mesa 27 与图形运行库 |
-| `certificates/openssl_3.0.13-0ubuntu3.16_arm64.deb` | Offline OpenSSL / 离线 OpenSSL |
-| `certificates/ca-certificates_20260601~24.04.1_all.deb` | Offline CA certificate bundle / 离线 CA 证书 |
-| `fastfetch/fastfetch-linux-aarch64.deb` | Terminal system-information card / 终端系统信息卡 |
-| `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | sudo compatibility package / sudo 兼容包 |
-| `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG rendering support / SVG 渲染支持 |
-| `common/libatomic1_14.2.0-4ubuntu2~24.04.1_arm64.deb` | Runtime library dependency / 运行时库依赖 |
-| `claude/claude-code-linux-arm64-2.1.332.tgz` | Claude Code CLI, native aarch64 binary (stable) / Claude Code 命令行，aarch64 原生二进制（stable） |
+| 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
+| 大小 / Size | `1,544,142,248` B（约 1.54 GB） |
+| SHA-256 | `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
+| 格式 / Format | gzip 压缩 tar；初始化解压一次 |
+| 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库 |
+| 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |
+| 初始化空间 / Free space | 至少约 6 GB 可用空间（由 `HuskPreflight` 检查） |
 
-### Electron / Chromium offline set
+发布版 App 通过 [`LinuxContainerManager.kt`](app/src/main/java/com/doro/terminal/shell/linux/LinuxContainerManager.kt) 中的 `SYSTEM_IMAGE_SIZE` 与 `SYSTEM_IMAGE_SHA256` 固定当前镜像；仓库中这份 `rootfs-gnome-arm64.bin` 与上述大小、SHA-256 同源。初始化失败时先检查内置资源校验结果，不要用重签名或改包绕过。
 
-`build_vendor_apps.py` 现已把以下精确 DEB 锁进 vendor 依赖闭包（2026-12-06）：
+## 辅助离线资源 / Auxiliary offline assets
 
-- `code_1.149.0-1796167586_arm64.deb` — VSCode
-- `claude-desktop_18.35363.2_arm64.deb` — Claude Desktop
-- `chromium_150.0.7871.100-1~deb12u1_arm64.deb` + `chromium-common`
-- `libdav1d6_1.0.0-2+deb12u1_arm64.deb`、`libjpeg62-turbo_2.1.5-2_arm64.deb`
+| 资源 / Asset | 用途 / Purpose |
+| --- | --- |
+| `mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar` | Mesa 27 图形运行库（Zink / Turnip / PanVK / llvmpipe 等） |
+| `node/node22-linux-arm64.tgz` | Node.js 22 ARM64 离线运行时 |
+| `babel/husk-babel-node-offline.tgz` | Babel 离线依赖包 |
+| `claude/claude-code-linux-arm64-2.1.332.tgz` | Claude Code CLI `2.1.332`（初始化安装到 guest） |
+| `firefox/firefox-161.0-linux-aarch64-zh-CN.tar.xz` | Firefox 161 中文 ARM64 包 |
+| `certificates/openssl_3.0.13-0ubuntu3.16_arm64.deb` | 离线 OpenSSL |
+| `certificates/ca-certificates_20260601~24.04.1_all.deb` | 离线 CA 信任根 |
+| `fastfetch/fastfetch-linux-aarch64.deb` | 终端系统信息欢迎卡 |
+| `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | guest 内 sudo 兼容包 |
+| `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG 渲染依赖 |
+| `common/libatomic1_14.2.0-4ubuntu2~24.04.1_arm64.deb` | 运行库依赖 |
+| `common/xz-utils_5.6.1+really5.4.5-1ubuntu0.4_arm64.deb` | xz 工具依赖 |
+| `common/libdisplay-info1_0.1.1-2build1_arm64.deb` | Mutter / Anland 显示信息依赖 |
+| `gnome-packages.txt`、`bootstrap-packages.txt` | Ubuntu 24.04 构建清单，供镜像构建和审计使用 |
+| `vendor-packages.txt`、`vendor-dependencies.txt`、`vendor-app-tasks.tsv` | vendor 打包清单与迁移元数据；不是当前 Electron 应用已内置的证明 |
 
-这些包不依赖初始化现场 APT。构建命令（无旧 base tar 时）：
+## 完整 vendor 镜像构建工具（非当前发布镜像）
 
-```sh
-python3 tools/offline/build_vendor_apps.py --without-rootfs-status \
-  --mirror https://mirrors.ustc.edu.cn/ubuntu-ports
-```
+以下文件描述可选的“重新捕获一份包含 Electron 应用的完整 vendor 镜像”构建流程，不属于当前 1.54 GB 发布镜像：
 
-生成归档的摘要必须写回对应构建流程；当前归档为 859,781,671 字节，
-SHA-256 `dc62eb26c5d232008a8f7a027d04a44dac3616d4a1114003800bec90e0174967`。
+- `tools/offline/build_vendor_apps.py` —— 把 VSCode、Claude Desktop、Chromium 及其依赖锁定成 vendor 归档。
+- `tools/offline/capture-rootfs-image.sh` —— 从已安装 Electron 应用的 guest 捕获完整镜像。
+- `tools/offline/rootfs-image.lock.json` —— 该完整 vendor 捕获流程的历史锁定值（2.4 GB 级镜像）；**不要把它当成当前 APK 的 1.54 GB 系统镜像口径**。
 
-### Initialization image / 初始化镜像
+当前发布包仍以 `LinuxContainerManager.kt` 的 `SYSTEM_IMAGE_*` 常量和仓库内 `rootfs-gnome-arm64.bin` 为准。Electron 应用改由 `linuxhub-apps` 的 `.lhapp` 分发。
 
-`rootfs-gnome-arm64.bin` 已从真机验证态重新捕获，并由
-`tools/offline/rootfs-image.lock.json` 固定：
+## 完整性与升级 / Integrity and updates
 
-```text
-size=2400709559
-uncompressed_size=6778982400
-sha256=0e58f83d1a14b07b34eeb3b3d97d22bfe4e6e6d939bb80fd5af49951b9de04e5
-apps=VSCode 1.149.0 + Claude Desktop 18.35363.2 + Chromium 150.0.7871.100
-```
-
-捕获脚本为 `tools/offline/capture-rootfs-image.sh`。它会排除 `/tmp`、`/run`、
-浏览器登录态、测试安装的 WeChat/QEMU 文件、调试符号和 UEFI 固件，并用旧镜像中的
-干净 `/home/husk` 基线替换当前用户目录。
-
-## GNOME package set / GNOME 包集合
-
-`tools/offline/offline-gnome.lock.json` records `package_count: 729`. The archive contains official Ubuntu 24.04 ARM64 and `all` packages, including GNOME Shell 46, Mutter 46, GJS, GNOME Settings, Nautilus, GNOME Terminal, Text Editor, Yaru, fonts, Chinese input support, XDG tools, and desktop dependencies.
-
-`tools/offline/offline-gnome.lock.json` 记录 `package_count: 729`。归档包含 Ubuntu 24.04 官方 ARM64 与 `all` 软件包，覆盖 GNOME Shell 46、Mutter 46、GJS、GNOME 设置、Nautilus、GNOME Terminal、文本编辑器、Yaru、字体、中文输入支持和 XDG 工具等桌面依赖。
-
-## Integrity and updates / 完整性与升级
-
-- Release APK contains the runtime payload required for offline initialization.
-- APK overwrite upgrades compare content fingerprints and install new or updated vendor applications.
-- Runtime resources are refreshed by APK content version rather than forcing a full reinitialization.
-- Initialization validates free space, package manifests, architecture, and package installation results.
-- At least 5 GB of free storage is recommended.
-
-- Release APK 内含离线初始化所需的运行资源。
-- APK 覆盖升级会比对内容指纹，并补装新增或更新的 vendor 应用。
-- 运行资源按 APK 内容版本刷新，不强制重新初始化。
-- 初始化会检查可用空间、软件包清单、架构和安装结果。
-- 建议至少预留 5 GB 可用空间。
-
-## Source repository / 源码仓库
-
-Large runtime archives are distributed through the release APK and are not intended to be duplicated into every source checkout. Do not replace a release APK with a source archive containing placeholder or partial files.
-
-大型运行归档通过 Release APK 分发，不应在每个源码检出中重复提交。不要用包含占位文件或不完整文件的源码归档替换正式 APK。
+- APK 覆盖安装保留 rootfs、用户目录和配置；运行资产按 loader SHA-256 与资产修订版本刷新。
+- 当前系统镜像在内容版本变化时整包替换，不在初始化里逐包 `dpkg -i` 安装 729 个系统包。
+- 发布前必须校验 `rootfs-gnome-arm64.bin` 的大小和 SHA-256 与代码常量一致。
+- 不要自行重签名或重打包 APK：内置资源指纹会被改写，初始化会报「内置资源校验失败」。

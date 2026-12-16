@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-06（Myth-Zeus 发布版）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用。
+> 最后核对：2026-12-16（Myth-Hades 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,7 +33,7 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 203`，`versionName = Myth-Hades`（已发布 2026-12-13）
+- `applicationId = com.linuxhub.myth`，`versionCode = 203`，`versionName = Myth-Hades`（当前发布版；2026-12-15 追加“十五号补丁”）
 - 运行时 `Husk 0.0.41`：loader `91711f0b3c11…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-pathfast-20261214`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
@@ -75,7 +75,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 ### 2.6 发布 / 上传（血泪）
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
-- 1.86 GB 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
+- 当前约 1.96 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
 - `gh release upload` 只有 ~120 KB/s，大文件一律用：
   `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --upload-file <apk> "https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>"`
 - rootfs 资产**不可压**（gzip 1.00×），别想靠压缩绕开限制
@@ -84,10 +84,10 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ## 3. 不许动的地方（红线）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 1.54 GB 整包镜像，**初始化只解压，不执行任何 `dpkg`**；加包必须改镜像构建（`tools/offline/`）
-- 签名配置（`~/.lotusai/signing/`）与 `versionCode 202 / Myth-Zeus`
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 1.54 GB 整包镜像，**系统层初始化只解压，不执行逐包 `dpkg`**；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
+- 签名配置（`~/.lotusai/signing/`）与 `versionCode 203 / Myth-Hades`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
-- Husk 0.0.40 的版本号
+- Husk 0.0.41 的版本号（当前配套 HuskWD 0.1.9）
 - PRoot / X11 时代的包袱**不要带回来**：`fake_id0`、路径重写、`ashmem → memfd`、`LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 探测、"每个应用自己挑渲染器"的启动包装
 - `docs/research/` 下的东西不进仓库（gitignore），但**总账在本地、必须读**
 

@@ -5,10 +5,10 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Zeus`
+- Current version name: `Myth-Hades`
 
-`Myth` identifies the GNOME desktop family. `Zeus` identifies this release.
-The public version name combines them as `Myth-Zeus`; the app display name
+`Myth` identifies the GNOME desktop family. `Hades` identifies the current
+release. The public version name combines them as `Myth-Hades`; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -30,15 +30,16 @@ mythological order does not determine Android upgrade order.
 Current version:
 
 ```text
-Myth-Zeus
+Myth-Hades
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a
 numeric suffix to a public release name. Preview builds, if needed later, use a
 separate explicit channel name.
 
-## Other desktop families
+## Other desktop lines
 
-Other desktop families are not implemented yet. Their `Myth`-style family
-name, application ID, and release naming rules are intentionally undecided.
-Do not create packages or aliases for them until their desktop route is ready.
+The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing
+(`README.md` / `README_EN.md`). Its public version name and `versionCode` are
+still undecided. Do not treat it as a stable release or invent a package name
+until the KDE line has its own release decision.

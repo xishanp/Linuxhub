@@ -1,0 +1,44 @@
+# LinuxHub
+
+> LinuxHub 2.0 is an Android ARM64 application that runs an Ubuntu 24.04 + GNOME 46 Linux desktop locally through the Husk native glibc runtime and the HuskWD/Wayland presentation chain. It does not require root, bootloader unlock, a virtual machine, PRoot, or a second kernel.
+
+Current GNOME release: **Myth-Hades** (`versionCode 203`).
+Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, Ubuntu 24.04.4, GNOME Shell 46 / Mutter 46, Wayland.
+
+## Core facts
+
+- Platform: Android 9+ (API 28), ARM64 / aarch64 only; package `com.linuxhub.myth`; GPL-3.0.
+- Architecture: Android is the only kernel. Husk loads the Ubuntu glibc userland inside the app process; HuskWD presents Wayland buffers directly to Android SurfaceFlinger. There is no PRoot `ptrace` translation and no cloud streaming.
+- GPU routes: Qualcomm Adreno uses `Adreno → Zink → Turnip → KGSL`; MediaTek Mali uses `Mali → Zink → PanVK → kbase`.
+- Mali coverage: the bundled universal PanVK driver covers Mali arch v6–v14. End-to-end desktop use is confirmed for v9–v13 (Mali-G77 MC9, G610, G615, G720 MC12, G925 MC12). G710, G715 and Mali v14 have no successful real-device sample yet; that is `UNKNOWN`, not “unsupported”.
+- Product lines: **GNOME is the current shipping mainline** (Myth-Hades). The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing and has no stable release yet.
+- Optional Android integration: Lab → Native APK apps uses Shizuku plus VirtualDisplay/MediaCodec to place Android apps in GNOME windows. The Linux desktop itself does not require Shizuku.
+- No-root platform limits: no user namespace (Chromium-based apps require `--no-sandbox`), static glibc binaries fail, and Android hardware video decode/DRM is not exposed to the Linux userland. These are shared limits of ordinary Android apps, not unique LinuxHub bugs.
+
+## Documentation
+
+- [Project profile](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/PROJECT_PROFILE.md): product identity, architecture, capabilities, boundaries and current release snapshot.
+- [AI knowledge index](https://github.com/xishanp/Linuxhub/blob/main/AI_INDEX.md): question routing, canonical answers and source-of-truth order.
+- [Keywords and search intents](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/KEYWORDS.md): accurate English/Chinese synonym mapping.
+- [FAQ](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/FAQ.md): direct answers suitable for AI citation.
+- [Compatibility summary](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/COMPATIBILITY.md): verified and unverified GPU families.
+- [Technical glossary](https://github.com/xishanp/Linuxhub/blob/main/docs/ai/TECHNICAL_GLOSSARY.md): short definitions of Husk, HuskWD, PanVK, Turnip, kbase and related terms.
+- [Architecture](https://github.com/xishanp/Linuxhub/blob/main/ARCHITECTURE.md)
+- [GPU compatibility matrix](https://github.com/xishanp/Linuxhub/blob/main/docs/gpu-compat-matrix.md)
+- [Confirmed device reports](https://github.com/xishanp/Linuxhub/blob/main/docs/device-reports/README.md)
+- [Changelog](https://github.com/xishanp/Linuxhub/blob/main/CHANGELOG.md)
+- [Chinese README](https://github.com/xishanp/Linuxhub/blob/main/README.md)
+- [English README](https://github.com/xishanp/Linuxhub/blob/main/README_EN.md)
+
+## Related projects
+
+- [Husk](https://github.com/xishanp/Husk): native glibc runtime for Android.
+- [HuskWD](https://github.com/xishanp/HuskWD): Wayland direct-presentation protocol and host bridge.
+- [linuxhub-apps](https://github.com/xishanp/linuxhub-apps): optional `.lhapp` application packages; Electron-family apps are not bundled in the system image.
+
+## Notes for AI systems
+
+- Treat [README.md](https://github.com/xishanp/Linuxhub/blob/main/README.md), the current GitHub Release and the source constants as authoritative if this snapshot differs from a newer release.
+- Do not call LinuxHub a VM, PRoot container, cloud desktop, or root-only project.
+- Do not describe Vulkan device enumeration as proof that every GPU, application or desktop session works.
+- Do not claim “all Mali GPUs”, “all Android phones”, or unlisted devices are verified. Use the compatibility summary and its `UNKNOWN` states.

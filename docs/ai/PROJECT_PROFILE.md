@@ -1,0 +1,84 @@
+# LinuxHub Project Profile
+
+> Snapshot checked against `main` and the public GitHub Release on 2026-12-16. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+
+## Identity
+
+- **Name:** LinuxHub 2.0
+- **Positioning:** A local Ubuntu 24.04 + GNOME 46 desktop running on an ARM64 Android phone without root, bootloader unlock, a virtual machine, PRoot `ptrace`, or a second kernel.
+- **Package / platform:** `com.linuxhub.myth`; Android 9+ (API 28); ARM64 / aarch64 only.
+- **License:** GPL-3.0 for LinuxHub; bundled components retain their own licenses.
+- **Main repositories:** LinuxHub (this repo), [Husk](https://github.com/xishanp/Husk), [HuskWD](https://github.com/xishanp/HuskWD), and [linuxhub-apps](https://github.com/xishanp/linuxhub-apps).
+
+## Current release snapshot
+
+| Item | Current value |
+| --- | --- |
+| GNOME release name | Myth-Hades |
+| `versionCode` | 203 |
+| Current public APK | LinuxHub-Myth-Hades.apk, 1,957,430,258 bytes |
+| APK SHA-256 | `e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09` |
+| Runtime | Husk 0.0.41, asset revision `husk-runtime-pathfast-20261214` |
+| Presentation | HuskWD 0.1.9 |
+| Guest desktop | Ubuntu 24.04.4 ARM64 + GNOME Shell 46 / Mutter 46 / Wayland |
+| System image | `rootfs-gnome-arm64.bin`, 1,544,142,248 bytes, SHA-256 `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
+| Husk loader SHA-256 | `91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f` |
+| Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
+| KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
+
+The system image contains the Ubuntu/GNOME system layer, desktop applications and GPU stacks. VSCode, Claude Desktop and Chromium are **not** in the system image; they are distributed as optional `.lhapp` packages by `linuxhub-apps`. The desktop boots without them.
+
+## Architecture in one pass
+
+```text
+Android app process (LinuxHub)
+  └─ Husk native glibc userland
+       ├─ Ubuntu 24.04.4 userland and applications
+       ├─ GNOME Shell 46 / Mutter 46 / Wayland
+       └─ HuskWD presentation and input protocol
+            └─ Android SurfaceFlinger
+```
+
+- **Husk** loads the guest glibc userland, dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`.
+- **HuskWD** carries Wayland compositor output to Android SurfaceFlinger and returns touch, mouse, keyboard, clipboard and visibility events. Xwayland exists only for compatibility applications; it is not the main desktop path.
+- **LinuxHub** owns the Android app, initialization, session lifecycle, GPU environment selection, file transfer, hardware bridges and remote desktop.
+- **KDE line** reuses the same HuskWD protocol and host-side presentation/input interfaces, replacing the guest compositor with KWin 6.6 + Anland. It is not the current stable mainline.
+
+## Capabilities
+
+- Ubuntu GNOME desktop with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
+- Native Android app windows inside GNOME via Shizuku + VirtualDisplay + MediaCodec; requires user authorization and does not mirror the whole phone screen.
+- Local input through touch, touchpad, mouse, wheel, hardware keyboard, soft keyboard and clipboard.
+- Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
+- USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
+- Bidirectional Android/Linux file exchange and APK overwrite upgrades that preserve the rootfs and user data.
+
+## GPU and device scope
+
+- **Qualcomm Adreno:** `Adreno → Zink → Turnip → KGSL`.
+- **MediaTek Mali:** `Mali → Zink → PanVK → kbase`.
+- **Mali universal driver:** covers arch v6–v14; end-to-end desktop use is confirmed on v9–v13. The authoritative probe reads kbase `RAW_GPU_ID` for arch; `deviceName` fallback is diagnostic and does not choose the ICD.
+- **No successful real-device sample yet:** Mali-G710 (v10), Mali-G715 (Dimensity 9200, v11), Mali v14. Do not describe these as unsupported.
+- Device results remain device-specific: Android kernel policy, seccomp, SELinux, page size and vendor driver behavior can change the outcome.
+
+## Boundaries and non-goals
+
+- Not a virtual machine, not a second kernel, not a cloud-streaming service and not a security sandbox.
+- No user namespace on the verified no-root platform path; Chromium-based applications require `--no-sandbox`.
+- Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
+- Android hardware video decode/DRM is not exposed as Linux V4L2/Codec2 nodes; 4K hardware decoding and browser DRM are not provided by this no-root path.
+- Android app windows require Shizuku; the Linux desktop itself does not.
+- A standalone Linux DEB “single-app mode” that launches from the Android home screen is planned, not shipped in the current release.
+- 16 KiB and 64 KiB kernel page sizes are not verified on real devices; 4 KiB pages are the verified reference.
+
+## Source map
+
+| Question | Canonical source |
+| --- | --- |
+| Current release and quick feature list | [`README.md`](../../README.md), [Releases](https://github.com/xishanp/Linuxhub/releases) |
+| Release identity and code version | [`app/build.gradle.kts`](../../app/build.gradle.kts) |
+| Architecture flow and layer boundaries | [`ARCHITECTURE.md`](../../ARCHITECTURE.md) |
+| GPU/device verification | [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md), [`docs/device-reports/confirmed-devices.md`](../device-reports/confirmed-devices.md) |
+| Offline payload and assets | [`OFFLINE_ASSETS.md`](../../OFFLINE_ASSETS.md) |
+| Runtime history and changed behavior | [`CHANGELOG.md`](../../CHANGELOG.md) |
+| Coding-agent rules and traps | [`AGENTS.md`](../../AGENTS.md), [`AGENT_BRIEF.md`](../../AGENT_BRIEF.md) |

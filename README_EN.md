@@ -394,6 +394,8 @@ Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases]
 
 - [Architecture](ARCHITECTURE.md)
 - [Agent entry point](AGENTS.md)
+- [AI project index](AI_INDEX.md)
+- [llms.txt (AI documentation entry)](llms.txt)
 - [Confirmed-device registry and submission guide](docs/device-reports/README.md)
 - [Path-layer performance notes](docs/performance/path-shim.md)
 - [Husk runtime mechanisms](https://github.com/xishanp/Husk/blob/main/docs/MECHANISMS.md)

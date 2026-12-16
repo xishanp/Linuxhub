@@ -1,0 +1,62 @@
+# LinuxHub Compatibility Summary
+
+> This is a readable summary. The canonical evidence tables are [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md) and [`docs/device-reports/confirmed-devices.md`](../device-reports/confirmed-devices.md). A confirmed GPU family is not a promise that every phone with that GPU will work.
+
+## GPU driver routes
+
+| Platform | Route | Notes |
+| --- | --- | --- |
+| Qualcomm Adreno | `Adreno → Zink → Turnip → KGSL` | Vulkan through Turnip; OpenGL through Zink. |
+| MediaTek Mali | `Mali → Zink → PanVK → kbase` | Vulkan through PanVK; OpenGL through Zink. |
+| Mali universal driver | PanVK `panvk-kbase-v26.3.1` package, Mesa 26.3-devel | Covers Mali arch v6–v14; selected by default. |
+| Mali legacy fallback | FristOneRR 1.2.0 PanVK | Only selected when the authoritative kbase probe reports `arch <= 9`. |
+
+The authoritative probe reads kbase `RAW_GPU_ID` and computes arch from the Mesa `pan_arch()` rules. If kbase UAPI is unavailable, `deviceName` is diagnostic only and does not select an ICD; the universal driver remains the default. [`docs/vendor-panvk-newgen.md`](../vendor-panvk-newgen.md) records asset provenance and ABI checks.
+
+## Mali / Dimensity status
+
+Current evidence summary (matrix updated 2026-12-15):
+
+| GPU family | Arch | Driver route | Current status |
+| --- | --- | --- | --- |
+| Mali-G77 MC9 (RMX3357) | v9 | Legacy FristOneRR 1.2.0 | **Verified** — end-to-end desktop, 30-minute stability and presentation evidence |
+| Mali-G610 (Dimensity 8200) | v10 | Universal PanVK | **Verified** — user end-to-end desktop confirmation |
+| Mali-G615 (Dimensity 8300 family) | v11 | Universal PanVK | **Verified** — user end-to-end desktop confirmation |
+| Mali-G720 MC12 (Dimensity 9300 / 9300+ / 9400E) | v12 | Universal PanVK | **Verified** — user confirms the V12 family works |
+| Mali-G925 MC12 (Dimensity 9400 / 9500S) | v13 | Universal PanVK | **Verified** — user confirms the V13 family works; 9500S PanProbe is 41/41 |
+| Mali-G710 | v10 | Universal PanVK | **UNKNOWN** — no successful real-device sample; not declared unsupported |
+| Mali-G715 (Dimensity 9200) | v11 | Universal PanVK | **UNKNOWN** — no successful real-device sample |
+| Mali v14 | v14 | Universal PanVK | **UNKNOWN** — awaiting real-device evidence |
+
+Important boundaries:
+
+- “v6–v14 driver coverage” describes the driver's supported architecture range, not a claim that every architecture has been verified end to end.
+- “v9–v13 verified” means the listed GPU families have real-device end-to-end confirmation; it does not mean every Dimensity model is verified.
+- The merged `Mali-G725/G925` device name in the new driver is expected. The legacy driver lacks a G925 entry and is only a fallback for `arch <= 9`.
+- v12/v13 user confirmations are end-to-end desktop-use reports; raw six-stage logs and 30-minute traces have not all been archived. Do not invent per-stage numbers for those families.
+
+## Qualcomm / Adreno status
+
+| Device / GPU | Current status |
+| --- | --- |
+| PLE110 / Adreno 825 (SM8735) | Verified end-to-end desktop use |
+| iQOO Neo 11 / Adreno 830v1 (Snapdragon 8 Elite class) | Verified end-to-end desktop use |
+| vivo S20 (V2429A) / third-generation Snapdragon 7 / Adreno | Verified end-to-end desktop use; GPU sub-model not recorded |
+| Other Adreno devices | May use the Turnip route, but require device-specific evidence before claiming support |
+
+## Platform requirements
+
+| Requirement | Current position |
+| --- | --- |
+| Android | API 28 / Android 9 and above |
+| ABI | ARM64 / aarch64 only |
+| Root / bootloader | No root, no bootloader unlock, no Magisk |
+| App-private directory | Must be writable and executable; `noexec` blocks the runtime |
+| Kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages unverified |
+| Seccomp / SELinux | Vendor policy must allow the runtime's required system calls |
+| Linux desktop | Ubuntu 24.04.4 + GNOME Shell 46 / Mutter 46 / Wayland |
+| KDE desktop | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland; grayscale testing, not the stable default |
+
+## How to report a new device
+
+Follow [`docs/device-reports/README.md`](../device-reports/README.md): add one row to [`confirmed-devices.md`](../device-reports/confirmed-devices.md) with device, SoC, GPU, arch (or `UNKNOWN`), version and result. No logs are required for the simple success register. Only claim a GPU family or device after the user actually reaches the GNOME desktop.
