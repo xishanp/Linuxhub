@@ -2,6 +2,30 @@
 
 > Answers in this file summarize the current Myth-Hades / versionCode 203 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
+## 中文常见问题
+
+### LinuxHub 是什么？
+
+LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面。它在 ARM64 Android 手机的应用进程内通过 **Husk** 运行完整的 GNOME 桌面版 Ubuntu 24.04.4，再由 **HuskWD（WD）** 把 GNOME/Mutter 的 Wayland 桌面直连 Android SurfaceFlinger。不是只跑 Ubuntu 终端，也不是虚拟机、PRoot 或第二套内核。
+
+### 需要 root、解锁 BL 或 Magisk 吗？
+
+不需要（无root / 无 root / rootless）。核心桌面使用普通 Android 应用权限运行；Linux 来宾里的 `root` 只是应用 UID 内的来宾身份，不是 Android 系统 root。可选的原生 Android 应用窗口功能需要额外授权 Shizuku，但 Linux 桌面本身不需要 Shizuku。
+
+### 主桌面是 X11 还是 VNC？
+
+都不是。主桌面是 GNOME Shell 46 / Mutter 46 的 **Wayland** 会话，经 HuskWD 直接进入 Android SurfaceFlinger，不经过 X11/Xorg 转发、VNC 或远程编码。Xwayland 只用于兼容仍依赖 X11 的应用；USB / 局域网远程桌面是可选功能，使用 H.264 + WebCodecs，不是本地桌面主链路。
+
+### 天玑 GPU 能硬件加速吗？
+
+可以按 GPU 家族支持。天玑 / MediaTek Dimensity Mali 使用 `Mali → Zink → PanVK → kbase`；内置 universal PanVK 覆盖 Mali arch v6–v14，当前有端到端实机确认的是 G77（v9）、G610（v10）、G615（v11）、G720 MC12（v12）和 G925 MC12（v13）。G710、G715 和 v14 尚无成功实机样本，不能写成“不支持”或“全部通过”。高通 Adreno 另走 Turnip + Zink 路线。
+
+### 安卓原生应用窗口是怎么回事？
+
+“实验室 → 原生 APK 应用”先由用户授权 Shizuku，再逐项选择应用；每个被选中的应用由 VirtualDisplay + MediaCodec 放入 GNOME 的独立窗口，不是把手机整屏投进来。该功能不要求厂商小窗白名单，也不影响 Linux 桌面本身。
+
+## English FAQ
+
 ## What is LinuxHub?
 
 LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop edition of Ubuntu 24.04.4 locally on an ARM64 phone. Native glibc on Android runs inside the Android app process through **Husk**, and the Wayland desktop is presented to Android through **HuskWD**. It is designed for Android 9+ and requires no root, bootloader unlock, Magisk, virtual machine or PRoot.
@@ -22,7 +46,7 @@ No. LinuxHub runs with ordinary Android app permissions. It does not require roo
 
 ## Does LinuxHub use PRoot?
 
-No. PRoot uses `ptrace` to translate paths and syscalls. Husk instead loads the guest glibc userland inside the app process and supplies the required path and identity views. The local desktop does not use X11 forwarding or remote encoding as its main presentation path.
+No. PRoot uses `ptrace` to translate paths and syscalls. Husk instead loads the guest glibc userland inside the app process and supplies the required path and identity views. The local desktop does not use X11/Xorg forwarding, VNC or remote encoding as its main presentation path. Xwayland is compatibility-only; USB/LAN remote desktop is optional and uses H.264 + WebCodecs.
 
 ## Is LinuxHub compatible with Termux? How is it different?
 

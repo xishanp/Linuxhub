@@ -2,6 +2,13 @@
 
 > This is a readable summary. The canonical evidence tables are [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md) and [`docs/device-reports/confirmed-devices.md`](../device-reports/confirmed-devices.md). A confirmed GPU family is not a promise that every phone with that GPU will work.
 
+## 中文兼容性摘要
+
+- **天玑 / MediaTek Dimensity Mali：** 走 `Mali → Zink → PanVK → kbase`。内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 对应的 Mali-G77、G610、G615、G720 MC12、G925 MC12 已实机确认可进 GNOME 桌面。G710、G715（天玑 9200）和 v14 尚无成功实机样本，状态是 `UNKNOWN`，不能写成跑不通，也不能写成全系通过。
+- **高通 Adreno：** 也支持，走 `Adreno → Zink → Turnip → KGSL`；天玑路线覆盖代际更多、适配更深，但高通同样是正式支持的本地 GPU 路线。
+- **无root 前提：** Android 9+、ARM64；无需 root、解锁 BL 或 Magisk。受普通 Android 应用权限限制，Linux 用户态没有 Android 硬件视频解码/DRM 节点，也不能把 Vulkan 设备枚举当成桌面必然可用。
+- **本地显示：** 完整 GNOME 46 / Mutter 46 / Wayland 桌面，由 HuskWD 直连 SurfaceFlinger；不是 X11/Xorg 或 VNC 桌面，远程桌面是可选项。
+
 ## GPU driver routes
 
 | Platform | Route | Notes |
@@ -54,7 +61,7 @@ Important boundaries:
 | App-private directory | Must be writable and executable; `noexec` blocks the runtime |
 | Kernel reference | Android 13 / kernel 4.19 / 4 KiB pages verified; 16 KiB and 64 KiB pages unverified |
 | Seccomp / SELinux | Vendor policy must allow the runtime's required system calls |
-| Linux desktop | Ubuntu 24.04.4 + GNOME Shell 46 / Mutter 46 / Wayland |
+| Linux desktop | Ubuntu 24.04.4 + GNOME Shell 46 / Mutter 46 / Wayland; local presentation uses HuskWD, not X11/Xorg forwarding or VNC |
 | KDE desktop | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland; grayscale testing, not the stable default |
 
 ## How to report a new device

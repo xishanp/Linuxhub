@@ -2,6 +2,20 @@
 
 Short, implementation-oriented definitions for terms used in LinuxHub, Husk and HuskWD documentation.
 
+## 中文术语速查
+
+| 中文 / 检索词 | 对应含义 |
+| --- | --- |
+| **无root / rootless / without root** | 普通 Android 应用权限路线，不需要 root、解锁 BL 或 Magisk；来宾里的 `root` 只是应用 UID 内的身份。 |
+| **Husk / 原生 glibc 用户态** | 在 Android 应用进程内加载 Ubuntu 的 glibc 用户态和动态链接器，不靠 PRoot `ptrace`，也不启动第二套内核。 |
+| **HuskWD / WD / Wayland 直连显示** | 把 GNOME/Mutter 的 Wayland 输出直接交给 Android SurfaceFlinger，并回传触控、鼠标、键盘、剪贴板和窗口状态。 |
+| **GNOME / Mutter / Wayland** | 当前主线桌面为 GNOME Shell 46 + Mutter 46 的 Wayland 会话，不是只跑 Ubuntu 终端或轻量 XFCE。 |
+| **X11 / Xorg / Xwayland / VNC** | 主桌面不使用 X11/Xorg 转发或 VNC；Xwayland 仅用于兼容旧 X11 应用，远程桌面是可选的 H.264 + WebCodecs 链路。 |
+| **天玑 / MediaTek Dimensity / Mali** | 天玑 Mali GPU 走 `Mali → Zink → PanVK → kbase`；universal PanVK 覆盖 arch v6–v14，v9–v13 已实机确认。 |
+| **PanVK / kbase / Zink** | MediaTek Mali 的 Vulkan 驱动、内核 GPU 接口和 OpenGL-on-Vulkan 层。 |
+| **Turnip / KGSL / Adreno** | 高通 Adreno 的 Vulkan 驱动与内核 GPU 接口；LinuxHub 同时保留这条本地 GPU 路线。 |
+| **PRoot / 虚拟机** | 都不是 LinuxHub 的本地桌面路径；Android 是唯一内核，Husk 直接加载 glibc 用户态。 |
+
 | Term | Meaning in LinuxHub |
 | --- | --- |
 | **LinuxHub 2.0** | The Android application, initialization orchestration, offline assets, session lifecycle, GPU environment selection, hardware bridges and optional remote desktop. |

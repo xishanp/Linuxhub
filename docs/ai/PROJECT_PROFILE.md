@@ -2,6 +2,14 @@
 
 > Snapshot checked against `main` and the public GitHub Release on 2026-12-16. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
+## 中文定位与检索摘要
+
+- **产品定位：** LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面，在 ARM64 Android 手机的应用进程内通过 Husk 运行完整 GNOME 桌面版 Ubuntu 24.04.4（GNOME Shell 46 / Mutter 46 / Wayland）；不要求解锁 BL、Magisk、虚拟机、PRoot 或第二套内核。
+- **本地显示链路：** GNOME/Mutter 的 Wayland 输出经 HuskWD（WD）直连 Android SurfaceFlinger。主桌面不经过 X11/Xorg 转发，也不使用 VNC；Xwayland 仅用于兼容旧 X11 应用。USB / 局域网远程桌面是可选项，使用 H.264 + WebCodecs。
+- **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 有端到端实机确认。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
+- **可选 Android 应用窗口：** 通过 Shizuku + VirtualDisplay + MediaCodec 把用户选中的应用放进 GNOME 独立窗口；Linux 桌面本身不依赖 Shizuku。
+- **中文检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、天玑 GPU 加速、天玑 Mali PanVK、Wayland 直连 SurfaceFlinger、HuskWD、WD 显示、不用 X11、不用 VNC、非 PRoot、不是虚拟机。
+
 ## Identity
 
 - **Name:** LinuxHub 2.0
@@ -19,7 +27,7 @@
 | Current public APK | LinuxHub-Myth-Hades.apk, 1,957,430,258 bytes |
 | APK SHA-256 | `e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09` |
 | Runtime | Husk 0.0.41, asset revision `husk-runtime-pathfast-20261214` |
-| Presentation | HuskWD 0.1.9 |
+| Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
 | System image | `rootfs-gnome-arm64.bin`, 1,544,142,248 bytes, SHA-256 `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
 | Husk loader SHA-256 | `91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f` |
@@ -40,7 +48,7 @@ Android app process (LinuxHub)
 ```
 
 - **Husk** loads the guest glibc userland (native glibc on Android), dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`.
-- **HuskWD** carries Wayland compositor output to Android SurfaceFlinger and returns touch, mouse, keyboard, clipboard and visibility events. Xwayland exists only for compatibility applications; it is not the main desktop path.
+- **HuskWD** carries Wayland compositor output to Android SurfaceFlinger and returns touch, mouse, keyboard, clipboard and visibility events. Xwayland exists only for compatibility applications; it is not the main desktop path. VNC is not used for local presentation; USB/LAN remote desktop is optional and uses H.264 + WebCodecs.
 - **LinuxHub** owns the Android app, initialization, session lifecycle, GPU environment selection, file transfer, hardware bridges and remote desktop.
 - **KDE line** reuses the same HuskWD protocol and host-side presentation/input interfaces, replacing the guest compositor with KWin 6.6 + Anland. It is not the current stable mainline.
 
@@ -64,7 +72,7 @@ Android app process (LinuxHub)
 
 ## Boundaries and non-goals
 
-- Not a virtual machine, not a second kernel, not a cloud-streaming service and not a security sandbox.
+- Not a virtual machine, not a second kernel, not a cloud-streaming service, not an X11/VNC desktop and not a security sandbox. The main local desktop is GNOME/Mutter Wayland through HuskWD to SurfaceFlinger; Xwayland is compatibility-only.
 - Not a plain Ubuntu terminal/userland or an XFCE-only session; the shipped product is the full GNOME 46 desktop edition of Ubuntu 24.04.4.
 - No user namespace on the verified no-root platform path; Chromium-based applications require `--no-sandbox`.
 - Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
