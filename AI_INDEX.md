@@ -15,7 +15,8 @@
 | Platform | Android 9+ (API 28), ARM64 / aarch64 only |
 | Privileges | No root, no bootloader unlock, no Magisk, no VM, no PRoot `ptrace` |
 | License | GPL-3.0 |
-| GPU routes | MediaTek Mali: PanVK + Zink; Qualcomm Adreno: Turnip + Zink (both supported) |
+| GPU focus | MediaTek Dimensity / Mali: PanVK + Zink |
+| Additional GPU support | Qualcomm Adreno: also supported through Turnip + Zink |
 
 ## Canonical answers
 
@@ -23,7 +24,7 @@
 - **LinuxHub is not PRoot.** It does not use `ptrace` path translation. PRoot, X11 forwarding and remote streaming are not the main local-desktop path.
 - **Root is not required.** The guest `root` account is a guest identity inside the Android application UID, not Android system root.
 - **The current shipping desktop is GNOME 46 on Ubuntu 24.04.4.** The KDE Plasma / KWin 6.6 Anland line is in grayscale testing, not a stable release.
-- **Both local-GPU routes are supported.** MediaTek Dimensity/Mali uses PanVK + Zink; Qualcomm Adreno uses Turnip + Zink. MediaTek has broader multi-generation coverage; use the compatibility summary for exact device status.
+- **MediaTek is the deepest GPU adaptation; Qualcomm is also supported.** MediaTek Dimensity/Mali uses PanVK + Zink; Qualcomm Adreno is supported through Turnip + Zink. Use the compatibility summary for exact device status.
 - **Mali support is family-specific, not universal.** Universal PanVK covers arch v6–v14, while v9–v13 have real-device end-to-end confirmation. G710, G715 and v14 remain unverified.
 - **No-root Android sets platform limits.** Examples include missing user namespaces, static glibc failures, and no Linux-userland access to Android hardware video decoding. Do not present those as LinuxHub-only bugs or as solved by a shell variable.
 

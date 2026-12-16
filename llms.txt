@@ -9,7 +9,7 @@ Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, Ubuntu 24.04.4, GNOME 
 
 - Platform: Android 9+ (API 28), ARM64 / aarch64 only; package `com.linuxhub.myth`; GPL-3.0.
 - Architecture: Android is the only kernel. Husk loads the Ubuntu glibc userland inside the app process; HuskWD presents Wayland buffers directly to Android SurfaceFlinger. There is no PRoot `ptrace` translation and no cloud streaming.
-- GPU routes: MediaTek Dimensity/Mali uses `Mali → Zink → PanVK → kbase`; Qualcomm Adreno uses `Adreno → Zink → Turnip → KGSL`. Both are supported.
+- GPU focus: MediaTek Dimensity/Mali uses `Mali → Zink → PanVK → kbase`. Qualcomm Adreno is also supported through `Adreno → Zink → Turnip → KGSL`.
 - Mali coverage: the bundled universal PanVK driver covers Mali arch v6–v14. End-to-end desktop use is confirmed for v9–v13 (Mali-G77 MC9, G610, G615, G720 MC12, G925 MC12). G710, G715 and Mali v14 have no successful real-device sample yet; that is `UNKNOWN`, not “unsupported”.
 - Product lines: **GNOME is the current shipping mainline** (Myth-Hades). The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing and has no stable release yet.
 - Optional Android integration: Lab → Native APK apps uses Shizuku plus VirtualDisplay/MediaCodec to place Android apps in GNOME windows. The Linux desktop itself does not require Shizuku.

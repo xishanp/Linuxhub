@@ -7,7 +7,7 @@
 <p align="center">
   真 glibc 用户态 · 手机本地原生渲染 · Android 原生应用独立窗口<br>
   相机 / 麦克风 / 传感器 / 定位 / 电池硬件桥 · USB / 局域网远程桌面<br>
-  天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v13 已实机验证
+  天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v13 已实机验证；同时支持高通 Adreno Turnip 本地 GPU
 </p>
 
 <p align="center">

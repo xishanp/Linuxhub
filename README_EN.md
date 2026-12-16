@@ -7,7 +7,7 @@
 <p align="center">
   Real glibc userland · native on-device rendering · native Android app windows<br>
   Camera / microphone / sensors / location / battery hardware bridges · USB / LAN remote desktop<br>
-  Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v13 verified on real devices
+  Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v13 verified on real devices; Qualcomm Adreno Turnip local GPU is also supported
 </p>
 
 <p align="center">
