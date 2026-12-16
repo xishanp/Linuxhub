@@ -4,7 +4,11 @@
 
 ## What is LinuxHub?
 
-LinuxHub 2.0 is an Android app that runs an Ubuntu 24.04.4 + GNOME 46 desktop locally on an ARM64 phone. Ubuntu's glibc userland runs inside the Android app process through **Husk**, and the Wayland desktop is presented to Android through **HuskWD**. It is designed for Android 9+ and requires no root, bootloader unlock, Magisk, virtual machine or PRoot.
+LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop edition of Ubuntu 24.04.4 locally on an ARM64 phone. Native glibc on Android runs inside the Android app process through **Husk**, and the Wayland desktop is presented to Android through **HuskWD**. It is designed for Android 9+ and requires no root, bootloader unlock, Magisk, virtual machine or PRoot.
+
+## Is LinuxHub just Ubuntu or an XFCE session?
+
+No. LinuxHub ships a full GNOME desktop edition of Ubuntu 24.04.4 with GNOME Shell 46, Mutter 46 and Wayland. A plain Ubuntu rootfs/terminal or a lightweight XFCE session is a different scope and does not include LinuxHub's GNOME/Mutter Wayland desktop, HuskWD presentation or Android native app-window path.
 
 ## Is LinuxHub a virtual machine or a cloud desktop?
 
@@ -22,7 +26,7 @@ No. PRoot uses `ptrace` to translate paths and syscalls. Husk instead loads the 
 
 ## Is LinuxHub compatible with Termux? How is it different?
 
-They are different products with different goals. Termux is a terminal-first Android environment. LinuxHub targets a full Ubuntu glibc + GNOME desktop, local Wayland presentation through HuskWD, desktop applications, and optional Android native app windows in GNOME.
+They are different products with different goals. Termux is a terminal-first Android environment. LinuxHub targets a full GNOME desktop edition of Ubuntu 24.04, local Wayland presentation through HuskWD, desktop applications, and Android native app windows via Shizuku in GNOME.
 
 ## How is LinuxHub different from Waydroid?
 
@@ -70,13 +74,13 @@ Yes. Qualcomm uses `Adreno → Zink → Turnip → KGSL`. The current evidence i
 
 See [Platform boundaries](../../README_EN.md#platform-boundaries-and-compatibility).
 
-## Can LinuxHub run arbitrary Android apps as GNOME windows?
+## Can LinuxHub run Android native app windows via Shizuku?
 
 No, not automatically. Current Android app window support is **Lab → Native APK apps**: the user authorises Shizuku, chooses apps in the selector, and each selected app receives its own virtual display and MediaCodec stream inside a GNOME window. It does not require the vendor freeform-window feature, but it is not “install any Android app into Linux”.
 
 ## Does LinuxHub require Shizuku for the Linux desktop?
 
-No. Shizuku is required only for the optional Native APK apps feature. The core Ubuntu GNOME desktop uses Husk and HuskWD without Shizuku.
+No. Shizuku is required only for the optional Native APK apps feature. The core GNOME desktop edition of Ubuntu uses Husk and HuskWD without Shizuku.
 
 ## Is there a standalone Android-desktop mode for DEB applications?
 

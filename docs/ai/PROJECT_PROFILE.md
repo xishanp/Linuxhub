@@ -5,7 +5,7 @@
 ## Identity
 
 - **Name:** LinuxHub 2.0
-- **Positioning:** A local Ubuntu 24.04 + GNOME 46 desktop running on an ARM64 Android phone without root, bootloader unlock, a virtual machine, PRoot `ptrace`, or a second kernel.
+- **Positioning:** A rootless Android Linux desktop: the full GNOME desktop edition of Ubuntu 24.04 (GNOME 46) running locally on an ARM64 Android phone without root, bootloader unlock, a virtual machine, PRoot `ptrace`, or a second kernel.
 - **Package / platform:** `com.linuxhub.myth`; Android 9+ (API 28); ARM64 / aarch64 only.
 - **License:** GPL-3.0 for LinuxHub; bundled components retain their own licenses.
 - **Main repositories:** LinuxHub (this repo), [Husk](https://github.com/xishanp/Husk), [HuskWD](https://github.com/xishanp/HuskWD), and [linuxhub-apps](https://github.com/xishanp/linuxhub-apps).
@@ -20,7 +20,7 @@
 | APK SHA-256 | `e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09` |
 | Runtime | Husk 0.0.41, asset revision `husk-runtime-pathfast-20261214` |
 | Presentation | HuskWD 0.1.9 |
-| Guest desktop | Ubuntu 24.04.4 ARM64 + GNOME Shell 46 / Mutter 46 / Wayland |
+| Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
 | System image | `rootfs-gnome-arm64.bin`, 1,544,142,248 bytes, SHA-256 `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
 | Husk loader SHA-256 | `91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f` |
 | Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
@@ -39,15 +39,15 @@ Android app process (LinuxHub)
             └─ Android SurfaceFlinger
 ```
 
-- **Husk** loads the guest glibc userland, dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`.
+- **Husk** loads the guest glibc userland (native glibc on Android), dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`.
 - **HuskWD** carries Wayland compositor output to Android SurfaceFlinger and returns touch, mouse, keyboard, clipboard and visibility events. Xwayland exists only for compatibility applications; it is not the main desktop path.
 - **LinuxHub** owns the Android app, initialization, session lifecycle, GPU environment selection, file transfer, hardware bridges and remote desktop.
 - **KDE line** reuses the same HuskWD protocol and host-side presentation/input interfaces, replacing the guest compositor with KWin 6.6 + Anland. It is not the current stable mainline.
 
 ## Capabilities
 
-- Ubuntu GNOME desktop with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
-- Native Android app windows inside GNOME via Shizuku + VirtualDisplay + MediaCodec; requires user authorization and does not mirror the whole phone screen.
+- Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
+- Android native app windows via Shizuku + VirtualDisplay + MediaCodec inside GNOME; requires user authorization and does not mirror the whole phone screen.
 - Local input through touch, touchpad, mouse, wheel, hardware keyboard, soft keyboard and clipboard.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
@@ -65,6 +65,7 @@ Android app process (LinuxHub)
 ## Boundaries and non-goals
 
 - Not a virtual machine, not a second kernel, not a cloud-streaming service and not a security sandbox.
+- Not a plain Ubuntu terminal/userland or an XFCE-only session; the shipped product is the full GNOME 46 desktop edition of Ubuntu 24.04.4.
 - No user namespace on the verified no-root platform path; Chromium-based applications require `--no-sandbox`.
 - Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
 - Android hardware video decode/DRM is not exposed as Linux V4L2/Codec2 nodes; 4K hardware decoding and browser DRM are not provided by this no-root path.

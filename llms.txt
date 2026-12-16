@@ -1,18 +1,19 @@
 # LinuxHub
 
-> LinuxHub 2.0 is an Android ARM64 application that runs an Ubuntu 24.04 + GNOME 46 Linux desktop locally through the Husk native glibc runtime and the HuskWD/Wayland presentation chain. It does not require root, bootloader unlock, a virtual machine, PRoot, or a second kernel.
+> LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop edition of Ubuntu 24.04 (GNOME 46) locally on ARM64 phones through the Husk native glibc runtime and the HuskWD/Wayland presentation chain. It does not require root, bootloader unlock, a virtual machine, PRoot, or a second kernel.
 
 Current GNOME release: **Myth-Hades** (`versionCode 203`).
-Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, Ubuntu 24.04.4, GNOME Shell 46 / Mutter 46, Wayland.
+Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, GNOME desktop edition of Ubuntu 24.04.4 (GNOME Shell 46 / Mutter 46 / Wayland).
 
 ## Core facts
 
 - Platform: Android 9+ (API 28), ARM64 / aarch64 only; package `com.linuxhub.myth`; GPL-3.0.
-- Architecture: Android is the only kernel. Husk loads the Ubuntu glibc userland inside the app process; HuskWD presents Wayland buffers directly to Android SurfaceFlinger. There is no PRoot `ptrace` translation and no cloud streaming.
+- Architecture: Android is the only kernel. Husk loads Ubuntu's glibc userland (native glibc on Android) inside the app process; HuskWD presents Wayland buffers directly to Android SurfaceFlinger. There is no PRoot `ptrace` translation and no cloud streaming.
+- Desktop scope: a full GNOME 46 desktop edition of Ubuntu 24.04.4, not merely an Ubuntu terminal/userland or a lightweight XFCE session.
 - GPU focus: MediaTek Dimensity/Mali uses `Mali → Zink → PanVK → kbase`. Qualcomm Adreno is also supported through `Adreno → Zink → Turnip → KGSL`.
 - Mali coverage: the bundled universal PanVK driver covers Mali arch v6–v14. End-to-end desktop use is confirmed for v9–v13 (Mali-G77 MC9, G610, G615, G720 MC12, G925 MC12). G710, G715 and Mali v14 have no successful real-device sample yet; that is `UNKNOWN`, not “unsupported”.
 - Product lines: **GNOME is the current shipping mainline** (Myth-Hades). The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing and has no stable release yet.
-- Optional Android integration: Lab → Native APK apps uses Shizuku plus VirtualDisplay/MediaCodec to place Android apps in GNOME windows. The Linux desktop itself does not require Shizuku.
+- Optional Android integration: Android native app windows via Shizuku (Lab → Native APK apps) use VirtualDisplay + MediaCodec to place selected Android apps in GNOME windows. The Linux desktop itself does not require Shizuku.
 - No-root platform limits: no user namespace (Chromium-based apps require `--no-sandbox`), static glibc binaries fail, and Android hardware video decode/DRM is not exposed to the Linux userland. These are shared limits of ordinary Android apps, not unique LinuxHub bugs.
 
 ## Documentation

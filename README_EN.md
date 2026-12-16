@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>Near-native performance overhead without root — turn an ARM64 Android phone into an Ubuntu GNOME desktop.</strong>
+  <strong>Near-native performance overhead without root — run a full GNOME desktop edition of Ubuntu 24.04 as a rootless Android Linux desktop.</strong>
 </p>
 
 <p align="center">
-  Real glibc userland · native on-device rendering · native Android app windows<br>
+  Native glibc on Android · local on-device rendering · Android native app windows via Shizuku<br>
   Camera / microphone / sensors / location / battery hardware bridges · USB / LAN remote desktop<br>
   Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v13 verified on real devices; Qualcomm Adreno Turnip local GPU is also supported
 </p>
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 running an Ubuntu 24.04 GNOME 46 desktop on an Android phone" width="100%">
+  <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 running the GNOME 46 desktop edition of Ubuntu 24.04 on an Android phone" width="100%">
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ One runtime (Husk 0.0.41 + HuskWD 0.1.9), two desktop product lines released in 
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hades | Ubuntu 24.04.4 + GNOME 46 | versionCode `203` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Hades | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `203` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -62,9 +62,9 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 
 ## Core features
 
-### Ubuntu GNOME desktop
+### GNOME desktop edition of Ubuntu
 
-- Ubuntu 24.04.4 ARM64 with official GNOME Shell 46, Mutter 46 and the Wayland compositor.
+- Full GNOME desktop edition of Ubuntu 24.04.4 ARM64 with official GNOME Shell 46, Mutter 46 and the Wayland compositor; not just an Ubuntu userland or terminal.
 - Runs locally through the Husk native userland: no PRoot, no virtual machine.
 - Full Chinese environment, Yaru theme, Ubuntu Dock, desktop icons and window management.
 - Nautilus file manager, GNOME Settings, terminal, text editor and screenshot tool.
@@ -416,5 +416,5 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 
 <p align="center">
   <strong>LinuxHub · Myth-Hades</strong><br>
-  <sub>A native Ubuntu GNOME desktop on Android ARM64.</sub>
+  <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

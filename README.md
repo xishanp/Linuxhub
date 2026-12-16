@@ -1,11 +1,11 @@
 <h1 align="center">LinuxHub</h1>
 
 <p align="center">
-  <strong>无 root，也能接近原生性能开销 —— 让一台 ARM64 Android 手机直接运行 Ubuntu GNOME 桌面。</strong>
+  <strong>无 root（without root），也能接近原生性能开销 —— 让一台 ARM64 Android 手机直接运行 GNOME 桌面版 Ubuntu 24.04。</strong>
 </p>
 
 <p align="center">
-  真 glibc 用户态 · 手机本地原生渲染 · Android 原生应用独立窗口<br>
+  原生 glibc 用户态（native glibc on Android） · 手机本地原生渲染 · Android 原生应用独立窗口（Shizuku）<br>
   相机 / 麦克风 / 传感器 / 定位 / 电池硬件桥 · USB / 局域网远程桌面<br>
   天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v13 已实机验证；同时支持高通 Adreno Turnip 本地 GPU
 </p>
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 在 Android 手机上运行 Ubuntu 24.04 GNOME 46 桌面" width="100%">
+  <img src="assets/screenshots/screenshot.jpg" alt="LinuxHub 2.0 在 Android 手机上运行 GNOME 桌面版 Ubuntu 24.04（GNOME 46）" width="100%">
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hades | Ubuntu 24.04.4 + GNOME 46 | versionCode `203` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Hades | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `203` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -62,9 +62,9 @@
 
 ## 核心功能
 
-### Ubuntu GNOME 桌面
+### GNOME 桌面版 Ubuntu
 
-- Ubuntu 24.04.4 ARM64，官方 GNOME Shell 46、Mutter 46、Wayland 合成器。
+- 完整 GNOME 桌面版 Ubuntu 24.04.4 ARM64，包含官方 GNOME Shell 46、Mutter 46 和 Wayland 合成器；不是只运行 Ubuntu 用户态或终端。
 - 通过 Husk 原生用户态在 Android 本地运行，不使用 PRoot，也不是虚拟机。
 - 完整中文环境、Yaru 主题、Ubuntu Dock、桌面图标和窗口管理。
 - Nautilus 文件管理器、GNOME 设置、终端、文本编辑器、截图工具。
@@ -416,5 +416,5 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 
 <p align="center">
   <strong>LinuxHub · Myth-Hades</strong><br>
-  <sub>Android ARM64 上的原生 Ubuntu GNOME 桌面。</sub>
+  <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>
