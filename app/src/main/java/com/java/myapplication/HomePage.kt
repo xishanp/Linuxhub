@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -148,6 +149,37 @@ internal fun HomePage(
     }
     val networkReady = live.network.connected && live.network.validated
 
+    // 首页初始化状态统一收进标题右侧的浮空玻璃球，不再塞进「当前环境」卡片。
+    val statusText: String
+    val statusColor: Color
+    val statusAction: (() -> Unit)?
+    when {
+        initIssue != null -> {
+            statusText = "未完成初始化"
+            statusColor = HomeWarning
+            statusAction = onOpenRepair
+        }
+        cacheRestartHint -> {
+            statusText = "需重开桌面"
+            statusColor = HomeWarning
+            statusAction = {
+                runCatching { cacheHintFile.delete() }
+                cacheRestartHint = false
+                onOpenDesktop()
+            }
+        }
+        initialized -> {
+            statusText = "已初始化"
+            statusColor = HomeReady
+            statusAction = null
+        }
+        else -> {
+            statusText = "待初始化"
+            statusColor = HomeWarning
+            statusAction = onOpenRepair
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
         val wide = maxWidth >= 720.dp
         val contentWidth = when {
@@ -171,59 +203,11 @@ internal fun HomePage(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                HomeHeader()
-            }
-
-            // 预热（首次桌面，缓存关着跑）刚跑够的时候提示一次：重开桌面才吃到
-            // 完整缓存加速。点进去就清掉提示，不留一块常驻 UI。
-            if (cacheRestartHint) {
-                item {
-                    GlassPane(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-
-
-
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
-                            HomeServiceRow(
-                                title = "首次初始化已完成",
-                                value = "请重新打开桌面",
-                                detail = "重新进入桌面后会启用完整路径缓存加速",
-                                icon = { HomeSettingsGlyph(it) },
-                                warning = true,
-                                onClick = {
-                                    runCatching { cacheHintFile.delete() }
-                                    cacheRestartHint = false
-                                    onOpenDesktop()
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (initIssue != null) {
-                item {
-                    GlassPane(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-
-
-
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
-                            HomeServiceRow(
-                                title = "未完成初始化",
-                                value = "点进去看原因",
-                                detail = initIssue.replace('\n', ' ').take(90),
-                                icon = { HomeSettingsGlyph(it) },
-                                warning = true,
-                                onClick = onOpenRepair,
-                            )
-                        }
-                    }
-                }
+                HomeHeader(
+                    statusText = statusText,
+                    statusColor = statusColor,
+                    onStatusClick = statusAction,
+                )
             }
 
             if (wide) {
@@ -238,7 +222,6 @@ internal fun HomePage(
                                 distro = distro,
                                 version = version,
                                 username = username,
-                                ready = initialized,
                                 onClick = onOpenAbout,
                             )
                         }
@@ -308,7 +291,6 @@ internal fun HomePage(
                         distro = distro,
                         version = version,
                         username = username,
-                        ready = initialized,
                         onClick = onOpenAbout,
                     )
                 }
@@ -638,7 +620,11 @@ private fun HomeSystemInfoCard(
 }
 
 @Composable
-private fun HomeHeader() {
+private fun HomeHeader(
+    statusText: String,
+    statusColor: Color,
+    onStatusClick: (() -> Unit)?,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -658,6 +644,63 @@ private fun HomeHeader() {
                 fontWeight = FontWeight.Medium,
             )
         }
+        Spacer(Modifier.width(12.dp))
+        HomeStatusBubble(
+            text = statusText,
+            color = statusColor,
+            onClick = onStatusClick,
+        )
+    }
+}
+
+/**
+ * 首页初始化状态球：独立浮在标题右侧的玻璃，不再占用「当前环境」卡片。
+ * 绿色 = 已初始化，橙色 = 待初始化 / 未完成初始化 / 需重开桌面；有动作时整颗可点。
+ */
+@Composable
+private fun HomeStatusBubble(
+    text: String,
+    color: Color,
+    onClick: (() -> Unit)?,
+) {
+    val bubble: @Composable BoxScope.() -> Unit = {
+        GlassPane(
+            modifier = Modifier.height(38.dp),
+            shape = RoundedCornerShape(50),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(color, CircleShape),
+                )
+                Text(
+                    text = text,
+                    color = color,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    if (onClick != null) {
+        LinuxHubPressable(
+            onClick = onClick,
+            modifier = Modifier.height(38.dp),
+            pressedScale = 0.94f,
+            content = bubble,
+        )
+    } else {
+        LinuxHubPressable(
+            modifier = Modifier.height(38.dp),
+            pressedScale = 0.96f,
+            content = bubble,
+        )
     }
 }
 
@@ -666,7 +709,6 @@ private fun HomeEnvironmentCard(
     distro: String,
     version: String,
     username: String,
-    ready: Boolean,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(28.dp)
@@ -703,12 +745,6 @@ private fun HomeEnvironmentCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = if (ready) "已初始化" else "待初始化",
-                    color = if (ready) HomeReady else HomeWarning,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
             Spacer(Modifier.height(16.dp))
             HomeDivider()

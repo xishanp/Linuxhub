@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1444,6 +1445,7 @@ private fun GlassAction(
     label: String,
     danger: Boolean = false,
     modifier: Modifier = Modifier,
+    blurRadius: Dp = 0.dp,
     onClick: () -> Unit,
 ) {
     val tint = if (danger) Color(0xFFB91C1C) else AppleInk
@@ -1458,6 +1460,7 @@ private fun GlassAction(
             modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(14.dp),
             surfaceTint = if (danger) Color(0x1FB91C1C) else Color.Transparent,
+            blurRadius = blurRadius,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -1491,6 +1494,7 @@ private fun FileActionSheet(
     GlassDialog(
         onDismiss = { if (pending != null) pending = null else onDismiss() },
         strength = 0.48f,
+        blurRadius = 8.dp,
     ) {
         val mode = pending
         if (mode != null) {
@@ -1513,10 +1517,11 @@ private fun FileActionSheet(
             )
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassAction("取消", modifier = Modifier.weight(1f), onClick = { pending = null })
+                GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = { pending = null })
                 GlassAction(
                     if (mode == EditMode.MOVE) "移动" else "复制",
                     modifier = Modifier.weight(1f),
+                    blurRadius = 6.dp,
                     onClick = {
                         onTransfer(mode)
                         pending = null
@@ -1558,6 +1563,7 @@ private fun FileActionSheet(
                         label = label,
                         danger = label == "删除",
                         modifier = Modifier.weight(1f),
+                        blurRadius = 6.dp,
                         onClick = action,
                     )
                 }
@@ -1582,7 +1588,7 @@ private fun FileInfoDialog(
         "时间" to formatStamp(file.lastModified()),
         "路径" to file.absolutePath,
     )
-    GlassDialog(onDismiss = onDismiss) {
+    GlassDialog(onDismiss = onDismiss, blurRadius = 8.dp) {
         Text("属性", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         rows.forEach { (k, v) ->
@@ -1600,9 +1606,9 @@ private fun FileInfoDialog(
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onCopyToAndroid != null) {
-                GlassAction("复制到安卓", modifier = Modifier.weight(1f), onClick = onCopyToAndroid)
+                GlassAction("复制到安卓", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onCopyToAndroid)
             }
-            GlassAction("关闭", modifier = Modifier.weight(1f), onClick = onDismiss)
+            GlassAction("关闭", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onDismiss)
         }
     }
 }
@@ -1610,16 +1616,17 @@ private fun FileInfoDialog(
 @Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
-    GlassDialog(onDismiss = onDismiss) {
+    GlassDialog(onDismiss = onDismiss, blurRadius = 8.dp) {
         Text("重命名", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassAction("取消", modifier = Modifier.weight(1f), onClick = onDismiss)
+            GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onDismiss)
             GlassAction(
                 "确定",
                 modifier = Modifier.weight(1f),
+                blurRadius = 6.dp,
                 onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
             )
         }

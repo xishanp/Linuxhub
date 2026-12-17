@@ -4,6 +4,40 @@ All notable changes to LinuxHub are documented here.
 
 The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
 
+
+## 12 月 17 日 · 十七号补丁（Myth-Hades · versionCode 203）
+
+> 覆盖安装，不需要重新初始化；运行时与系统镜像未变（Husk 0.0.41 / Ubuntu 24.04.4 LTS / GNOME 46 / Mutter 46 / Wayland）。本轮补完主页初始化状态、液态玻璃回弹、底栏交互与文件弹层模糊，并已实机验收通过。
+
+### 一、主页初始化状态移到标题右侧浮空玻璃球
+
+- 移除「当前环境」卡里的 `已初始化 / 待初始化` 文字，以及「首次初始化已完成」「未完成初始化」两张整宽玻璃卡。
+- 在 `LinuxHub` 标题右侧新增独立浮空玻璃状态球，玻璃参数与其他 `GlassPane` 完全一致：
+  - `已初始化`（绿，仅展示）；
+  - `待初始化` / `未完成初始化`（橙，点击进入初始化修复页）；
+  - `需重开桌面`（橙，点击清除提示并打开桌面）。
+
+### 二、液态玻璃回弹改为屏幕坐标实时采样
+
+- 根因：Android 12+ 默认 overscroll 在页面录制完成后调用 `RenderNode.stretch()` 整页拉伸，玻璃里已经采样的背景也会一起被拉走，回弹时像把旧壁纸焊在玻璃上。
+- 新增 `AppleGlassScene`：用 Compose 官方 `OverscrollFactory / LocalOverscrollFactory` 扩展点在 Compose 层实现回弹（`scaleY` + 弹簧），不再走系统整页 `RenderNode.stretch()`。
+- `ScreenSpaceBackdrop` 用 `LayoutCoordinates.transformFrom` 计算完整逆矩阵，替代库里只做平移的 `localPositionOf`；玻璃外形可以跟着回弹变形，内部背景始终按当前屏幕坐标对齐。
+- 不使用机型分支，不关闭回弹，不关闭液态玻璃；回弹观感为 `scaleY + spring` 近似系统拉伸。
+
+### 三、底栏重做：取消液态选中泡，改实心图标 + 光晕
+
+- 保留底栏整条液态玻璃底，去掉选中项下方的液态玻璃泡。
+- 主页 / 终端 / 设置三个页签选中时由空心图标弹性切换为实心图标（Material Symbols，新增对应 filled 矢量）；未选中保持空心。
+- 长按页签出现跟随手指位置的白色光晕，按下保留原有回弹与触感反馈。
+- 右侧「打开桌面」玻璃圆钮保持原样。
+
+### 四、文件传输二级 / 三级弹层玻璃真正模糊
+
+- 上一版把 `strength` 设为 `0.48f` 只改变 `lens()` 折射；仓库内 `liquidglass-release.aar` 的 `LiquidGlassSurface` 没有调用 `blur()`，所以当时没有出现真正的背景模糊。
+- `GlassPane` / `GlassDialog` 新增独立 `blurRadius`；`blurRadius > 0` 时走包含 `vibrancy() + blur() + lens()` 的 `glassPanel` 路径，模糊不再绑在 `strength` 上。
+- 文件操作二级菜单与「复制 / 移动」确认三级页主体 8dp 模糊，内部操作 / 确认玻璃块 6dp；覆盖 `FileActionSheet`、`FileInfoDialog`、`RenameDialog`。
+- `AppleGlassScene` 同步提供 `LocalGlassBackdrop`（page 用 `screenBackdrop`，overlay 用 `combinedBackdrop`）。
+
 ## 12 月 15 日 · 十五号补丁（Myth-Hades · versionCode 203）
 
 > 桌面家族第一个新版本名。运行时标号推进到 **Husk 0.0.41**（GPU 分档随这一版一起发）。12 月 14 日首包后，12 月 15 日追加 Android 原生应用独立窗口并补发补丁包；App 侧不碰系统镜像，覆盖安装即可，不需要重新初始化。
@@ -36,7 +70,7 @@ The format follows Keep a Changelog. Public release names use the project mythol
 ### 三、其它
 
 - **远程声音可切到电脑扬声器**：USB / 局域网远程桌面新增「手机扬声器 / 电脑扬声器」二选一。默认仍走手机 `AudioTrack`；切到电脑后暂停手机本地播放，把同一份 44.1 kHz 双声道 PCM 经独立 `/audio` WebSocket 送到浏览器，用 Web Audio 连续排程播放；断开或切回手机时自动恢复本地输出。两处远程页共用同一状态，不改变视频编码链路。
-- **文件传输二级 / 三级菜单恢复真正玻璃模糊**：操作菜单与「复制 / 移动」确认页共用同一张 `GlassDialog`，单独把 `strength` 设为 `0.48f`；只影响文件操作弹层，其他设置、关于、远程弹层仍保持默认 `0.62f`。
+- **文件传输二级 / 三级菜单玻璃**：操作菜单与「复制 / 移动」确认页共用同一张 `GlassDialog`，当时把 `strength` 设为 `0.48f`；此项只改变折射、并未调用 `blur()`，真正的背景模糊在 12 月 17 日补丁修复，见上方条目。
 - **报错面板统一**：所有失败态换成 systemd 风格（`[ FAILED ]` 标题 + 原因 + 建议动作），不再是一个冷冰冰的退出码。
 - **主页背景**：默认 Husk 标志水印，设置里可换任意壁纸；被换掉之后水印不再回来。
 - **远程桌面滚轮**：USB / 局域网连接下滚轮默认可用，不必先拖右侧滚动条。

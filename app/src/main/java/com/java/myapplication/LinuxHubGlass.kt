@@ -68,17 +68,35 @@ internal fun GlassPane(
      * 液态玻璃不该有底色，所以玻璃按钮一律 elevation = 0。
      */
     elevation: Dp = GlassStyle.elevation,
+    blurRadius: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
-    LiquidGlassSurface(
-        modifier = modifier,
-        shape = shape,
-        strength = strength,
-        rimAlpha = GlassStyle.rimAlpha,
-        elevation = elevation,
-        surfaceTint = surfaceTint,
-    ) {
-        content()
+    if (blurRadius > 0.dp) {
+        Box(
+            modifier = modifier.glassPanel(
+                shape = shape,
+                strength = strength,
+                tint = surfaceTint.takeIf { it != Color.Transparent },
+                elevation = elevation,
+                rimAlpha = GlassStyle.rimAlpha,
+                veil = 1f,
+                blurRadius = blurRadius,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    } else {
+        LiquidGlassSurface(
+            modifier = modifier,
+            shape = shape,
+            strength = strength,
+            rimAlpha = GlassStyle.rimAlpha,
+            elevation = elevation,
+            surfaceTint = surfaceTint,
+        ) {
+            content()
+        }
     }
 }
 
@@ -105,16 +123,19 @@ internal object ModalHost {
 internal fun GlassDialog(
     onDismiss: () -> Unit,
     strength: Float = GlassStyle.strength,
+    blurRadius: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismissState = rememberUpdatedState(onDismiss)
     val strengthState = rememberUpdatedState(strength)
+    val blurState = rememberUpdatedState(blurRadius)
     val contentState = rememberUpdatedState(content)
     DisposableEffect(Unit) {
         val entry = ModalEntry {
             GlassDialogBody(
                 onDismiss = { dismissState.value() },
                 strength = strengthState.value,
+                blurRadius = blurState.value,
             ) {
                 contentState.value.invoke(this)
             }
@@ -133,6 +154,7 @@ internal fun GlassDialogHost() {
 private fun GlassDialogBody(
     onDismiss: () -> Unit,
     strength: Float,
+    blurRadius: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val noRipple = remember { MutableInteractionSource() }
@@ -149,7 +171,11 @@ private fun GlassDialogBody(
                 .widthIn(max = 380.dp)
                 .clickable(interactionSource = noRipple, indication = null) {},
         ) {
-            GlassPane(modifier = Modifier.fillMaxWidth(), strength = strength) {
+            GlassPane(
+                modifier = Modifier.fillMaxWidth(),
+                strength = strength,
+                blurRadius = blurRadius,
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                     content = content,

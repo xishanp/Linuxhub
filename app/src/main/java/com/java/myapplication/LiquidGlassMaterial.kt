@@ -415,13 +415,15 @@ fun Modifier.glassPanel(
   lensScale: Float = LiquidLensScale,
   backdrop: Backdrop? = LocalGlassBackdrop.current,
   exportedBackdrop: LayerBackdrop? = null,
+  blurRadius: Dp? = null,
 ): Modifier {
   if (backdrop == null) return this
   val density = LocalDensity.current
   // 模糊与折射**分开调**：液态玻璃的观感是"背后几乎看得清（轻模糊）+ 边缘一圈明显折射"，
   // 不是整块高斯模糊。原来两者死绑在同一个 strength 上，要折射就得一起糊 —— 那正是
   // 用户否掉的"糊成高斯模糊"。
-  val blurPx = with(density) { (16f * strength * blurScale).dp.toPx() }
+  // blurRadius 非空时直接使用独立半径（弹层等需要明确可感知模糊的场合），不再由 strength 推导。
+  val blurPx = with(density) { (blurRadius ?: (16f * strength * blurScale).dp).toPx() }
   val lensPx = with(density) { (20f * strength * lensScale).dp.toPx() }
   return this
     .shadow(
