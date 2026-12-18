@@ -2,15 +2,15 @@
 
 LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
-> 当前发布口径：整包镜像约 **1.54 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
+> 当前发布口径：整包镜像约 **1.62 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
 ## 当前随包系统镜像 / Current shipping image
 
 | 项目 | 当前值 |
 | --- | --- |
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
-| 大小 / Size | `1,544,142,248` B（约 1.54 GB） |
-| SHA-256 | `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
+| 大小 / Size | `1,619,248,700` B（约 1.62 GB） |
+| SHA-256 | `2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733` |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
 | 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库 |
 | 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |
@@ -30,6 +30,8 @@ LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统
 | `certificates/openssl_3.0.13-0ubuntu3.16_arm64.deb` | 离线 OpenSSL |
 | `certificates/ca-certificates_20260601~24.04.1_all.deb` | 离线 CA 信任根 |
 | `fastfetch/fastfetch-linux-aarch64.deb` | 终端系统信息欢迎卡 |
+| `container-assets.manifest` + `container-assets.tar` | APK 覆盖安装后的现有容器差异资源包；按 SHA-256 只改新增/变更/删除项 |
+| `tools/offline/pack_container_assets.py` | 生成上述清单与差异包的通用工具，后续镜像修复不再写专用补丁 |
 | `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | guest 内 sudo 兼容包 |
 | `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG 渲染依赖 |
 | `common/libatomic1_14.2.0-4ubuntu2~24.04.1_arm64.deb` | 运行库依赖 |
@@ -40,7 +42,7 @@ LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统
 
 ## 完整 vendor 镜像构建工具（非当前发布镜像）
 
-以下文件描述可选的“重新捕获一份包含 Electron 应用的完整 vendor 镜像”构建流程，不属于当前 1.54 GB 发布镜像：
+以下文件描述可选的“重新捕获一份包含 Electron 应用的完整 vendor 镜像”构建流程，不属于当前 1.62 GB 发布镜像：
 
 - `tools/offline/build_vendor_apps.py` —— 把 VSCode、Claude Desktop、Chromium 及其依赖锁定成 vendor 归档。
 - `tools/offline/capture-rootfs-image.sh` —— 从已安装 Electron 应用的 guest 捕获完整镜像。

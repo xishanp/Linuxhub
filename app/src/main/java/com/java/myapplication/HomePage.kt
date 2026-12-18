@@ -751,7 +751,7 @@ private fun HomeEnvironmentCard(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "$username@ubuntu",
+                    text = "$username@Linuxhub",
                     modifier = Modifier.weight(1f),
                     color = AppleInk,
                     fontFamily = FontFamily.Monospace,

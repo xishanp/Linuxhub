@@ -16,7 +16,7 @@ import java.security.MessageDigest
  *    要么明确写"跳过，原因是……"，绝不用"应该没问题"占位。
  *
  * 主机侧能查的（loader/libc 哈希、预热标记、默认浏览器）直接读文件；需要 guest
- * 语义的（`lstat` 是否跟随软链、`/sdcard` 的 `..`、`env -i`、claude、音频）
+ * 语义的（`lstat` 是否跟随软链、`/sdcard` 的 `..`、`env -i`、codebuddy、音频）
  * 一律丢给 guest 里一个 POSIX sh 脚本跑，输出用 `CK|state|name|detail` 回收。
  */
 internal object EnvironmentSelfCheck {
@@ -201,11 +201,11 @@ internal object EnvironmentSelfCheck {
         else
           printf 'CK|skip|exec 策略|还没跑过 Chromium 系程序，没有注入日志\n'
         fi
-        # 5 Claude Code
-        if command -v claude >/dev/null 2>&1; then
-          claude --version 2>/dev/null | head -1 | sed 's/^/CK|ok|claude|/'
+        # 5 CodeBuddy Code
+        if command -v codebuddy >/dev/null 2>&1; then
+          codebuddy --version 2>/dev/null | head -1 | sed 's/^/CK|ok|CodeBuddy|/'
         else
-          printf 'CK|warn|claude|没有 /usr/local/bin/claude（离线资产没装？）\n'
+          printf 'CK|warn|CodeBuddy|没有 /usr/local/bin/codebuddy（离线资产没装？）\n'
         fi
         # 6 sudo
         if sudo -n true 2>/dev/null; then
@@ -246,7 +246,7 @@ internal object EnvironmentSelfCheck {
         if getent hosts registry.npmjs.org >/dev/null 2>&1; then
           printf 'CK|ok|DNS|registry.npmjs.org 可解析\n'
         else
-          printf 'CK|warn|DNS|解析失败（npm/claude 联网会挂）\n'
+          printf 'CK|warn|DNS|解析失败（npm/CodeBuddy 联网会挂）\n'
         fi
         # 12 磁盘余量
         df -h / | tail -1 | sed 's/^/CK|ok|磁盘|/'

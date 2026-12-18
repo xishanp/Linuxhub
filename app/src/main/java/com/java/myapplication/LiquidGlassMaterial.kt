@@ -694,21 +694,30 @@ fun GlassSurface(
   contentAlignment: Alignment = Alignment.Center,
   content: @Composable BoxScope.() -> Unit,
 ) {
+  val glowState = rememberGlassPressGlowState()
   Box(
     modifier =
-      modifier.glassPanel(
-        shape = shape,
-        strength = strength,
-        tint = tint,
-        elevation = elevation,
-        rimAlpha = rimAlpha,
-        veil = veil,
-        blurScale = blurScale,
-        lensScale = lensScale,
-      ),
+      modifier
+        .observeGlassPressGlow(glowState)
+        .glassPanel(
+          shape = shape,
+          strength = strength,
+          tint = tint,
+          elevation = elevation,
+          rimAlpha = rimAlpha,
+          veil = veil,
+          blurScale = blurScale,
+          lensScale = lensScale,
+        ),
     contentAlignment = contentAlignment,
-    content = content,
-  )
+  ) {
+    GlassPressGlow(
+      state = glowState,
+      shape = shape,
+      modifier = Modifier.matchParentSize(),
+    )
+    content()
+  }
 }
 
 @Composable

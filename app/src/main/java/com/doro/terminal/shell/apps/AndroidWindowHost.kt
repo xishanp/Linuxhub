@@ -38,7 +38,7 @@ internal object AndroidWindowHost {
     private const val FRAME_VIDEO = 1
     private const val FRAME_EVENT = 2
     private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
-    private const val MAX_WINDOWS = 4
+    private const val MAX_WINDOWS = 6
     private const val HELPER_MAIN = "com.linuxhub.husk.window.WindowHost"
     private const val HELPER_BITRATE = 6_000_000
     private const val DEFAULT_DPI = 160

@@ -30,7 +30,7 @@
 | Runtime | Husk 0.0.41, asset revision `husk-runtime-pathfast-20261214` |
 | Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,544,142,248 bytes, SHA-256 `97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758` |
+| System image | `rootfs-gnome-arm64.bin`, 1,619,248,700 bytes, SHA-256 `2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733` |
 | Husk loader SHA-256 | `91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f` |
 | Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |

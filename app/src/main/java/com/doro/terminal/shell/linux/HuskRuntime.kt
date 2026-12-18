@@ -7,6 +7,9 @@ import android.system.OsConstants
 import java.io.File
 import java.security.MessageDigest
 
+/** Guest-visible host identity; keep the lowercase h to match the repository name. */
+internal const val LINUXHUB_HOSTNAME = "Linuxhub"
+
 /**
  * The Husk runtime: our own loader + path shim (see the Husk repository) used in
  * place of `libproot.so`.
@@ -1060,6 +1063,9 @@ class HuskRuntime(
     }
 
     fun bootstrapEnvironment(): Map<String, String> = mapOf(
+        // Android pins gethostname() to "localhost" for app processes. Keep the
+        // guest-visible identity aligned without changing the host kernel UTS.
+        "HOSTNAME" to LINUXHUB_HOSTNAME,
         "NR_ROOTFS" to rootfsDir.path,
         "NR_LD" to loader.path,
         "NR_LIBRARY_PATH" to libraryPath(),

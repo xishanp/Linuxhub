@@ -35,9 +35,10 @@ class LinuxContainerManager(private val context: Context) {
         context.getExternalFilesDir(null) ?: context.filesDir,
         "tmp",
     )
-    /** 原生 agent（Claude Code 等）的 HOME/TMPDIR/配置目录：宿主侧建好，guest 直接用。 */
-    private val agentHostDirs: List<File> = listOf("", "home", "config", "claude-config", "claude-code")
-        .map { File(hostSharedTmp, it) }
+    /** 原生 agent（CodeBuddy / 旧 Claude）的 HOME/TMPDIR/配置目录：宿主侧建好，guest 直接用。 */
+    private val agentHostDirs: List<File> =
+        listOf("", "home", "config", "claude-config", "claude-code", "codebuddy-config")
+            .map { File(hostSharedTmp, it) }
     private val audioBridge = ContainerAudioBridge(
         paths.audioPipe,
         // 音频桥的统计写到容器里，用户可以自己在终端 `cat /tmp/doro-audio-bridge.log`
@@ -97,9 +98,9 @@ class LinuxContainerManager(private val context: Context) {
         "image" to "系统镜像解包",
         "env" to "桌面环境与桌面应用",
         // 顺序必须和 initialize() 里 execute() 的真实执行顺序一致：
-        // image → env → account → claude → sudo → gpu
+        // image → env → account → codebuddy → sudo → gpu
         "account" to "登录账户",
-        "claude" to "Claude Code CLI",
+        "codebuddy" to "CodeBuddy Code",
         "sudo" to "管理员权限",
         "gpu" to "GPU 线路",
     )
@@ -253,7 +254,7 @@ class LinuxContainerManager(private val context: Context) {
             }
 
             execute(InitializationStep.EXTRACT_SYSTEM, "正在解包系统镜像", quiet = true) {
-                // 体积从资产本身读，不再写死：镜像从 2.24 GB 瘦到 1.54 GB 之后，
+                // 体积从资产本身读，不再写死：镜像从 2.24 GB 瘦到 1.62 GB 之后，
                 // 写死的「2.4 GB」就变成界面上的一句假话，而 openFd 一次就能拿到真实长度。
                 val imageBytes = runCatching {
                     context.assets.openFd(SYSTEM_IMAGE_ASSET).length
@@ -336,10 +337,10 @@ class LinuxContainerManager(private val context: Context) {
                 runAsRoot(userCreationScript(username, password), "create-user")
                 finishStep("account")
             }
-            execute(InitializationStep.INSTALL_CLAUDE_CLI, "正在安装 Claude Code CLI") {
-                step("claude", InitializationStep.INSTALL_CLAUDE_CLI.progress, "正在安装 Claude Code CLI")
-                ensureClaudeCodeCli()
-                finishStep("claude")
+            execute(InitializationStep.INSTALL_CLAUDE_CLI, "正在安装 CodeBuddy Code") {
+                step("codebuddy", InitializationStep.INSTALL_CLAUDE_CLI.progress, "正在安装 CodeBuddy Code")
+                ensureCodeBuddyCli()
+                finishStep("codebuddy")
             }
             execute(InitializationStep.CONFIGURE_SUDO, "正在设置管理员权限") {
                 step("sudo", InitializationStep.CONFIGURE_SUDO.progress, "正在设置管理员权限")
@@ -393,6 +394,7 @@ class LinuxContainerManager(private val context: Context) {
             }
             return ContainerConfig(username = username, gpuProfile = selectedProfile).also {
                 saveConfig(it)
+                markBundledContainerAssetsApplied()
                 paths.initializationStateFile.delete()
                 // 初始化完就把安卓应用摆进抽屉：用户第一次进桌面之前就已经是齐的，
                 // 不用等桌面会话起来才补。失败只记一行，不影响初始化结果。
@@ -422,9 +424,24 @@ class LinuxContainerManager(private val context: Context) {
      * thread. Older containers may be missing sudo, so this also repairs the
      * package and root account before a desktop or terminal is used.
      */
-    fun prepareContainerRuntime() {
+    fun prepareContainerRuntime(
+        onContainerAssetsUpdated: (ContainerAssetUpdateResult) -> Unit = {},
+    ) {
         val config = loadConfig() ?: return
         if (!config.initialized) return
+        // Overwrite installs keep the existing rootfs. Apply the APK's
+        // data-driven container delta first, then run the regular maintenance
+        // chain. The callback fires even when the delta is already current or
+        // fails so the UI can distinguish "no update" from a real update.
+        val assetUpdate = runCatching { applyBundledContainerAssetUpdate(config.username) }
+            .getOrElse { failure ->
+                appendLog("CONTAINER_ASSETS failed: ${failure.stackTraceToString()}")
+                ContainerAssetUpdateResult(
+                    error = failure.message ?: failure.javaClass.simpleName,
+                )
+            }
+        onContainerAssetsUpdated(assetUpdate)
+
         // Refresh the APK-owned runtime assets first: everything below assumes
         // the guest tools are the ones this build shipped.
         ensureHuskRuntime()
@@ -433,10 +450,78 @@ class LinuxContainerManager(private val context: Context) {
         ensureDebPackageInstaller(config.username)
         // 附带工具，随时可补：不进 startupMaintenance 的 revision 缓存，装失败也不会卡住桌面。
         ensureAgentCompatibilityLauncher()
-        ensureClaudeCodeCli()
+        ensureCodeBuddyCli()
         ensureStartupMaintenance(config.username)
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
+    }
+
+    /**
+     * Apply the APK-owned container delta to an existing rootfs.
+     *
+     * The manifest fingerprint is the revision key: an APK overwrite with a
+     * different manifest runs once; a normal app restart with the same
+     * manifest returns without touching the 8 MB payload archive.
+     */
+    private fun applyBundledContainerAssetUpdate(username: String): ContainerAssetUpdateResult {
+        synchronized(containerAssetsLock) {
+            val manifestBytes = context.assets.open(CONTAINER_ASSETS_MANIFEST_ASSET).use { it.readBytes() }
+            val fingerprint = sha256Bytes(manifestBytes)
+            val manifest = ContainerAssetUpdater.parseManifest(manifestBytes.toString(Charsets.UTF_8))
+            val installedFingerprint = runCatching {
+                paths.containerAssetsMarker.readText().lineSequence().firstOrNull()?.trim().orEmpty()
+            }.getOrDefault("")
+            if (installedFingerprint == fingerprint) {
+                return ContainerAssetUpdateResult(
+                    revision = manifest.revision,
+                    alreadyCurrent = true,
+                )
+            }
+
+            val staging = File(paths.baseDir, CONTAINER_ASSETS_STAGING_DIR)
+            staging.deleteRecursively()
+            check(staging.mkdirs() || staging.isDirectory) {
+                "无法创建容器资产暂存目录：${staging.path}"
+            }
+            try {
+                context.assets.open(CONTAINER_ASSETS_PACK_ASSET).use { input ->
+                    TarGzExtractor.extract(input, staging)
+                }
+                val result = ContainerAssetUpdater.apply(
+                    manifest = manifest,
+                    manifestFingerprint = fingerprint,
+                    payloadRoot = File(staging, "payload"),
+                    rootfs = paths.rootfsDir,
+                    username = username,
+                    markerFile = paths.containerAssetsMarker,
+                    chmod = { file, mode -> Os.chmod(file.path, mode) },
+                )
+                appendLog(
+                    "CONTAINER_ASSETS revision=${manifest.revision} " +
+                        "added=${result.added} updated=${result.updated} " +
+                        "removed=${result.removed} unchanged=${result.unchanged}",
+                )
+                return result
+            } finally {
+                staging.deleteRecursively()
+            }
+        }
+    }
+
+    /**
+     * Fresh initialization already unpacked the same rootfs image. Record the
+     * current manifest as applied so the first app start does not extract the
+     * delta archive or show an update page.
+     */
+    private fun markBundledContainerAssetsApplied() {
+        runCatching {
+            val manifestBytes = context.assets.open(CONTAINER_ASSETS_MANIFEST_ASSET).use { it.readBytes() }
+            val manifest = ContainerAssetUpdater.parseManifest(manifestBytes.toString(Charsets.UTF_8))
+            paths.containerAssetsMarker.parentFile?.mkdirs()
+            paths.containerAssetsMarker.writeText("${sha256Bytes(manifestBytes)}\n${manifest.revision}\n")
+        }.onFailure {
+            appendLog("WARN container assets marker: ${it.message}")
+        }
     }
 
     private fun ensureSudoInstalled(username: String) {
@@ -515,7 +600,6 @@ class LinuxContainerManager(private val context: Context) {
             ensureTrustedCertificates()
             ensureCommonRuntimePackages()
             ensureDesktopWallpaper()
-            ensureFetchScript()
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
             ensureFirefoxProduct()
@@ -535,13 +619,12 @@ class LinuxContainerManager(private val context: Context) {
                 packageFile.delete()
                 paths.fastfetchReadyMarker.writeText("fastfetch-2.66.0\n")
             }
-            ensureTerminalProfile(username)
             startupMaintenanceRevision = revision
         }
     }
 
     /**
-     * Native agents such as Bun's Claude Code issue some absolute-path syscalls
+     * Native agents such as Bun's CodeBuddy Code issue some absolute-path syscalls
      * with a direct `svc`, which no libc interposer can rewrite. Give those
      * programs one generic launcher backed by the app-specific shared temp
      * path, where host and guest name the same inode and the kernel UID matches
@@ -591,48 +674,20 @@ class LinuxContainerManager(private val context: Context) {
         runCatching { Os.chmod(launcher.path, 493) } // 0755
     }
 
-    /**
-     * Agent 基线规则：Claude Code 会读「配置目录下的 CLAUDE.md」（用户级记忆）和 cwd 下的
-     * AGENTS.md。两份都写，工具换成只认 AGENTS.md 的也不至于裸奔。
-     *
-     * 实测（PLE110 / claude 2.1.332，strings 统计）：claude.md×409、.claude/settings.json×254、
-     * agents.md×37、.claude/agents×29、.claude/commands×12、soul.md×0 —— 没有 soul.md 这东西。
-     *
-     * 单一来源：husk/docs/ENVIRONMENT-FAQ.md（人读版）。改那边就同步改这里。
-     */
-    private fun ensureAgentBaseline() {
-        if (!paths.rootfsDir.isDirectory) return
-        // 只写一份。Claude Code 两份都读（CLAUDE.md 与 AGENTS.md 各自会被扫到），
-        // 内容一样的两份等于把同一段规则在上下文里交两遍，白占 token。
-        val target = File(agentHostTmp, "claude-config/CLAUDE.md")
-        runCatching {
-            target.parentFile?.mkdirs()
-            if (!target.isFile || target.readText() != AGENT_BASELINE) target.writeText(AGENT_BASELINE)
-            Os.chmod(target.path, 384) // 0600：只给 agent 自己看
-        }
-        // 早先版本在 home 下也放了一份同样的内容；只删"确认是我们写的那份"。
-        val stale = File(agentHostTmp, "home/AGENTS.md")
-        runCatching { if (stale.isFile && stale.readText() == AGENT_BASELINE) stale.delete() }
-    }
-
-    /** Claude uses the generic native-agent launcher, not a private identity hack. */
-    private fun installClaudeLauncher() {
+    /** CodeBuddy uses the generic native-agent launcher, not a private identity hack. */
+    private fun installCodeBuddyLauncher() {
         if (!paths.rootfsDir.isDirectory) return
         ensureAgentCompatibilityLauncher()
-        ensureAgentBaseline()
-        val launcher = File(paths.rootfsDir, CLAUDE_CODE_LINK_PATH.removePrefix("/"))
+        val launcher = File(paths.rootfsDir, CODEBUDDY_LINK_PATH.removePrefix("/"))
         launcher.parentFile?.mkdirs()
         val script = """
             #!/bin/sh
             set -eu
             host_root=${shell(agentHostTmp)}
-            export CLAUDE_CONFIG_DIR="${'$'}host_root/claude-config"
-            export CLAUDE_CODE_TMPDIR="${'$'}host_root/claude-code"
-            # 同上：目录由 App 在宿主侧建好，这里只做不带 -p 的兜底。
-            for d in "${'$'}CLAUDE_CONFIG_DIR" "${'$'}CLAUDE_CODE_TMPDIR"; do
-                [ -d "${'$'}d" ] || mkdir "${'$'}d" 2>/dev/null || true
-            done
-            exec /usr/local/bin/husk-agent ${shell(CLAUDE_CODE_INSTALL_PATH)} "${'$'}@"
+            export CODEBUDDY_CONFIG_DIR="${'$'}host_root/codebuddy-config"
+            # 目录由 App 在宿主侧建好，这里只做不带 -p 的兜底。
+            [ -d "${'$'}CODEBUDDY_CONFIG_DIR" ] || mkdir "${'$'}CODEBUDDY_CONFIG_DIR" 2>/dev/null || true
+            exec /usr/local/bin/husk-agent ${shell(CODEBUDDY_INSTALL_PATH)} "${'$'}@"
         """.trimIndent() + "\n"
         runCatching { java.nio.file.Files.deleteIfExists(launcher.toPath()) }
         launcher.writeText(script)
@@ -643,86 +698,83 @@ class LinuxContainerManager(private val context: Context) {
      * 目录必须是 0755、文件 0644/0755。
      *
      * Android 的 umask 是 077，`mkdirs()` 建出来是 0700 —— 容器里就是 root:root 0700，
-     * 桌面用户（uid 1000）连目录都进不去，`claude` 报的是「找不到文件」，很难往权限上想。
+     * 桌面用户（uid 1000）连目录都进不去，`codebuddy` 报的是「找不到文件」，很难往权限上想。
      * 这里每次都顺手归位一次，旧容器不用重新初始化也能修好。
      */
-    private fun clampClaudePermissions(dir: File, binary: File) {
+    private fun clampCodeBuddyPermissions(dir: File, binary: File) {
         if (dir.isDirectory) runCatching { Os.chmod(dir.path, 493) } // 0755
-        listOf(binary, File(dir, CLAUDE_CODE_BINARY_NAME)).forEach { file ->
+        listOf(binary, File(dir, CODEBUDDY_BINARY_NAME)).forEach { file ->
             if (file.isFile) runCatching { Os.chmod(file.path, 493) } // 0755
         }
-        listOf("LICENSE.md", "README.md", "package.json").forEach { name ->
+        listOf("LICENSE.txt", "README.md").forEach { name ->
             val file = File(dir, name)
             if (file.isFile) runCatching { Os.chmod(file.path, 420) } // 0644
         }
     }
 
     /**
-     * 内置 Claude Code CLI（stable = 2.1.332 的 linux-arm64 原生二进制）。
+     * 内置 CodeBuddy Code CLI（官方 native binary，2.191.3，Linux arm64）。
      *
-     * 它不是 npm 上的 JS 包，而是 bun 编好的 aarch64 ELF：解到 /opt/claude-code/
-     * 再在 /usr/local/bin 挂一个 claude，直接 exec 就行，不需要 node，也不走
-     * npm/apt 那条链（那条链要先过 node-babel7 和 update-alternatives，坏一环
-     * 就装不上，2026-12-02 现场正是卡在这里）。
+     * 这是官方单个 aarch64 ELF：解到 /opt/codebuddy-code/，再在 /usr/local/bin 挂一个
+     * codebuddy，直接 exec 就行，不需要 Node.js、npm，也不走 apt。
+     * 旧容器里已有的 /opt/claude-code 和 /usr/local/bin/claude 不动，只新增 CodeBuddy。
      *
      * 幂等、可覆盖升级：标记和二进制大小都对上就跳过；解包失败只记日志，
      * 绝不因为「附带工具」把初始化或进桌面拖垮。
      */
-    private fun ensureClaudeCodeCli() {
-        val installDir = File(paths.rootfsDir, "opt/claude-code")
-        val binary = File(installDir, "claude")
-        val marker = paths.claudeCodeReadyMarker
-        val ready = binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile
+    private fun ensureCodeBuddyCli() {
+        val installDir = File(paths.rootfsDir, "opt/codebuddy-code")
+        val binary = File(installDir, CODEBUDDY_BINARY_NAME)
+        val marker = paths.codeBuddyReadyMarker
+        val ready = binary.isFile && binary.length() == CODEBUDDY_BINARY_SIZE && marker.isFile
         if (ready) {
-            // 已经装好也要体检：第一版把目录建成了 0700（Android 的 umask 是 077），
-            // 普通用户进不去 /opt/claude-code，claude 直接「目录不存在」。
-            clampClaudePermissions(installDir, binary)
-            installClaudeLauncher()
+            clampCodeBuddyPermissions(installDir, binary)
+            installCodeBuddyLauncher()
             return
         }
-        synchronized(claudeCodeLock) {
-            if (binary.isFile && binary.length() == CLAUDE_CODE_BINARY_SIZE && marker.isFile) return
+        synchronized(codeBuddyLock) {
+            if (binary.isFile && binary.length() == CODEBUDDY_BINARY_SIZE && marker.isFile) return
             runCatching {
-                verifyAsset(CLAUDE_CODE_ASSET, CLAUDE_CODE_SHA256)
-                val staging = File(paths.rootfsDir, "opt/.claude-code-staging")
+                verifyAsset(CODEBUDDY_ASSET, CODEBUDDY_SHA256)
+                val staging = File(paths.rootfsDir, "opt/.codebuddy-staging")
                 staging.deleteRecursively()
-                check(staging.mkdirs()) { "无法创建 Claude Code 解包目录" }
+                check(staging.mkdirs()) { "无法创建 CodeBuddy Code 解包目录" }
                 try {
-                    // 384 MB 解包要十几秒：按 10% 报进度，别让初始化在 96% 看起来卡死。
+                    // 178 MB 解包要几秒：按 10% 报进度，别让初始化在 96% 看起来卡死。
                     var reportedPercent = -1
-                    context.assets.open(CLAUDE_CODE_ASSET).use { input ->
-                        TarGzExtractor.extract(input, staging, CLAUDE_CODE_ASSET_SIZE) { archivePercent ->
+                    context.assets.open(CODEBUDDY_ASSET).use { input ->
+                        TarGzExtractor.extract(input, staging, CODEBUDDY_ASSET_SIZE) { archivePercent ->
                             if (archivePercent != reportedPercent && archivePercent % 10 == 0) {
                                 reportedPercent = archivePercent
-                                noteProgress("正在内置 Claude Code CLI $archivePercent%", 96)
+                                noteProgress("正在内置 CodeBuddy Code $archivePercent%", 96)
                             }
                         }
                     }
-                    val payload = File(staging, "package/claude")
-                    check(payload.isFile && payload.length() == CLAUDE_CODE_BINARY_SIZE) {
-                        "Claude Code 解包不完整"
+                    val payload = File(staging, CODEBUDDY_BINARY_NAME)
+                    check(payload.isFile && payload.length() == CODEBUDDY_BINARY_SIZE) {
+                        "CodeBuddy Code 解包不完整"
                     }
                     installDir.deleteRecursively()
-                    check(installDir.mkdirs()) { "无法创建 /opt/claude-code" }
-                    val installed = File(installDir, CLAUDE_CODE_BINARY_NAME)
-                    check(payload.renameTo(installed)) { "Claude Code 落地失败" }
-                    listOf("LICENSE.md", "README.md", "package.json").forEach { name ->
-                        val source = File(staging, "package/$name")
+                    check(installDir.mkdirs()) { "无法创建 /opt/codebuddy-code" }
+                    val installed = File(installDir, CODEBUDDY_BINARY_NAME)
+                    check(payload.renameTo(installed)) { "CodeBuddy Code 落地失败" }
+                    listOf("LICENSE.txt", "README.md").forEach { name ->
+                        val source = File(staging, name)
                         if (source.isFile) {
                             runCatching { source.copyTo(File(installDir, name), overwrite = true) }
                         }
                     }
                     // 0755：与 rootfs 里其它系统文件一样由容器 root 持有、所有人可读可执行，
                     // 桌面用户 husk 直接跑，不需要任何提权、也不碰 root 账户本身。
-                    clampClaudePermissions(installDir, installed)
-                    installClaudeLauncher()
-                    marker.writeText("$CLAUDE_CODE_VERSION\n$CLAUDE_CODE_SHA256\n")
-                    appendLog("CLAUDE_CODE installed $CLAUDE_CODE_VERSION at $CLAUDE_CODE_INSTALL_PATH")
+                    clampCodeBuddyPermissions(installDir, installed)
+                    installCodeBuddyLauncher()
+                    marker.writeText("$CODEBUDDY_VERSION\n$CODEBUDDY_SHA256\n")
+                    appendLog("CODEBUDDY_CODE installed $CODEBUDDY_VERSION at $CODEBUDDY_INSTALL_PATH")
                 } finally {
                     staging.deleteRecursively()
                 }
             }.onFailure {
-                appendLog("WARN claude-code install skipped: ${it.message}")
+                appendLog("WARN codebuddy install skipped: ${it.message}")
             }
         }
     }
@@ -958,19 +1010,6 @@ class LinuxContainerManager(private val context: Context) {
             legacyTrayMarker.writeText("disabled\n")
         }
 
-        val marker = File(paths.rootfsDir, ".doro-ubuntu-session-v2")
-        if (marker.isFile) return
-        runAsRoot(
-            "test -f /usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource; " +
-                "chmod 755 ${shell("/usr/local/share/linuxhub/apply-ubuntu-defaults.sh")}; " +
-                "su - ${shell(username)} -c " +
-                shell("dbus-run-session -- /usr/local/share/linuxhub/apply-ubuntu-defaults.sh"),
-            "ubuntu-session-defaults",
-            timeoutMs = 30_000L,
-            idleTimeoutMs = 10_000L,
-        )
-        marker.writeText("ubuntu-session-v2\n")
-
     }
 
     /**
@@ -1064,13 +1103,10 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     fun loginCommand(config: ContainerConfig = requireNotNull(loadConfig())): List<String> {
-        // Terminal sessions are a separate entry point from the Compose home
-        // screen. Deploy the APT/.deb compatibility files before the shell can
-        // run its first package command. This is only a small asset copy; it
-        // must never wait on startup maintenance or package locks.
+        // Keep terminal launch to a shell only. APK asset updates, installer
+        // checks and runtime verification run in the background startup
+        // maintenance path instead of blocking the first terminal frame.
         ensureGuestTmp()
-        ensureDebPackageInstaller(config.username)
-        installRuntime()
         // Husk reports only the guest's primary group (evidence 129), so the
         // "cannot find name for group ID" repair proot needed is gone with it.
         //
@@ -1433,31 +1469,6 @@ class LinuxContainerManager(private val context: Context) {
         File(aptDir, "sources.list.d/ubuntu.sources").delete()
     }
 
-    private fun ensureHostnameResolution() {
-        File(paths.rootfsDir, "etc/hostname").writeText("localhost\n")
-        val hosts = File(paths.rootfsDir, "etc/hosts")
-        val retained = if (hosts.isFile) {
-            hosts.readLines().filterNot { line ->
-                val value = line.trim()
-                value.startsWith("127.0.0.1") || value.startsWith("127.0.1.1")
-            }
-        } else emptyList()
-        hosts.writeText(
-            buildString {
-                append("127.0.0.1 localhost\n")
-                append("127.0.1.1 localhost\n")
-                retained.forEach { append(it).append('\n') }
-            }
-        )
-    }
-
-    private fun ensureFetchScript() {
-        val target = File(paths.rootfsDir, "usr/local/bin/doro-fetch")
-        target.parentFile?.mkdirs()
-        copyAsset(FETCH_SCRIPT_ASSET, target)
-        target.setExecutable(true, false)
-    }
-
     private fun installChineseTranslationPolicy() {
         File(paths.rootfsDir, "etc/dpkg/dpkg.cfg.d/zz-doro-translations").apply {
             parentFile?.mkdirs()
@@ -1492,73 +1503,6 @@ class LinuxContainerManager(private val context: Context) {
         check(required.all(File::isFile)) { "简体中文翻译资源不完整" }
         marker.parentFile?.mkdirs()
         marker.writeText("$ZH_CN_TRANSLATIONS_SHA256\n")
-    }
-
-    private fun ensureTerminalProfile(username: String) {
-        val bashrc = File(paths.rootfsDir, "home/$username/.bashrc")
-        if (!bashrc.isFile) return
-        val marker = "# DORO_TERMINAL_PROFILE"
-        val promptLine = "export PS1='\\[\\e[1;32m\\]\\u@localhost\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]${'$'} '\n"
-        var content = bashrc.readText()
-        if (!content.contains(marker)) {
-            bashrc.appendText(
-                "\n$marker\n" +
-                    "export LANG=zh_CN.UTF-8\n" +
-                    "export LC_ALL=zh_CN.UTF-8\n" +
-                    "export LANGUAGE=zh_CN:zh\n" +
-                    "unset LD_PRELOAD\n" +
-                    "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games\n" +
-                    "export NODE_PATH=/usr/share/nodejs:/opt/node22/lib/node_modules:/usr/lib/nodejs\n" +
-                    "export TERM=xterm-256color\n" +
-                    "export COLORTERM=truecolor\n" +
-                    "export TMPDIR=$guestTmp\n" +
-                    "mkdir -p \"${'$'}TMPDIR\"\n" +
-                    promptLine
-            )
-        }
-        content = bashrc.readText()
-        // Repair profiles written by older builds: the shell prompt line was
-        // emitted with a literal ${'$'}{'$'} fragment, which bash rejects on every
-        // prompt. Replace all PS1 assignments with the one canonical line.
-        if (content.lineSequence().none { it == promptLine.trimEnd() }) {
-            content = content.lineSequence()
-                .filterNot { it.trimStart().startsWith("export PS1=") }
-                .joinToString("\n")
-                .trimEnd() + "\n" + promptLine
-            bashrc.writeText(content)
-        }
-        val oldTmpExport = "export TMPDIR=$agentHostTmp"
-        if (content.contains(oldTmpExport)) {
-            content = content.replace(oldTmpExport, "export TMPDIR=$guestTmp")
-            bashrc.writeText(content)
-        }
-        if (!content.contains("export TERM=xterm-256color")) {
-            bashrc.appendText("\nexport TERM=xterm-256color\nexport COLORTERM=truecolor\n")
-        }
-        if (!bashrc.readText().contains("export TMPDIR=$guestTmp")) {
-            bashrc.appendText("\nexport TMPDIR=$guestTmp\nmkdir -p \"${'$'}TMPDIR\"\n")
-        }
-        val profile = File(paths.rootfsDir, "etc/profile.d/doro.sh")
-        if (profile.isFile) {
-            val old = profile.readText()
-            val migrated = old.replace(oldTmpExport, "export TMPDIR=$guestTmp")
-            if (migrated != old) profile.writeText(migrated)
-        }
-        val bannerMarker = "# DORO_UBUNTU_BANNER_V10"
-        val bannerEndMarker = "# DORO_UBUNTU_BANNER_END"
-        val current = bashrc.readText()
-        val bannerStart = current.indexOf("# DORO_UBUNTU_BANNER_")
-        val bannerEnd = current.indexOf(bannerEndMarker, bannerStart.coerceAtLeast(0))
-        if (bannerStart >= 0 && bannerEnd >= bannerStart) {
-            bashrc.writeText(current.removeRange(bannerStart, bannerEnd + bannerEndMarker.length))
-        }
-        bashrc.appendText(
-            "\n$bannerMarker\n" +
-                "if [ \"${'$'}DORO_DESKTOP_TERMINAL\" != \"1\" ] && command -v fastfetch >/dev/null 2>&1; then\n" +
-                "  doro-fetch\n" +
-                "fi\n" +
-                "$bannerEndMarker\n"
-        )
     }
 
     /**
@@ -1761,7 +1705,7 @@ class LinuxContainerManager(private val context: Context) {
                         // `QT_QPA_PLATFORM=xcb`（桌面已经是 Wayland，X 根本不在）和
                         // `/opt/wechat/wechat`（deb 换个安装路径就断）——它正是微信
                         // 「转圈然后没了」的唯一原因。让它和别的应用一样走通用包装。
-                        val desktop = DesktopCompatibility.wrapApplicationWithGpu(
+                        var desktop = DesktopCompatibility.wrapApplicationWithGpu(
                             DesktopCompatibility.patchDesktop(original),
                             source.name,
                         )
@@ -2190,7 +2134,6 @@ class LinuxContainerManager(private val context: Context) {
         File(runtimeDir, "pulse").mkdirs()
         File(runtimeDir, "husk-media").mkdirs()
         val script = "printf 'stage=session-user\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
-            "export DORO_DESKTOP_TERMINAL=1; " +
             GnomeDesktopCompatibility.sessionScript(
                 display,
                 config.username,
@@ -2632,6 +2575,14 @@ val reader = Thread {
         }.onFailure { appendLog("WARN battery status: ${it.message}") }
     }
 
+    private fun sha256Bytes(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(bytes)
+        return digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
     private fun copyAsset(asset: String, target: File) {
         target.parentFile?.mkdirs()
         val temporary = File(
@@ -2878,10 +2829,6 @@ val reader = Thread {
     private fun writeContainerFiles() {
         ensureNetworkConfig()
         installChineseTranslationPolicy()
-        File(paths.rootfsDir, "etc/hostname").writeText("ubuntu\n")
-        val hosts = File(paths.rootfsDir, "etc/hosts")
-        val hostnameLine = "127.0.1.1 ubuntu"
-        if (!hosts.readText().lineSequence().any { it.trim() == hostnameLine }) hosts.appendText("$hostnameLine\n")
     }
 
     private fun userCreationScript(username: String, password: CharArray): String {
@@ -2895,13 +2842,9 @@ val reader = Thread {
     private fun environmentScript(username: String): String =
         // No LD_PRELOAD line: Husk interposes AF_NETLINK itself (evidence 116/121),
         // so the getifaddrs bridge proot needed is gone (see installRuntime).
-        "printf '%s\\n' 'export LANG=zh_CN.UTF-8' 'export LC_ALL=zh_CN.UTF-8' 'export LANGUAGE=zh_CN:zh' 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games' 'export TMPDIR=$guestTmp'" +
-            " > /etc/profile.d/doro.sh && mkdir -p ${shell(guestTmp)} && " +
+        "mkdir -p ${shell(guestTmp)} && " +
             "ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && " +
-            "printf '%s\\n' 'Asia/Shanghai' > /etc/timezone && " +
-            "touch /home/${shell(username)}/.bashrc && " +
-            "grep -qF 'export PS1=\\u@ubuntu:\\w${'$'} ' /home/${shell(username)}/.bashrc || " +
-            "printf '%s\\n' 'export PS1=\"\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]${'$'} \"' >> /home/${shell(username)}/.bashrc"
+            "printf '%s\\n' 'Asia/Shanghai' > /etc/timezone"
 
     fun loadInitializationState(): InitializationState? {
         if (!paths.initializationStateFile.isFile) return null
@@ -3055,11 +2998,12 @@ val reader = Thread {
         private val startupMaintenanceLock = Any()
         private val commonRuntimeLock = Any()
         private val installerAssetsLock = Any()
-        private val claudeCodeLock = Any()
+        private val codeBuddyLock = Any()
         private val sudoInstallLock = Any()
         private val trustedCertificatesLock = Any()
         private val desktopProfileLock = Any()
         private val vendorRuntimeRepairLock = Any()
+        private val containerAssetsLock = Any()
         @Volatile private var startupMaintenanceRevision: String? = null
         /**
          * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 +
@@ -3070,9 +3014,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1544142248L
+        private const val SYSTEM_IMAGE_SIZE = 1619248700L
         private const val SYSTEM_IMAGE_SHA256 =
-            "97f33d31956ec66851016a09e0f70a586bfa02b3044e899ff0c95ef83e5b5758"
+            "2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3136,87 +3080,24 @@ val reader = Thread {
         private const val ZH_CN_TRANSLATIONS_SHA256 = "2f537c9e9653331c05148964b08c3d3f16b26de03e96d978da698dd4b80fe119"
         private const val ZH_CN_TRANSLATIONS_ASSET_SIZE = 839680L
         private const val FETCH_SCRIPT_ASSET = "desktop/doro-fetch.sh"
+        private const val CONTAINER_ASSETS_MANIFEST_ASSET = "offline/container-assets.manifest"
+        private const val CONTAINER_ASSETS_PACK_ASSET = "offline/container-assets.tar"
+        private const val CONTAINER_ASSETS_STAGING_DIR = "container-assets-staging"
         private const val FASTFETCH_FILE = "fastfetch-linux-aarch64.deb"
-        // 内置 Claude Code CLI。这是 npm 上 @anthropic-ai/claude-code-linux-arm64
-        // 的 stable（2.1.332）原生二进制，bun 编好的 aarch64 ELF，直接 exec，
-        // 不需要 node、也不走 npm/apt 那条链——那条链要先过 node-babel7 和
-        // update-alternatives，坏一环就装不上（2026-12-02 现场就卡在这里）。
-        private const val CLAUDE_CODE_FILE = "claude-code-linux-arm64-2.1.332.tgz"
-        private const val CLAUDE_CODE_ASSET = "offline/claude/$CLAUDE_CODE_FILE"
-        private const val CLAUDE_CODE_SHA256 =
-            "171a15f1192f411094f606a6602d11617e20d69984733ded2a79e85d9f5cc236"
-        private const val CLAUDE_CODE_ASSET_SIZE = 183973219L
-        private const val CLAUDE_CODE_BINARY_SIZE = 385475840L
-        private const val CLAUDE_CODE_VERSION = "2.1.332"
-        private const val CLAUDE_CODE_INSTALL_DIR = "/opt/claude-code"
-        private const val CLAUDE_CODE_BINARY_NAME = "claude"
-        /** Agent 基线规则正文。人读版在 husk/docs/ENVIRONMENT-FAQ.md。 */
-        private val AGENT_BASELINE = """
-            # 本机环境：Husk 原生用户态（不是 PRoot）
-
-            这里没有 root、没有 chroot、没有 adb、改不了内核。加载器（libld.so）与 path-shim
-            在 libc 符号层做路径翻译，所以**所有程序**共用同一套语义，没有"给某个应用开小灶"这种东西。
-
-            ## 硬规则
-
-            1. 不要写 chown/chmod 补丁，不要给单个应用开特例。要修就修 shim，一处改完全体受益。
-            2. 不要用 am force-stop 操作用户进程；不要靠点击界面调试（桌面是触摸板模式，点不准）。
-            3. 结论必须有日志或探针输出支撑。不要靠推理宣称"已修复"。
-            4. 不要覆盖桌面上的发布包。
-            5. 改文件、改配置前先看现状，不要整文件覆盖。
-
-            ## 已知错误签名 → 原因 → 现状
-
-            - "mkdir: 无法创建目录 ...: 权限不够"
-              透传路径（/sdcard、/storage）里含 ".." 的词法折叠曾被一律拒绝，导致 mkdir -p 的
-              父目录探测 ENOENT。现已在树内折叠后放行，折出界仍拒绝。
-
-            - "husk-agent: 13: cd: can't cd to /sdcard/.../tmp/home"
-              同一族：mkdir -p 对单层路径返回 0 却什么都没建。目录现在由 App 在宿主侧建好。
-
-            - "Bad system call"，退出码 159
-              env -i 清空环境后子进程丢了加载器变量，绕过加载器直接跑真 ELF，撞 Android app
-              seccomp（TRAP 而非 EPERM）被 SIGSYS 打死。现已跨 env -i 传播加载器参数。
-
-            - "Trace/breakpoint trap"，退出码 133，日志见 setuid_sandbox_host.cc
-              Chromium 系检查 chrome-sandbox 是否 root:root + 4755，容器没有 setuid 语义，
-              永远过不了。exec 层已幂等补 --no-sandbox，主进程与子进程都补。
-              开关：NR_EXEC_POLICY_OFF=1。
-
-            - "FATAL:proc_util.cc(76) Check failed ... Permission denied"
-              两个原因：/proc/<pid>/status 被返回成 O_RDWR 的 memfd；以及 openat(proc_fd,
-              "self/fd/") 被 dirfd 逃逸防护误拒。已分别修：合成文件重开为真 O_RDONLY；
-              只放行同进程的 self/fd 与 thread-self/fd。
-
-            - "exec: /usr/bin/oosplash: not found"
-              LibreOffice 的 soffice 脚本靠 [ -h ] 自定位。本机 lstat 曾经跟随软链，循环
-              一次都不执行，sd_prog 算成 /usr/bin。**已修**：父目录缓存快路会把最后一段
-              软链一起跟随（还把这个目录键对应的 fd 写成了链接目标，缓存永久是歪的），
-              现在只有 AT_SYMLINK_NOFOLLOW 才走那条快路。
-
-            - "Failed to open display"
-              会话是纯 Wayland，gnome-shell 环境里没有 DISPLAY / XAUTHORITY，而 LibreOffice
-              24.2 没有 Wayland VCL 后端。绕行：DISPLAY=:0 加 XAUTHORITY。
-              根治：会话启动时导出这两个变量（否则所有 X11 应用都受影响）。
-
-            - "claude" 起不来，报 mkdir 或 cd 失败
-              是上面 /sdcard 那条的下游；另外 claude 自己会 mkdir /tmp/claude-<uid>，EEXIST
-              会直接退出。
-
-            ## 日志
-
-            - 加载器根下 tmp/nr-execpolicy.log：每次 exec 的参数注入决策，inject / skip / off
-            - 加载器根下 tmp/nr-sigsys.log：SIGSYS 与 SIGSEGV 记录
-
-            排查顺序：先看有没有 inject 行（策略生效没），再看 skip 行（为什么没生效）。
-
-            ## 本文件来源
-
-            由安装器生成，人读版与上游单一来源：husk/docs/ENVIRONMENT-FAQ.md
-        """.trimIndent()
-
-        private const val CLAUDE_CODE_INSTALL_PATH = "$CLAUDE_CODE_INSTALL_DIR/$CLAUDE_CODE_BINARY_NAME"
-        private const val CLAUDE_CODE_LINK_PATH = "/usr/local/bin/claude"
+        // 内置 CodeBuddy Code CLI：官方 native binary（2.191.3，Linux arm64，
+        // 单个 Bun 编译的 aarch64 ELF），不走 npm/Node/apt。
+        // 本地文件名用 .tgz 避免 Android 资源打包器自动解压 .gz。
+        private const val CODEBUDDY_FILE = "codebuddy-code-linux-arm64-2.191.3.tgz"
+        private const val CODEBUDDY_ASSET = "offline/codebuddy/$CODEBUDDY_FILE"
+        private const val CODEBUDDY_SHA256 =
+            "c600d00084bce240a2b65f65a0e52c158d3b83b91b57aa17c5f26801d731cbb3"
+        private const val CODEBUDDY_ASSET_SIZE = 77088035L
+        private const val CODEBUDDY_BINARY_SIZE = 185977848L
+        private const val CODEBUDDY_VERSION = "2.191.3"
+        private const val CODEBUDDY_INSTALL_DIR = "/opt/codebuddy-code"
+        private const val CODEBUDDY_BINARY_NAME = "codebuddy"
+        private const val CODEBUDDY_INSTALL_PATH = "$CODEBUDDY_INSTALL_DIR/$CODEBUDDY_BINARY_NAME"
+        private const val CODEBUDDY_LINK_PATH = "/usr/local/bin/codebuddy"
         private const val FASTFETCH_ASSET = "offline/fastfetch/$FASTFETCH_FILE"
         private const val FASTFETCH_SHA256 = "e809ecce6f409dec4857a527f9406628d168313d9f6d33a87b0c19c0535d78b0"
         private const val LIBRSVG_COMMON_FILE = "librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb"
@@ -3259,7 +3140,7 @@ val reader = Thread {
             BABEL_OFFLINE_ASSET to BABEL_OFFLINE_SHA256,
             SUDO_PACKAGE_ASSET to SUDO_PACKAGE_SHA256,
             FASTFETCH_ASSET to FASTFETCH_SHA256,
-            CLAUDE_CODE_ASSET to CLAUDE_CODE_SHA256,
+            CODEBUDDY_ASSET to CODEBUDDY_SHA256,
             LIBRSVG_COMMON_ASSET to LIBRSVG_COMMON_SHA256,
             OPENSSL_ASSET to OPENSSL_SHA256,
             CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,

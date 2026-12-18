@@ -62,7 +62,7 @@ fun TerminalPreviewPage(username: String) {
             Spacer(Modifier.size(18.dp))
         }
         Text(
-            "预览模式\n$username@ubuntu:~$ ",
+            "预览模式\n$username@Linuxhub:~$ ",
             Modifier.fillMaxSize().padding(18.dp),
             color = Color(0xFFEAEAEA),
             fontFamily = FontFamily.Monospace,

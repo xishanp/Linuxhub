@@ -38,18 +38,23 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -111,6 +116,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontFamily
@@ -124,6 +130,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.DesktopSessionService
+import com.doro.terminal.shell.linux.ContainerAssetUpdateResult
 import com.doro.terminal.shell.linux.GpuProfile
 import com.doro.terminal.shell.linux.HuskBridgeController
 import com.doro.terminal.shell.linux.InitializationProgress
@@ -153,11 +160,12 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
     private val desktopRequestToken = mutableIntStateOf(0)
+    private val containerAssetUpdate = mutableStateOf<ContainerAssetUpdateResult?>(null)
     @Volatile private var desktopVisible = false
     @Volatile private var pipEnabled = false
     @Volatile private var desktopInPictureInPicture = false
@@ -390,12 +398,18 @@ class MainActivity : ComponentActivity() {
             start()
         }
         containerManager = LinuxContainerManager(this)
-        if (containerManager.isInitialized()) {
+        val initializedAtLaunch = containerManager.isInitialized()
+        if (initializedAtLaunch) {
             // Package/profile repair can involve dpkg. Keep it off the
             // Compose main thread; terminal launch must stay responsive.
             Thread({
-                runCatching { containerManager.prepareContainerRuntime() }
-                    .onFailure { Log.e("LinuxHubRuntime", "启动维护失败", it) }
+                runCatching {
+                    containerManager.prepareContainerRuntime { result ->
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            containerAssetUpdate.value = result
+                        }
+                    }
+                }.onFailure { Log.e("LinuxHubRuntime", "启动维护失败", it) }
                 runCatching { HuskBridgeController.ensureStarted(applicationContext) }
                     .onFailure { Log.e("LinuxHubRuntime", "硬件桥启动失败", it) }
             }, "linuxhub-runtime-maintenance").apply {
@@ -438,6 +452,7 @@ class MainActivity : ComponentActivity() {
                         },
                         forceTerminalOnLaunch = forceTerminalOnLaunch,
                         desktopRequestToken = desktopRequestToken.intValue,
+                        containerAssetUpdate = containerAssetUpdate.value,
                         initialize = ::initializeLinux
                     )
                 }
@@ -482,6 +497,7 @@ private fun SetupApp(
     interruptedMessage: String?,
     forceTerminalOnLaunch: Boolean,
     desktopRequestToken: Int,
+    containerAssetUpdate: ContainerAssetUpdateResult?,
     initialize: (
         String,
         String,
@@ -590,6 +606,23 @@ private fun SetupApp(
         }
     }
 
+    val pendingUpdateKey = containerAssetUpdate
+        ?.takeIf { it.shouldNotify }
+        ?.let { "${it.revision}:${it.added}:${it.updated}:${it.removed}" }
+    var shownUpdateKey by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(pendingUpdateKey, page, initialized, desktopRequestToken, forceTerminalOnLaunch) {
+        if (!initialized || pendingUpdateKey == null || pendingUpdateKey == shownUpdateKey) return@LaunchedEffect
+        if (desktopRequestToken > 0 || forceTerminalOnLaunch) return@LaunchedEffect
+        // Let the home screen land first, matching the initialization flow's
+        // deliberate page-to-page animation instead of replacing the splash.
+        if (page != SetupPage.HOME) return@LaunchedEffect
+        delay(360)
+        if (page == SetupPage.HOME) {
+            shownUpdateKey = pendingUpdateKey
+            page = SetupPage.UPDATE_COMPLETE
+        }
+    }
+
     var username by remember { mutableStateOf(savedUsername) }
     var password by remember { mutableStateOf("") }
     var progress by remember { mutableIntStateOf(0) }
@@ -667,6 +700,20 @@ private fun SetupApp(
         }
     }
     val terminalWorkspace = remember { TerminalWorkspace() }
+    var terminalShortcutBarVisible by remember { mutableStateOf(false) }
+    var terminalCtrlLocked by remember { mutableStateOf(false) }
+    var terminalAltLocked by remember { mutableStateOf(false) }
+    LaunchedEffect(page) {
+        if (page != SetupPage.TERMINAL) {
+            terminalShortcutBarVisible = false
+            terminalCtrlLocked = false
+            terminalAltLocked = false
+            terminalWorkspace.terminalViews.values.forEach {
+                it.setCtrlLocked(false)
+                it.setAltLocked(false)
+            }
+        }
+    }
     val containerConfig = remember { terminalManager.loadConfig() }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, page) {
@@ -692,7 +739,8 @@ private fun SetupApp(
     // BackHandler，SwipeBack 只管手势，于是按返回键会直接结束 Activity，落到
     // 安卓桌面。桌面（LOCAL_DESKTOP）自己管返回（默认呼出软键盘），不在这里列。
     BackHandler(
-        enabled = page == SetupPage.SETTINGS ||
+        enabled = page == SetupPage.UPDATE_COMPLETE ||
+            page == SetupPage.SETTINGS ||
             page == SetupPage.LABS ||
             page == SetupPage.LAB_NATIVE_APPS ||
             page == SetupPage.LAB_NATIVE_APP_PICKER ||
@@ -864,6 +912,10 @@ private fun SetupApp(
                 },
             )
             SetupPage.COMPLETE -> CompletePage { page = SetupPage.HOME }
+            SetupPage.UPDATE_COMPLETE -> UpdateCompletePage(
+                result = containerAssetUpdate ?: ContainerAssetUpdateResult(),
+                onEnter = { page = SetupPage.HOME },
+            )
             SetupPage.HOME -> HomePage(
                 username = username.ifBlank { "ubuntu" },
                 config = containerConfig,
@@ -887,6 +939,8 @@ private fun SetupApp(
                 username = username.ifBlank { "ubuntu" },
                 manager = terminalManager,
                 workspace = terminalWorkspace,
+                ctrlLocked = terminalCtrlLocked,
+                altLocked = terminalAltLocked,
             )
             SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 TerminalSettingsPage(onOpenLabs = { page = SetupPage.LABS })
@@ -924,7 +978,10 @@ private fun SetupApp(
             }
         },
         overlay = {
-            if (page == SetupPage.HOME || page == SetupPage.TERMINAL || page == SetupPage.SETTINGS) {
+            if (
+                (page == SetupPage.HOME || page == SetupPage.TERMINAL || page == SetupPage.SETTINGS) &&
+                !(page == SetupPage.TERMINAL && terminalShortcutBarVisible)
+            ) {
                 val destination = when (page) {
                     SetupPage.HOME -> AppleDockDestination.HOME
                     SetupPage.TERMINAL -> AppleDockDestination.TERMINAL
@@ -947,10 +1004,63 @@ private fun SetupApp(
                 TerminalTopBar(
                     username = username.ifBlank { "ubuntu" },
                     workspace = terminalWorkspace,
+                    shortcutBarVisible = terminalShortcutBarVisible,
+                    onToggleShortcutBar = {
+                        val next = !terminalShortcutBarVisible
+                        terminalShortcutBarVisible = next
+                        if (!next) {
+                            terminalCtrlLocked = false
+                            terminalAltLocked = false
+                            terminalWorkspace.terminalViews.values.forEach {
+                                it.setCtrlLocked(false)
+                                it.setAltLocked(false)
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding(),
                 )
+                if (terminalShortcutBarVisible) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    ) {
+                        TerminalShortcutBar(
+                            ctrlLocked = terminalCtrlLocked,
+                            altLocked = terminalAltLocked,
+                            onCtrlChanged = {
+                                terminalCtrlLocked = it
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.setCtrlLocked(it)
+                            },
+                            onAltChanged = {
+                                terminalAltLocked = it
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.setAltLocked(it)
+                            },
+                            onSend = {
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.sendTerminalText(it)
+                            },
+                            onShowKeyboard = {
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.showKeyboard()
+                            },
+                            onCopy = {
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.copySelectionToClipboard()
+                            },
+                            onPaste = {
+                                terminalWorkspace.terminalViews[terminalWorkspace.activeSession]
+                                    ?.pasteClipboardToTerminal()
+                            },
+                        )
+                    }
+                }
             }
             // 玻璃弹层统一画在 overlay 的最末尾：只有这一层能采样到 background + page
             // 的合成底片，放在 page 里就只是盖一张白卡、还把下面的内容挡住。
@@ -1098,8 +1208,8 @@ private fun PermissionPage(
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "Claude Code CLI",
-                detail = "内置原生 arm64 可执行文件，装在 /opt/claude-code，约 380 MB",
+                title = "CodeBuddy Code CLI",
+                detail = "内置官方原生 arm64 可执行文件，装在 /opt/codebuddy-code，约 177 MB",
                 passed = true,
                 action = "内置",
                 onAction = {},
@@ -1792,10 +1902,121 @@ private fun CompletePage(onEnter: () -> Unit) {
     }
 }
 
+
+/**
+ * Overwrite-install completion page. It intentionally mirrors the first
+ * welcome page: white canvas, centered LinuxHub mark, big headline, and the
+ * single liquid-glass arrow button at the bottom. Content fades/slides in,
+ * and the arrow follows slightly later so the transition has a readable beat.
+ */
+@Composable
+private fun UpdateCompletePage(
+    result: ContainerAssetUpdateResult,
+    onEnter: () -> Unit,
+) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(520, easing = FastOutSlowInEasing),
+        label = "updateContentAlpha",
+    )
+    val contentScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.94f,
+        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        label = "updateContentScale",
+    )
+    val startOffsetPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val contentOffset by animateFloatAsState(
+        targetValue = if (entered) 0f else startOffsetPx,
+        animationSpec = tween(620, easing = FastOutSlowInEasing),
+        label = "updateContentOffset",
+    )
+    val arrowAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(420, delayMillis = 240, easing = FastOutSlowInEasing),
+        label = "updateArrowAlpha",
+    )
+    val countLabel = buildList {
+        if (result.added > 0) add("新增 ${result.added} 项")
+        if (result.updated > 0) add("更新 ${result.updated} 项")
+        if (result.removed > 0) add("移除 ${result.removed} 项")
+        if (isEmpty()) add("容器资源已是最新")
+    }.joinToString(" · ")
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val shortScreen = maxHeight < 700.dp
+        val tablet = maxWidth >= 600.dp
+        val contentWidth = when {
+            maxWidth >= 1000.dp -> 560.dp
+            tablet -> 500.dp
+            else -> maxWidth
+        }
+        Column(
+            modifier = Modifier
+                .width(contentWidth)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp)
+                .padding(top = if (shortScreen) 20.dp else 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(0.5f))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    alpha = contentAlpha
+                    scaleX = contentScale
+                    scaleY = contentScale
+                    translationY = contentOffset
+                },
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.home_linuxhub_mark),
+                    contentDescription = "LinuxHub",
+                    modifier = Modifier.size(if (shortScreen) 96.dp else 112.dp),
+                )
+                Spacer(Modifier.height(if (shortScreen) 16.dp else 24.dp))
+                Text(
+                    text = "已更新到最新版",
+                    color = MainText,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "容器资源已同步完成",
+                    color = MainText.copy(alpha = 0.78f),
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = countLabel,
+                    color = MainText.copy(alpha = 0.45f),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.weight(0.85f))
+            Box(Modifier.graphicsLayer { alpha = arrowAlpha }) {
+                ArrowNextButton(onClick = onEnter)
+            }
+            Spacer(Modifier.height(if (shortScreen) 44.dp else 76.dp))
+        }
+    }
+}
+
 @Composable
 private fun TerminalTopBar(
     username: String,
     workspace: TerminalWorkspace,
+    shortcutBarVisible: Boolean,
+    onToggleShortcutBar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sessions = workspace.sessions
@@ -1864,9 +2085,9 @@ private fun TerminalTopBar(
                             )
                         }
                         Text(
-                            // 第一个叫 husk@ubuntu，后面的按序号区分，别所有 tab 都叫一个名字。
-                            text = if (session == sessions.first()) "$username@ubuntu"
-                            else "$username@ubuntu:${sessions.indexOf(session) + 1}",
+                            // 第一个叫 username@Linuxhub，后面的按序号区分，别所有 tab 都叫一个名字。
+                            text = if (session == sessions.first()) "$username@Linuxhub"
+                            else "$username@Linuxhub:${sessions.indexOf(session) + 1}",
                             color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
@@ -1895,6 +2116,12 @@ private fun TerminalTopBar(
                 ) {
                     Text("+", color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.Light)
                 }
+            }
+            TerminalBarIconButton(
+                onClick = onToggleShortcutBar,
+                description = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键",
+            ) {
+                KeyboardGlyph(if (shortcutBarVisible) Color(0xFFB49CFF) else Color.White)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
@@ -1971,6 +2198,8 @@ private fun TerminalPage(
     username: String,
     manager: LinuxContainerManager,
     workspace: TerminalWorkspace,
+    ctrlLocked: Boolean,
+    altLocked: Boolean,
 ) {
     val context = LocalContext.current
     val activeSession = workspace.activeSession
@@ -1988,7 +2217,17 @@ private fun TerminalPage(
                 spec.workingDirectory,
                 spec.arguments,
                 spec.environment
-            )
+            ).also {
+                it.setCtrlLocked(ctrlLocked)
+                it.setAltLocked(altLocked)
+            }
+        }
+    }
+
+    LaunchedEffect(workspace.activeSession, ctrlLocked, altLocked) {
+        workspace.terminalViews[workspace.activeSession]?.let {
+            it.setCtrlLocked(ctrlLocked)
+            it.setAltLocked(altLocked)
         }
     }
 

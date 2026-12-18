@@ -170,18 +170,61 @@ internal class BounceOverscrollEffect : OverscrollEffect {
         velocity: Velocity,
         performFling: suspend (Velocity) -> Velocity,
     ) {
-        performFling(velocity)
-        if (pullPx != 0f) {
-            val start = pullPx
+        // Compose 的 performFling 返回的是滚动容器已经消费掉的速度，不是余速。
+        // 到顶/底后真正剩余的 velocity - consumed 才是 EdgeEffect 应该吸收的速度。
+        val consumed = performFling(velocity)
+        val leftoverY = velocity.y - consumed.y
+
+        // A hard fling that reaches an edge gets one small, bounded stretch.
+        // Do not inject velocity back into the return spring: that made the
+        // stretch overshoot and visibly bounce a second time.
+        val kick = if (abs(leftoverY) >= FLING_BOUNCE_THRESHOLD) {
+            val strength = ((abs(leftoverY) - FLING_BOUNCE_THRESHOLD) /
+                (FLING_PULL_REFERENCE - FLING_BOUNCE_THRESHOLD)).coerceIn(0f, 1f)
+            val fraction = FLING_PULL_MIN + strength * (FLING_PULL_MAX - FLING_PULL_MIN)
+            sign(leftoverY) * containerHeight * fraction
+        } else {
+            0f
+        }
+
+        val current = pullPx
+        val start = when {
+            kick == 0f -> current
+            current == 0f || current * kick > 0f ->
+                if (abs(kick) > abs(current)) kick else current
+            else -> current
+        }
+        if (abs(start) < 0.5f) {
+            pullPx = 0f
+            return
+        }
+
+        // Start at the bounded stretch and return once. Critical damping keeps
+        // the value on one side of zero, so there is no secondary bounce.
+        pullPx = start
+        try {
             animate(
                 initialValue = start,
                 targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.62f, stiffness = 320f),
+                animationSpec = spring(dampingRatio = 1f, stiffness = 320f),
             ) { value, _ ->
                 pullPx = value
             }
+        } finally {
             pullPx = 0f
         }
+    }
+
+    private companion object {
+        /** 小于该余速视为普通减速收尾，不触发甩动回弹。 */
+        private const val FLING_BOUNCE_THRESHOLD = 380f
+
+        /** 余速达到该值时使用最大起始拉伸。 */
+        private const val FLING_PULL_REFERENCE = 9000f
+
+        /** 强甩回弹的起始拉伸占容器高度的比例。 */
+        private const val FLING_PULL_MIN = 0.035f
+        private const val FLING_PULL_MAX = 0.085f
     }
 }
 
@@ -201,9 +244,9 @@ private class BounceOverscrollNode(
                 if (raw != 0f) {
                     val height = placeable.height.toFloat().coerceAtLeast(1f)
                     val magnitude = abs(raw) / height
-                    val progress = (1f - 1f / (1f + magnitude * 1.6f)).coerceIn(0f, 1f)
+                    val progress = (1f - 1f / (1f + magnitude * 2.4f)).coerceIn(0f, 1f)
                     // 只拉长，不整体平移：被拉的那条边贴着容器边，和系统拉伸回弹的观感一致。
-                    scaleY = 1f + progress * 0.10f
+                    scaleY = 1f + progress * 0.12f
                     transformOrigin = TransformOrigin(0.5f, if (raw > 0f) 0f else 1f)
                 }
             }

@@ -1,0 +1,27 @@
+# linuxhub-container-assets-v1
+revision	2026-12-18-terminal-fastfetch-logo-v5
+file	etc/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
+file	etc/hostname	0644	6fe4b374e2cd483bd49df0060b5352ffa8673ed8c52937771d74428937e46944
+file	etc/hosts	0644	10c09f9663115f0d6409ce507b2981010916edb43300438d7fc28537851d3cf4
+file	etc/profile.d/doro.sh	0644	273a9089274f514fd505ae53912d5d271577826ac7837f9197c527673adb5f70
+file	etc/skel/.bashrc	0644	64e6d4e15be64fb053c1e7f98fe3fa3bb415087ca3558106a55520aaf28491f3
+file	etc/skel/.config/dconf/user	0644	93fdea906257607ccc0099e412b5034016096e0fa18912897a4e460da184cc26
+file	etc/skel/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
+file	home/@HOME@/.bashrc	0644	64e6d4e15be64fb053c1e7f98fe3fa3bb415087ca3558106a55520aaf28491f3
+file	home/@HOME@/.config/dconf/user	0644	93fdea906257607ccc0099e412b5034016096e0fa18912897a4e460da184cc26
+file	home/@HOME@/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
+file	usr/bin/gnome-control-center	0755	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
+file	usr/lib/aarch64-linux-gnu/gnome-terminal/gschemas.compiled	0644	a5234f73de28e0f0d0e840e412ddb22d61eca564ef185f2837cbbcd9668b2a2f
+file	usr/local/bin/doro-fetch	0755	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
+file	usr/local/share/linuxhub/apply-ubuntu-defaults.sh	0755	d2fc6e905d65554cc3c21c0726404f3fefc10cb2ad0d0e837345aebff40eb7e8
+file	usr/local/share/linuxhub/fastfetch-logo.txt	0644	80b660cc584da1582d6fa41349ffc6294e814f540a748c2a4d810656f780a07c
+file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa9850641d1a996c0adb6a0b6b835d926b9b24a25ec9b4466
+file	usr/share/applications/gnome-network-panel.desktop	0644	50e3efa9cf830094f226f3a350571da00a1b98321d8cb54dd8a2e45d9317f227
+file	usr/share/applications/gnome-wifi-panel.desktop	0644	11af07b6a11e41246b1643dbe5d7483b464b7232b886f238f9464c3612fa5ab2
+file	usr/share/applications/gnome-wwan-panel.desktop	0644	3c9bd3aeb4441f0eac96e074314a71479e8efaf35c57c60f8b5a27f3423189c8
+file	usr/share/glib-2.0/schemas/99-husk-look.gschema.override	0644	303b708b8a03b4ef5f7eec54e932ebd320070b31b51c6d90a8c18fbc8f82ebe2
+file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	aee20b049182a7b7580842df10cff24520617e77aeec6a54e07d58d9b184f7be
+file	usr/share/glib-2.0/schemas/org.gnome.Terminal.gschema.xml	0644	b06cdeaddb2536086eef20e656d50e288b7325fa8d4326e9288f937a8da8baaf
+file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72267d145ef5bff511df20bc336ae6c21855e86e7d23a67d5eae64335297607
+delete	usr/local/share/linuxhub/fastfetch-logo-desktop.txt
+delete	usr/local/share/linuxhub/fastfetch-logo-small.txt

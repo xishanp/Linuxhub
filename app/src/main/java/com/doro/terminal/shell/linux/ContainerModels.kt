@@ -45,8 +45,8 @@ enum class InitializationStep(val progress: Int) {
     // 解包占整轮 12→78，后面这一步从 80 起，进度模型和真实耗时一致
     CREATE_CONTAINER(80),
     CREATE_USER(90),
-    /// Claude Code CLI 以前是 INITIALIZE_ENVIRONMENT 里一句 noteProgress，
-    /// 用户在界面上完全看不到它在装什么。单独成一步，进度条也真实。
+    /// 内置编程 Agent 安装步骤。枚举名保留 INSTALL_CLAUDE_CLI 以兼容旧
+    /// initialization.properties，现在实际安装的是 CodeBuddy Code CLI。
     INSTALL_CLAUDE_CLI(92),
     CONFIGURE_SUDO(93),
     INITIALIZE_ENVIRONMENT(96),

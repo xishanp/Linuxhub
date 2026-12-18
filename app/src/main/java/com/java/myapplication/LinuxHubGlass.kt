@@ -1,7 +1,13 @@
 package com.java.myapplication
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +19,32 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.lotus.liquidglass.LiquidGlassSurface
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.sqrt
 
 /**
  * 全应用唯一一处液态玻璃参数。
@@ -54,6 +76,296 @@ internal object GlassStyle {
     val scrim = Color(0x1F000000)
 }
 
+/**
+ * App-wide press light shared by every glass surface. Coordinates are kept in
+ * root space so adjacent panels can paint the same expanding light at the
+ * point where the finger actually went down.
+ */
+internal val LocalGlassGlowCoordinator =
+    compositionLocalOf<GlassGlowCoordinator?> { null }
+
+internal class GlassGlowCoordinator {
+    var pressRoot by mutableStateOf<Offset?>(null)
+    var pressed by mutableStateOf(false)
+    var longPressed by mutableStateOf(false)
+    var sourceToken by mutableStateOf<Any?>(null)
+
+    fun begin(root: Offset, source: Any) {
+        pressRoot = root
+        pressed = true
+        longPressed = false
+        sourceToken = source
+    }
+
+    fun move(root: Offset) {
+        if (pressed) pressRoot = root
+    }
+
+    fun updateLongPressed(value: Boolean) {
+        if (pressed) longPressed = value
+    }
+
+    fun end(source: Any) {
+        if (sourceToken === source) {
+            pressed = false
+            longPressed = false
+        }
+    }
+}
+
+internal class GlassPressGlowState(
+    val coordinator: GlassGlowCoordinator? = null,
+) {
+    /** One identity per glass node, so nested glass does not end another finger's glow. */
+    val sourceToken: Any = Any()
+    var center by mutableStateOf<Offset?>(null)
+    var pressed by mutableStateOf(false)
+    var longPressed by mutableStateOf(false)
+    var rootBounds by mutableStateOf<Rect?>(null)
+
+    fun toRoot(local: Offset): Offset {
+        val bounds = rootBounds ?: return local
+        return Offset(bounds.left + local.x, bounds.top + local.y)
+    }
+}
+
+@Composable
+internal fun rememberGlassPressGlowState(): GlassPressGlowState {
+    val coordinator = LocalGlassGlowCoordinator.current
+    return remember(coordinator) { GlassPressGlowState(coordinator) }
+}
+
+/**
+ * 全应用玻璃共用的按压光晕。
+ *
+ * 只观察指针，不消费事件，所以不会抢掉玻璃里原有的 clickable、长按、拖动或滚动。
+ * 短按立即亮起并淡出；按住超过系统长按阈值后扩散增强；移动时中心跟手。
+ */
+internal fun Modifier.observeGlassPressGlow(state: GlassPressGlowState): Modifier =
+    onGloballyPositioned { state.rootBounds = it.boundsInRoot() }
+        .pointerInput(state) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            state.center = down.position
+            state.pressed = true
+            state.longPressed = false
+            state.coordinator?.begin(state.toRoot(down.position), state.sourceToken)
+            try {
+                val longPressed = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) return@withTimeoutOrNull false
+                        state.center = change.position
+                        state.coordinator?.move(state.toRoot(change.position))
+                        if (!change.pressed) return@withTimeoutOrNull false
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    false
+                } == null
+
+                if (longPressed) {
+                    state.longPressed = true
+                    state.coordinator?.updateLongPressed(true)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) break
+                        state.center = change.position
+                        state.coordinator?.move(state.toRoot(change.position))
+                        if (!change.pressed) break
+                    }
+                }
+            } finally {
+                state.pressed = false
+                state.longPressed = false
+                state.coordinator?.end(state.sourceToken)
+            }
+        }
+    }
+
+private fun smoothstep(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private fun distanceToBounds(point: Offset, bounds: Rect): Float {
+    val dx = maxOf(bounds.left - point.x, 0f, point.x - bounds.right)
+    val dy = maxOf(bounds.top - point.y, 0f, point.y - bounds.bottom)
+    return sqrt(dx * dx + dy * dy)
+}
+
+private fun DrawScope.drawGlassGlow(
+    center: Offset,
+    haloRadius: Float,
+    coreRadius: Float,
+    alpha: Float,
+    influence: Float,
+) {
+    val visibleAlpha = alpha * influence
+    if (visibleAlpha <= 0.001f || haloRadius <= 0.01f) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.17f * visibleAlpha),
+                Color.White.copy(alpha = 0.065f * visibleAlpha),
+                Color.Transparent,
+            ),
+            center = center,
+            radius = haloRadius,
+        ),
+        radius = haloRadius,
+        center = center,
+        blendMode = BlendMode.Plus,
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.30f * visibleAlpha),
+                Color.White.copy(alpha = 0.10f * visibleAlpha),
+                Color.Transparent,
+            ),
+            center = center,
+            radius = coreRadius,
+        ),
+        radius = coreRadius,
+        center = center,
+        blendMode = BlendMode.Plus,
+    )
+}
+
+@Composable
+internal fun GlassPressGlow(
+    state: GlassPressGlowState,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    val coordinator = state.coordinator
+    val sharedPressRoot = coordinator?.pressRoot
+    val useShared = coordinator != null && sharedPressRoot != null
+    val active = if (useShared) coordinator!!.pressed else state.pressed
+    val longPressed = if (useShared) coordinator!!.longPressed else state.longPressed
+
+    val alpha by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (active) 70 else 340,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "glass_press_glow_alpha",
+    )
+    val expansion by animateFloatAsState(
+        targetValue = when {
+            longPressed -> 1.35f
+            active -> 0.18f
+            else -> 0.55f
+        },
+        animationSpec = tween(
+            durationMillis = if (longPressed) 520 else 360,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "glass_press_glow_expansion",
+    )
+    val localCenter = if (useShared) {
+        val bounds = state.rootBounds ?: return
+        Offset(sharedPressRoot.x - bounds.left, sharedPressRoot.y - bounds.top)
+    } else {
+        state.center ?: return
+    }
+    val density = LocalDensity.current
+
+    Canvas(modifier = modifier.clip(shape)) {
+        if (alpha <= 0.001f) return@Canvas
+        if (useShared && sharedPressRoot != null) {
+            val bounds = state.rootBounds ?: return@Canvas
+            val haloRadius = with(density) { (120.dp + 150.dp * expansion).toPx() }
+            val distance = distanceToBounds(sharedPressRoot, bounds)
+            val influence = smoothstep(1f - distance / haloRadius)
+            if (influence <= 0.001f) return@Canvas
+            drawGlassGlow(
+                center = localCenter,
+                haloRadius = haloRadius,
+                coreRadius = haloRadius * 0.46f,
+                alpha = alpha,
+                influence = influence,
+            )
+        } else {
+            val c = Offset(
+                x = localCenter.x.coerceIn(0f, size.width),
+                y = localCenter.y.coerceIn(0f, size.height),
+            )
+            val reach = maxOf(size.width, size.height)
+            val haloRadius = (reach * (0.46f + 0.25f * expansion)).coerceAtLeast(1f)
+            drawGlassGlow(
+                center = c,
+                haloRadius = haloRadius,
+                coreRadius = haloRadius * 0.46f,
+                alpha = alpha,
+                influence = 1f,
+            )
+        }
+    }
+}
+
+/**
+ * Light painted by a neighbouring glass node (dock, standalone round button).
+ * The source node keeps its own built-in press effect; this layer only mirrors
+ * light coming from other glass nodes in the same scene.
+ */
+@Composable
+internal fun GlassNeighborGlow(
+    shape: Shape,
+    excludeSource: Any? = null,
+    modifier: Modifier = Modifier,
+) {
+    val coordinator = LocalGlassGlowCoordinator.current ?: return
+    val pressRoot = coordinator.pressRoot ?: return
+    if (excludeSource != null && coordinator.sourceToken === excludeSource) return
+
+    val alpha by animateFloatAsState(
+        targetValue = if (coordinator.pressed) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (coordinator.pressed) 70 else 340,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "glass_neighbor_glow_alpha",
+    )
+    val expansion by animateFloatAsState(
+        targetValue = when {
+            coordinator.longPressed -> 1.35f
+            coordinator.pressed -> 0.18f
+            else -> 0.55f
+        },
+        animationSpec = tween(
+            durationMillis = if (coordinator.longPressed) 520 else 360,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "glass_neighbor_glow_expansion",
+    )
+    var rootBounds by remember { mutableStateOf<Rect?>(null) }
+    val density = LocalDensity.current
+
+    Canvas(
+        modifier = modifier
+            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
+            .clip(shape),
+    ) {
+        if (alpha <= 0.001f) return@Canvas
+        val bounds = rootBounds ?: return@Canvas
+        val haloRadius = with(density) { (120.dp + 150.dp * expansion).toPx() }
+        val distance = distanceToBounds(pressRoot, bounds)
+        val influence = smoothstep(1f - distance / haloRadius)
+        if (influence <= 0.001f) return@Canvas
+        drawGlassGlow(
+            center = Offset(pressRoot.x - bounds.left, pressRoot.y - bounds.top),
+            haloRadius = haloRadius,
+            coreRadius = haloRadius * 0.46f,
+            alpha = alpha,
+            influence = influence,
+        )
+    }
+}
+
 @Composable
 internal fun GlassPane(
     modifier: Modifier = Modifier,
@@ -71,30 +383,43 @@ internal fun GlassPane(
     blurRadius: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    val glowState = rememberGlassPressGlowState()
     if (blurRadius > 0.dp) {
         Box(
-            modifier = modifier.glassPanel(
-                shape = shape,
-                strength = strength,
-                tint = surfaceTint.takeIf { it != Color.Transparent },
-                elevation = elevation,
-                rimAlpha = GlassStyle.rimAlpha,
-                veil = 1f,
-                blurRadius = blurRadius,
-            ),
+            modifier = modifier
+                .observeGlassPressGlow(glowState)
+                .glassPanel(
+                    shape = shape,
+                    strength = strength,
+                    tint = surfaceTint.takeIf { it != Color.Transparent },
+                    elevation = elevation,
+                    rimAlpha = GlassStyle.rimAlpha,
+                    veil = 1f,
+                    blurRadius = blurRadius,
+                ),
             contentAlignment = Alignment.Center,
         ) {
+            GlassPressGlow(
+                state = glowState,
+                shape = shape,
+                modifier = Modifier.matchParentSize(),
+            )
             content()
         }
     } else {
         LiquidGlassSurface(
-            modifier = modifier,
+            modifier = modifier.observeGlassPressGlow(glowState),
             shape = shape,
             strength = strength,
             rimAlpha = GlassStyle.rimAlpha,
             elevation = elevation,
             surfaceTint = surfaceTint,
         ) {
+            GlassPressGlow(
+                state = glowState,
+                shape = shape,
+                modifier = Modifier.matchParentSize(),
+            )
             content()
         }
     }
