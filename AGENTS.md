@@ -38,10 +38,10 @@
 
 ## 3. 红线（不许动，除非任务本身就是改它）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 1.62 GB，内部 gzip，解压约 4.3 GB；**不含** VSCode / Claude Desktop / Chromium（Electron 系改由 `linuxhub-apps` 的 `.lhapp` 分发）。
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 1.58 GB，内部 gzip，解压约 4.3 GB；**不含** VSCode / Claude Desktop / Chromium（Electron 系改由 `linuxhub-apps` 的 `.lhapp` 分发）。
   **首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；证书、sudo 等辅助资源仍由各自步骤安装。要改桌面应用就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
-- 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 204 / Myth-Hera`。
-- Husk 0.0.43 运行时版本号（当前发布包同时配套 HuskWD 0.1.9）。
+- 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 205 / Myth-Poseidon`。
+- Husk 0.0.46 运行时版本号（当前发布包同时配套 HuskWD 0.1.9）。
 - PRoot / X11 时期的包袱不要带回来：`fake_id0`、路径重写、`ashmem → memfd`、
   `LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 渲染器探测、
   "每个应用自己挑渲染器"的启动包装。
@@ -73,10 +73,10 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 ```
 
 - 产物：`app/build/outputs/apk/release/app-release.apk`，签名证书 `CN=Lotus AI`。
-- 装机前确认包名 `com.linuxhub.myth`、`versionCode 204` —— 同签名才能覆盖安装；versionCode 递增也照装。
+- 装机前确认包名 `com.linuxhub.myth`、`versionCode 205` —— 同签名才能覆盖安装；versionCode 递增也照装。
 - 真机：天玑 RMX3357（`adb -s UKHMMB8PYTGECMNV`）。
   高通一线通常没有设备在手，只能做代码路径核对 —— **没跑过就写"未验证"，不要写成已验收**。
-- 发布：**换了版本名就开新 tag**（例如 `myth-hades` → 当前 `myth-hera`；Hades 203 是上一代，不是当前版本），只有同一版本名内的补丁才替换该 tag 的资产。
+- 发布：**换了版本名就开新 tag**（例如 `myth-hades` → 当前 `myth-poseidon`；Hades 203 是上一代，不是当前版本），只有同一版本名内的补丁才替换该 tag 的资产。
   tag 名用小写版本名，标题用 `LinuxHub 2.0 · Myth-<名字>`。
 
 ## 6. 给别的智能体派活
@@ -99,4 +99,4 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 | `docs/design/` | 设计决策与真机证据 |
 | `CONTRIBUTING.md` / `SECURITY.md` | 协作与安全口径（当前 Husk / Wayland / HuskWD 架构） |
 | `AGENT_BRIEF.md` / `docs/release-naming.md` | 当前版本事实与发布命名规则 |
-| `MEMORY.md` | 跨会话状态记录（当前为 Myth-Hera 204） |
+| `MEMORY.md` | 跨会话状态记录（当前为 Myth-Poseidon 205） |

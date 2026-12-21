@@ -7,7 +7,7 @@
 - 复刻 Android 原生 Linux 终端外壳
 - 使用本地 PTY 作为终端后端
 - 使用 PRoot-Distro 运行 Ubuntu 24.04 arm64
-- 使用 Termux:X11 运行 XFCE
+- 保留 Termux:X11 关联源码；当前产品由 Lorie + GNOME 承载桌面
 - 尝试恢复 Turnip + Zink 图形加速
 
 ## 目录规划
@@ -16,7 +16,7 @@
 - `termux_apk/`：Termux 原版 APK 与提取结果
 - `bootstrap/`：Termux bootstrap 与依赖
 - `ubuntu/`：Ubuntu rootfs、安装脚本和配置
-- `x11/`：Termux:X11、XFCE 与图形配置
+- `termux_x11_source/`：Termux:X11/Lorie 关联源码与构建资料
 - `app/`：最终外壳工程
 - `builds/`：测试 APK
 - `backups/`：配置备份

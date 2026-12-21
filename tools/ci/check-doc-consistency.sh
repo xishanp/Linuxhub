@@ -65,14 +65,21 @@ head -40 CHANGELOG.md | grep -q "$VN" && ok "顶节是 $VN" || bad "CHANGELOG �
 grep -q "$VN" CHANGELOG.md && grep -q "$LOADER12" CHANGELOG.md && ok "写了 loader $LOADER12" \
     || bad "CHANGELOG 没写本次 loader 短哈希 $LOADER12"
 
-# 5) 文档里不许留下上一代的 loader 短哈希（漏改变更的典型形态）
+# 5) 现役文档里不许留下旧版本 / 旧运行时 / 旧 loader（漏改变更的典型形态）
 printf '== 残留检查 ==\n'
-if grep -rn --include='*.md' -E '5818d8c1|32152529' README.md README_EN.md AGENT_BRIEF.md docs 2>/dev/null | grep -v CHANGELOG | head -5 | grep -q .; then
-    bad "仍有旧 loader 短哈希出现在现役文档里（见上面的行）"
-    grep -rn --include='*.md' -E '5818d8c1|32152529' README.md README_EN.md AGENT_BRIEF.md docs 2>/dev/null | head -5 | sed 's/^/        /'
+STALE_RE='Myth-Hera|myth-hera|versionCode[ `=]+204|versionCode-204|Husk 0\.0\.4[0-5]|husk-runtime-0\.0\.4[0-5]|0\.0\.43|784dcdd81cfb|5818d8c1|32152529|releases/(tag|download)/myth-hera|LinuxHub-(Myth-Hera|Poseidon)\.apk|claude-code-linux-arm64|Claude Code CLI'
+STALE_FILES='README.md README_EN.md AGENTS.md AGENT_BRIEF.md MEMORY.md SECURITY.md AI_INDEX.md llms.txt OFFLINE_ASSETS.md ARCHITECTURE.md CONTRIBUTING.md docs/ai/FAQ.md docs/ai/PROJECT_PROFILE.md docs/ai/TECHNICAL_GLOSSARY.md docs/release-naming.md'
+if grep -nE "$STALE_RE" $STALE_FILES 2>/dev/null | head -5 | grep -q .; then
+    bad "现役文档仍有旧版本 / 旧运行时 / 旧资产声明"
+    grep -nE "$STALE_RE" $STALE_FILES 2>/dev/null | head -8 | sed 's/^/        /'
 else
-    ok "现役文档无旧 loader 短哈希"
+    ok "现役文档无旧版本 / 旧运行时 / 旧资产声明"
 fi
+
+# 6) 实际随包的是 CodeBuddy，不是已经不存在的 Claude Code 下载包
+printf '== 离线编码代理资产 ==\n'
+grep -q 'codebuddy/codebuddy-npm-2\.191\.3\.tgz' OFFLINE_ASSETS.md     && ok "OFFLINE_ASSETS 声明实际 CodeBuddy 包"     || bad "OFFLINE_ASSETS 缺 CodeBuddy 实际资产"
+grep -q 'Claude Code CLI' README.md README_EN.md AGENT_BRIEF.md docs/ai/FAQ.md 2>/dev/null     && bad "README / AGENT_BRIEF / FAQ 仍声称初始化 Claude Code CLI"     || ok "初始化文档统一为 CodeBuddy Code CLI"
 
 printf '\n'
 if [ "$FAIL" -eq 0 ]; then echo "docs consistency: PASS"; else echo "docs consistency: FAIL"; fi

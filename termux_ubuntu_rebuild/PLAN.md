@@ -7,7 +7,7 @@
 5. 接入 PRoot-Distro。
 6. 安装 Ubuntu 24.04 arm64。
 7. 接入 Termux:X11。
-8. 安装并启动 XFCE。
+8. 接入当前 Lorie + GNOME 桌面路线。
 9. 配置 Turnip、Mesa 与 Zink。
 10. 将设置和桌面按钮接回原生外壳。
 

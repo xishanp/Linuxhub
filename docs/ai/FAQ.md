@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Hera / versionCode 204 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Poseidon / versionCode 205 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -97,9 +97,9 @@ Vulkan device enumeration alone does not prove that EGL, Mutter, presentation an
 
 Yes. Qualcomm uses `Adreno → Zink → Turnip → KGSL`. The current evidence includes Adreno 825 (PLE110), Adreno 830v1 (iQOO Neo 11), and a confirmed vivo S20 (third-generation Snapdragon 7) entry. Check the device matrix before claiming support for a specific model.
 
-## Can LinuxHub run VS Code, Claude Code and Chromium?
+## Can LinuxHub run VS Code, CodeBuddy Code and Chromium?
 
-- **Claude Code CLI** is included as an offline asset and installed during initialization.
+- **CodeBuddy Code CLI 2.191.3** is included as an offline asset and installed during initialization.
 - **VS Code, Claude Desktop and Chromium** are not inside the system image. They are optional `.lhapp` packages from [linuxhub-apps](https://github.com/xishanp/linuxhub-apps).
 - Chromium/Electron applications require `--no-sandbox` because the verified no-root path does not provide user namespaces. This is not a security sandbox.
 - Browser DRM and 4K hardware decoding are not available through the current no-root Linux userland path.
@@ -142,9 +142,9 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Hera**, `versionCode 204`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Poseidon**, `versionCode 205`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hera).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-poseidon).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

@@ -65,7 +65,7 @@ private const val SupportCodeAsset = "about/linuxhub-appreciation-code.png"
 private const val SupportCodeDisplayName = "LinuxHub-赞赏码.png"
 
 // 两棵树各自发版，跟 App 的 versionName 无关，所以单独标出来；升级时同步改这两个常量。
-private const val HuskCoreVersion = "0.0.43"
+private const val HuskCoreVersion = "0.0.46"
 private const val HuskWdVersion = "0.1.9"
 
 @Composable
@@ -77,7 +77,7 @@ internal fun LinuxHubAboutPage(
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Hera" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Poseidon" }
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->

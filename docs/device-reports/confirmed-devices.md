@@ -2,6 +2,7 @@
 
 > 这里登记的是“用户实机确认”：使用官方 APK 完成初始化，并成功进入 GNOME 桌面正常使用。
 > 用户实机端到端确认是支持结论依据；六台阶工程日志单独记在 [GPU 兼容矩阵](../gpu-compat-matrix.md)，未归档日志不用于否定已确认可用。
+> 表中的版本列记录该设备最近一次登记的实测版本，不等同于仓库当前发布版本。
 
 ## 新增一行
 
@@ -9,7 +10,7 @@
 
 | GitHub | 设备型号 | SoC | GPU | arch | LinuxHub 版本 | 结果 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| @xishanp | Realme RMX3357 | 天玑 MT6893 | Mali-G77 MC9 | v9 | Myth-Hera 204 | 已进桌面并正常使用 | 维护者实机 |
+| @xishanp | Realme RMX3357 | 天玑 MT6893 | Mali-G77 MC9 | v9 | Myth-Poseidon 205 | 已进桌面并正常使用 | 维护者实机；覆盖安装验证 |
 | @xishanp | PLE110 | 骁龙 SM8735 | Adreno 825 | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |
 | @xishanp | iQOO Neo 11 | 骁龙 8 至尊 | Adreno 830v1 | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |
 | @v-8-v| vivo S20（V2429A） | 第三代骁龙 7 | Adreno | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |

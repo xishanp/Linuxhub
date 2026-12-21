@@ -23,15 +23,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Hera |
-| `versionCode` | 204 |
-| Current public APK | LinuxHub-Myth-Hera.apk, 1,943,104,511 bytes |
-| APK SHA-256 | `bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f` |
-| Runtime | Husk 0.0.43, asset revision `husk-runtime-0.0.43-20261221` |
+| GNOME release name | Myth-Poseidon |
+| `versionCode` | 205 |
+| Current public APK | LinuxHub-Myth-Poseidon.apk, 1,943,104,511 bytes |
+| APK SHA-256 | pending release build |
+| Runtime | Husk 0.0.46, asset revision `husk-runtime-0.0.46-20261221` |
 | Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,619,248,700 bytes, SHA-256 `2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733` |
-| Husk loader SHA-256 | `784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d` |
+| System image | `rootfs-gnome-arm64.bin`, 1,583,658,544 bytes, SHA-256 `bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2` |
+| Husk loader SHA-256 | `0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71` |
 | Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 

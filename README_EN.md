@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hera"><img alt="Release: Myth-Hera" src="https://img.shields.io/badge/release-Myth--Hera-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 204" src="https://img.shields.io/badge/versionCode-204-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-poseidon"><img alt="Release: Myth-Poseidon" src="https://img.shields.io/badge/release-Myth-Poseidon-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 205" src="https://img.shields.io/badge/versionCode-205-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.43 + HuskWD 0.1.9" src="https://img.shields.io/badge/Runtime-Husk%200.0.43%20%2B%20HuskWD%200.1.9-6B7280?style=flat-square">
+  <img alt="Husk 0.0.46 + HuskWD 0.1.9" src="https://img.shields.io/badge/Runtime-Husk%200.0.46%20%2B%20HuskWD%200.1.9-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.43 + HuskWD 0.1.9), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.46 + HuskWD 0.1.9), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hera | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `204` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Poseidon | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `205` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -78,8 +78,8 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 
 Shipped alongside this repository's Release as unmodified official APKs (not re-signed or repackaged):
 
-- **Shizuku v13.6.0** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-hera/shizuku-v13.6.0.r1086.2650830c-release.apk)): optional authorisation tool. It gives **Lab → Native APK apps** shell / ADB-level access so selected Android apps run as GNOME window views through VirtualDisplay + MediaCodec. The Linux desktop itself does not depend on Shizuku.
-- **Brevent v4.2.32.1** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-hera/Brevent-v4.2.32.1.apk)): optional background-process manager for app standby / blacklist rules, reducing the risk of LinuxHub or its container being killed while in the background or with the screen off. It is not required to run the desktop and does not promise to bypass system limits.
+- **Shizuku v13.6.0** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-poseidon/shizuku-v13.6.0.r1086.2650830c-release.apk)): optional authorisation tool. It gives **Lab → Native APK apps** shell / ADB-level access so selected Android apps run as GNOME window views through VirtualDisplay + MediaCodec. The Linux desktop itself does not depend on Shizuku.
+- **Brevent v4.2.32.1** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-poseidon/Brevent-v4.2.32.1.apk)): optional background-process manager for app standby / blacklist rules, reducing the risk of LinuxHub or its container being killed while in the background or with the screen off. It is not required to run the desktop and does not promise to bypass system limits.
 
 ## Core features
 
@@ -92,7 +92,7 @@ Shipped alongside this repository's Release as unmodified official APKs (not re-
 - Multiple windows, workspaces, app grid, desktop icons, drag and drop, two-way clipboard and back gesture.
 - Terminal tabs; tapping anywhere in the terminal raises the keyboard; the tab bar follows the current window. Tab names come first, the close button follows immediately, and the last close button sits next to the plus button; the whole terminal bar animates in and out. The `doro-fetch` welcome card is adapted to narrow phone screens and falls back to plain text when fastfetch is unavailable.
 - File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh; open files with a system app, real image thumbnails, two-pane actions and overlay-glass dialogs.
-- The system layer ships a ~1.62 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
+- The system layer ships a ~1.58 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
 ### Run Android apps (Shizuku) as GNOME window views
 
@@ -168,7 +168,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.43)
+### Runtime mechanisms (Husk 0.0.46)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -303,7 +303,7 @@ Loader-vs-loader micro-benchmarks are a different method and are **never mixed w
 - Mesa 27 fixes the Qualcomm AArch64 CPU capability read bug, the SVE illegal-instruction `SIGILL` and the first-frame timeout.
 - Chromium-based apps currently run with `--disable-gpu` (no ANGLE path, SwiftShader software rasterisation). **Zink working does not mean browser GPU acceleration works.**
 
-### Dimensity Mali driver selection (new in 0.0.43)
+### Dimensity Mali driver selection (automatic in the Husk runtime)
 
 Dimensity GPU capability is routed by **Mali architecture (arch)**, not by SoC model. The probe selects it automatically after installation:
 
@@ -347,14 +347,14 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 ## Initialisation, upgrades and system integration
 
 - Graphical setup for permissions, Linux user name and password; container creation starts only after the device environment check passes.
-- Six checklist items (system image unpack / desktop environment and apps / login account / Claude Code CLI / admin rights / GPU path), each showing done, failed, timed out or why; the unpack item reports "unpacked N% · M s elapsed" live.
+- Six checklist items (system image unpack / desktop environment and apps / login account / CodeBuddy Code CLI / admin rights / GPU path), each showing done, failed, timed out or why; the unpack item reports "unpacked N% · M s elapsed" live.
 - Overall timeout plus a "no output for too long" process watchdog; cancelled or failed installs leave a recoverable state.
-- First initialisation needs about 6 GB free (≈1.62 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
+- First initialisation needs about 6 GB free (≈1.58 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
 - APK in-place installs keep the rootfs, home directories and existing configuration; runtime assets refresh by loader SHA-256 and asset revision without re-initialisation.
 - APK overwrites also apply a **container delta asset update**: the manifest hash drives only the added / updated / removed entries, without re-unpacking the whole image or re-initialising the rootfs; the completion page shows the number of added, updated and removed entries.
 - First initialisation still unpacks the whole image. The cache warm-up marker is invalidated by `ASSET_REVISION + versionCode + lastUpdateTime`, so an overwrite goes through the cold-cache first-start notice again.
 - Symlinks, SUID / SGID and the merged `/usr` are prebuilt in the image; initialisation no longer fixes permissions on the fly.
-- **Upgrading from 1.2.0 / Myth-Prometheus (201) requires uninstalling first.** That generation predates the formal release signing key (introduced at `c8624295`), so its certificate differs from Zeus 202 / Hades 203 / Hera 204 and the system rejects an overwrite (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstalling wipes container data.
+- **Upgrading from 1.2.0 / Myth-Prometheus (201) requires uninstalling first.** That generation predates the formal release signing key (introduced at `c8624295`), so it is outside the current signing chain and the system rejects an overwrite (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstalling wipes container data.
 - **Do not re-sign the APK.** Re-signing or repacking with MT Manager / APK Editor can rewrite bundled assets; initialisation then reports `内置资源校验失败：<asset>（期望 …，实际 …）`. That is the integrity check catching a modified package, not a bug.
 
 ### Network, storage and installation
@@ -411,21 +411,21 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hera`
-- Package `com.linuxhub.myth`, versionCode `204`, ARM64 only
-- APK Signature Scheme v3, installer 1,943,104,511 B
-- APK SHA-256: `bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f`
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Poseidon`
+- Package `com.linuxhub.myth`, versionCode `205`, ARM64 only
+- APK Signature Scheme v3, installer size to be filled after the release APK is built
+- APK SHA-256: to be filled after the release APK is built
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.43 (asset revision husk-runtime-0.0.43-20261221)
-Husk loader SHA-256  784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d
+Husk runtime         0.0.46 (asset revision husk-runtime-0.0.46-20261221)
+Husk loader SHA-256  0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.43).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.46).
 
 ## More documentation
 
@@ -451,6 +451,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Hera</strong><br>
+  <strong>LinuxHub · Myth-Poseidon</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

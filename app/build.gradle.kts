@@ -14,8 +14,8 @@ android {
         applicationId = "com.linuxhub.myth"
         minSdk = 28
         targetSdk = 28
-        versionCode = 204
-        versionName = "Myth-Hera"
+        versionCode = 205
+        versionName = "Myth-Poseidon"
 
         // 测试副本：`-PtestSuffix=.test` 会产出**另一个包名**的 release 包
         // （同一签名、非 debuggable、独立数据目录），与正式包并存互不影响。
@@ -113,11 +113,10 @@ android {
         // 「自动解开」并去掉后缀（实测 1.4GB 镜像被打成 4.1GB 的裸 tar），
         // 所以用 .bin 存放，这里声明不压缩，原样进 APK。
         noCompress += listOf("tar", "bin", "tgz")
-        // Preserve retained research assets on disk without shipping every
-        // incompatible runtime in the 24.04 APK. The 26.04 and legacy
-        // bootstrap artifacts remain available to their own source routes.
+        // Preserve retained 26.04 research artifacts on disk without shipping
+        // them in the 24.04 GNOME APK.
         ignoreAssetsPattern =
-            "bootstrap-arm64.tar:gnome-26.04-arm64.tar:ubuntu-base-26.04.1-base-arm64.tar.gz"
+            "gnome-26.04-arm64.tar:ubuntu-base-26.04.1-base-arm64.tar.gz"
     }
 
     sourceSets {

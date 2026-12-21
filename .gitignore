@@ -54,6 +54,7 @@ local.properties
 /docs/research/
 /reference/
 /.workbuddy/
+/.work/
 *.orig
 .DS_Store
 

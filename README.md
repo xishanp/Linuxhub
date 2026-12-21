@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hera"><img alt="Release: Myth-Hera" src="https://img.shields.io/badge/release-Myth--Hera-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 204" src="https://img.shields.io/badge/versionCode-204-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-poseidon"><img alt="Release: Myth-Poseidon" src="https://img.shields.io/badge/release-Myth-Poseidon-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 205" src="https://img.shields.io/badge/versionCode-205-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.43 + HuskWD 0.1.9" src="https://img.shields.io/badge/Runtime-Husk%200.0.43%20%2B%20HuskWD%200.1.9-6B7280?style=flat-square">
+  <img alt="Husk 0.0.46 + HuskWD 0.1.9" src="https://img.shields.io/badge/Runtime-Husk%200.0.46%20%2B%20HuskWD%200.1.9-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.43 + HuskWD 0.1.9），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.46 + HuskWD 0.1.9），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hera | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `204` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Poseidon | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `205` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -78,8 +78,8 @@
 
 随本仓库 Release 一并提供，均为官方原始 APK，未重签、未改包：
 
-- **Shizuku v13.6.0**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-hera/shizuku-v13.6.0.r1086.2650830c-release.apk)）：可选授权工具。为「实验室 → 原生 APK 应用」提供 shell / ADB 级权限，让选中的安卓应用通过 VirtualDisplay + MediaCodec 以 GNOME 窗口视图运行。Linux 桌面本身不依赖 Shizuku。
-- **黑域 / 黑阈（Brevent）v4.2.32.1**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-hera/Brevent-v4.2.32.1.apk)）：可选后台进程管理工具。用于管理应用后台驻留 / 黑名单，降低 LinuxHub 或容器在后台、息屏时被系统杀掉的风险。它不是运行桌面所必需的权限，也不承诺绕过系统限制。
+- **Shizuku v13.6.0**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-poseidon/shizuku-v13.6.0.r1086.2650830c-release.apk)）：可选授权工具。为「实验室 → 原生 APK 应用」提供 shell / ADB 级权限，让选中的安卓应用通过 VirtualDisplay + MediaCodec 以 GNOME 窗口视图运行。Linux 桌面本身不依赖 Shizuku。
+- **黑域 / 黑阈（Brevent）v4.2.32.1**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-poseidon/Brevent-v4.2.32.1.apk)）：可选后台进程管理工具。用于管理应用后台驻留 / 黑名单，降低 LinuxHub 或容器在后台、息屏时被系统杀掉的风险。它不是运行桌面所必需的权限，也不承诺绕过系统限制。
 
 ## 核心功能
 
@@ -92,7 +92,7 @@
 - 多窗口、工作区、应用网格、桌面图标、拖放、双向剪贴板和返回手势。
 - 终端支持多标签，点终端任意位置即可唤出键盘，标签栏跟随当前窗口；标签名称在前、关闭叉号紧跟其后，最后一个叉号紧贴加号，终端栏进出使用整体动画。终端欢迎卡 `doro-fetch` 适配手机窄屏，fastfetch 不可用时自动回退纯文本。
 - 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新；支持用系统应用打开文件、真图缩略图、双栏操作和 overlay 玻璃弹窗。
-- 系统层随 APK 提供约 1.62 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
+- 系统层随 APK 提供约 1.58 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
 
 ### 以 GNOME 窗口视图运行安卓应用（Shizuku）
 
@@ -168,7 +168,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.43）
+### 运行时机制（Husk 0.0.46）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -303,7 +303,7 @@ flowchart TB
 - Mesa 27 修复高通 AArch64 CPU 能力读取错误、SVE 非法指令导致的 `SIGILL` 和首帧超时。
 - Chromium 系目前带 `--disable-gpu`（没有 ANGLE 路径，走 SwiftShader 软光栅），**Zink 可用不等于浏览器 GPU 加速可用**。
 
-### 天玑 Mali 选路（0.0.43 新增）
+### 天玑 Mali 选路（Husk 运行时自动分档）
 
 天玑的驱动能力按 **GPU 架构代号（arch）** 分档，不按芯片型号。安装后由探针自动认，用户不需要选：
 
@@ -347,14 +347,14 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 ## 初始化、升级与系统集成
 
 - 图形化配置权限、Linux 用户名和密码；设备环境检查通过后才开始创建容器。
-- 初始化清单 6 项（系统镜像解包 / 桌面环境与桌面应用 / 登录账户 / Claude Code CLI / 管理员权限 / GPU 线路），逐项显示完成、失败、超时及具体原因；解包项实时显示「已解包 N% · 已用 M 秒」。
+- 初始化清单 6 项（系统镜像解包 / 桌面环境与桌面应用 / 登录账户 / CodeBuddy Code CLI / 管理员权限 / GPU 线路），逐项显示完成、失败、超时及具体原因；解包项实时显示「已解包 N% · 已用 M 秒」。
 - 总超时和“长时间无输出”进程看门狗；安装取消或失败后保留可恢复状态。
-- 首次初始化需要约 6 GB 可用空间（约 1.62 GB 镜像随 APK 落地 + 解压后约 4.3 GB；清空旧容器后会先释放原 rootfs）。
+- 首次初始化需要约 6 GB 可用空间（约 1.58 GB 镜像随 APK 落地 + 解压后约 4.3 GB；清空旧容器后会先释放原 rootfs）。
 - APK 覆盖安装保留 rootfs、用户目录和已有配置；运行资源按 loader 的 SHA-256 与资产版本刷新，不要求重新初始化。
 - 新增覆盖安装后的**容器差异资产更新**：按清单哈希只应用新增 / 更新 / 删除项，不重解整包镜像，也不重新初始化 rootfs；完成后在更新页显示新增、更新、移除项数。
 - 首次初始化仍解压整包镜像；缓存预热标记按 `ASSET_REVISION + versionCode + lastUpdateTime` 失效，覆盖安装后会重新走一次冷缓存首启提示。
 - 软链接、SUID / SGID 与合并 `/usr` 都预置在镜像里，初始化不再现场修文件权限。
-- **从 1.2.0 / Myth-Prometheus（201）升级必须先卸载。** 那一代包没有正式签名（release 签名到 `c8624295` 才引入），证书与 Zeus 202 / Hades 203 / Hera 204 不同，直接覆盖会被系统拒绝（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。卸载会清掉容器数据。
+- **从 1.2.0 / Myth-Prometheus（201）升级必须先卸载。** 那一代包没有正式签名（release 签名到 `c8624295` 才引入），与当前正式签名链不同，直接覆盖会被系统拒绝（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。卸载会清掉容器数据。
 - **不要自行重签。** 用 MT 管理器 / APK Editor 之类的工具重签或重打包后，内置资产可能被改写，初始化会报「内置资源校验失败：<asset>（期望 …，实际 …）」——那不是 bug，是校验在拦改过的包。
 
 ### 网络、存储与安装链路
@@ -411,21 +411,21 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hera`
-- 包名 `com.linuxhub.myth`，versionCode `204`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包 1,943,104,511 B
-- APK SHA-256：`bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f`
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Poseidon`
+- 包名 `com.linuxhub.myth`，versionCode `205`，仅 ARM64
+- APK Signature Scheme v3 签名，安装包大小待本次正式包构建后回填
+- APK SHA-256：待本次正式包构建后回填
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.43（资产修订 husk-runtime-0.0.43-20261221）
-Husk loader SHA-256  784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d
+Husk 运行时          0.0.46（资产修订 husk-runtime-0.0.46-20261221）
+Husk loader SHA-256  0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.43) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.46) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
@@ -451,6 +451,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Hera</strong><br>
+  <strong>LinuxHub · Myth-Poseidon</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>

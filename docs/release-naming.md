@@ -5,10 +5,9 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Hera`
+- Current version name: `Myth-Poseidon`
 
-`Myth` identifies the GNOME desktop family. `Hera` identifies the current
-release. The public version name combines them as `Myth-Hera`; the app display name
+`Myth-Poseidon` identifies the current GNOME desktop release; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -16,7 +15,7 @@ remains `LinuxHub`.
 - `applicationId` uses the scheme `com.linuxhub.<desktop-family>`.
 - The `app` segment and numeric `v2` suffix are no longer used in the
   application ID.
-- `versionName` is an English release name and contains no numeric version.
+- `versionName` uses the full public `Myth-<release name>` form and contains no numeric version.
 - `versionCode` remains an internal, monotonically increasing integer. It is
   required by Android for upgrade ordering and is not shown as the public
   version.
@@ -30,7 +29,7 @@ mythological order does not determine Android upgrade order.
 Current version:
 
 ```text
-Myth-Hera
+Myth-Poseidon
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

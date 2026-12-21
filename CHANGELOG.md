@@ -2,6 +2,21 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 12 月 21 日 · Myth-Poseidon（versionCode 205）
+
+本轮为 **Myth-Poseidon 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.46**，loader 为 `0686acc43985…`（SHA-256 `0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71`），资产修订 `husk-runtime-0.0.46-20261221`。
+
+### 修复与审计
+
+- 随包 Ubuntu 24.04 ARM64 镜像及覆盖安装增量已携带有效的 USTC arm64 APT `Packages` / `InRelease` 索引（`noble`、`noble-updates`、`noble-security`、`noble-backports`），恢复 `apt-cache policy` 查询和软件安装能力。
+- APK 覆盖安装的容器增量资产同步携带 APT 源、索引与 Husk 0.0.46 运行资产；旧容器缺少索引时启动维护流程会自动补刷。
+- Husk 运行时同步更新 loader、libc 配套资产、`husk-usermgr`、`husk-ldconfig`、`husk-su`、`husk-init`、会话初始化脚本、PipeWire 与 V4L2 桥接库，并同时刷新 `/usr/bin` 与 `/usr/sbin`。
+- 完成 GNOME 桌面迁移收口：移除失效的 XFCE / Plank / WhiteSur / genmon 旧实现，只保留 Husk Android 窗口桥和 `.deb` 安装器，并新增旧容器兼容清理。
+- 台前调度补齐拖拽恢复落点、空白区域命中和快速操作竞态修复；上岛补齐小米 HyperOS 3 焦点通知 / 超级岛通道，同时保留公开 Android Live Updates 与 vivo 私有通道。
+- 桌面返回键改为 2 秒内连续两次才执行动作，可选“呼出键盘”或“返回主页”；单次返回只拦截，避免误触。
+- 清理现役文档中残留的旧版本、旧运行时、旧 loader 哈希与不存在的 Claude Code 离线包声明，统一为 Myth-Poseidon / 205 / Husk 0.0.46 / CodeBuddy Code CLI 2.191.3。
+- 重新锁定系统镜像大小、SHA-256、解包条目与必需文件，并增加 APT 索引、运行时资产、容器增量清单和发布文档一致性门禁。
+
 ## 12 月 21 日 · Myth-Hera（versionCode 204）
 
 本轮是 **Myth-Hera 正式版本**（不是补丁），包名仍为 `com.linuxhub.myth`，可直接覆盖 Zeus 202 / Hades 203，不需要重新初始化。运行时随包升级到 **Husk 0.0.43**，loader 为 `784dcdd81cfb…`（SHA-256 `784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d`），资产修订 `husk-runtime-0.0.43-20261221`。

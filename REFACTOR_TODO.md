@@ -34,9 +34,9 @@
 
 - [x] 删除分散的系统工具、CLI、桌面、星火依赖、GPU 工具、Firefox 依赖补丁层。
 - [x] 改为单一离线包池 `offline/bootstrap-arm64.tar`。
-- [x] 唯一手工输入为 `tools/offline/package-roots.txt`。
+- [x] 唯一手工输入为 1.x 的旧 bootstrap 根包清单（已随 2.0 GNOME 迁移删除）。
 - [x] 生成器从 Ubuntu noble/updates/security arm64 索引解析完整 Depends/Pre-Depends 闭包。
-- [x] 使用锁文件 `tools/offline/offline-bootstrap.lock.json` 固定包名、版本、架构、SHA256、来源和依赖。
+- [x] 使用旧 bootstrap 锁文件固定包名、版本、架构、SHA256、来源和依赖（已随 2.0 GNOME 迁移删除）。
 - [x] 生成器只复用名称和版本完全匹配的旧 DEB；不再按包名盲目放行旧版本。
 - [x] 生成 TAR 为确定性输出；连续两次重建的 SHA256 一致。
 - [x] 当前结果：514 个根包，解析后 594 个包，TAR 332 MiB。
@@ -50,7 +50,7 @@
 - [x] 安装后使用 `dpkg -C` 做最终依赖审计，不再用 `|| true` 吞错。
 - [x] 删除 `FactoryPackageRepairScript`、旧 vendor repair 路径和 factory-fix DEB 补丁。
 - [x] Firefox 运行库由总包池提供；vendor 包只保留 Firefox 本体和桌面入口。
-- [x] 移除星火商店；保留常用 CLI、蓝牙、网络管理、X11、XFCE、GPU 诊断工具和文件管理器。
+- [x] 移除星火商店；保留常用 CLI、蓝牙、网络管理、X11、GNOME、GPU 诊断工具和文件管理器。
 - [x] 继续裁剪 Python/AI 等非基础预设，系统只保留必要运行库和用户明确保留的预设。
 
 ### 默认桌面
@@ -89,7 +89,7 @@
 - [x] 安装新包 `com.linuxhub.app`，真机验证版本 `1.1.906 (74)`。
 - [ ] 断网从零初始化，确认 594 个包安装和 `dpkg -C` 审计通过。
 - [ ] Firefox 可启动，`ldd` 无 `not found`。
-- [ ] XFCE、X11、PulseAudio、输入法、蓝牙、网络管理正常。
+- [ ] GNOME、X11、PulseAudio、输入法、蓝牙、网络管理正常。
 - [ ] 16:10 无拉伸，壁纸和 Tela Circle 默认值正确。
 - [ ] 用户修改默认桌面后重启不被覆盖。
 - [ ] Turnip/Zink 硬件加速路径与重构前一致，并验证软件回退。

@@ -14,7 +14,7 @@
 一行格式：
 
 ```markdown
-| @你的GitHub用户名 | 手机型号 | SoC | GPU | arch（不知道写 UNKNOWN） | Myth-Hera 204 | 已进桌面并正常使用 | 可选备注 |
+| @你的GitHub用户名 | 手机型号 | SoC | GPU | arch（不知道写 UNKNOWN） | Myth-Poseidon 205 | 已进桌面并正常使用 | 可选备注 |
 ```
 
 ## 跑通标准
