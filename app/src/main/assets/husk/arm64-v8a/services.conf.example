@@ -1,0 +1,22 @@
+# Husk session services. One service per line:
+#   NAME POLICY [OPTIONS...] /guest/program [args...]
+#
+# POLICY: always | on-failure | once
+# OPTIONS:
+#   after=a,b              start only after those services are ready
+#   ready=path:/run/...    become Running when this guest path exists
+#   ready_timeout=15       seconds before an unready service is restarted
+#   health=path:/run/...   mark unhealthy when this path disappears (optional)
+#   health_timeout=3       seconds a health path may stay missing
+#   stop_timeout=5         seconds after SIGTERM before SIGKILL
+#   restart_limit=0        max restarts per window; 0 means unlimited
+#   restart_window=60      restart-limit window in seconds
+#   log_max=0              rotate <name>.log to <name>.log.1 at spawn when >= bytes
+#
+# Arguments are split on whitespace; there is no shell quoting. Put complicated
+# commands in a guest script and start that script instead. Programs should run
+# in the foreground; the supervisor kills the whole service group on exit.
+#
+# Example:
+# sysbus  always  ready=path:/run/dbus/system_bus_socket /usr/bin/dbus-daemon --config-file=/usr/local/share/linuxhub/linuxhub-system-bus.conf --nofork
+# shell   always  after=sysbus ready_timeout=30 stop_timeout=10 /usr/bin/gnome-shell --x11 --replace

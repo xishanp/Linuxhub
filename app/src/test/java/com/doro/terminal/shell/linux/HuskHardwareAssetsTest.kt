@@ -1,5 +1,6 @@
 package com.doro.terminal.shell.linux
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -36,6 +37,42 @@ class HuskHardwareAssetsTest {
             "loader asset drifted from HuskRuntime.LOADER_SHA256: $actual != ${HuskRuntime.LOADER_SHA256}",
             actual == HuskRuntime.LOADER_SHA256,
         )
+    }
+
+
+    @Test
+    fun husk0046RuntimeAssetsMatchThePinnedDigests() {
+        assertEquals("0.0.46", HuskRuntime.VERSION)
+        val expected = mapOf(
+            "libld.so" to HuskRuntime.LOADER_SHA256,
+            "libc.so.6" to HuskRuntime.LIBC_PATCHED_SHA256,
+            "husk-usermgr" to HuskRuntime.USERMGR_SHA256,
+            "husk-ldconfig" to HuskRuntime.LDCONFIG_SHA256,
+            "husk-su" to HuskRuntime.SU_SHA256,
+            "husk-init" to HuskRuntime.HUSK_INIT_SHA256,
+            "husk-session-init.sh" to HuskRuntime.HUSK_SESSION_INIT_SHA256,
+            "services.conf.example" to HuskRuntime.SERVICES_CONF_TEMPLATE_SHA256,
+            "libgstpipewire.so" to HuskRuntime.GST_PIPEWIRE_SHA256,
+            "libhusk_v4l2.so" to HuskRuntime.V4L2_BRIDGE_SHA256,
+        )
+        expected.forEach { (name, want) ->
+            val file = File("src/main/assets/husk/arm64-v8a/$name")
+            assertTrue("$name is missing", file.isFile)
+            assertEquals("runtime asset drifted: $name", want, sha256(file))
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     @Test

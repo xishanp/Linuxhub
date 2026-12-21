@@ -58,11 +58,17 @@ class HuskRuntime(
         const val LIBC_ASSET = "husk/arm64-v8a/libc.so.6"
         const val LDCONFIG_ASSET = "husk/arm64-v8a/husk-ldconfig"
         const val SU_ASSET = "husk/arm64-v8a/husk-su"
+        const val HUSK_INIT_ASSET = "husk/arm64-v8a/husk-init"
+        const val HUSK_SESSION_INIT_ASSET = "husk/arm64-v8a/husk-session-init.sh"
+        const val SERVICES_CONF_TEMPLATE_ASSET = "husk/arm64-v8a/services.conf.example"
+        const val GST_PIPEWIRE_ASSET = "husk/arm64-v8a/libgstpipewire.so"
+        const val V4L2_BRIDGE_ASSET = "husk/arm64-v8a/libhusk_v4l2.so"
         /** 预热完成标记：存在 = 这个容器已经成功起过一次桌面，可以放开缓存。 */
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        private const val ASSET_REVISION = "husk-runtime-0.0.43-20261221"
+        const val VERSION = "0.0.46"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261221"
 
         /**
          * 预热标记里写的"这批资产"的标识。
@@ -107,9 +113,17 @@ class HuskRuntime(
             val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
             return stamp == expectedStamp
         }
-        const val LOADER_SHA256 = "784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d"
+        const val LOADER_SHA256 = "0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
+        const val USERMGR_SHA256 = "6b3f16b80052f2d7fa1b05fbb0f5cb5dfcef0651862454de5b235c93cb3d437a"
+        const val LDCONFIG_SHA256 = "3a397f866fe05d60192f5c97fd03948e3342691f4735041f7e9a8544140c597f"
+        const val SU_SHA256 = "baf6271e56c026c8f26d1f6f5f1271af8b7b4ebaf09d7bc3f65479a14a76a78d"
+        const val HUSK_INIT_SHA256 = "3649566c0325987043a2b73a952449612abfbfcca17903aa38f582546e6265f8"
+        const val HUSK_SESSION_INIT_SHA256 = "1009c1e3d77f1900d751871cd5bf4df771ab43ac757924b524650c0d7fbbf9b4"
+        const val SERVICES_CONF_TEMPLATE_SHA256 = "49076dba4d50f8974387977387f452e6fc00ea2a5ce0812701ce2c83e69f42b2"
+        const val GST_PIPEWIRE_SHA256 = "5baacf01e9a98f74a0d3fef88f8da16e9d6e54245b82e871a2b6844665ba7f01"
+        const val V4L2_BRIDGE_SHA256 = "568b9f901fe4e4d672de2a55bb849cc996451020c5eb37c558ca8c211906e7a3"
         /**
          * 我们自己构建的 mutter 46.2（带 WD/Anland 后端）产物。
          *
@@ -291,10 +305,56 @@ class HuskRuntime(
             }
             val sbin = File(rootfsDir, "usr/sbin")
             if (!sbin.isDirectory) return
-            val tool = File(sbin, "husk-usermgr")
-            if (refresh || !tool.isFile) {
-                copyAsset(USERMGR_ASSET, tool)
-                tool.setExecutable(true, false)
+            val bin = File(rootfsDir, "usr/bin").apply { mkdirs() }
+            fun installVerifiedTool(
+                asset: String,
+                destination: File,
+                expectedSha256: String,
+                executable: Boolean = true,
+            ) {
+                val current = if (destination.isFile) sha256(destination) else null
+                if (refresh || current != expectedSha256) {
+                    destination.parentFile?.mkdirs()
+                    copyAsset(asset, destination)
+                    destination.setReadable(true, false)
+                    if (executable) destination.setExecutable(true, false)
+                    val installed = sha256(destination)
+                    check(installed == expectedSha256) {
+                        "Husk runtime asset mismatch: ${destination.name} " +
+                            "${installed?.take(12)} != ${expectedSha256.take(12)}"
+                    }
+                }
+            }
+            // The installer keeps /usr/sbin and /usr/bin byte-identical. Older
+            // APK versions refreshed only /usr/sbin, leaving stale absolute
+            // /usr/bin/husk-* copies behind after an overwrite install.
+            listOf(sbin, bin).forEach { dir ->
+                installVerifiedTool(USERMGR_ASSET, File(dir, "husk-usermgr"), USERMGR_SHA256)
+                installVerifiedTool(LDCONFIG_ASSET, File(dir, "husk-ldconfig"), LDCONFIG_SHA256)
+                installVerifiedTool(SU_ASSET, File(dir, "husk-su"), SU_SHA256)
+            }
+            installVerifiedTool(HUSK_INIT_ASSET, File(bin, "husk-init"), HUSK_INIT_SHA256)
+            installVerifiedTool(
+                HUSK_SESSION_INIT_ASSET,
+                File(baseDir, "husk/husk-session-init.sh"),
+                HUSK_SESSION_INIT_SHA256,
+            )
+            val servicesExample = File(rootfsDir, "etc/husk/services.conf.example")
+            installVerifiedTool(
+                SERVICES_CONF_TEMPLATE_ASSET,
+                servicesExample,
+                SERVICES_CONF_TEMPLATE_SHA256,
+                executable = false,
+            )
+            val servicesConf = File(rootfsDir, "etc/husk/services.conf")
+            if (!servicesConf.isFile) {
+                copyAsset(SERVICES_CONF_TEMPLATE_ASSET, servicesConf)
+                servicesConf.setReadable(true, false)
+                val installed = sha256(servicesConf)
+                check(installed == SERVICES_CONF_TEMPLATE_SHA256) {
+                    "Husk services.conf install failed: ${installed?.take(12)} != " +
+                        SERVICES_CONF_TEMPLATE_SHA256.take(12)
+                }
             }
             // The guest libc must be *ours*, never the distro's.
             //
@@ -331,9 +391,14 @@ class HuskRuntime(
                 check(installed == LIBC_PATCHED_SHA256) {
                     "Husk libc install failed: ${installed?.take(12)} != ${LIBC_PATCHED_SHA256.take(12)}"
                 }
-                // Keep the copy that install-husk.sh expects next to the loader.
-                runCatching { copyAsset(LIBC_ASSET, File(baseDir, "husk/libc.so.6")) }
                 Log.i(TAG, "ensureInstalled libc installed=${installed?.take(12)}")
+            }
+            // Keep the copy that install-husk.sh expects next to the loader.
+            val libcBesideLoader = File(baseDir, "husk/libc.so.6")
+            if (sha256(libcBesideLoader) != LIBC_PATCHED_SHA256) {
+                libcBesideLoader.parentFile?.mkdirs()
+                copyAsset(LIBC_ASSET, libcBesideLoader)
+                libcBesideLoader.setReadable(true, false)
             }
             // Everything the loader injects into every guest process, GPU
             // included, is derived from etc/husk/gpu-env. It was previously
@@ -354,11 +419,6 @@ class HuskRuntime(
             // with SIGSYS. Measured: the 2.0 initialisation, run from the UI on a
             // freshly unpacked Ubuntu base, died with "Bad system call" in the
             // very first guest command it issued (Husk evidence 137).
-            val ldconfig = File(rootfsDir, "usr/sbin/husk-ldconfig")
-            if (refresh || !ldconfig.isFile) {
-                copyAsset(LDCONFIG_ASSET, ldconfig)
-                ldconfig.setExecutable(true, false)
-            }
             // `su` must be ours as well. util-linux' su is dynamically linked,
             // so it does reach the shim, but it cannot change identity here: its
             // identity change runs `initgroups()` inside libc, whose setgroups()
@@ -366,20 +426,50 @@ class HuskRuntime(
             // Operation not permitted"), and its PAM stack answers
             // "su: System error". LinuxHub calls `su - <user> -c ...` in three
             // places while initialising, so this is on the init path.
-            val huskSu = File(sbin, "husk-su")
-            if (refresh || !huskSu.isFile) {
-                copyAsset(SU_ASSET, huskSu)
-                huskSu.setExecutable(true, false)
-            }
             installSuWrappers()
             installLdconfigWrapper()
             installShadowTools()
+            // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
+            // Husk 0.0.46 digests. The plugin is only replaced when the rootfs
+            // already carries the distro plugin (mirrors install-husk.sh).
+            val v4l2Bridge = File(rootfsDir, "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so")
+            installVerifiedTool(V4L2_BRIDGE_ASSET, v4l2Bridge, V4L2_BRIDGE_SHA256)
+            val pipewirePlugin = File(
+                rootfsDir,
+                "usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstpipewire.so",
+            )
+            if (pipewirePlugin.isFile || refresh) {
+                installVerifiedTool(GST_PIPEWIRE_ASSET, pipewirePlugin, GST_PIPEWIRE_SHA256)
+            }
             if (refresh) {
                 pruneStaleBackups()
                 marker.parentFile?.mkdirs()
                 marker.writeText("$ASSET_REVISION\n")
             }
+            writeRuntimeIdentity()
         }
+    }
+
+    /** Machine-readable proof of the runtime actually installed by this APK. */
+    private fun writeRuntimeIdentity() {
+        runCatching {
+            val identity = File(rootfsDir, "etc/husk/runtime-identity")
+            identity.parentFile?.mkdirs()
+            val content = buildString {
+                appendLine("# husk runtime identity")
+                appendLine("version=$VERSION")
+                appendLine("assets=$ASSET_REVISION")
+                appendLine("loader_sha256=$LOADER_SHA256")
+                appendLine("libc_sha256=$LIBC_PATCHED_SHA256")
+                appendLine("usermgr_sha256=$USERMGR_SHA256")
+                appendLine("ldconfig_sha256=$LDCONFIG_SHA256")
+                appendLine("su_sha256=$SU_SHA256")
+                appendLine("husk_init_sha256=$HUSK_INIT_SHA256")
+                appendLine("pipewire_plugin_sha256=$GST_PIPEWIRE_SHA256")
+                appendLine("v4l2_bridge_sha256=$V4L2_BRIDGE_SHA256")
+            }
+            if (!identity.isFile || identity.readText() != content) identity.writeText(content)
+        }.onFailure { Log.w(TAG, "runtime identity write failed: ${it.message}") }
     }
 
     /**
