@@ -30,10 +30,6 @@ from debian.debian_support import Version
 ROOT = Path(__file__).resolve().parents[2]
 OFFLINE_ASSETS = ROOT / "app/src/main/assets/offline"
 ROOTFS_ASSET = ROOT / "app/src/main/assets/rootfs/ubuntu-base-24.04.4-base-arm64.tar"
-BOOTSTRAP_ASSET = OFFLINE_ASSETS / "bootstrap-arm64.tar"
-BOOTSTRAP_LIST = OFFLINE_ASSETS / "bootstrap-packages.txt"
-ROOTS_FILE = ROOT / "tools/offline/package-roots.txt"
-LOCK_FILE = ROOT / "tools/offline/offline-bootstrap.lock.json"
 GNOME24_ROOTFS_ASSET = ROOT / "app/src/main/assets/rootfs/ubuntu-base-24.04.4-base-arm64.tar"
 GNOME24_ASSET = OFFLINE_ASSETS / "gnome-24.04-arm64.tar"
 GNOME24_LIST = OFFLINE_ASSETS / "gnome-packages.txt"
@@ -44,6 +40,10 @@ GNOME_ASSET = OFFLINE_ASSETS / "gnome-26.04-arm64.tar"
 GNOME_LIST = OFFLINE_ASSETS / "gnome-packages-26.04.txt"
 GNOME_ROOTS_FILE = ROOT / "tools/offline/package-roots-ubuntu-26.04-gnome.txt"
 GNOME_LOCK_FILE = ROOT / "tools/offline/offline-gnome-26.04.lock.json"
+PROFILE_ASSET = GNOME24_ASSET
+PROFILE_LIST = GNOME24_LIST
+ROOTS_FILE = GNOME24_ROOTS_FILE
+LOCK_FILE = GNOME24_LOCK_FILE
 CACHE_DIR = ROOT / ".cache/offline"
 INDEX_DIR = CACHE_DIR / "indices"
 DEB_DIR = CACHE_DIR / "bootstrap-debs"
@@ -56,7 +56,6 @@ COMPONENTS = ("main", "universe", "restricted", "multiverse")
 SUITE_PRIORITY = {"noble-security": 4, "noble-updates": 3, "noble": 2}
 COMPONENT_PRIORITY = {"main": 4, "restricted": 3, "universe": 2, "multiverse": 1}
 CACHE_LAYERS = (
-    "bootstrap-arm64.tar",
     "gnome-24.04-arm64.tar",
     "gnome-26.04-arm64.tar",
     "system-base-arm64.tar",
@@ -638,7 +637,7 @@ def dependency_batches(packages: dict[str, Package]) -> list[list[Package]]:
 
 
 def write_tar(packages: list[Package], paths: dict[str, Path]) -> None:
-    temporary = BOOTSTRAP_ASSET.with_name(BOOTSTRAP_ASSET.name + ".part")
+    temporary = PROFILE_ASSET.with_name(PROFILE_ASSET.name + ".part")
     with tarfile.open(temporary, "w", format=tarfile.GNU_FORMAT) as archive:
         for name, kind in ((".", tarfile.DIRTYPE), ("./packages", tarfile.DIRTYPE)):
             info = tarfile.TarInfo(name)
@@ -658,7 +657,7 @@ def write_tar(packages: list[Package], paths: dict[str, Path]) -> None:
             info.uname = info.gname = "root"
             with path.open("rb") as source:
                 archive.addfile(info, source)
-    temporary.replace(BOOTSTRAP_ASSET)
+    temporary.replace(PROFILE_ASSET)
 
 
 def dependency_json(groups):
@@ -669,15 +668,15 @@ def dependency_json(groups):
 
 
 def main() -> None:
-    global BOOTSTRAP_ASSET, BOOTSTRAP_LIST, ROOTS_FILE, LOCK_FILE
+    global PROFILE_ASSET, PROFILE_LIST, ROOTS_FILE, LOCK_FILE
     global ROOTFS_ASSET, SUITES, SUITE_PRIORITY, MIRROR, FALLBACK_MIRRORS
     extra_roots_files: tuple[Path, ...] = ()
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--profile",
-        choices=("bootstrap", "gnome24", "gnome"),
-        default="bootstrap",
-        help="select the package profile and its isolated lock/list/tar outputs",
+        choices=("gnome24", "gnome"),
+        default="gnome24",
+        help="select the GNOME package profile and its isolated lock/list/tar outputs",
     )
     parser.add_argument("--rebuild-tar", action="store_true")
     parser.add_argument(
@@ -695,16 +694,15 @@ def main() -> None:
     MIRROR = args.mirror.rstrip("/")
     FALLBACK_MIRRORS = [mirror.rstrip("/") for mirror in args.fallback_mirror]
 
-    if args.profile == "gnome24":
-        BOOTSTRAP_ASSET = GNOME24_ASSET
-        BOOTSTRAP_LIST = GNOME24_LIST
-        ROOTS_FILE = GNOME24_ROOTS_FILE
-        LOCK_FILE = GNOME24_LOCK_FILE
-        ROOTFS_ASSET = GNOME24_ROOTFS_ASSET
-        extra_roots_files = ()
-    elif args.profile == "gnome":
-        BOOTSTRAP_ASSET = GNOME_ASSET
-        BOOTSTRAP_LIST = GNOME_LIST
+    PROFILE_ASSET = GNOME24_ASSET
+    PROFILE_LIST = GNOME24_LIST
+    ROOTS_FILE = GNOME24_ROOTS_FILE
+    LOCK_FILE = GNOME24_LOCK_FILE
+    ROOTFS_ASSET = GNOME24_ROOTFS_ASSET
+    extra_roots_files = ()
+    if args.profile == "gnome":
+        PROFILE_ASSET = GNOME_ASSET
+        PROFILE_LIST = GNOME_LIST
         ROOTS_FILE = GNOME_ROOTS_FILE
         LOCK_FILE = GNOME_LOCK_FILE
         ROOTFS_ASSET = GNOME_ROOTFS_ASSET
@@ -778,7 +776,7 @@ def main() -> None:
     manifest_names = {
         name: Path(package.filename).name for name, package in packages.items()
     }
-    BOOTSTRAP_LIST.write_text(
+    PROFILE_LIST.write_text(
         "\n\n".join(
             "\n".join(manifest_names[package.name] for package in batch)
             for batch in batches
@@ -796,9 +794,9 @@ def main() -> None:
         for package in ordered
     }
     write_tar(ordered, paths)
-    digest = hashlib.sha256(BOOTSTRAP_ASSET.read_bytes()).hexdigest()
-    print(f"asset={BOOTSTRAP_ASSET.relative_to(ROOT)}")
-    print(f"size={BOOTSTRAP_ASSET.stat().st_size}")
+    digest = hashlib.sha256(PROFILE_ASSET.read_bytes()).hexdigest()
+    print(f"asset={PROFILE_ASSET.relative_to(ROOT)}")
+    print(f"size={PROFILE_ASSET.stat().st_size}")
     print(f"sha256={digest}")
     print(f"packages={len(ordered)}")
 

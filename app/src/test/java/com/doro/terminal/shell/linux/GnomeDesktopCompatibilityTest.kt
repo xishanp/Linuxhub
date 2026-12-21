@@ -172,8 +172,9 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun guestSessionInheritsSharedGpuEnvWithoutRunningASecondGpuSelection() {
         val guest = GpuRuntimeEnvironment.inheritedGuestSessionShell(GpuRenderMode.PANVK)
-        assertTrue(guest.contains("gpu=inherit mode=panvk"))
+        assertTrue(guest.contains("printf 'gpu=inherit mode=%s\\n' 'panvk'"))
         assertTrue(guest.contains("export SAL_USE_VCLPLUGIN=gtk3;"))
+        assertShellSyntax(guest)
         // /etc/husk/gpu-env is injected by the Husk loader. The guest helper
         // must not probe, choose, unset, or overwrite any GPU variable.
         assertFalse(guest.contains("husk-gpu-probe"))
@@ -304,6 +305,39 @@ class GnomeDesktopCompatibilityTest {
         assertFalse(script.contains("xfce4-panel"))
         assertFalse(script.contains("plank"))
         assertFalse(script.contains("weston"))
+    }
+
+    @Test
+    fun activeRuntimeHasNoRetiredDesktopDependencies() {
+        val forbidden = Regex("""(?i)xfce|thunar|plank|genmon|xfwm|xfdesktop|xfconf""")
+        val roots = listOf(
+            File("src/main/java/com/doro/terminal/shell"),
+            File("src/main/assets/desktop/gnome"),
+            File("src/main/assets/desktop/profile"),
+        )
+        val hits = roots.asSequence()
+            .flatMap { root -> root.walkTopDown().filter(File::isFile) }
+            .filter { file -> file.name != "LegacyDesktopCleanup.kt" }
+            .filter { file ->
+                file.extension in setOf("kt", "java", "py", "sh", "desktop", "css", "xml", "ini", "txt", "json")
+            }
+            .filter { file -> forbidden.containsMatchIn(file.readText()) }
+            .map { it.path }
+            .toList()
+        assertTrue("retired desktop runtime remains in active code: $hits", hits.isEmpty())
+
+        val cleanup = File("src/main/java/com/doro/terminal/shell/linux/LegacyDesktopCleanup.kt").readText()
+        listOf(
+            "xfce4-terminal.xml",
+            "doro-start-plank",
+            "doro-refresh-launchers",
+            "plank.desktop",
+            "doro-x11-control",
+            "doro-x11-input",
+            "doro-x11-screenshot",
+        ).forEach {
+            assertTrue("upgrade cleanup must cover $it", cleanup.contains(it))
+        }
     }
 
     private fun assertShellSyntax(script: String) {

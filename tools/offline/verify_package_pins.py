@@ -9,8 +9,7 @@
 `build_offline_bootstrap.py` 按 lock 解析 + 校验 sha256，正式构建不会误装；
 但任何「直接从缓存目录装」的路径都会静默发出未经验证的版本。这道门禁拦的就是这个。
 
-三份 lock 各管一份清单：
-  offline-bootstrap.lock.json        ↔ bootstrap-packages.txt   (598)
+两份 lock 各管一份清单：
   offline-gnome.lock.json            ↔ gnome-packages.txt       (729)
   offline-gnome-26.04.lock.json      ↔ 暂无对应清单（只做缓存对账）
 
@@ -44,7 +43,6 @@ CACHE = ROOT / ".cache" / "offline" / "bootstrap-debs"
 QUARANTINE = ROOT / ".cache" / "offline" / "bootstrap-debs.drift"
 
 PAIRS = [
-    ("offline-bootstrap.lock.json", "bootstrap-packages.txt"),
     ("offline-gnome.lock.json", "gnome-packages.txt"),
     ("offline-gnome-26.04.lock.json", None),
 ]
@@ -138,10 +136,10 @@ def main() -> int:
             print(f"   WARN: {list_name} 里 {len(unknown)} 条不在本 lock（可能属于另一 profile）")
 
     if conflicts:
-        # 这是**既有结构**（bootstrap lock 比 gnome lock 旧一个补丁级别），不是某次事故留下的；
+        # 这是**既有结构**（不同 GNOME profile 之间），不是某次事故留下的；
         # 默认只告警，--strict 才算失败，否则门禁永远是红的、没人会跑。
         tag = "FAIL" if args.strict else "WARN"
-        print(f"\n{tag}: {len(conflicts)} 个包在两份 lock 里要求不同版本（bootstrap 旧 / gnome 新）")
+        print(f"\n{tag}: {len(conflicts)} 个包在两份 lock 里要求不同版本（GNOME 24.04 / 26.04）")
         for c in conflicts[:8]:
             print("   " + c)
         if len(conflicts) > 8:

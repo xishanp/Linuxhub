@@ -520,7 +520,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     }
 
     private fun inputLoop() {
-        /* 输入不再起 guest 里的 doro-x11-input（python + XTest）：那是 X11 时代的
+        /* 输入不再起 guest 里的旧 X11 注入桥（python + XTest）：那是 X11 时代的
          * 东西，WD 这棵树没有 X server，它一启动就 `cannot open X11 display`，
          * 远程变成只能看不能点。现在事件在宿主侧直接投进 anland 的 ABS/BTN/KEY
          * 通道（[RemoteWdInput]），所以这里只需要维护 inputReady 这个状态位。 */

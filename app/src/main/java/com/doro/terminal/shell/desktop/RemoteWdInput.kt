@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * 远程输入：宿主进程直接把事件投进 anland 的 ABS / BTN / KEY 通道。
  *
- * 这条路以前是 guest 里的 `doro-x11-input`（python + XTest）在做的。WD 这棵树里
+ * 这条路以前是 guest 里的旧 X11 注入桥（python + XTest）在做的。WD 这棵树里
  * 没有 X server，那个进程一启动就 `cannot open X11 display`，远程就变成只能看
  * 不能点。现在浏览器发来的 JSON 在宿主侧解析，映射成和本地触控板完全相同的事件
  * 通道（[WdBridge.pointerMotion] / [pointerButton] / [pointerAxis] / [key]），

@@ -244,7 +244,7 @@ def find_vendor_input(filename: str) -> Path:
 
     # The command-line/certificate DEBs are downloaded by the system profile.
     # Recover them from an existing offline pool before rebuilding that pool.
-    for archive_path in (OFFLINE / "bootstrap-arm64.tar", VENDOR):
+    for archive_path in (VENDOR,):
         if not archive_path.is_file():
             continue
         with tarfile.open(archive_path, mode="r:*") as archive:

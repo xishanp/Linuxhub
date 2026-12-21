@@ -325,7 +325,9 @@ class LinuxContainerManager(private val context: Context) {
                 writeContainerFiles()
                 ensureMergedUsrLayout(onProgress)
                 installClientExecutables()
-                installSystemProfileAssets()
+                cleanupDeprecatedSystemProfileAssets()
+                LegacyDesktopCleanup.removeRuntimeArtifacts(paths.rootfsDir)
+                ensureAptSources()
                 // 下面几项现在只是核对镜像自带的完成标记、补最小运行库，不跑 dpkg。
                 installGnomePackages(onProgress)
                 installVendorApps(onProgress)
@@ -350,6 +352,11 @@ class LinuxContainerManager(private val context: Context) {
                 finishStep("sudo")
             }
             execute(InitializationStep.INITIALIZE_ENVIRONMENT, "正在完成系统设置") {
+                // A fresh rootfs already contains these files, but treating the
+                // delta as "already applied" without checking it let a stale
+                // image quietly skip APK-owned fixes. Apply it for real; the
+                // updater is hash-based and therefore a no-op for matching files.
+                applyBundledContainerAssetUpdate(username)
                 noteProgress("正在写入系统环境配置", 96)
                 runAsRoot(environmentScript(username), "initialize-environment")
                 noteProgress("正在创建用户目录", 96)
@@ -602,6 +609,8 @@ class LinuxContainerManager(private val context: Context) {
         synchronized(startupMaintenanceLock) {
             if (startupMaintenanceRevision == revision) return
             ensureTrustedCertificates()
+            ensureAptSources()
+            ensureAptPackageLists()
             ensureCommonRuntimePackages()
             ensureDesktopWallpaper()
             installChineseTranslationPolicy()
@@ -805,24 +814,6 @@ class LinuxContainerManager(private val context: Context) {
         }
     }
 
-    /** Synchronizes LinuxHub-owned helpers without touching GNOME user settings. */
-    /** Installs only the desktop X11 helper without rewriting desktop user assets. */
-    fun ensureX11ControlAsset() {
-        if (!isInitialized()) return
-        val destinations = setOf("doro-x11-control", "doro-x11-screenshot", "doro-x11-input")
-        val profileAssets = DesktopDefaults.executableAssets.filter {
-            it.destination in destinations
-        }
-        synchronized(desktopProfileLock) {
-            profileAssets.forEach { profileAsset ->
-                copyProfileAsset(
-                    profileAsset,
-                    File(paths.rootfsDir, "usr/local/bin/${profileAsset.destination}"),
-                )
-            }
-        }
-    }
-
     fun ensureDesktopRuntimeAssets(gpuAcceleration: Boolean = true) {
         val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
         val home = File(paths.rootfsDir, "home/${config.username}")
@@ -837,7 +828,7 @@ class LinuxContainerManager(private val context: Context) {
             // /etc/doro-gpu-mode 与 /etc/husk/gpu-env。
             val resolvedMode = prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
             syncGpuProfile(config, resolvedMode, gpuAcceleration)
-            DesktopDefaults.executableAssets.forEach { profileAsset ->
+            GnomeDesktopAssets.executableAssets.forEach { profileAsset ->
                 copyProfileAsset(
                     profileAsset,
                     File(paths.rootfsDir, "usr/local/bin/${profileAsset.destination}"),
@@ -861,9 +852,9 @@ class LinuxContainerManager(private val context: Context) {
         ) return
 
         installClientExecutables()
-        installSystemProfileAssets()
+        cleanupDeprecatedSystemProfileAssets()
 
-        val desktopAsset = DesktopDefaults.applicationAssets.single {
+        val desktopAsset = GnomeDesktopAssets.applicationAssets.single {
             it.destination == "linuxhub-deb-installer.desktop"
         }
         val applications = File(paths.rootfsDir, "usr/share/applications").apply { mkdirs() }
@@ -875,7 +866,7 @@ class LinuxContainerManager(private val context: Context) {
         val mimeApps = File(home, ".config/mimeapps.list")
         mimeApps.parentFile?.mkdirs()
         val original = if (mimeApps.isFile) mimeApps.readText() else ""
-        val repaired = DesktopCompatibility.ensureDebMimeAssociations(original)
+        val repaired = DesktopEntrySupport.ensureDebMimeAssociations(original)
         if (repaired != original) mimeApps.writeText(repaired)
         // P0 之后归属由 shim 按路径给出（~/.config 归 guest 用户），这里只剩模式
         // 一件事。以前的 setWritable(true, false) 是为了绕开「文件落盘是
@@ -986,6 +977,7 @@ class LinuxContainerManager(private val context: Context) {
 
     private fun ensureGnomeSessionAssets(username: String) {
         ensureChineseLocale()
+        LegacyDesktopCleanup.removeUserArtifacts(File(paths.rootfsDir, "home/$username"))
         val share = File(paths.rootfsDir, "usr/local/share/linuxhub").apply { mkdirs() }
         val overlay = File(share, "gnome-shell-overlay")
         copyAsset(
@@ -1306,42 +1298,6 @@ class LinuxContainerManager(private val context: Context) {
     }.getOrElse { emptyList() }
 
     /**
-     * Starts the low-frequency PNG stream used by the browser remote display.
-     * This deliberately uses the existing X11 root-window capture helper rather
-     * than attaching an ImageReader to Lorie's SurfaceView, whose Surface is
-     * owned by the Android compositor.
-     */
-    fun startRemoteFrameStream(): Process {
-        ensureX11ControlAsset()
-        return sessionProcess(
-            null,
-            "/bin/sh",
-            "-c",
-            "export DISPLAY=:0; exec /usr/local/bin/doro-x11-screenshot --display :0 --stream --fps 3",
-        ).apply {
-            environment().putAll(loginEnvironment())
-            redirectErrorStream(false)
-        }.start()
-    }
-
-    /**
-     * Starts the persistent XTest input bridge. The server writes one JSON
-     * object per line and keeps the process alive across browser pointer moves.
-     */
-    fun startRemoteInputDaemon(): Process {
-        ensureX11ControlAsset()
-        return sessionProcess(
-            null,
-            "/bin/sh",
-            "-c",
-            "export DISPLAY=:0; exec /usr/local/bin/doro-x11-input --display :0 --daemon",
-        ).apply {
-            environment().putAll(loginEnvironment())
-            redirectErrorStream(false)
-        }.start()
-    }
-
-    /**
      * The minimal Ubuntu rootfs has no CA bundle. Without it DNS and TCP work,
      * while every HTTPS client fails certificate verification. Install the two
      * small packages from the APK so both fresh and upgraded containers are
@@ -1525,10 +1481,40 @@ class LinuxContainerManager(private val context: Context) {
         }
     }
 
-    private fun ensureTunaAptMirror() {
+    private fun ensureAptSources() {
         val aptDir = File(paths.rootfsDir, "etc/apt").apply { mkdirs() }
-        File(aptDir, "sources.list").writeText(UbuntuAptSources.sourcesList())
+        val sources = File(aptDir, "sources.list")
+        val expected = UbuntuAptSources.sourcesList()
+        if (!sources.isFile || sources.readText() != expected) {
+            sources.writeText(expected)
+            sources.setReadable(true, false)
+        }
         File(aptDir, "sources.list.d/ubuntu.sources").delete()
+    }
+
+    /**
+     * The shipping image and container-assets delta carry the full arm64
+     * Packages indices, so this is a no-op in the normal path. If an old or
+     * manually damaged container has no lists, refresh them once online rather
+     * than leaving `apt-cache policy` with "Unable to locate package".
+     */
+    private fun ensureAptPackageLists() {
+        val listsDir = File(paths.rootfsDir, "var/lib/apt/lists")
+        val missing = UbuntuAptSources.expectedListFiles().filterNot { File(listsDir, it).isFile }
+        if (missing.isEmpty()) return
+        appendLog("APT_LISTS missing=${missing.size} first=${missing.first()}")
+        runCatching {
+            runAsRoot(
+                "export DEBIAN_FRONTEND=noninteractive; " +
+                    "apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 " +
+                    "-o Acquire::https::Timeout=15 update",
+                "apt-lists-refresh",
+                timeoutMs = 90_000L,
+                idleTimeoutMs = 30_000L,
+            )
+        }.onFailure {
+            appendLog("WARN apt lists refresh failed: ${it.message}")
+        }
     }
 
     private fun installChineseTranslationPolicy() {
@@ -1540,31 +1526,6 @@ class LinuxContainerManager(private val context: Context) {
                     "path-include=/usr/share/locale/zh_Hans/LC_MESSAGES/*.mo\n"
             )
         }
-    }
-
-    private fun ensureChineseTranslations() {
-        val target = File(paths.rootfsDir, "usr/share")
-        val required = listOf(
-            "locale/zh_CN/LC_MESSAGES/xfce4-terminal.mo",
-            "locale/zh_CN/LC_MESSAGES/thunar.mo",
-            "locale/zh_CN/LC_MESSAGES/xfce4-panel.mo",
-            "locale/zh_CN/LC_MESSAGES/xfwm4.mo",
-            "locale/zh_CN/LC_MESSAGES/xfdesktop.mo",
-            "locale/zh_CN/LC_MESSAGES/xfce4-settings.mo",
-        ).map { File(target, it) }
-        val marker = File(paths.rootfsDir, "var/lib/doro/assets/zh_CN-translations.tar.sha256")
-        if (
-            required.all(File::isFile) &&
-            marker.isFile &&
-            marker.readText().trim() == ZH_CN_TRANSLATIONS_SHA256
-        ) return
-        verifyAsset(ZH_CN_TRANSLATIONS_ASSET, ZH_CN_TRANSLATIONS_SHA256)
-        context.assets.open(ZH_CN_TRANSLATIONS_ASSET).use { input ->
-            TarGzExtractor.extract(input, target, ZH_CN_TRANSLATIONS_ASSET_SIZE)
-        }
-        check(required.all(File::isFile)) { "简体中文翻译资源不完整" }
-        marker.parentFile?.mkdirs()
-        marker.writeText("$ZH_CN_TRANSLATIONS_SHA256\n")
     }
 
     /**
@@ -1582,20 +1543,15 @@ class LinuxContainerManager(private val context: Context) {
         val marker = File(paths.rootfsDir, "var/lib/doro/wallpaper.version")
         if (marker.isFile && marker.readText().trim() == DESKTOP_WALLPAPER_VERSION) return
         val backgrounds = File(paths.rootfsDir, "usr/share/backgrounds").apply { mkdirs() }
-        val xfceDir = File(backgrounds, "xfce").apply { mkdirs() }
         verifyAsset(DESKTOP_WALLPAPER_ASSET, DESKTOP_WALLPAPER_SHA256)
-        // 桌面实际用的是 GNOME 的 picture-uri，出厂指向 warty-final-ubuntu.png；
-        // XFCE 的 profile 用 xfce/doro-ubuntu.png。两个都写成同一张默认图，
-        // 这样不管会话起的是哪套桌面，看到的都是同一张。
-        val targets = listOf(
-            File(backgrounds, "warty-final-ubuntu.png") to DESKTOP_WALLPAPER_PREVIOUS_SHA256,
-            File(xfceDir, "doro-ubuntu.png") to DESKTOP_WALLPAPER_PREVIOUS_SHA256,
-        )
-        for ((target, previous) in targets) {
-            val missing = !target.isFile || target.length() == 0L
-            val stillOurs = !missing && fileSha256(target) == previous
-            if (missing || stillOurs) copyAsset(DESKTOP_WALLPAPER_ASSET, target)
-        }
+        // GNOME's picture-uri points at warty-final-ubuntu.png. Keep that
+        // single default file; legacy non-GNOME wallpaper copies are removed
+        // by LegacyDesktopCleanup instead of being maintained here.
+        val target = File(backgrounds, "warty-final-ubuntu.png")
+        val previous = DESKTOP_WALLPAPER_PREVIOUS_SHA256
+        val missing = !target.isFile || target.length() == 0L
+        val stillOurs = !missing && fileSha256(target) == previous
+        if (missing || stillOurs) copyAsset(DESKTOP_WALLPAPER_ASSET, target)
         marker.parentFile?.mkdirs()
         marker.writeText("$DESKTOP_WALLPAPER_VERSION\n")
     }
@@ -1613,80 +1569,6 @@ class LinuxContainerManager(private val context: Context) {
         return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
-    private fun ensureDesktopProfile(username: String) {
-        val home = File(paths.rootfsDir, "home/$username")
-        if (!home.isDirectory) return
-        synchronized(desktopProfileLock) {
-            val profileRevision = installedProfileRevision()
-            val currentRevision = runCatching { paths.desktopProfileMarker.readText().trim() }.getOrNull()
-            if (currentRevision != profileRevision) {
-                // App-owned defaults are synchronized once per installed APK.
-                // Starting XFCE must not rewrite the user's profile or rebuild
-                // package databases on every launch.
-                installDesktopCompatibility()
-                File(home, ".config/autostart/doro-sync-new-apps.desktop").delete()
-                File(paths.rootfsDir, "usr/local/bin/doro-sync-new-apps").delete()
-                removeConflictingNotificationArea(username)
-                File(home, ".config/xfce4/panel")
-                    .listFiles { file -> file.name.matches(Regex("genmon-.*\\.rc")) }
-                    ?.forEach(File::delete)
-                installStaticDesktopProfile(home)
-                paths.desktopProfileMarker.parentFile?.mkdirs()
-                paths.desktopProfileMarker.writeText("$profileRevision\n")
-            }
-            // Third-party packages can add launchers at any time. Rescanning is
-            // idempotent and ensures those apps also receive the GPU wrapper.
-            patchApplicationLaunchers(home)
-            // LinuxHub-owned executables are shipped inside the APK and must
-            // track the installed client even when the desktop profile revision
-            // has not changed. They never contain user-edited state.
-            DesktopDefaults.executableAssets.forEach { profileAsset ->
-                copyProfileAsset(profileAsset, File(paths.rootfsDir, "usr/local/bin/${profileAsset.destination}"))
-            }
-            val panelProfile = File(
-                home,
-                ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml",
-            )
-            if (panelProfile.isFile) {
-                val original = panelProfile.readText()
-                val repaired = DesktopCompatibility.repairBrokenPanelMaterial(original)
-                if (repaired != original) panelProfile.writeText(repaired)
-            }
-            val windowManagerProfile = File(
-                home,
-                ".config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml",
-            )
-            if (windowManagerProfile.isFile) {
-                val original = windowManagerProfile.readText()
-                val repaired = DesktopCompatibility.repairOpaqueWindowOpacity(original)
-                if (repaired != original) windowManagerProfile.writeText(repaired)
-            }
-            val desktopProfile = File(
-                home,
-                ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml",
-            )
-            if (desktopProfile.isFile) {
-                val original = desktopProfile.readText()
-                val repaired = DesktopCompatibility.repairDynamicWallpaper(original)
-                if (repaired != original) desktopProfile.writeText(repaired)
-            }
-            val terminalProfile = File(
-                home,
-                ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml",
-            )
-            if (terminalProfile.isFile) {
-                val original = terminalProfile.readText()
-                val repaired = DesktopCompatibility.repairBrokenTerminalMaterial(original)
-                if (repaired != original) terminalProfile.writeText(repaired)
-            }
-            val mimeApps = File(home, ".config/mimeapps.list")
-            val originalMimeApps = if (mimeApps.isFile) mimeApps.readText() else ""
-            val repairedMimeApps = DesktopCompatibility.ensureDebMimeAssociations(originalMimeApps)
-            if (repairedMimeApps != originalMimeApps) mimeApps.writeText(repairedMimeApps)
-            File(home, "Desktop").mkdirs()
-        }
-    }
-
     private fun installedProfileRevision(): String {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -1702,7 +1584,7 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     private fun installClientExecutables() {
-        DesktopDefaults.executableAssets.forEach { profileAsset ->
+        GnomeDesktopAssets.executableAssets.forEach { profileAsset ->
             copyProfileAsset(
                 profileAsset,
                 File(paths.rootfsDir, "usr/local/bin/${profileAsset.destination}"),
@@ -1710,36 +1592,13 @@ class LinuxContainerManager(private val context: Context) {
         }
     }
 
-    private fun installSystemProfileAssets() {
-        DesktopDefaults.systemProfileAssets.forEach { profileAsset ->
-            copyProfileAsset(profileAsset, File(paths.rootfsDir, profileAsset.destination))
-        }
-        // APT 的 Post-Invoke 钩子已经删掉：它当初是为了把每个新装的 .desktop 改写成
-        // doro-gpu-run 包裹，统一接口之后那层包裹是空转（gpu-run 直接 exec），而桌面
-        // 项由每次会话启动时刷新即可，留着只是让每次 apt 都全盘扫一遍。
-        // 老容器里那份配置要顺手清掉，否则升级后行为会跟仓库不一致。
+    private fun cleanupDeprecatedSystemProfileAssets() {
+        // The old per-launcher APT hook rewrote every Exec line. It is retired;
+        // GNOME applications inherit GPU state from the session environment.
         File(paths.rootfsDir, "etc/apt/apt.conf.d/99linuxhub-launcher-refresh").delete()
     }
 
-    private fun installStaticDesktopProfile(home: File) {
-        DesktopDefaults.homeProfileAssets.forEach { profileAsset ->
-            val target = File(home, profileAsset.destination)
-            if (!target.isFile || target.length() == 0L) {
-                copyProfileAsset(profileAsset, target)
-            }
-        }
-        DesktopDefaults.managedHomeProfileAssets.forEach { profileAsset ->
-            copyProfileAsset(profileAsset, File(home, profileAsset.destination))
-        }
-        val applications = File(paths.rootfsDir, "usr/share/applications").apply { mkdirs() }
-        DesktopDefaults.applicationAssets.forEach { profileAsset ->
-            copyProfileAsset(profileAsset, File(applications, profileAsset.destination))
-        }
-        installClientExecutables()
-        installSystemProfileAssets()
-    }
-
-    private fun copyProfileAsset(profileAsset: DesktopDefaults.ProfileAsset, target: File) {
+    private fun copyProfileAsset(profileAsset: GnomeDesktopAssets.ProfileAsset, target: File) {
         target.parentFile?.mkdirs()
         context.assets.open(profileAsset.asset).use { input ->
             target.outputStream().use(input::copyTo)
@@ -1767,10 +1626,7 @@ class LinuxContainerManager(private val context: Context) {
                         // `QT_QPA_PLATFORM=xcb`（桌面已经是 Wayland，X 根本不在）和
                         // `/opt/wechat/wechat`（deb 换个安装路径就断）——它正是微信
                         // 「转圈然后没了」的唯一原因。让它和别的应用一样走通用包装。
-                        var desktop = DesktopCompatibility.wrapApplicationWithGpu(
-                            DesktopCompatibility.patchDesktop(original),
-                            source.name,
-                        )
+                        val desktop = DesktopEntrySupport.patchDesktop(original)
                         if (desktop != original) {
                             source.writeText(desktop)
                             launchersChanged = true
@@ -1779,7 +1635,7 @@ class LinuxContainerManager(private val context: Context) {
             }
         val desktopCache = File(applications, "mimeinfo.cache")
         if (launchersChanged || !desktopCache.isFile) {
-            // Optional cache maintenance must never be able to abort XFCE.
+            // Optional cache maintenance must never abort GNOME startup.
             // PRoot can report SIGBUS from indexing helpers; desktop files are
             // still directly launchable without this cache.
             runCatching {
@@ -1797,90 +1653,6 @@ class LinuxContainerManager(private val context: Context) {
         }
     }
 
-    private fun installDesktopThemes() {
-        val themes = File(paths.rootfsDir, "usr/share/themes")
-        installThemeAsset(
-            asset = WHITESUR_GTK_ASSET,
-            sha256 = WHITESUR_GTK_SHA256,
-            totalBytes = WHITESUR_GTK_ASSET_SIZE,
-            requiredPaths = listOf(File(themes, "WhiteSur-Dark/index.theme")),
-            cleanPaths = listOf(File(themes, "WhiteSur-Dark")),
-        )
-        val icons = File(paths.rootfsDir, "usr/share/icons")
-        // Tela Circle is the runnable theme with the complete icon set.
-        // LinuxHub icons are overlaid into it; never create an incomplete
-        // inheritance theme that can leave Plank with no drawable icon.
-        val telaInstalled = installThemeAsset(
-            asset = TELA_CIRCLE_ASSET,
-            sha256 = TELA_CIRCLE_SHA256,
-            totalBytes = TELA_CIRCLE_ASSET_SIZE,
-            requiredPaths = listOf(
-                File(icons, "Tela-circle/index.theme"),
-                File(icons, "Tela-circle/scalable/apps/google-chrome.svg"),
-                File(icons, "Tela-circle/22/places/folder.svg"),
-                File(icons, "Tela-circle/22/panel/start-here.svg"),
-            ),
-            cleanPaths = listOf(File(icons, "Tela-circle")),
-        )
-        val linuxHubIconsInstalled = installThemeAsset(
-            asset = LINUXHUB_ICONS_ASSET,
-            sha256 = LINUXHUB_ICONS_SHA256,
-            totalBytes = LINUXHUB_ICONS_ASSET_SIZE,
-            requiredPaths = listOf(
-                File(icons, "Tela-circle/scalable/apps/start-here.svg"),
-                File(icons, "Tela-circle/scalable/places/folder.svg"),
-                File(icons, "Tela-circle/scalable/places/user-home.svg"),
-                File(icons, "Tela-circle/22/panel/start-here.svg"),
-                File(icons, "Tela-circle/22/places/folder.svg"),
-            ),
-            cleanPaths = listOf(File(icons, "LinuxHub-Pixel"), File(icons, "Mignon-pastel")),
-        )
-        check(File(icons, "Tela-circle/index.theme").isFile) { "Tela Circle图标主题不完整" }
-        val iconCache = File(icons, "Tela-circle/icon-theme.cache")
-        if (telaInstalled || linuxHubIconsInstalled || !iconCache.isFile) {
-            // Icon caches are optional. A stale/corrupt cache is worse than no cache:
-            // GTK can always read the SVG files directly. Never let this maintenance
-            // step abort XFCE startup.
-            runAsRoot(
-                "if command -v gtk-update-icon-cache >/dev/null 2>&1; then " +
-                    "gtk-update-icon-cache -f -t /usr/share/icons/Tela-circle " +
-                    ">/tmp/doro-icon-cache.log 2>&1 || rm -f /usr/share/icons/Tela-circle/icon-theme.cache; fi; " +
-                    "exit 0",
-                "linuxhub-icon-cache",
-            )
-        }
-    }
-
-    private fun installThemeAsset(
-        asset: String,
-        sha256: String,
-        totalBytes: Long,
-        requiredPaths: List<File> = emptyList(),
-        cleanPaths: List<File> = emptyList(),
-        force: Boolean = false,
-    ): Boolean {
-        val marker = File(
-            paths.rootfsDir,
-            "var/lib/doro/assets/${asset.substringAfterLast('/')}.sha256",
-        )
-        if (
-            !force &&
-            requiredPaths.isNotEmpty() &&
-            requiredPaths.all(File::isFile) &&
-            marker.isFile &&
-            marker.readText().trim() == sha256
-        ) return false
-        verifyAsset(asset, sha256)
-        cleanPaths.forEach { it.deleteRecursively() }
-        context.assets.open(asset).use { input ->
-            TarGzExtractor.extract(input, File(paths.rootfsDir, "usr/share"), totalBytes)
-        }
-        check(requiredPaths.all(File::isFile)) { "主题资源不完整：$asset" }
-        marker.parentFile?.mkdirs()
-        marker.writeText("$sha256\n")
-        return true
-    }
-
     private fun removeConflictingNotificationArea(username: String) {
         val autostart = File(paths.rootfsDir, "home/$username/.config/autostart").apply { mkdirs() }
         listOf("indicator-application.desktop", "indicator-messages.desktop").forEach { name ->
@@ -1895,36 +1667,12 @@ class LinuxContainerManager(private val context: Context) {
         sessions.deleteRecursively()
     }
 
-    private fun installDesktopCompatibility() {
+    private fun installDesktopBridges() {
+        LegacyDesktopCleanup.removeRuntimeArtifacts(paths.rootfsDir)
         val bin = File(paths.rootfsDir, "usr/local/bin").apply { mkdirs() }
-        File(bin, "doro-start-xfce").delete()
-        File(bin, "doro-recover-desktop").delete()
-        File(bin, "doro-apply-wallpaper").delete()
-        File(bin, "doro-apply-desktop-defaults").delete()
-        File(bin, "xfce4-about").delete()
-        File(bin, "doro-battery-status").apply {
-            writeText(
-                "#!/bin/sh\n" +
-                    "value=${'$'}(cat /run/doro-audio/battery-capacity 2>/dev/null || echo --)\n" +
-                    "case \"${'$'}value\" in ''|*[!0-9]*) icon=battery-missing-symbolic;; " +
-                    "[0-9]|1[0-9]) icon=battery-empty-symbolic;; 2[0-9]|3[0-9]) icon=battery-caution-symbolic;; " +
-                    "4[0-9]|5[0-9]|6[0-9]|7[0-9]) icon=battery-good-symbolic;; *) icon=battery-full-symbolic;; esac\n" +
-                    "echo \"<icon>${'$'}icon</icon><txt> ${'$'}{value}%</txt><tool>电池电量：${'$'}{value}%</tool>\"\n"
-            )
-            setExecutable(true, false)
-        }
-        // 微信不再有任何"特殊对待"：不强制 QT_QPA_PLATFORM（桌面是 Wayland，
-        // 强制 xcb 等于让它去连一个不存在的 X，就是「转圈然后没了」的来源），
-        // 不写死 /opt/wechat/wechat，也不塞 --no-sandbox。
-        //
-        // 这个文件之所以还留着：老容器里 wechat.desktop 的 Exec 已经被上一版
-        // 改写成 `doro-wechat %U`，原始命令丢了，桌面项也回不去；留一个只负责
-        // 「找到真正的可执行文件并 exec」的壳，老条目才不会指向一个被删掉的路径。
-        // 新容器里它就是一次普通的 exec，和别的应用没有区别。
-        // 路径不能写死：4.0 的 deb 装到 /opt/wechat，4.1 走 /usr/bin/wechat，还有
-        // /opt/weixin、/opt/wechat-universal 这些分支。写死清单一旦对不上，壳就
-        // 静默退出——表现就是「点图标转两圈没了」，和安装方式完全无关。
-        // 所以先按命令名解析，再在 /opt 下按名字扫一遍。
+        // Older containers may still contain wechat.desktop entries rewritten
+        // to doro-wechat. Keep this tiny compatibility bridge so those entries
+        // resolve to the package's real executable; new launchers are untouched.
         File(bin, "doro-wechat").apply {
             writeText(
                 "#!/bin/sh\n" +
@@ -2259,18 +2007,17 @@ class LinuxContainerManager(private val context: Context) {
         ensureTrustedCertificates()
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
-        removeLegacyGpuWrappers()
+        LegacyDesktopCleanup.removeLegacyGpuWrappers(paths.rootfsDir)
         val gpuCapability = prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
         syncGpuProfile(config, gpuCapability, gpuAcceleration)
         appendLog("GPU_CAPABILITY ${gpuCapability.id}")
         appendLog("GPU_RENDER_MODE ${gpuCapability.id}")
-        ensureX11ControlAsset()
         ensureDebPackageInstaller(config.username)
         ensureUserDirectories(config.username)
         // The vendor overlay does not run dpkg postinst scripts. Reconcile
-        // LinuxHub-owned launchers after every update so clicking an app in
-        // GNOME uses the same wrapper that was verified from the terminal.
-        installDesktopCompatibility()
+        // LinuxHub-owned launchers after every update so GNOME applications
+        // keep the command shipped by their Debian package.
+        installDesktopBridges()
         patchApplicationLaunchers(File(paths.rootfsDir, "home/${config.username}"))
         ensureGnomeSessionAssets(config.username)
         // The desktop and its hardware endpoints must share one app-owned
@@ -3483,14 +3230,7 @@ val reader = Thread {
             }
             paths.mesaGpuReadyMarker.writeText(MesaGpuRuntime.VERSION + "\n")
         }
-        removeLegacyGpuWrappers()
-    }
-
-    private fun removeLegacyGpuWrappers() {
-        val wrapperDir = File(paths.rootfsDir, "usr/local/lib/doro-software-bin").apply { mkdirs() }
-        listOf("xfwm4", "xfdesktop", "xfce4-panel", "plank").forEach { command ->
-            File(wrapperDir, command).delete()
-        }
+        LegacyDesktopCleanup.removeLegacyGpuWrappers(paths.rootfsDir)
     }
 
     /**
@@ -3859,9 +3599,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1619248700L
+        private const val SYSTEM_IMAGE_SIZE = 1583614990L
         private const val SYSTEM_IMAGE_SHA256 =
-            "2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733"
+            "bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3912,18 +3652,6 @@ val reader = Thread {
         private const val DESKTOP_WALLPAPER_PREVIOUS_SHA256 =
             "75e190117dd5f5fa1dc5f51dd06b4d48624144266fccda945a9634b4165ffdbc"
         private const val DESKTOP_WALLPAPER_VERSION = "husk-default-2026-12-03-b"
-        private const val WHITESUR_GTK_ASSET = "desktop/whitesur-gtk.tar"
-        private const val WHITESUR_GTK_SHA256 = "8ef37e0b7d66b57c6c1e0920bc72d356768c8d17dad661deab214e5fce23102b"
-        private const val WHITESUR_GTK_ASSET_SIZE = 402735L
-        private const val TELA_CIRCLE_ASSET = "desktop/tela-circle.tar"
-        private const val TELA_CIRCLE_SHA256 = "cb34fb564dab6c6e6e4cb2d61f5f7d79b22162da95bdce1adb0af1f6234a50b9"
-        private const val TELA_CIRCLE_ASSET_SIZE = 3514547L
-        private const val LINUXHUB_ICONS_ASSET = "desktop/linuxhub-icons.bin"
-        private const val LINUXHUB_ICONS_SHA256 = "5bb9cae7ebf625eda49647a75759783eba642da725b0065e2daac84b98a9776d"
-        private const val LINUXHUB_ICONS_ASSET_SIZE = 205175L
-        private const val ZH_CN_TRANSLATIONS_ASSET = "desktop/zh_CN-translations.tar"
-        private const val ZH_CN_TRANSLATIONS_SHA256 = "2f537c9e9653331c05148964b08c3d3f16b26de03e96d978da698dd4b80fe119"
-        private const val ZH_CN_TRANSLATIONS_ASSET_SIZE = 839680L
         private const val FETCH_SCRIPT_ASSET = "desktop/doro-fetch.sh"
         private const val CONTAINER_ASSETS_MANIFEST_ASSET = "offline/container-assets.manifest"
         private const val CONTAINER_ASSETS_PACK_ASSET = "offline/container-assets.tar"
@@ -3990,10 +3718,6 @@ val reader = Thread {
             LIBRSVG_COMMON_ASSET to LIBRSVG_COMMON_SHA256,
             OPENSSL_ASSET to OPENSSL_SHA256,
             CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,
-            WHITESUR_GTK_ASSET to WHITESUR_GTK_SHA256,
-            TELA_CIRCLE_ASSET to TELA_CIRCLE_SHA256,
-            LINUXHUB_ICONS_ASSET to LINUXHUB_ICONS_SHA256,
-            ZH_CN_TRANSLATIONS_ASSET to ZH_CN_TRANSLATIONS_SHA256,
         )
     }
 }

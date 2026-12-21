@@ -443,9 +443,9 @@ class LorieX11Runtime(
                 return@post
             }
             Log.i(TAG, "Applying headless resize ${width}x$height")
-            // Match the output name used by the packaged xfce4-desktop profile.
-            // A synthetic output name creates monitorbuiltin-headless without any
-            // wallpaper defaults, so xfdesktop falls back to xfce-shapes.svg.
+            // Keep one stable output name for the GNOME session and its
+            // background settings. A synthetic output name would create a
+            // separate monitor identity with no matching wallpaper state.
             LorieView.sendWindowChange(
                 width,
                 height,
