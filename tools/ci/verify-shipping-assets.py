@@ -21,6 +21,8 @@ DELTA = ROOT / "app/src/main/assets/offline/container-assets.tar"
 HUSK_DIR = ROOT / "app/src/main/assets/husk/arm64-v8a"
 GRADLE = ROOT / "app/build.gradle.kts"
 ABOUT = ROOT / "app/src/main/java/com/java/myapplication/AboutPage.kt"
+OFFLINE_DOC = ROOT / "OFFLINE_ASSETS.md"
+PROFILE_DOC = ROOT / "docs/ai/PROJECT_PROFILE.md"
 
 
 def sha256_file(path: Path) -> str:
@@ -47,6 +49,23 @@ def check_manager(lock: dict) -> None:
     sha = re.search(r'SYSTEM_IMAGE_SHA256\s*=\s*"([0-9a-f]{64})"', text)
     require(size and int(size.group(1)) == lock["size"], "SYSTEM_IMAGE_SIZE != lock")
     require(sha and sha.group(1) == lock["sha256"], "SYSTEM_IMAGE_SHA256 != lock")
+
+
+def check_shipping_docs(lock: dict) -> None:
+    size = f"{lock['size']:,}"
+    digest = lock["sha256"]
+    for doc in (OFFLINE_DOC, PROFILE_DOC):
+        text = doc.read_text()
+        require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
+        require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
+    require(
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.46" in OFFLINE_DOC.read_text(),
+        "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
+    )
+    require(
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.46" in PROFILE_DOC.read_text(),
+        "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
+    )
 
 
 def check_runtime_assets() -> None:
@@ -179,6 +198,7 @@ def main() -> int:
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
+    check_shipping_docs(lock)
     check_runtime_assets()
     if args.source_only:
         print("NOTE: ignored shipping image bytes are absent from a git checkout; ")

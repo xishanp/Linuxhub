@@ -30,6 +30,10 @@ LOADER=$(sha_of "$LOADER_F")
 LIBC=$(sha_of "$LIBC_F")
 LOADER12=$(printf '%s' "$LOADER" | cut -c1-12)
 LIBC12=$(printf '%s' "$LIBC" | cut -c1-12)
+APK_SIZE='1,936,872,691'
+APK_SHA='2e94211b4e606da58748b50d50fd2bcf800643ddfc874c9e18b172d7dc524d1e'
+BASELINE_ZH='镜像基线 0.0.45，APK 运行时覆盖为 0.0.46'
+BASELINE_EN='rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.46'
 
 printf '== 源 ==\n'
 printf '  applicationId=%s versionCode=%s versionName=%s tag=%s\n' "$AID" "$VC" "$VN" "$TAG"
@@ -65,10 +69,33 @@ head -40 CHANGELOG.md | grep -q "$VN" && ok "顶节是 $VN" || bad "CHANGELOG �
 grep -q "$VN" CHANGELOG.md && grep -q "$LOADER12" CHANGELOG.md && ok "写了 loader $LOADER12" \
     || bad "CHANGELOG 没写本次 loader 短哈希 $LOADER12"
 
+STALE_FILES='README.md README_EN.md AGENTS.md AGENT_BRIEF.md MEMORY.md SECURITY.md AI_INDEX.md llms.txt OFFLINE_ASSETS.md ARCHITECTURE.md CONTRIBUTING.md docs/ai/FAQ.md docs/ai/PROJECT_PROFILE.md docs/ai/TECHNICAL_GLOSSARY.md docs/release-naming.md'
+# 4b) 当前 APK 元数据和根镜像基线必须在对外文档中落盘，不能留占位符
+printf '== 发布包元数据 ==\n'
+for f in README.md README_EN.md docs/ai/PROJECT_PROFILE.md; do
+    grep -q "$APK_SIZE" "$f" && grep -q "$APK_SHA" "$f" && ok "$f 写入当前 APK 大小与 SHA-256" \
+        || bad "$f 的 APK 大小或 SHA-256 不是当前值"
+done
+for f in README.md OFFLINE_ASSETS.md; do
+    grep -qF "$BASELINE_ZH" "$f" && ok "$f 标明镜像基线 0.0.45 / APK 覆盖 0.0.46" \
+        || bad "$f 缺镜像基线 0.0.45 / APK 覆盖 0.0.46 说明"
+done
+for f in README_EN.md docs/ai/PROJECT_PROFILE.md; do
+    grep -qF "$BASELINE_EN" "$f" && ok "$f 标明 rootfs 基线 0.0.45 / APK 覆盖 0.0.46" \
+        || bad "$f 缺 rootfs 基线 0.0.45 / APK 覆盖 0.0.46 说明"
+done
+PLACEHOLDER_RE='待本次正式包构建后回填|to be filled after the release APK is built|pending release build'
+if grep -nE "$PLACEHOLDER_RE" $STALE_FILES 2>/dev/null | head -1 | grep -q .; then
+    bad "现役文档仍有发布包元数据占位符"
+elif grep -nE '1,943,104,511|1943104511|bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f|1,583,658,544|1583658544' $STALE_FILES 2>/dev/null | head -1 | grep -q .; then
+    bad "现役文档仍有旧 APK/镜像大小或旧 APK 哈希"
+else
+    ok "无 APK 元数据占位符或旧大小/旧 APK 哈希"
+fi
+
 # 5) 现役文档里不许留下旧版本 / 旧运行时 / 旧 loader（漏改变更的典型形态）
 printf '== 残留检查 ==\n'
-STALE_RE='Myth-Hera|myth-hera|versionCode[ `=]+204|versionCode-204|Husk 0\.0\.4[0-5]|husk-runtime-0\.0\.4[0-5]|0\.0\.43|784dcdd81cfb|5818d8c1|32152529|releases/(tag|download)/myth-hera|LinuxHub-(Myth-Hera|Poseidon)\.apk|claude-code-linux-arm64|Claude Code CLI'
-STALE_FILES='README.md README_EN.md AGENTS.md AGENT_BRIEF.md MEMORY.md SECURITY.md AI_INDEX.md llms.txt OFFLINE_ASSETS.md ARCHITECTURE.md CONTRIBUTING.md docs/ai/FAQ.md docs/ai/PROJECT_PROFILE.md docs/ai/TECHNICAL_GLOSSARY.md docs/release-naming.md'
+STALE_RE='Myth-Hera|myth-hera|versionCode[ `=]+204|versionCode-204|Husk 0\.0\.4[0-5]|husk-runtime-0\.0\.4[0-5]|0\.0\.43|784dcdd81cfb|5818d8c1|32152529|releases/(tag|download)/myth-hera|LinuxHub-(Myth-Hera|Poseidon)\.apk|claude-code-linux-arm64|Claude Code CLI|1,943,104,511|1943104511|bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f|1,583,658,544|1583658544'
 if grep -nE "$STALE_RE" $STALE_FILES 2>/dev/null | head -5 | grep -q .; then
     bad "现役文档仍有旧版本 / 旧运行时 / 旧资产声明"
     grep -nE "$STALE_RE" $STALE_FILES 2>/dev/null | head -8 | sed 's/^/        /'

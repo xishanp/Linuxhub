@@ -413,8 +413,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Poseidon`
 - Package `com.linuxhub.myth`, versionCode `205`, ARM64 only
-- APK Signature Scheme v3, installer size to be filled after the release APK is built
-- APK SHA-256: to be filled after the release APK is built
+- APK Signature Scheme v3, installer size 1,936,872,691 bytes (about 1.80 GiB)
+- APK SHA-256: 2e94211b4e606da58748b50d50fd2bcf800643ddfc874c9e18b172d7dc524d1e
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
@@ -424,6 +424,8 @@ Husk loader SHA-256  0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1
 Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
+
+> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.46. The untouched base image is not mislabeled as 0.0.46.
 
 Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.46).
 

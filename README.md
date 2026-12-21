@@ -413,8 +413,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Poseidon`
 - 包名 `com.linuxhub.myth`，versionCode `205`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小待本次正式包构建后回填
-- APK SHA-256：待本次正式包构建后回填
+- APK Signature Scheme v3 签名，安装包大小 1,936,872,691 字节（约 1.80 GiB）
+- APK SHA-256：2e94211b4e606da58748b50d50fd2bcf800643ddfc874c9e18b172d7dc524d1e
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
@@ -424,6 +424,8 @@ Husk loader SHA-256  0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1
 Husk libc   SHA-256  49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
+
+> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.46；安装或覆盖后由 APK 运行时层写入 0.0.46，不把未重打的根镜像伪写成 0.0.46。
 
 运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.46) 的 `SHA256SUMS` 为准。
 
