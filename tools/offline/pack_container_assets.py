@@ -69,7 +69,9 @@ def main() -> int:
     (output / MANIFEST_NAME).write_bytes(manifest_bytes)
 
     tar_path = output / PACK_NAME
-    with tarfile.open(tar_path, "w", format=tarfile.PAX_FORMAT) as archive:
+    # Keep the historical .tar suffix (the runtime sniffs gzip itself) while
+    # compressing the payload: the arm64 APT indices are ~150 MB uncompressed.
+    with tarfile.open(tar_path, "w:gz", format=tarfile.PAX_FORMAT) as archive:
         for target, path, mode, _ in files:
             data = path.read_bytes()
             info = tarfile.TarInfo(name=f"payload/{target}")
