@@ -72,10 +72,12 @@ object WdGeometry {
         desktopW: Int,
         desktopH: Int,
     ): IntArray {
-        // X11 在 native 模式下列数=视图尺寸，所以永远看不到黑边；
-        // WD 的桌面缓冲在会话启动时固定，尺寸对不上时**按铺满处理**，
-        // 只有用户显式选择「等比（displayStretch=false 且方向一致）」才留边。
-        val stretch = true || WdSettings.displayStretch(prefs)
+        // Anland/WD 正规分辨率规则：桌面缓冲该多少就多少。
+        // native 模式下桌面尺寸=视图尺寸，天然铺满；
+        // exact/custom/scaled 保持设置分辨率，由视口按比例映射：
+        //   displayStretch=true  -> 铺满（比例失真时拉伸）
+        //   displayStretch=false -> 等比缩放居中留边
+        val stretch = WdSettings.displayStretch(prefs)
         val aw = viewW.coerceAtLeast(1)
         val ah = viewH.coerceAtLeast(1)
         if (stretch || desktopW <= 0 || desktopH <= 0) return intArrayOf(0, 0, aw, ah)

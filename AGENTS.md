@@ -40,8 +40,8 @@
 
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，1.54 GB，内部 gzip，解压约 4.3 GB；**不含** VSCode / Claude Desktop / Chromium（Electron 系改由 `linuxhub-apps` 的 `.lhapp` 分发）。
   **系统层初始化只解压，不执行逐包 `dpkg`**；证书、sudo 等辅助资源仍由各自步骤安装。要改桌面应用就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
-- 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 203 / Myth-Hades`。
-- Husk 0.0.41 运行时版本号（当前发布包同时配套 HuskWD 0.1.9）。
+- 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 204 / Myth-Hera`。
+- Husk 0.0.43 运行时版本号（当前发布包同时配套 HuskWD 0.1.9）。
 - PRoot / X11 时期的包袱不要带回来：`fake_id0`、路径重写、`ashmem → memfd`、
   `LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 渲染器探测、
   "每个应用自己挑渲染器"的启动包装。
@@ -73,10 +73,10 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 ```
 
 - 产物：`app/build/outputs/apk/release/app-release.apk`，签名证书 `CN=Lotus AI`。
-- 装机前确认包名 `com.linuxhub.myth`、`versionCode 203` —— 同签名才能覆盖安装；versionCode 递增也照装。
+- 装机前确认包名 `com.linuxhub.myth`、`versionCode 204` —— 同签名才能覆盖安装；versionCode 递增也照装。
 - 真机：天玑 RMX3357（`adb -s UKHMMB8PYTGECMNV`）。
   高通一线通常没有设备在手，只能做代码路径核对 —— **没跑过就写"未验证"，不要写成已验收**。
-- 发布：**换了版本名就开新 tag**（`myth-zeus` → `myth-hades`），只有同一版本名内的补丁才替换该 tag 的资产。
+- 发布：**换了版本名就开新 tag**（`myth-hades` → `myth-hera`），只有同一版本名内的补丁才替换该 tag 的资产。
   tag 名用小写版本名，标题用 `LinuxHub 2.0 · Myth-<名字>`。
 
 ## 6. 给别的智能体派活

@@ -130,12 +130,22 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
-    fun desktopSessionUsesSoftwareRenderingInitially() {
+    fun desktopSessionUsesSoftwareRenderingOnlyWhenExplicitlySelected() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.DEFAULT)
         assertTrue(script.contains("doro_gpu_mode=software"))
         assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
         assertTrue(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
         assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl"))
+    }
+
+    @Test
+    fun sharedPanVkResultIsNotOverriddenByLegacySoftwareExports() {
+        val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.PANVK)
+        assertTrue(script.contains("doro_gpu_mode=panvk"))
+        assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"))
+        assertFalse(script.contains("doro_gpu_mode=software"))
+        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
+        assertFalse(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
     }
 
     @Test
@@ -145,9 +155,66 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun qualcommSessionKeepsItsCapabilityButDoesNotOverrideSharedGpuMode() {
+        val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.KGSL)
+        assertTrue(script.contains("doro_gpu_capability=kgsl"))
+        assertTrue(script.contains("doro_gpu_mode=zink"))
+        assertFalse(script.contains("doro_gpu_mode=software"))
+        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
+    }
+
+    @Test
     fun panvkSelectionScriptHasValidShellSyntax() {
         assertShellSyntax(GpuRuntimeEnvironment.gnomeSessionShell(GpuRenderMode.PANVK))
         assertShellSyntax(GpuRuntimeEnvironment.profileScript())
+    }
+
+    @Test
+    fun guestSessionInheritsSharedGpuEnvWithoutRunningASecondGpuSelection() {
+        val guest = GpuRuntimeEnvironment.inheritedGuestSessionShell(GpuRenderMode.PANVK)
+        assertTrue(guest.contains("gpu=inherit mode=panvk"))
+        assertTrue(guest.contains("export SAL_USE_VCLPLUGIN=gtk3;"))
+        // /etc/husk/gpu-env is injected by the Husk loader. The guest helper
+        // must not probe, choose, unset, or overwrite any GPU variable.
+        assertFalse(guest.contains("husk-gpu-probe"))
+        assertFalse(guest.contains("doro_icd="))
+        assertFalse(guest.contains("doro_vk_rc"))
+        assertFalse(guest.contains("VK_ICD_FILENAMES="))
+        assertFalse(guest.contains("VK_DRIVER_FILES="))
+        assertFalse(guest.contains("MESA_LOADER_DRIVER_OVERRIDE="))
+        assertFalse(guest.contains("GALLIUM_DRIVER="))
+        assertFalse(guest.contains("LIBGL_ALWAYS_SOFTWARE=1"))
+        assertFalse(guest.contains("DORO_GPU_RUNTIME="))
+        assertFalse(guest.contains("doro_gpu_mode="))
+    }
+
+    @Test
+    fun sharedGpuEnvCarriesOldgenPanVkOptInForAllSessions() {
+        val source = java.io.File("src/main/java/com/doro/terminal/shell/linux/HuskRuntime.kt").readText()
+        assertTrue(source.contains("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1"))
+        assertTrue(source.contains("MESA_VK_IGNORE_CONFORMANCE_WARNING=1"))
+        assertTrue(source.contains("husk_panvk_guest.json"))
+    }
+
+    @Test
+    fun hardwareSessionProfilesNeverFallBackToSoftware() {
+        listOf(
+            GpuRenderMode.PANVK to "doro_gpu_mode=panvk",
+            GpuRenderMode.KGSL to "doro_gpu_mode=zink doro_gpu_capability=kgsl",
+            GpuRenderMode.ZINK to "doro_gpu_mode=zink doro_gpu_capability=kgsl",
+            GpuRenderMode.VIRGL to "doro_gpu_mode=virgl doro_gpu_capability=virgl",
+        ).forEach { (mode, marker) ->
+            val script = GpuRuntimeEnvironment.gnomeSessionShell(mode)
+            assertTrue(script, script.contains(marker))
+            assertFalse(script, script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
+            assertFalse(script, script.contains("GALLIUM_DRIVER=llvmpipe"))
+            assertFalse(script, script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
+        }
+        val profile = GpuRuntimeEnvironment.profileScript()
+        listOf("panvk)", "zink|kgsl)", "virgl)", "software)").forEach {
+            assertTrue(profile, profile.contains(it))
+        }
+        assertTrue(profile, profile.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
     }
 
     @Test
@@ -175,18 +242,16 @@ class GnomeDesktopCompatibilityTest {
     @Test
     fun hardwareCapabilityDoesNotOverrideMutterComposition() {
         // ZINK 是 Adreno 的旧 id，sessionScript 里统一映射成 KGSL（同一个 Qualcomm
-        // 渲染器），所以两种入参都得报 capability=kgsl。
+        // 渲染器）。共享 GPU 结果只能有一套：不再由会话脚本强制写回 software。
         listOf(
             GpuRenderMode.KGSL to "kgsl",
             GpuRenderMode.ZINK to "kgsl",
         ).forEach { (mode, capability) ->
             val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", mode)
-            assertTrue(script.contains("doro_gpu_mode=software"))
             assertTrue(script.contains("doro_gpu_capability=$capability"))
-            assertTrue(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
-            assertTrue(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
-            assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=$capability"))
-            assertFalse(script.contains("VK_ICD_FILENAMES=/usr/share/vulkan"))
+            assertFalse(script.contains("doro_gpu_mode=software"))
+            assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
+            assertFalse(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
             assertTrue(script.contains("gnome-shell --wayland \$X11F --mode=linuxhub-ubuntu-min"))
         }
     }

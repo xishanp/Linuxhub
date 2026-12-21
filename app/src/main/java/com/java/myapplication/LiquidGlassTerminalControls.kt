@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,12 +94,9 @@ internal fun TerminalShortcutBar(
         AnimatedVisibility(visible = showClipboard) {
             GlassSurface(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                shape = RoundedCornerShape(18.dp),
-                strength = 0.64f,
-                tint = Color.White.copy(alpha = 0.075f),
-                veil = 0f,
-                rimAlpha = 0.62f,
-                elevation = 10.dp,
+                shape = continuousRoundedShape(18.dp),
+                strength = GlassStyle.strength,
+                surfaceColor = GlassStyle.surfaceTint,
             ) {
                 Row(
                     modifier = Modifier.padding(6.dp),
@@ -120,12 +116,9 @@ internal fun TerminalShortcutBar(
 
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            strength = 0.72f,
-            tint = Color.White.copy(alpha = 0.085f),
-            veil = 0f,
-            rimAlpha = 0.72f,
-            elevation = 12.dp,
+            shape = continuousRoundedShape(24.dp),
+            strength = GlassStyle.strength,
+            surfaceColor = GlassStyle.surfaceTint,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
@@ -188,11 +181,11 @@ internal fun RowScope.ShortcutKey(
     dark: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = continuousRoundedShape(12.dp)
     val press = rowPress(
         shape = shape,
         scale = 1.045f,
-        strength = if (dark) 0.66f else 0.34f,
+        strength = GlassStyle.strength,
         dark = dark,
     )
     val haptic = LocalHapticFeedback.current

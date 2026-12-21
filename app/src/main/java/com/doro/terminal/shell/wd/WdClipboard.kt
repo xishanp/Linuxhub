@@ -17,7 +17,10 @@ import java.nio.charset.StandardCharsets
  *     INPUT_TYPE_CLIPBOARD 发给 producer。
  *   - 会话起来时做一次初始同步。
  */
-class WdClipboard(private val context: Context) {
+class WdClipboard(
+    private val context: Context,
+    private val sessionId: Long = 0,
+) {
 
     private val cm: ClipboardManager? =
         context.getSystemService(ClipboardManager::class.java)
@@ -66,9 +69,9 @@ class WdClipboard(private val context: Context) {
     fun syncToGuest(reason: String = "初始同步") {
         val text = currentText() ?: return
         if (text == lastText) return
-        if (!WdBridge.isConnected()) return
+        if (!WdBridge.isConnected(sessionId)) return
         lastText = text
-        WdBridge.sendClipboard(text.toByteArray(StandardCharsets.UTF_8))
+        WdBridge.sendClipboard(text.toByteArray(StandardCharsets.UTF_8), sessionId)
         Log.i(TAG, "剪贴板：$reason 安卓 → 桌面 ${text.length} 字")
     }
 
@@ -76,8 +79,8 @@ class WdClipboard(private val context: Context) {
         val text = currentText() ?: return
         if (text == lastText) return
         lastText = text
-        if (!WdBridge.isConnected()) return
-        WdBridge.sendClipboard(text.toByteArray(StandardCharsets.UTF_8))
+        if (!WdBridge.isConnected(sessionId)) return
+        WdBridge.sendClipboard(text.toByteArray(StandardCharsets.UTF_8), sessionId)
         Log.i(TAG, "剪贴板：安卓 → 桌面 ${text.length} 字")
     }
 

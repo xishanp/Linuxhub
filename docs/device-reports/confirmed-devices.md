@@ -9,10 +9,10 @@
 
 | GitHub | 设备型号 | SoC | GPU | arch | LinuxHub 版本 | 结果 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| @xishanp | Realme RMX3357 | 天玑 MT6893 | Mali-G77 MC9 | v9 | Myth-Hades 203 | 已进桌面并正常使用 | 维护者实机 |
-| @xishanp | PLE110 | 骁龙 SM8735 | Adreno 825 | UNKNOWN | Myth-Hades 203 | 已进桌面并正常使用 | 项目记录 |
-| @xishanp | iQOO Neo 11 | 骁龙 8 至尊 | Adreno 830v1 | UNKNOWN | Myth-Hades 203 | 已进桌面并正常使用 | 项目记录 |
-| @v-8-v| vivo S20（V2429A） | 第三代骁龙 7 | Adreno | UNKNOWN | Myth-Hades 203 | 已进桌面并正常使用 | 项目记录 |
+| @xishanp | Realme RMX3357 | 天玑 MT6893 | Mali-G77 MC9 | v9 | Myth-Hera 204 | 已进桌面并正常使用 | 维护者实机 |
+| @xishanp | PLE110 | 骁龙 SM8735 | Adreno 825 | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |
+| @xishanp | iQOO Neo 11 | 骁龙 8 至尊 | Adreno 830v1 | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |
+| @v-8-v| vivo S20（V2429A） | 第三代骁龙 7 | Adreno | UNKNOWN | Myth-Hera 204 | 已进桌面并正常使用 | 项目记录 |
 
 > 天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、v12 整档和 v13 整档（含天玑 9500S / G925）已经有用户实机确认，但原始反馈没有留下具体机型和 GitHub 用户名；对应机型可以直接追加到上表。
 

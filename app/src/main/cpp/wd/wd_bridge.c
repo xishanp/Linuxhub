@@ -129,6 +129,13 @@ struct session {
     /* SurfaceView geometry; distinct from the desktop ring size in settings. */
     uint32_t window_w;
     uint32_t window_h;
+    /* Presentation viewport in Surface coordinates (Anland/WD 正规分辨率：
+     * guest 缓冲保持设置分辨率，只在 Surface 的这个矩形里按比例显示，
+     * 其余区域填黑 = 等比居中留边）。0 宽高表示铺满 Surface。 */
+    int viewport_left;
+    int viewport_top;
+    int viewport_width;
+    int viewport_height;
     /* 环是会话级单例：只有一份，尺寸变了才重建。
      * 现场（2026-12-06 18:46）：CmaFree=0，CmaTotal=564MB，而一个
      * 2560x1596 的环是 4 块 x 16.3MB ≈ 65MB；同时活过 7 个呈现线程
@@ -167,6 +174,8 @@ struct session {
     int gl_es3;
     GLint  egl_a_pos;
     GLint  egl_a_uv;
+    /* 当前呈现线程的目标：1=编码器 Surface，0=本地 SurfaceView。 */
+    volatile int present_encoder;
     PFNGLEGLIMAGETARGETTEXTURE2DOESPROC gl_image_target;
     PFNEGLPRESENTATIONTIMEANDROIDPROC egl_present_time;
 
@@ -183,56 +192,96 @@ struct session {
     int audio_thread_up;
     volatile int audio_running;
     volatile int event_running;
+    jlong session_id;
+
+    /* Per-session mutable state. Previously these were process globals, which
+     * made two Mutter sessions steal each other's generation, input queue,
+     * clipboard callback and fps gate. */
+    unsigned long present_gen;
+    int present_alive;
+    int present_spawned;
+    int target_fps;
+    struct InputEvent *inq;
+    int inq_cap;
+    pthread_mutex_t inq_lock;
+    pthread_cond_t inq_cond;
+    int inq_started;
+    int inq_head;
+    int inq_tail;
+    int inq_count;
+    unsigned inq_dropped, inq_sent, inq_failed, inq_noconsumer, inq_fallback;
+    jobject clip_target;
+    jmethodID clip_set;
+    pthread_mutex_t clip_lock;
 };
 
-static struct session g;
+#define MAX_SESSIONS 8
+static struct session g_sessions[MAX_SESSIONS];
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-
-/* 呈现线程代次：每拉起新一代就 +1，旧代在下一轮检查里自己退出。
- * 现场证据（2026-12-06 18:36，TID 21465 + 21771-21776 连号）：进程里曾有 7 个
- * HuskWDPresent 同时活着，共享同一个全局 session g、同一份 fds[]、同一个
- * dmabuf 环 —— 互相把对方的帧抢走，于是 frames=0、画面永久定格，而心跳线程
- * 还在一秒一行地打 frames=0，从日志上完全看不出有问题。 */
-static volatile unsigned long g_present_gen;
-
-/* 串行化 stop→start：并发 attach（窗口 resize 风暴）会各自 join 同一个线程、
- * 各自再 create 一个，这是泄漏的直接来源。 */
+/* Serializes present-thread stop/start without holding g_lock across join. */
 static pthread_mutex_t present_ctl_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_sessions_lock = PTHREAD_MUTEX_INITIALIZER;
+static volatile unsigned long g_session_seq;
 
-/* 同时活着的呈现线程数。只有一个是对的；出现 >1 说明 stop→start 的竞态又回来了，
- * 直接 LOGE 报警，不用等画面卡死才发现。 */
-static volatile int g_present_alive;
-static volatile int g_present_spawned;
+/* 每个 socket 是一条独立的 WD 会话：桌面固定 display.sock，独立应用按任务
+ * 使用 display-<task>.sock。旧单会话接口（session_id=0）仍指向桌面会话，
+ * 保证完整桌面链路与历史 JNI 调用不受影响。 */
+static struct session *session_by_id_locked(jlong session_id)
+{
+    if (session_id <= 0)
+        return &g_sessions[0];
+    for (int i = 0; i < MAX_SESSIONS; i++) {
+        if (g_sessions[i].running && g_sessions[i].session_id == session_id)
+            return &g_sessions[i];
+    }
+    return NULL;
+}
 
-/* 取帧端的目标帧率（= 编码器配置的帧率）。
- *
- * guest 是"被请求才画"：消费者发一条 buf_ready，它才渲染一帧。所以**消费端的
- * 请求节奏就是整个管线的帧率**。以前这里没有任何闸门，契约修好之后 guest 会
- * 全速画（实测 135~166 fps），而编码器只有 30 fps 的吞吐 —— 多出来的每秒 120 帧
- * 全堆进编码器输入队列：queue 203、backlog 5133ms、latency 2799ms，流控再把
- * 码率从 20Mbps 砍到 5Mbps。表现就是"越看越延迟 + 一动就糊"。
- *
- * 2026-12-06 19:38 真机实测。 */
-static volatile int g_target_fps = 30;
+static struct session *session_for_socket_locked(const char *socket_path)
+{
+    if (!socket_path || !socket_path[0])
+        return NULL;
+    for (int i = 0; i < MAX_SESSIONS; i++) {
+        if (g_sessions[i].running && g_sessions[i].socket_path[0] &&
+            strcmp(g_sessions[i].socket_path, socket_path) == 0)
+            return &g_sessions[i];
+    }
+    return NULL;
+}
 
-/* 输入侧计数（真正定义在后面，这里先声明，供诊断接口读取）。
- * 两种「静默丢输入」以前既不计数也不打日志：没有 consumer、daemon 处于 fallback。 */
-static unsigned g_inq_dropped, g_inq_sent, g_inq_failed, g_inq_noconsumer, g_inq_fallback;
-static int g_inq_head, g_inq_tail, g_inq_count;
+static struct session *session_get(jlong session_id)
+{
+    struct session *s;
+    pthread_mutex_lock(&g_sessions_lock);
+    s = session_by_id_locked(session_id);
+    pthread_mutex_unlock(&g_sessions_lock);
+    return s;
+}
+
+static struct session *session_alloc_for_id_locked(jlong session_id)
+{
+    if (session_id <= 0)
+        return &g_sessions[0];
+    struct session *existing = session_by_id_locked(session_id);
+    if (existing)
+        return existing;
+    for (int i = 1; i < MAX_SESSIONS; i++) {
+        if (!g_sessions[i].running && !g_sessions[i].daemon && !g_sessions[i].present_thread_up)
+            return &g_sessions[i];
+    }
+    return NULL;
+}
 
 /* 剪贴板：桌面(producer) → 安卓。目标对象由 Java 侧注册，
  * 方法名与上游 anland-termux Clipboard.java 完全一致。 */
 static JavaVM *g_jvm;
-static jobject g_clip_target;
-static jmethodID g_clip_set;
-static pthread_mutex_t g_clip_lock = PTHREAD_MUTEX_INITIALIZER;
 
 void handle_resource_request(struct display_ctx *ctx, struct OutputEvent *event);
 
-static void start_event_thread_locked(void);
-static void stop_event_thread(void);
-static int start_present_thread_locked(void);
-static void stop_present_thread(void);
+static void start_event_thread_locked(struct session *s);
+static void stop_event_thread(struct session *s);
+static int start_present_thread_locked(struct session *s);
+static void stop_present_thread(struct session *s);
 
 static void *daemon_main(void *arg)
 {
@@ -911,12 +960,14 @@ static void *audio_main(void *arg)
     return NULL;
 }
 
-static void stop_audio_thread(void)
+static void stop_audio_thread(struct session *s)
 {
-    g.audio_running = 0;
-    if (g.audio_thread_up) {
-        pthread_join(g.audio_thread, NULL);
-        g.audio_thread_up = 0;
+    if (!s)
+        return;
+    s->audio_running = 0;
+    if (s->audio_thread_up) {
+        pthread_join(s->audio_thread, NULL);
+        s->audio_thread_up = 0;
     }
 }
 
@@ -1355,9 +1406,31 @@ static int remote_blit(struct session *s, int idx)
          1.f,  1.f, 1.f, 0.f,
     };
     glUseProgram(s->egl_prog);
-    glViewport(0, 0, (GLsizei)s->width, (GLsizei)s->height);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
+    /* 画布尺寸：编码器=桌面尺寸；本地 SurfaceView=Surface 尺寸。 */
+    int dst_w = s->present_encoder ? (int)s->width
+                                  : (s->window_w > 0 ? (int)s->window_w : (int)s->width);
+    int dst_h = s->present_encoder ? (int)s->height
+                                  : (s->window_h > 0 ? (int)s->window_h : (int)s->height);
+    int vp_left = 0, vp_top = 0, vp_w = dst_w, vp_h = dst_h;
+    if (!s->present_encoder) {
+        pthread_mutex_lock(&g_lock);
+        if (s->viewport_width > 0 && s->viewport_height > 0) {
+            vp_left = s->viewport_left;
+            vp_top = s->viewport_top;
+            vp_w = s->viewport_width;
+            vp_h = s->viewport_height;
+        }
+        pthread_mutex_unlock(&g_lock);
+        if (vp_w > dst_w) vp_w = dst_w;
+        if (vp_h > dst_h) vp_h = dst_h;
+    }
+    /* 整张画布先清黑（留边区域），再把桌面画面画进等比视口。 */
+    glViewport(0, 0, (GLsizei)dst_w, (GLsizei)dst_h);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glViewport(vp_left, dst_h - vp_top - vp_h, (GLsizei)vp_w, (GLsizei)vp_h);
     glVertexAttribPointer((GLuint)s->egl_a_pos, 2, GL_FLOAT, GL_FALSE,
                           4 * sizeof(GLfloat), quad);
     glVertexAttribPointer((GLuint)s->egl_a_uv, 2, GL_FLOAT, GL_FALSE,
@@ -1381,7 +1454,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
 {
     display_ctx *ctx = NULL;
     int egl_ok = 0;
-    const unsigned long my_gen = g_present_gen;
+    const unsigned long my_gen = s->present_gen;
 
     /* 这里以前会把 remote_ahb_count 清零，然后每来一个线程就重新分配 4 块
      * 16MB 的 AHB —— 泄漏线程越多，CMA 掉得越快。现在环由会话持有，不清零。 */
@@ -1391,7 +1464,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     if (remote_ring_create(s, s->width, s->height) != 0)
         goto out;
 
-    for (int i = 0; i < 240 && s->running && s->present_running && g_present_gen == my_gen; i++) {
+    for (int i = 0; i < 240 && s->running && s->present_running && s->present_gen == my_gen; i++) {
         if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
             break;
         ctx = NULL;
@@ -1404,7 +1477,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     pthread_mutex_lock(&g_lock);
     s->consumer = ctx;
     s->connected = 1;
-    start_event_thread_locked();
+    start_event_thread_locked(s);
     pthread_mutex_unlock(&g_lock);
 
     if (set_screen_info(ctx, s->width, s->height, PIXEL_FORMAT_ABGR8888,
@@ -1426,11 +1499,20 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     }
 
     /* 编码器只接受可转换的 RGBA（RGBX 会被高通 C2 拒），EGL 的画布也要
-     * 跟它对上；这一步在 eglCreateWindowSurface 之前做完。 */
+     * 跟它对上；这一步在 eglCreateWindowSurface 之前做完。
+     * 本地 SurfaceView：EGL 画布用 Surface 自己的尺寸，桌面画面由 remote_blit
+     * 画进 viewport 矩形、其余填黑，这样 exact/custom/scaled 才能按比例显示，
+     * 不会被 SurfaceFlinger 拉成满屏。 */
+    int win_w = ANativeWindow_getWidth(win);
+    int win_h = ANativeWindow_getHeight(win);
+    int geom_w = is_encoder ? (int32_t)s->width : (int32_t)win_w;
+    int geom_h = is_encoder ? (int32_t)s->height : (int32_t)win_h;
     int geom_ret = ANativeWindow_setBuffersGeometry(
-        win, (int32_t)s->width, (int32_t)s->height, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
-    LOGI("%s画布 geometry_ret=%d format=%d", is_encoder ? "编码器" : "本地",
-         geom_ret, ANativeWindow_getFormat(win));
+        win, geom_w, geom_h, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM);
+    LOGI("%s画布 geometry_ret=%d format=%d canvas=%dx%d desktop=%ux%u",
+         is_encoder ? "编码器" : "本地", geom_ret, ANativeWindow_getFormat(win),
+         geom_w, geom_h, s->width, s->height);
+    s->present_encoder = is_encoder ? 1 : 0;
 
     if (remote_egl_init(s, win, !is_encoder) != 0)
         goto out;
@@ -1444,13 +1526,13 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     unsigned long long frames = 0, misses = 0, blit_fail = 0;
     unsigned long long hb_frames = 0;
     long hb_last = 0;
-    while (s->running && s->present_running && g_present_gen == my_gen) {
+    while (s->running && s->present_running && s->present_gen == my_gen) {
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
         if (hb_now != hb_last) {
             if (hb_last != 0)
                 LOGI("owned-present hb: target=%s fps=%d frames=%llu misses=%llu blit_fail=%llu fallback=%d slot=%d",
                      is_encoder ? "encoder" : "local",
-                     is_encoder ? g_target_fps : s->local_target_fps,
+                     is_encoder ? s->target_fps : s->local_target_fps,
                      hb_frames, misses, blit_fail, display_is_fallback(ctx),
                      slot % (s->remote_ahb_count > 0 ? s->remote_ahb_count : 1));
             hb_frames = 0;
@@ -1458,7 +1540,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
         }
 
         /* 帧率闸门：不追帧。落后超过 200ms 就重新对齐，避免限速失效时补帧风暴。 */
-        const int fps_now = is_encoder ? g_target_fps : s->local_target_fps;
+        const int fps_now = is_encoder ? s->target_fps : s->local_target_fps;
         const int64_t frame_interval = fps_now > 0 ? (1000000000LL / fps_now) : 0;
         if (frame_interval > 0) {
             const int64_t now_ns = monotonic_ns();
@@ -1494,7 +1576,7 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
         }
         int got_frame = 0, got_slot = -1;
         int fence = refresh_done_ex2(ctx, &got_frame, &got_slot);
-        if (!s->running || !s->present_running || g_present_gen != my_gen)
+        if (!s->running || !s->present_running || s->present_gen != my_gen)
             break;
         if (!got_frame) {
             /* 静态桌面下 guest 本来就可以不出帧：**同一个槽继续请求**，每 250ms
@@ -1545,6 +1627,11 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
         } else {
             frames++;
             hb_frames++;
+            /* Java WdBridge.frameCount() reads g.frames.  The host-AHB path
+             * used to increment only this thread-local counter, so the frame
+             * was really on screen while GuestAppSession kept showing
+             * "waiting for first frame" forever.  Keep both counters in sync. */
+            s->frames++;
             if (frames == 1)
                 LOGI("宿主呈现首帧已输出 target=%s slot=%d", is_encoder ? "encoder" : "local", use);
         }
@@ -1552,10 +1639,10 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     }
 
 out:
-    if (g_present_gen != my_gen)
+    if (s->present_gen != my_gen)
         LOGI("宿主呈现线程退出 target=%s（第 %lu 代被第 %lu 代取代）",
-             is_encoder ? "encoder" : "local", my_gen, g_present_gen);
-    stop_audio_thread();
+             is_encoder ? "encoder" : "local", my_gen, s->present_gen);
+    stop_audio_thread(s);
     pthread_mutex_lock(&g_lock);
     if (s->consumer == ctx)
         s->consumer = NULL;
@@ -1566,7 +1653,7 @@ out:
     (void)egl_ok;
     /* 只有当前代才有资格销毁会话级的环；被取代的旧代直接走开，
      * 否则它会把新代正在用的环释放掉（use-after-free）。 */
-    if (g_present_gen == my_gen)
+    if (s->present_gen == my_gen)
         remote_ring_destroy(s);
     return NULL;
 }
@@ -1576,8 +1663,10 @@ static void *present_main_body(void *arg);
 /* 统一在这里减计数：present_main_body 有十几处 return，逐处改容易漏。 */
 static void *present_main(void *arg)
 {
+    struct session *s = arg;
     void *rc = present_main_body(arg);
-    __sync_sub_and_fetch(&g_present_alive, 1);
+    if (s)
+        __sync_sub_and_fetch(&s->present_alive, 1);
     return rc;
 }
 
@@ -1585,8 +1674,8 @@ static void *present_main_body(void *arg)
 {
     struct session *s = arg;
     pthread_setname_np(pthread_self(), "HuskWDPresent");
-    const unsigned long my_gen = g_present_gen;
-    int alive = __sync_add_and_fetch(&g_present_alive, 1);
+    const unsigned long my_gen = s->present_gen;
+    int alive = __sync_add_and_fetch(&s->present_alive, 1);
     if (alive > 1)
         LOGE("呈现线程重叠！当前 %d 个同时活着（第 %lu 代）—— 会互相抢帧", alive, my_gen);
     ANativeWindow *win = NULL;
@@ -1629,16 +1718,22 @@ static void *present_main_body(void *arg)
     }
     LOGI("Surface 已稳定为 %dx%d（桌面请求 %ux%u）",
          screen_w, screen_h, s->width, s->height);
-    /* 旧驱动/高通保留“Surface 尺寸就是桌面尺寸”的原语义。
-     * 新版 Mali 的 host-present 路径保留设置算出来的桌面尺寸，Surface 只作为
-     * 显示目标，由系统按 SurfaceView 尺寸缩放；否则 exact/custom/scaled 设置
-     * 会被视图尺寸覆盖。 */
+    /* 正规分辨率：本地路径一律保留设置算出的桌面尺寸（native 会话启动时传的
+     * 就是视图尺寸，因此行为不变）。只有编码器目标仍以编码 Surface 尺寸为准。
+     * 旧的“Surface 尺寸覆盖桌面尺寸”就是 exact/custom/scaled 全被拉满的根因。 */
     if (target_kind == TARGET_ENCODER) {
         s->width = (uint32_t)screen_w;
         s->height = (uint32_t)screen_h;
     } else if (!newgen_host_present || s->width == 0 || s->height == 0) {
+        /* direct 路径：guest 直接渲染进 SurfaceView 的 BufferQueue，缓冲尺寸
+         * 必须等于 Surface 尺寸，这是它原本的语义。 */
         s->width = (uint32_t)screen_w;
         s->height = (uint32_t)screen_h;
+    } else {
+        /* host-ahb 路径（本机）：桌面缓冲保持设置分辨率（native=视图尺寸），
+         * remote_blit 再按 viewport 等比显示到 Surface 上，不再拉伸成满屏。 */
+        LOGI("WD 本地显示：桌面缓冲 %ux%u，Surface %dx%d（按视口等比显示）",
+             s->width, s->height, screen_w, screen_h);
     }
 
     /* 新驱动本地 SurfaceView 和远程编码器都走宿主自有线性 AHB 环：
@@ -1709,7 +1804,7 @@ static void *present_main_body(void *arg)
     }
 
     display_ctx *ctx = NULL;
-    for (int i = 0; i < 240 && s->running && s->present_running && g_present_gen == my_gen; i++) {
+    for (int i = 0; i < 240 && s->running && s->present_running && s->present_gen == my_gen; i++) {
         if (connect_to_deamon(&ctx, s->socket_path) == 0 && ctx)
             break;
         ctx = NULL;
@@ -1724,7 +1819,7 @@ static void *present_main_body(void *arg)
     pthread_mutex_lock(&g_lock);
     s->consumer = ctx;
     s->connected = 1;
-    start_event_thread_locked();
+    start_event_thread_locked(s);
     pthread_mutex_unlock(&g_lock);
     LOGI("consumer 已连接 %s (%dx%d@%u)", s->socket_path, s->width, s->height, s->refresh);
 
@@ -1755,7 +1850,7 @@ static void *present_main_body(void *arg)
     unsigned long long diag_refresh_miss = 0, diag_queue_fail = 0;
     int diag_logged_slot = -1;
     long hb_last = 0;
-    while (s->running && s->present_running && g_present_gen == my_gen) {
+    while (s->running && s->present_running && s->present_gen == my_gen) {
         long hb_now = (long)(monotonic_ns() / 1000000000ULL);
         if (hb_now != hb_last) {
             if (hb_last != 0)
@@ -1876,7 +1971,7 @@ static void *present_main_body(void *arg)
         int sret = -1;
         int selected = 0;
         int64_t t_select = monotonic_ns();
-        while (s->running && s->present_running && g_present_gen == my_gen && !selected) {
+        while (s->running && s->present_running && s->present_gen == my_gen && !selected) {
             sret = select_dmabuf(ctx, idx);
             if (sret != 0) {
                 if (diag_select_fail++ == 0 || (diag_select_fail % 120) == 0) {
@@ -1896,7 +1991,7 @@ static void *present_main_body(void *arg)
         }
         if (!selected) {
             s->anw.cancelBuffer(win, anb, -1);
-            if (!s->running || !s->present_running || g_present_gen != my_gen)
+            if (!s->running || !s->present_running || s->present_gen != my_gen)
                 break;
             /* 一直停在 fallback = guest 那边没回 FDS_READY（producer 没接上）。
              * 限流打一行，别把 buffer 冲掉。 */
@@ -1917,7 +2012,7 @@ static void *present_main_body(void *arg)
             LOGI("DIAG selected idx=%d select_ret=%d fallback=%d attempts=%llu",
                  idx, sret, display_is_fallback(ctx), diag_selected);
         }
-        while (s->running && s->present_running && g_present_gen == my_gen && !got_frame) {
+        while (s->running && s->present_running && s->present_gen == my_gen && !got_frame) {
             if (diag_refresh_wait++ == 0 || (diag_refresh_wait % 300) == 0) {
                 LOGI("DIAG refresh wait idx=%d fallback=%d call=%llu",
                      idx, display_is_fallback(ctx), diag_refresh_wait);
@@ -1945,7 +2040,7 @@ static void *present_main_body(void *arg)
             if (render_fence >= 0)
                 close(render_fence);
             s->anw.cancelBuffer(win, anb, -1);
-            if (!s->running || !s->present_running || g_present_gen != my_gen)
+            if (!s->running || !s->present_running || s->present_gen != my_gen)
                 break;
             /* 以前这里直接 break：present 线程一退出就再没人拉起，桌面从此永远
              * 黑屏（"不动就黑"）。改成回退到 select 重连，等 producer 回来。 */
@@ -2009,7 +2104,7 @@ static void *present_main_body(void *arg)
 
 out:
     /* 先停音频再断开 consumer：audio_main 还在用 consumer 的 audio fd。 */
-    stop_audio_thread();
+    stop_audio_thread(s);
     pthread_mutex_lock(&g_lock);
     if (s->consumer == ctx)
         s->consumer = NULL;
@@ -2021,29 +2116,25 @@ out:
     return NULL;
 }
 
-static void stop_present_thread(void)
+static void stop_present_thread(struct session *s)
 {
+    if (!s)
+        return;
     pthread_mutex_lock(&g_lock);
-    g.present_running = 0;
+    s->present_running = 0;
     pthread_mutex_unlock(&g_lock);
 
-    /* The producer keeps a 5 s refresh timeout; join also covers dequeueBuffer.
-     * The present thread owns display_ctx and disconnects it on exit. Never free
-     * the same ctx here: doing so races the thread that is still polling it. */
-    if (g.present_thread_up) {
-        int jr = pthread_join(g.present_thread, NULL);
+    if (s->present_thread_up) {
+        int jr = pthread_join(s->present_thread, NULL);
         if (jr == 0) {
-            g.present_thread_up = 0;
+            s->present_thread_up = 0;
         } else {
-            /* 已经被别人 join 掉了：这时线程确实不在了，但**不能**在
-             * present_thread_up 还代表"有新线程在跑"的时候清它，否则
-             * 下一个 start 会再造一个 → 两个呈现线程抢同一个环。 */
             LOGW("present join 返回 %d（多半已被并发 join），保留标志避免重复创建", jr);
         }
     }
     pthread_mutex_lock(&g_lock);
-    cleanup_dmabufs(&g);
-    g.connected = 0;
+    cleanup_dmabufs(s);
+    s->connected = 0;
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -2081,9 +2172,9 @@ static void *event_main(void *arg)
                 continue;
             if (poll_output_event_extend_data(ctx, buf, size, 5000) == 1) {
                 buf[size] = '\0';
-                pthread_mutex_lock(&g_clip_lock);
-                jobject target = g_clip_target;
-                jmethodID mid = g_clip_set;
+                pthread_mutex_lock(&s->clip_lock);
+                jobject target = s->clip_target;
+                jmethodID mid = s->clip_set;
                 if (target && mid) {
                     jstring jstr = (*env)->NewStringUTF(env, buf);
                     if (jstr) {
@@ -2091,7 +2182,7 @@ static void *event_main(void *arg)
                         (*env)->DeleteLocalRef(env, jstr);
                     }
                 }
-                pthread_mutex_unlock(&g_clip_lock);
+                pthread_mutex_unlock(&s->clip_lock);
                 LOGI("剪贴板：桌面 → 安卓 %u 字节", size);
             }
             free(buf);
@@ -2105,77 +2196,88 @@ static void *event_main(void *arg)
     return NULL;
 }
 
-static void start_event_thread_locked(void)
+static void start_event_thread_locked(struct session *s)
 {
-    if (g.event_thread_up)
+    if (!s || s->event_thread_up)
         return;
-    g.event_running = 1;
-    if (pthread_create(&g.event_thread, NULL, event_main, &g) != 0) {
-        g.event_running = 0;
+    s->event_running = 1;
+    if (pthread_create(&s->event_thread, NULL, event_main, s) != 0) {
+        s->event_running = 0;
         LOGE("事件线程创建失败");
         return;
     }
-    g.event_thread_up = 1;
-    LOGI("事件线程已启动（剪贴板 / 资源请求）");
+    s->event_thread_up = 1;
+    LOGI("事件线程已启动（剪贴板 / 资源请求）session=%lld", (long long)s->session_id);
 }
 
 /* 只能从非事件线程调用。 */
-static void stop_event_thread(void)
+static void stop_event_thread(struct session *s)
 {
-    if (!g.event_thread_up)
+    if (!s || !s->event_thread_up)
         return;
-    g.event_running = 0;
-    pthread_join(g.event_thread, NULL);
-    g.event_thread_up = 0;
+    s->event_running = 0;
+    pthread_join(s->event_thread, NULL);
+    s->event_thread_up = 0;
 }
 
-static int start_present_thread_locked(void)
+static int start_present_thread_locked(struct session *s)
 {
-    if (g.present_thread_up)
+    if (!s)
+        return -1;
+    if (s->present_thread_up)
         return 0;
-    g.present_running = 1;
+    s->present_running = 1;
     /* 先 +1 再 create：任何旧代下一次检查就知道自己过期了，自己退。 */
-    g_present_gen++;
-    int err = pthread_create(&g.present_thread, NULL, present_main, &g);
+    s->present_gen++;
+    int err = pthread_create(&s->present_thread, NULL, present_main, s);
     if (err != 0) {
-        g.present_running = 0;
+        s->present_running = 0;
         LOGE("呈现线程启动失败: %s", strerror(err));
         return -1;
     }
-    g_present_spawned++;
-    g.present_thread_up = 1;
+    s->present_spawned++;
+    s->present_thread_up = 1;
     return 0;
 }
 
-static void session_teardown(void)
+static void session_teardown(struct session *s)
 {
-    g.running = 0;
-    stop_event_thread();
-    stop_present_thread();
-    if (g.daemon) {
-        daemon_stop(g.daemon);
-        if (g.daemon_thread_up) {
-            pthread_join(g.daemon_thread, NULL);
-            g.daemon_thread_up = 0;
+    if (!s)
+        return;
+    s->running = 0;
+    stop_event_thread(s);
+    stop_present_thread(s);
+    if (s->daemon) {
+        daemon_stop(s->daemon);
+        if (s->daemon_thread_up) {
+            pthread_join(s->daemon_thread, NULL);
+            s->daemon_thread_up = 0;
         }
-        daemon_destroy(g.daemon);
-        g.daemon = NULL;
+        daemon_destroy(s->daemon);
+        s->daemon = NULL;
     }
     pthread_mutex_lock(&g_lock);
-    if (g.window) {
-        ANativeWindow_release(g.window);
-        g.window = NULL;
+    if (s->window) {
+        ANativeWindow_release(s->window);
+        s->window = NULL;
     }
-    cleanup_dmabufs(&g);
+    if (s->remote_window) {
+        ANativeWindow_release(s->remote_window);
+        s->remote_window = NULL;
+    }
+    s->remote_active = 0;
+    cleanup_dmabufs(s);
     pthread_mutex_unlock(&g_lock);
-    unlink(g.socket_path);
+    if (s->socket_path[0])
+        unlink(s->socket_path);
+    s->session_id = 0;
 }
 
-static void copy_socket_path(JNIEnv *env, jstring sock_path)
+static void copy_socket_path(JNIEnv *env, jstring sock_path, struct session *s)
 {
     const char *path = (*env)->GetStringUTFChars(env, sock_path, NULL);
     if (path) {
-        snprintf(g.socket_path, sizeof(g.socket_path), "%s", path);
+        snprintf(s->socket_path, sizeof(s->socket_path), "%s", path);
         (*env)->ReleaseStringUTFChars(env, sock_path, path);
     }
 }
@@ -2186,74 +2288,86 @@ static void copy_socket_path(JNIEnv *env, jstring sock_path)
 extern int husk_gbm_alloc_start(void);
 
 static jboolean start_listening(JNIEnv *env, jstring sock_path, jint width,
-                                jint height, jint refresh)
+                                jint height, jint refresh, jlong session_id)
 {
-    pthread_mutex_lock(&g_lock);
-    if (g.running) {
-        pthread_mutex_unlock(&g_lock);
+    pthread_mutex_lock(&g_sessions_lock);
+    struct session *s = session_alloc_for_id_locked(session_id);
+    if (!s) {
+        pthread_mutex_unlock(&g_sessions_lock);
+        LOGE("nativeListen: 没有空闲的 WD 会话槽位");
+        return JNI_FALSE;
+    }
+    if (s->running) {
+        pthread_mutex_unlock(&g_sessions_lock);
         return JNI_TRUE;
     }
-    memset(&g, 0, sizeof(g));
+    pthread_mutex_unlock(&g_sessions_lock);
+    memset(s, 0, sizeof(*s));
+    s->session_id = session_id;
+    pthread_mutex_init(&s->clip_lock, NULL);
     for (int i = 0; i < MAX_COLLECT_BUFS; i++) {
-        g.fds[i] = -1;
-        g.raw_fds[i] = -1;
+        s->fds[i] = -1;
+        s->raw_fds[i] = -1;
     }
-    g.width = width > 0 ? (uint32_t)width : 0;
-    g.height = height > 0 ? (uint32_t)height : 0;
-    g.refresh = refresh > 0 ? (uint32_t)refresh : 60;
-    pthread_mutex_unlock(&g_lock);
+    s->width = width > 0 ? (uint32_t)width : 0;
+    s->height = height > 0 ? (uint32_t)height : 0;
+    s->refresh = refresh > 0 ? (uint32_t)refresh : 60;
 
     if (!sock_path) {
         LOGE("nativeListen 参数为空");
         return JNI_FALSE;
     }
-    copy_socket_path(env, sock_path);
-    if (!g.socket_path[0]) {
+    copy_socket_path(env, sock_path, s);
+    if (!s->socket_path[0]) {
         LOGE("nativeListen socket 路径为空");
         return JNI_FALSE;
     }
 
-    if (anw_api_load(&g.anw) != 0) {
+    if (anw_api_load(&s->anw) != 0) {
         LOGE("ANativeWindow BufferQueue hidden API 缺失");
         return JNI_FALSE;
     }
 
     char dir[512];
-    snprintf(dir, sizeof(dir), "%s", g.socket_path);
+    snprintf(dir, sizeof(dir), "%s", s->socket_path);
     char *slash = strrchr(dir, '/');
     if (slash) {
         *slash = '\0';
         mkdir(dir, 0775);
     }
 
-    /* guest 侧 Chromium 的 gbm 缓冲来源，会话开始时就要在位。 */
     if (!husk_gbm_alloc_start())
         LOGW("HuskGbmAlloc 启动失败，Chromium 窗口将拿不到缓冲");
 
-    if (daemon_create(&g.daemon, g.socket_path) != 0) {
-        LOGE("daemon_create 失败: %s", g.socket_path);
-        g.daemon = NULL;
+    if (daemon_create(&s->daemon, s->socket_path) != 0) {
+        LOGE("daemon_create 失败: %s", s->socket_path);
+        s->daemon = NULL;
         return JNI_FALSE;
     }
-    g.running = 1;
-    if (pthread_create(&g.daemon_thread, NULL, daemon_main, g.daemon) != 0) {
+    s->running = 1;
+    if (pthread_create(&s->daemon_thread, NULL, daemon_main, s->daemon) != 0) {
         LOGE("daemon 线程创建失败");
-        g.running = 0;
-        daemon_destroy(g.daemon);
-        g.daemon = NULL;
+        s->running = 0;
+        daemon_destroy(s->daemon);
+        s->daemon = NULL;
         return JNI_FALSE;
     }
-    g.daemon_thread_up = 1;
-    LOGI("WD 监听已就绪 socket=%s 请求尺寸=%ux%u@%u（实际尺寸以 Surface 为准）",
-         g.socket_path, g.width, g.height, g.refresh);
+    s->daemon_thread_up = 1;
+    LOGI("WD 监听已就绪 socket=%s 请求尺寸=%ux%u@%u session=%lld",
+         s->socket_path, s->width, s->height, s->refresh, (long long)s->session_id);
     return JNI_TRUE;
 }
 
 static jboolean attach_surface(JNIEnv *env, jobject surface, jboolean host_present,
-                               jint target_fps)
+                               jint target_fps, jlong session_id)
 {
     if (!surface) {
         LOGE("attach 参数为空");
+        return JNI_FALSE;
+    }
+    struct session *s = session_get(session_id);
+    if (!s) {
+        LOGE("attach: session=%lld 不存在", (long long)session_id);
         return JNI_FALSE;
     }
     ANativeWindow *candidate = ANativeWindow_fromSurface(env, surface);
@@ -2273,99 +2387,93 @@ static jboolean attach_surface(JNIEnv *env, jobject surface, jboolean host_prese
     const int requested_fps = target_fps > 0 ? (int)target_fps : 0;
 
     pthread_mutex_lock(&g_lock);
-    if (!g.running) {
+    if (!s->running) {
         pthread_mutex_unlock(&g_lock);
         ANativeWindow_release(candidate);
         return JNI_FALSE;
     }
 
-    /* 本地桌面接管：远程编码器目标不能同时占着 guest 的输出环。用户从「局域网」
-     * 页回到桌面页时，服务可能还在跑（浏览器那边还要用），这里先把远程目标摘掉，
-     * 下面按本地 SurfaceView 重建呈现线程；远程那边下次有客户端连上会重新挂。 */
-    int remote_was_active = g.remote_active;
+    int remote_was_active = s->remote_active;
     if (remote_was_active) {
-        g.remote_active = 0;
-        ANativeWindow *old_remote = g.remote_window;
-        g.remote_window = NULL;
+        s->remote_active = 0;
+        ANativeWindow *old_remote = s->remote_window;
+        s->remote_window = NULL;
         pthread_mutex_unlock(&g_lock);
         if (old_remote)
             ANativeWindow_release(old_remote);
         LOGI("本地桌面接管：摘掉远程编码器目标");
         pthread_mutex_lock(&present_ctl_lock);
-        stop_present_thread();
+        stop_present_thread(s);
         pthread_mutex_unlock(&present_ctl_lock);
         pthread_mutex_lock(&g_lock);
     }
 
-    const int mode_changed = g.newgen_host_present != requested_host_present ||
-                             g.local_target_fps != requested_fps;
-    g.newgen_host_present = requested_host_present;
-    g.local_target_fps = requested_fps;
+    const int mode_changed = s->newgen_host_present != requested_host_present ||
+                             s->local_target_fps != requested_fps;
+    s->newgen_host_present = requested_host_present;
+    s->local_target_fps = requested_fps;
 
-    if (g.window == candidate && !remote_was_active) {
+    if (s->window == candidate && !remote_was_active) {
         ANativeWindow_release(candidate);
-        const int geometry_changed = g.window_w != (uint32_t)w || g.window_h != (uint32_t)h;
+        const int geometry_changed = s->window_w != (uint32_t)w || s->window_h != (uint32_t)h;
         if (!geometry_changed && !mode_changed) {
-            LOGI("WD Surface 未变化 %dx%d，后端=%s", w, h,
-                 g.newgen_host_present ? "host-ahb" : "direct");
+            LOGI("WD Surface 未变化 %dx%d，后端=%s session=%lld", w, h,
+                 s->newgen_host_present ? "host-ahb" : "direct", (long long)s->session_id);
             pthread_mutex_unlock(&g_lock);
             return JNI_TRUE;
         }
         pthread_mutex_unlock(&g_lock);
         pthread_mutex_lock(&present_ctl_lock);
-        stop_present_thread();
+        stop_present_thread(s);
         pthread_mutex_lock(&g_lock);
-        g.window_w = (uint32_t)w;
-        g.window_h = (uint32_t)h;
-        if (!g.newgen_host_present) {
-            g.width = (uint32_t)w;
-            g.height = (uint32_t)h;
+        s->window_w = (uint32_t)w;
+        s->window_h = (uint32_t)h;
+        if (s->width == 0 || s->height == 0) {
+            s->width = (uint32_t)w;
+            s->height = (uint32_t)h;
         }
-        int size_err = start_present_thread_locked();
+        int size_err = start_present_thread_locked(s);
         pthread_mutex_unlock(&g_lock);
         pthread_mutex_unlock(&present_ctl_lock);
-        if (size_err != 0) {
+        if (size_err != 0)
             return JNI_FALSE;
-        }
         LOGI("WD Surface 尺寸更新并重建 BufferQueue 环 %dx%d", w, h);
         return JNI_TRUE;
     }
 
-    if (g.window) {
+    if (s->window) {
         pthread_mutex_unlock(&g_lock);
         pthread_mutex_lock(&present_ctl_lock);
-        stop_present_thread();
+        stop_present_thread(s);
         pthread_mutex_unlock(&present_ctl_lock);
         pthread_mutex_lock(&g_lock);
-        if (g.window) {
-            ANativeWindow_release(g.window);
-            g.window = NULL;
+        if (s->window) {
+            ANativeWindow_release(s->window);
+            s->window = NULL;
         }
     }
-    g.window = candidate;
-    g.window_w = (uint32_t)w;
-    g.window_h = (uint32_t)h;
-    if (!g.newgen_host_present || g.width == 0 || g.height == 0) {
-        g.width = (uint32_t)w;
-        g.height = (uint32_t)h;
+    s->window = candidate;
+    s->window_w = (uint32_t)w;
+    s->window_h = (uint32_t)h;
+    if (s->width == 0 || s->height == 0) {
+        s->width = (uint32_t)w;
+        s->height = (uint32_t)h;
     }
     pthread_mutex_unlock(&g_lock);
-    /* 锁顺序统一为 ctl -> g_lock，避免和远程 attach 路径反向加锁死锁。 */
     pthread_mutex_lock(&present_ctl_lock);
     pthread_mutex_lock(&g_lock);
-    int win_err = start_present_thread_locked();
+    int win_err = start_present_thread_locked(s);
     if (win_err != 0) {
-        ANativeWindow_release(g.window);
-        g.window = NULL;
+        ANativeWindow_release(s->window);
+        s->window = NULL;
     }
     pthread_mutex_unlock(&g_lock);
     pthread_mutex_unlock(&present_ctl_lock);
-    if (win_err != 0) {
+    if (win_err != 0)
         return JNI_FALSE;
-    }
-    LOGI("WD 已挂上 SurfaceView %dx%d，后端=%s，桌面=%ux%u@%d",
-         w, h, g.newgen_host_present ? "host-ahb" : "direct", g.width, g.height,
-         g.local_target_fps);
+    LOGI("WD 已挂上 SurfaceView %dx%d，后端=%s，桌面=%ux%u@%d session=%lld",
+         w, h, s->newgen_host_present ? "host-ahb" : "direct", s->width, s->height,
+         s->local_target_fps, (long long)s->session_id);
     return JNI_TRUE;
 }
 
@@ -2379,10 +2487,15 @@ static jboolean attach_surface(JNIEnv *env, jobject surface, jboolean host_prese
  * 代价是同一时刻只有一个环：挂上远程之后本地 SurfaceView 不再出图（guest 只
  * 渲染一份）。换目标必须重建呈现线程，因为 guest 手里的 fd 属于旧队列。 */
 static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
-                                     jint height, jint buffer_count)
+                                     jint height, jint buffer_count, jlong session_id)
 {
     if (!surface) {
         LOGE("attachRemote 参数为空");
+        return JNI_FALSE;
+    }
+    struct session *s = session_get(session_id);
+    if (!s) {
+        LOGE("attachRemote: session=%lld 不存在", (long long)session_id);
         return JNI_FALSE;
     }
     ANativeWindow *candidate = ANativeWindow_fromSurface(env, surface);
@@ -2390,38 +2503,29 @@ static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
         LOGE("attachRemote: ANativeWindow_fromSurface 返回空");
         return JNI_FALSE;
     }
-    /* 注意：这里绝不能对编码器 Surface 调 setBuffersGeometry / setBufferCount。
-     * 两个都会让 MediaCodec 重建它的 graphic block 池，present 线程随后枚举到的
-     * fd 就作废了——症状是"网页一直等待首帧"，logcat 里刷
-     * `dequeued an unknown slot (… N slots known)`。池子归 codec，我们只读。 */
     int w = ANativeWindow_getWidth(candidate);
     int h = ANativeWindow_getHeight(candidate);
     LOGI("远程 Surface %dx%d", w, h);
 
     pthread_mutex_lock(&g_lock);
-    if (!g.running) {
+    if (!s->running) {
         pthread_mutex_unlock(&g_lock);
         ANativeWindow_release(candidate);
         return JNI_FALSE;
     }
     (void)buffer_count;
-    if (g.remote_window)
-        ANativeWindow_release(g.remote_window);
-    g.remote_window = candidate;
-    g.remote_active = 1;
-    int was_running = g.present_thread_up;
+    if (s->remote_window)
+        ANativeWindow_release(s->remote_window);
+    s->remote_window = candidate;
+    s->remote_active = 1;
+    int was_running = s->present_thread_up;
     pthread_mutex_unlock(&g_lock);
 
-    /* 远程可能先于本地 SurfaceView 挂上来（在「局域网」页里没有 SurfaceView），
-     * 那种情况呈现线程根本没起过，必须在这里拉起，否则 guest 拿不到 buffer、
-     * 一帧都不出，界面就永远卡在「等待首帧」。 */
-    /* stop→start 必须串行：并发 attach 会各自 join、各自 create，
-     * 直接造出多个 HuskWDPresent（现场见过 7 个）。 */
     pthread_mutex_lock(&present_ctl_lock);
     if (was_running)
-        stop_present_thread();
+        stop_present_thread(s);
     pthread_mutex_lock(&g_lock);
-    int err = start_present_thread_locked();
+    int err = start_present_thread_locked(s);
     pthread_mutex_unlock(&g_lock);
     pthread_mutex_unlock(&present_ctl_lock);
     if (err != 0) {
@@ -2432,14 +2536,17 @@ static jboolean attach_remote_surface(JNIEnv *env, jobject surface, jint width,
     return JNI_TRUE;
 }
 
-static jboolean detach_remote_surface(void)
+static jboolean detach_remote_surface(jlong session_id)
 {
+    struct session *s = session_get(session_id);
+    if (!s)
+        return JNI_FALSE;
     pthread_mutex_lock(&g_lock);
-    int was_active = g.remote_active;
-    g.remote_active = 0;
-    ANativeWindow *old = g.remote_window;
-    g.remote_window = NULL;
-    int was_running = g.present_thread_up;
+    int was_active = s->remote_active;
+    s->remote_active = 0;
+    ANativeWindow *old = s->remote_window;
+    s->remote_window = NULL;
+    int was_running = s->present_thread_up;
     pthread_mutex_unlock(&g_lock);
 
     if (old)
@@ -2448,9 +2555,9 @@ static jboolean detach_remote_surface(void)
         return JNI_TRUE;
     if (was_running) {
         pthread_mutex_lock(&present_ctl_lock);
-        stop_present_thread();
+        stop_present_thread(s);
         pthread_mutex_lock(&g_lock);
-        int err = start_present_thread_locked();
+        int err = start_present_thread_locked(s);
         pthread_mutex_unlock(&g_lock);
         pthread_mutex_unlock(&present_ctl_lock);
         if (err != 0) {
@@ -2465,10 +2572,11 @@ static jboolean detach_remote_surface(void)
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeAttachRemote(JNIEnv *env, jclass clazz,
                                                             jobject surface, jint width,
-                                                            jint height, jint buffer_count)
+                                                            jint height, jint buffer_count,
+                                                            jlong session_id)
 {
     (void)clazz;
-    return attach_remote_surface(env, surface, width, height, buffer_count);
+    return attach_remote_surface(env, surface, width, height, buffer_count, session_id);
 }
 
 static void read_small(const char *path, char *out, size_t cap)
@@ -2495,21 +2603,33 @@ static void read_small(const char *path, char *out, size_t cap)
  * 所以必须由这里导出，否则每次都得猜。
  */
 JNIEXPORT jstring JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativePresentDiag(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativePresentDiag(JNIEnv *env, jclass clazz,
+                                                           jlong session_id)
 {
     (void)clazz;
+    struct session *s = session_get(session_id);
     char out[4096];
     int off = 0;
     display_ctx *cc = NULL;
-    pthread_mutex_lock(&g_lock);
-    cc = g.consumer;
-    pthread_mutex_unlock(&g_lock);
+    if (s) {
+        pthread_mutex_lock(&g_lock);
+        cc = s->consumer;
+        pthread_mutex_unlock(&g_lock);
+    }
     off += snprintf(out + off, sizeof(out) - off,
-                    "alive=%d spawned=%d gen=%lu up=%d | "
+                    "session=%lld alive=%d spawned=%d gen=%lu up=%d | "
                     "input{sent=%u fail=%u noconsumer=%u fallback=%u q=%d consumer=%d fb=%d} | ",
-                    g_present_alive, g_present_spawned, g_present_gen, g.present_thread_up,
-                    g_inq_sent, g_inq_failed, g_inq_noconsumer, g_inq_fallback,
-                    g_inq_count, cc ? 1 : 0, cc ? display_is_fallback(cc) : -1);
+                    (long long)session_id,
+                    s ? s->present_alive : 0,
+                    s ? s->present_spawned : 0,
+                    s ? s->present_gen : 0UL,
+                    s ? s->present_thread_up : 0,
+                    s ? s->inq_sent : 0U,
+                    s ? s->inq_failed : 0U,
+                    s ? s->inq_noconsumer : 0U,
+                    s ? s->inq_fallback : 0U,
+                    s ? s->inq_count : 0,
+                    cc ? 1 : 0, cc ? display_is_fallback(cc) : -1);
 
     DIR *d = opendir("/proc/self/task");
     if (d) {
@@ -2535,7 +2655,6 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativePresentDiag(JNIEnv *env, jclass c
             char *rp = strrchr(st, ')');
             if (rp && rp[1] == ' ')
                 state = rp[2];
-            /* syscall 首字段是系统调用号；wchan 是内核等待点，两个一起看才能定位。 */
             char sysno[24] = "-";
             if (sc[0]) {
                 int k = 0;
@@ -2555,124 +2674,163 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativePresentDiag(JNIEnv *env, jclass c
 
 /* 取帧端帧率闸门（由 Kotlin 在 attach 前按编码器 profile 设置）。 */
 JNIEXPORT void JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeSetTargetFps(JNIEnv *env, jclass clazz, jint fps)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSetTargetFps(JNIEnv *env, jclass clazz,
+                                                             jint fps, jlong session_id)
 {
     (void)env; (void)clazz;
-    if (fps > 0 && fps <= 240)
-        g_target_fps = fps;
-    LOGI("取帧帧率上限 -> %d fps", g_target_fps);
+    struct session *s = session_get(session_id);
+    if (s && fps > 0 && fps <= 240)
+        s->target_fps = fps;
+    LOGI("取帧帧率上限 -> %d fps session=%lld", s ? s->target_fps : 0, (long long)session_id);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeDetachRemote(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeDetachRemote(JNIEnv *env, jclass clazz,
+                                                             jlong session_id)
 {
     (void)env;
     (void)clazz;
-    return detach_remote_surface();
+    return detach_remote_surface(session_id);
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeListen(JNIEnv *env, jclass clazz,
                                                       jstring sock_path, jint width,
-                                                      jint height, jint refresh)
+                                                      jint height, jint refresh,
+                                                      jlong session_id)
 {
     (void)clazz;
-    return start_listening(env, sock_path, width, height, refresh);
+    return start_listening(env, sock_path, width, height, refresh, session_id);
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeAttach(JNIEnv *env, jclass clazz,
                                                       jobject surface,
                                                       jboolean host_present,
-                                                      jint target_fps)
+                                                      jint target_fps,
+                                                      jlong session_id)
 {
     (void)clazz;
-    return attach_surface(env, surface, host_present, target_fps);
+    return attach_surface(env, surface, host_present, target_fps, session_id);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeDetach(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeDetach(JNIEnv *env, jclass clazz,
+                                                       jlong session_id)
 {
     (void)env;
     (void)clazz;
-    stop_present_thread();
+    struct session *s = session_get(session_id);
+    if (!s)
+        return JNI_FALSE;
+    stop_present_thread(s);
     pthread_mutex_lock(&g_lock);
-    if (g.window) {
-        ANativeWindow_release(g.window);
-        g.window = NULL;
+    if (s->window) {
+        ANativeWindow_release(s->window);
+        s->window = NULL;
     }
     pthread_mutex_unlock(&g_lock);
-    LOGI("WD 已摘下 SurfaceView（daemon 继续监听）");
+    LOGI("WD 已摘下 SurfaceView（daemon 继续监听）session=%lld", (long long)session_id);
     return JNI_TRUE;
 }
 
-/* Kept for the X11-compatible JNI surface. BufferQueue owns crop/transform now. */
+/* Anland/WD 正规分辨率：guest 缓冲按设置分辨率出图，宿主在 Surface 上按
+ * 这个视口等比显示（其余填黑）。BufferQueue 不再负责缩放铺满。 */
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeSetViewport(JNIEnv *env, jclass clazz,
                                                            jint left, jint top,
-                                                           jint right, jint bottom)
+                                                           jint right, jint bottom,
+                                                           jlong session_id)
 {
     (void)env;
     (void)clazz;
-    LOGI("WD 视口请求 [%d,%d][%d,%d]（BufferQueue 铺满 Surface）", left, top, right, bottom);
+    struct session *s = session_get(session_id);
+    if (!s)
+        return JNI_FALSE;
+    int vw = right - left;
+    int vh = bottom - top;
+    pthread_mutex_lock(&g_lock);
+    if (vw > 0 && vh > 0) {
+        s->viewport_left = left;
+        s->viewport_top = top;
+        s->viewport_width = vw;
+        s->viewport_height = vh;
+    } else {
+        s->viewport_left = s->viewport_top = 0;
+        s->viewport_width = s->viewport_height = 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+    LOGI("WD 视口 [%d,%d %dx%d]（等比显示，余区填黑）session=%lld", left, top, vw, vh,
+         (long long)session_id);
     return JNI_TRUE;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeStart(JNIEnv *env, jclass clazz,
                                                      jobject surface, jstring sock_path,
-                                                     jint width, jint height, jint refresh)
+                                                     jint width, jint height, jint refresh,
+                                                     jlong session_id)
 {
     (void)clazz;
-    if (!start_listening(env, sock_path, width, height, refresh))
+    if (!start_listening(env, sock_path, width, height, refresh, session_id))
         return JNI_FALSE;
-    return attach_surface(env, surface, JNI_FALSE, refresh);
+    return attach_surface(env, surface, JNI_FALSE, refresh, session_id);
 }
 
 JNIEXPORT void JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeStop(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeStop(JNIEnv *env, jclass clazz,
+                                                    jlong session_id)
 {
     (void)env;
     (void)clazz;
-    /* 只在置标志时持锁：session_teardown() 要 join 呈现线程，而呈现线程
-     * 每帧都会拿 g_lock，持锁 join = 死锁。 */
+    struct session *s = session_get(session_id);
+    if (!s)
+        return;
     pthread_mutex_lock(&g_lock);
-    g.running = 0;
+    s->running = 0;
     pthread_mutex_unlock(&g_lock);
-    session_teardown();
-    LOGI("WD 显示链已停止");
+    session_teardown(s);
+    LOGI("WD 显示链已停止 session=%lld", (long long)session_id);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeIsRunning(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeIsRunning(JNIEnv *env, jclass clazz,
+                                                         jlong session_id)
 {
     (void)env;
     (void)clazz;
-    return g.running ? JNI_TRUE : JNI_FALSE;
+    struct session *s = session_get(session_id);
+    return (s && s->running) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeIsConnected(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeIsConnected(JNIEnv *env, jclass clazz,
+                                                           jlong session_id)
 {
     (void)env;
     (void)clazz;
-    return g.connected ? JNI_TRUE : JNI_FALSE;
+    struct session *s = session_get(session_id);
+    return (s && s->connected) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeFrameCount(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeFrameCount(JNIEnv *env, jclass clazz,
+                                                          jlong session_id)
 {
     (void)env;
     (void)clazz;
-    return (jlong)g.frames;
+    struct session *s = session_get(session_id);
+    return s ? (jlong)s->frames : 0LL;
 }
 
 JNIEXPORT jint JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass clazz,
+                                                           jlong session_id)
 {
     (void)env;
     (void)clazz;
-    return g.buf_count;
+    struct session *s = session_get(session_id);
+    return s ? s->buf_count : 0;
 }
 
 /* ---------------- 输入 ----------------
@@ -2694,17 +2852,22 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeBufferCount(JNIEnv *env, jclass c
  * 现在：JNI 只把事件丢进一个有界队列立刻返回；一个专门的写线程按 FIFO 去投。
  * 队列满了丢最旧的（丢一条移动没人看得出来），永远不阻塞调用方。 */
 #define INPUT_QUEUE_CAP 512
-static struct InputEvent g_inq[INPUT_QUEUE_CAP];
+struct queued_input {
+    jlong session_id;
+    struct InputEvent ev;
+};
+static struct queued_input g_inq[INPUT_QUEUE_CAP];
 static pthread_mutex_t g_inq_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_inq_cond = PTHREAD_COND_INITIALIZER;
 static int g_inq_started;
-
+static int g_inq_head, g_inq_tail, g_inq_count;
+static unsigned g_inq_dropped;
 
 static void *input_writer_main(void *arg)
 {
     (void)arg;
     for (;;) {
-        struct InputEvent ev;
+        struct queued_input qi;
         pthread_mutex_lock(&g_inq_lock);
         while (g_inq_count == 0) {
             struct timespec ts;
@@ -2712,36 +2875,43 @@ static void *input_writer_main(void *arg)
             ts.tv_sec += 1;
             pthread_cond_timedwait(&g_inq_cond, &g_inq_lock, &ts);
         }
-        ev = g_inq[g_inq_head];
+        qi = g_inq[g_inq_head];
         g_inq_head = (g_inq_head + 1) % INPUT_QUEUE_CAP;
         g_inq_count--;
         pthread_mutex_unlock(&g_inq_lock);
 
-        display_ctx *ctx;
-        pthread_mutex_lock(&g_lock);
-        ctx = g.consumer;
-        int running = g.running;
-        pthread_mutex_unlock(&g_lock);
-        if (!ctx || !running) {
-            g_inq_noconsumer++;
+        struct session *s = session_get(qi.session_id);
+        display_ctx *ctx = NULL;
+        int running = 0;
+        if (s) {
+            pthread_mutex_lock(&g_lock);
+            ctx = s->consumer;
+            running = s->running;
+            pthread_mutex_unlock(&g_lock);
+        }
+        if (!s || !ctx || !running) {
+            if (s)
+                __sync_add_and_fetch(&s->inq_noconsumer, 1);
             continue;
         }
         if (display_is_fallback(ctx)) {
-            g_inq_fallback++;
+            __sync_add_and_fetch(&s->inq_fallback, 1);
             continue;
         }
 
-        int rc = push_input_event(ctx, &ev);
-        g_inq_sent++;
+        int rc = push_input_event(ctx, &qi.ev);
+        unsigned sent = __sync_add_and_fetch(&s->inq_sent, 1);
         if (rc < 0) {
-            if ((g_inq_failed++ % 120) == 0)
-                LOGE("输入发送失败（guest 未取走），累计 %u", g_inq_failed);
-        } else if (g_inq_sent % 120 == 0) {
-            if (ev.type == INPUT_TYPE_POINTER_MOTION)
-                LOGI("输入 type=%u xy=%.1f,%.1f", ev.type,
-                     (double)ev.pointer_motion.x, (double)ev.pointer_motion.y);
+            unsigned failed = __sync_add_and_fetch(&s->inq_failed, 1);
+            if ((failed % 120) == 0)
+                LOGE("输入发送失败 session=%lld（guest 未取走），累计 %u",
+                     (long long)s->session_id, failed);
+        } else if (sent % 120 == 0) {
+            if (qi.ev.type == INPUT_TYPE_POINTER_MOTION)
+                LOGI("输入 session=%lld type=%u xy=%.1f,%.1f", (long long)s->session_id,
+                     qi.ev.type, (double)qi.ev.pointer_motion.x, (double)qi.ev.pointer_motion.y);
             else
-                LOGI("输入 type=%u", ev.type);
+                LOGI("输入 session=%lld type=%u", (long long)s->session_id, qi.ev.type);
         }
     }
     return NULL;
@@ -2760,7 +2930,7 @@ static void ensure_input_writer(void)
     pthread_mutex_unlock(&g_inq_lock);
 }
 
-static int push_ev(struct InputEvent *ev)
+static int push_ev(struct InputEvent *ev, jlong session_id)
 {
     ensure_input_writer();
     pthread_mutex_lock(&g_inq_lock);
@@ -2770,7 +2940,8 @@ static int push_ev(struct InputEvent *ev)
         if (g_inq_dropped++ % 120 == 0)
             LOGE("输入队列满，丢最旧事件（累计 %u）", g_inq_dropped);
     }
-    g_inq[g_inq_tail] = *ev;
+    g_inq[g_inq_tail].session_id = session_id;
+    g_inq[g_inq_tail].ev = *ev;
     g_inq_tail = (g_inq_tail + 1) % INPUT_QUEUE_CAP;
     g_inq_count++;
     pthread_cond_signal(&g_inq_cond);
@@ -2781,10 +2952,10 @@ static int push_ev(struct InputEvent *ev)
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativePointerMotion(JNIEnv *env, jclass clazz,
                                                              jfloat x, jfloat y,
-                                                             jfloat dx, jfloat dy)
+                                                             jfloat dx, jfloat dy,
+                                                             jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_POINTER_MOTION;
@@ -2792,48 +2963,44 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativePointerMotion(JNIEnv *env, jclass
     ev.pointer_motion.y = y;
     ev.pointer_motion.dx = dx;
     ev.pointer_motion.dy = dy;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativePointerButton(JNIEnv *env, jclass clazz,
-                                                             jint button, jboolean pressed)
+                                                             jint button, jboolean pressed,
+                                                             jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_POINTER_BUTTON;
     ev.pointer_button.button = (uint32_t)button;
     ev.pointer_button.pressed = pressed ? 1 : 0;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativePointerAxis(JNIEnv *env, jclass clazz,
                                                            jint axis, jfloat value,
-                                                           jint discrete)
+                                                           jint discrete, jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_POINTER_AXIS;
     ev.pointer_axis.axis = (uint32_t)axis;
     ev.pointer_axis.value = value;
-    /* discrete ≠ 0 时 mutter 还会发 notify_discrete_scroll，
-     * Xwayland / GTK 才按“格”滚（否则只有 Clutter 侧连续滚动生效）。 */
     ev.pointer_axis.discrete = (int32_t)discrete;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeTouch(JNIEnv *env, jclass clazz,
                                                      jint action, jfloat x, jfloat y,
-                                                     jint pointer_id)
+                                                     jint pointer_id, jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_TOUCH;
@@ -2841,79 +3008,87 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeTouch(JNIEnv *env, jclass clazz,
     ev.touch.x = x;
     ev.touch.y = y;
     ev.touch.pointer_id = pointer_id;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
-/* anland 的触摸是**批**语义：一批点用 TOUCH_FRAME 收尾。
- * 只发 TOUCH 不发 FRAME，mutter 会一直等这个批（日志
- * "Anland input dropped an incomplete touch frame"），随后 139。 */
 JNIEXPORT jint JNICALL
-Java_com_doro_terminal_shell_wd_WdBridge_nativeTouchFrame(JNIEnv *env, jclass clazz)
+Java_com_doro_terminal_shell_wd_WdBridge_nativeTouchFrame(JNIEnv *env, jclass clazz,
+                                                          jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_TOUCH_FRAME;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeKey(JNIEnv *env, jclass clazz,
-                                                   jint action, jint keycode)
+                                                   jint action, jint keycode,
+                                                   jlong session_id)
 {
-    (void)env;
-    (void)clazz;
+    (void)env; (void)clazz;
     struct InputEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = INPUT_TYPE_KEY;
     ev.key.action = action;
     ev.key.keycode = keycode;
-    return push_ev(&ev);
+    return push_ev(&ev, session_id);
 }
 
-/* ---------------- 剪贴板 ----------------
- *
- * 协议两端都在：guest 侧 mutter 有 meta-anland-clipboard.c（已编进后端），
- * 应用侧此前一行都没有——输出事件没人读、也没有发送入口。
- * Java 侧目标对象的方法名照上游 anland-termux `Clipboard.java`：
- *   void nativeSetClipboardText(String text)
- */
 JNIEXPORT void JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeSetClipboardTarget(JNIEnv *env, jclass clazz,
-                                                                 jobject target)
+                                                                 jobject target,
+                                                                 jlong session_id)
 {
     (void)clazz;
     if (g_jvm == NULL)
         (*env)->GetJavaVM(env, &g_jvm);
+    struct session *s = session_get(session_id);
+    if (!s)
+        return;
 
-    pthread_mutex_lock(&g_clip_lock);
-    if (g_clip_target) {
-        (*env)->DeleteGlobalRef(env, g_clip_target);
-        g_clip_target = NULL;
+    pthread_mutex_lock(&s->clip_lock);
+    if (s->clip_target) {
+        (*env)->DeleteGlobalRef(env, s->clip_target);
+        s->clip_target = NULL;
     }
-    g_clip_set = NULL;
+    s->clip_set = NULL;
     if (target) {
         jclass cls = (*env)->GetObjectClass(env, target);
         jmethodID mid = (*env)->GetMethodID(env, cls, "nativeSetClipboardText", "(Ljava/lang/String;)V");
         if (mid) {
-            g_clip_target = (*env)->NewGlobalRef(env, target);
-            g_clip_set = mid;
-            LOGI("剪贴板回调目标已注册");
+            s->clip_target = (*env)->NewGlobalRef(env, target);
+            s->clip_set = mid;
+            LOGI("剪贴板回调目标已注册 session=%lld", (long long)session_id);
         } else {
             LOGE("nativeSetClipboardText 方法未找到");
         }
         (*env)->DeleteLocalRef(env, cls);
     }
-    pthread_mutex_unlock(&g_clip_lock);
+    pthread_mutex_unlock(&s->clip_lock);
+}
+
+static display_ctx *session_consumer_snapshot(struct session *s)
+{
+    if (!s)
+        return NULL;
+    display_ctx *ctx;
+    pthread_mutex_lock(&g_lock);
+    ctx = s->consumer;
+    pthread_mutex_unlock(&g_lock);
+    return ctx;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeSendClipboard(JNIEnv *env, jclass clazz,
-                                                            jbyteArray data)
+                                                            jbyteArray data,
+                                                            jlong session_id)
 {
     (void)clazz;
-    if (!g.consumer || !data)
+    struct session *s = session_get(session_id);
+    display_ctx *ctx = session_consumer_snapshot(s);
+    if (!ctx || !data)
         return -1;
 
     jsize len = (*env)->GetArrayLength(env, data);
@@ -2929,28 +3104,22 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeSendClipboard(JNIEnv *env, jclass
         .type = INPUT_TYPE_CLIPBOARD,
         .clipboard = { .size = (uint32_t) len },
     };
-    int r = push_input_event_with_length(g.consumer, &ev, buf, (size_t) len);
+    int r = push_input_event_with_length(ctx, &ev, buf, (size_t) len);
     free(buf);
-    LOGI("剪贴板：安卓 → 桌面 %d 字节 ret=%d", (int) len, r);
+    LOGI("剪贴板：安卓 → 桌面 %d 字节 ret=%d session=%lld", (int) len, r,
+         (long long)session_id);
     return r == 0 ? 0 : -1;
 }
 
-/* ---------------- 系统输入法（手机软键盘） ----------------
- *
- * 协议两端本来都在：guest 侧 meta-anland-input.c 已经处理
- * ANLAND_DEVICE_IN_TEXT_INPUT（协议 INPUT_TYPE_TEXT_INPUT，载荷是裸 UTF-8，
- * 和剪贴板同一种带长度的消息）。应用侧此前没有发送入口，而桌面画布是
- * Surface、没有 InputConnection，所以手机自带的软键盘一个字也进不来。
- *
- * Java 侧照 anland-termux `SystemIME.java`：隐藏 EditText 接 IME，
- * commitText / setComposingText 立即转发，编辑键转 evdev 敲击。
- */
 JNIEXPORT jint JNICALL
 Java_com_doro_terminal_shell_wd_WdBridge_nativeTextInput(JNIEnv *env, jclass clazz,
-                                                         jbyteArray data)
+                                                         jbyteArray data,
+                                                         jlong session_id)
 {
     (void)clazz;
-    if (!g.consumer || !data)
+    struct session *s = session_get(session_id);
+    display_ctx *ctx = session_consumer_snapshot(s);
+    if (!ctx || !data)
         return -1;
 
     jsize len = (*env)->GetArrayLength(env, data);
@@ -2966,7 +3135,7 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeTextInput(JNIEnv *env, jclass cla
         .type = INPUT_TYPE_TEXT_INPUT,
         .text_input = { .size = (uint32_t) len },
     };
-    int r = push_input_event_with_length(g.consumer, &ev, buf, (size_t) len);
+    int r = push_input_event_with_length(ctx, &ev, buf, (size_t) len);
     free(buf);
     return r == 0 ? 0 : -1;
 }

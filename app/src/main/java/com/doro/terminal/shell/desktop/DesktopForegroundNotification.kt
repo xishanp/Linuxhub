@@ -11,26 +11,44 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.doro.terminal.shell.R
+import com.java.myapplication.IslandSettings
 import com.java.myapplication.MainActivity
 
 /** Shared foreground notification for the two processes that carry a desktop session. */
 object DesktopForegroundNotification {
     const val CHANNEL_ID = "linuxhub_desktop_session"
+    const val ISLAND_CHANNEL_ID = "linuxhub_desktop_island_public"
     const val NOTIFICATION_ID = 4101
+    const val EXTRA_OPEN_DESKTOP = "com.java.myapplication.OPEN_DESKTOP"
 
     fun startForeground(service: Service) {
         ensureChannel(service)
         service.startForeground(NOTIFICATION_ID, build(service))
+        VivoIslandNotifier.sync(service, running = true)
+    }
+
+    fun refresh(context: Context) {
+        if (!LinuxHubDesktopSession.status(context).running) {
+            VivoIslandNotifier.end(context)
+            return
+        }
+        ensureChannel(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, build(context))
+        VivoIslandNotifier.sync(context, running = true)
     }
 
     fun dismiss(service: Service) {
         val manager = service.getSystemService(NotificationManager::class.java)
         manager.cancel(NOTIFICATION_ID)
+        VivoIslandNotifier.end(service)
     }
 
     private fun build(context: Context): Notification {
+        val islandEnabled = IslandSettings.enabled(context)
         val openApp = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (islandEnabled) putExtra(EXTRA_OPEN_DESKTOP, true)
         }
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -49,7 +67,14 @@ object DesktopForegroundNotification {
             forceStop,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return Notification.Builder(context, CHANNEL_ID)
+        val startedAt = LinuxHubDesktopSession.startedAtMillis()
+            .takeIf { it > 0L } ?: System.currentTimeMillis()
+        val channelId = if (islandEnabled && !VivoIslandNotifier.isVivoDevice(context)) {
+            ISLAND_CHANNEL_ID
+        } else {
+            CHANNEL_ID
+        }
+        val builder = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_linuxhub)
             .setContentTitle(context.getString(R.string.desktop_session_notification_title))
             .setContentText(context.getString(R.string.desktop_session_notification_text))
@@ -62,8 +87,17 @@ object DesktopForegroundNotification {
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .build()
+        if (islandEnabled) {
+            builder
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setWhen(startedAt)
+                .setUsesChronometer(true)
+                .setShowWhen(true)
+            PublicIslandNotifier.apply(context, builder)
+        } else {
+            builder.setShowWhen(false)
+        }
+        return builder.build()
     }
 
     private fun ensureChannel(context: Context) {
@@ -76,6 +110,18 @@ object DesktopForegroundNotification {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = context.getString(R.string.desktop_session_notification_text)
+                setShowBadge(false)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                ISLAND_CHANNEL_ID,
+                "LinuxHub 上岛",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Ubuntu 桌面运行状态"
+                setSound(null, null)
+                enableVibration(false)
                 setShowBadge(false)
             },
         )

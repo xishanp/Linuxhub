@@ -14,11 +14,11 @@ class DesktopCompatibilityTest {
         assertTrue(script.contains("/usr/local/bin/doro-x11-control"))
         assertTrue(script.contains("clipboard-daemon"))
         assertTrue(script.contains("@linuxhub-clipboard-doro"))
-        assertTrue(script.contains("doro_gpu_mode=software"))
+        assertTrue(script.contains("doro_gpu_mode=zink"))
         assertTrue(script.contains("doro_gpu_capability=kgsl"))
-        assertTrue(script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
-        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=kgsl"))
-        assertFalse(script.contains("GALLIUM_DRIVER=zink"))
+        assertTrue(script.contains("GALLIUM_DRIVER=zink"))
+        assertFalse(script.contains("LIBGL_ALWAYS_SOFTWARE=1"))
+        assertFalse(script.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"))
     }
 
     @Test fun desktopLaunchQueueUsesValidShellSyntax() {
@@ -215,12 +215,12 @@ class DesktopCompatibilityTest {
         }
     }
 
-    @Test fun kgslCapabilityNeverAcceleratesTheDesktopSession() {
+    @Test fun kgslCapabilityUsesSharedHardwareSession() {
         val script = DesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.KGSL)
-        assertTrue(script.contains("doro_gpu_mode=software"))
+        assertTrue(script.contains("doro_gpu_mode=zink"))
         assertTrue(script.contains("doro_gpu_capability=kgsl"))
-        assertTrue(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
-        assertTrue(script.contains("unset MESA_LOADER_DRIVER_OVERRIDE"))
+        assertTrue(script.contains("GALLIUM_DRIVER=zink"))
+        assertFalse(script.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"))
         assertFalse(script.contains("timeout 8 glxinfo -B"))
     }
 

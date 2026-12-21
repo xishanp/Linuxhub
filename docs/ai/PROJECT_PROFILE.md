@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` and the public GitHub Release on 2026-12-16. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` and the public GitHub Release on 2026-12-21. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -23,15 +23,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Hades |
-| `versionCode` | 203 |
-| Current public APK | LinuxHub-Myth-Hades.apk, 1,957,430,258 bytes |
-| APK SHA-256 | `e80fc50a9ee224433244bb0226b460ce87451fd37ed6d5c92b1f8376d4dbbc09` |
-| Runtime | Husk 0.0.41, asset revision `husk-runtime-pathfast-20261214` |
+| GNOME release name | Myth-Hera |
+| `versionCode` | 204 |
+| Current public APK | LinuxHub-Myth-Hera.apk, 1,943,104,511 bytes |
+| APK SHA-256 | `bdeac4b11ebdd463c86c5beda26d9036629b4609040d47d9fd3948612428507f` |
+| Runtime | Husk 0.0.43, asset revision `husk-runtime-0.0.43-20261221` |
 | Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
 | System image | `rootfs-gnome-arm64.bin`, 1,619,248,700 bytes, SHA-256 `2837e130deb4393d9b69d3d90d4f8393d0ff327e9c684877cc12c3e821e9e733` |
-| Husk loader SHA-256 | `91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f` |
+| Husk loader SHA-256 | `784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d` |
 | Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 

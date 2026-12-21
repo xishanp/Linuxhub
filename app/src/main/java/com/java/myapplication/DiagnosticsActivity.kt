@@ -3,6 +3,8 @@ package com.java.myapplication
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import com.doro.terminal.shell.apps.GuestAppSession
+import com.doro.terminal.shell.apps.GuestGuiApps
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.linux.GpuProfile
 import com.doro.terminal.shell.linux.LinuxContainerManager
@@ -22,6 +24,7 @@ class DiagnosticsActivity : Activity() {
         when {
             intent?.getBooleanExtra(EXTRA_START_DESKTOP, false) == true -> startDesktop()
             intent?.getBooleanExtra(EXTRA_INITIALIZE_CONTAINER, false) == true -> initializeContainer()
+            intent?.getStringExtra(EXTRA_GUEST_APP) != null -> startGuestApp(intent.getStringExtra(EXTRA_GUEST_APP)!!)
             else -> writeText(COMMAND_RESULT_FILE, "ignored\n")
         }
         finish()
@@ -143,6 +146,34 @@ class DiagnosticsActivity : Activity() {
         }, "linuxhub-diagnostics-init").start()
     }
 
+    /**
+     * P0 探针入口：只读运行一个最小会话（mutter --wd + 一个 DEB 应用），不启动
+     * gnome-shell。`desktop_id` 传 `.desktop` 文件名（含 .desktop 或不含都行）。
+     */
+    private fun startGuestApp(desktopId: String) {
+        val resultDir = getExternalFilesDir(null) ?: filesDir
+        val out = File(resultDir, GUEST_APP_RESULT_FILE)
+        val rcFile = File(resultDir, GUEST_APP_RC_FILE)
+        out.writeText("GUEST_APP_STARTING desktop=$desktopId\n")
+        rcFile.writeText("")
+        Thread({
+            try {
+                val manager = LinuxContainerManager(applicationContext)
+                val entries = GuestGuiApps.list(applicationContext)
+                val entry = entries.firstOrNull {
+                    it.source == desktopId || it.source.removeSuffix(".desktop") == desktopId
+                } ?: error("找不到 .desktop：$desktopId（可用 ${entries.size} 个）")
+                val target = GuestAppSession.targetOf(entry) ?: error("${entry.source} 没有 Exec")
+                val status = GuestAppSession.start(applicationContext, target)
+                out.appendText("GUEST_APP_STARTED running=${status.running} target=${target.desktopId} exec=${target.exec}\n")
+                rcFile.writeText("0\n")
+            } catch (error: Throwable) {
+                out.appendText("GUEST_APP_FAIL\n${error.stackTraceToString()}\n")
+                rcFile.writeText("1\n")
+            }
+        }, "linuxhub-guest-app-probe").start()
+    }
+
     private fun writeText(name: String, text: String) {
         val dir = getExternalFilesDir(null) ?: filesDir
         runCatching {
@@ -162,5 +193,9 @@ class DiagnosticsActivity : Activity() {
         const val INIT_PROGRESS_FILE = "linuxhub-diagnostics-init.progress"
         const val INIT_RESULT_FILE = "linuxhub-diagnostics-init.out"
         const val INIT_RC_FILE = "linuxhub-diagnostics-init.rc"
+
+        const val EXTRA_GUEST_APP = "guest_app_desktop_id"
+        const val GUEST_APP_RESULT_FILE = "linuxhub-guest-app.out"
+        const val GUEST_APP_RC_FILE = "linuxhub-guest-app.rc"
     }
 }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+    <schema id="org.gnome.shell.extensions.linuxhub-stage-manager"
+            path="/org/gnome/shell/extensions/linuxhub-stage-manager/">
+        <!-- The recovered Apple action names are verified; these keycaps are
+             provisional LinuxHub defaults because the reverse document marks
+             Apple's real HotKey defaults as NOT VERIFIED. Super+Alt+Left/Right
+             are intentionally avoided because GNOME 46 uses them for workspace
+             switching. -->
+        <key name="toggle-stage-manager" type="as">
+            <default><![CDATA[['<Super><Alt>s']]]></default>
+            <summary>Toggle Stage Manager</summary>
+            <description>Provisional LinuxHub shortcut for ToggleStageManager.</description>
+        </key>
+        <key name="cycle-stage-forward" type="as">
+            <default><![CDATA[['<Super><Alt>Page_Down']]]></default>
+            <summary>Cycle Stage Forward</summary>
+            <description>Provisional LinuxHub shortcut for StageManagerGlobalCycleForward.</description>
+        </key>
+        <key name="cycle-stage-backward" type="as">
+            <default><![CDATA[['<Super><Alt>Page_Up']]]></default>
+            <summary>Cycle Stage Backward</summary>
+            <description>Provisional LinuxHub shortcut for StageManagerGlobalCycleBackward.</description>
+        </key>
+        <key name="cycle-window-forward" type="as">
+            <default><![CDATA[['<Super><Alt>Down']]]></default>
+            <summary>Cycle Window Forward</summary>
+            <description>Provisional LinuxHub shortcut for StageManagerFrontmostAppCycleForward.</description>
+        </key>
+        <key name="cycle-window-backward" type="as">
+            <default><![CDATA[['<Super><Alt>Up']]]></default>
+            <summary>Cycle Window Backward</summary>
+            <description>Provisional LinuxHub shortcut for StageManagerFrontmostAppCycleBackward.</description>
+        </key>
+    </schema>
+</schemalist>

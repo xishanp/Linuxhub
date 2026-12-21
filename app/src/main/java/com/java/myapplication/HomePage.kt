@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -59,10 +59,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.lotus.liquidglass.LiquidGlassSurface
 import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.ContainerConfig
+import com.doro.terminal.shell.linux.ContainerPaths
+import com.doro.terminal.shell.linux.GpuRenderMode
+import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -71,8 +73,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 
-private val HomeReady = Color(0xFF2E9D57)
-private val HomeWarning = Color(0xFFB25000)
+internal val HomeReady = Color(0xFF2E9D57)
+internal val HomeWarning = Color(0xFFB25000)
 private val HomeHairline = AppleHairline.copy(alpha = 0.58f)
 
 @Immutable
@@ -83,6 +85,7 @@ private data class HomeLiveState(
     val totalStorage: Long = 0L,
     val desktop: LinuxHubDesktopSession.Status? = null,
     val network: HomeNetworkState = HomeNetworkState(),
+    val sharedGpuMode: GpuRenderMode? = null,
 )
 
 @Immutable
@@ -103,6 +106,7 @@ internal fun HomePage(
     onOpenUsb: () -> Unit,
     onOpenLan: () -> Unit,
     onOpenAbout: () -> Unit,
+    header: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     // "首次桌面预热已完成，请重开"的提示标记，跟 HuskRuntime.CACHE_RESTART_HINT 同一路径。
@@ -114,14 +118,25 @@ internal fun HomePage(
     var live by remember { mutableStateOf(HomeLiveState()) }
     LaunchedEffect(context) {
         while (true) {
-            live = withContext(Dispatchers.IO) { readHomeLiveState(context) }
+            val (nextLive, nextCacheHint) = withContext(Dispatchers.IO) {
+                readHomeLiveState(context) to cacheHintFile.isFile
+            }
+            live = nextLive
+            cacheRestartHint = nextCacheHint
             delay(4_000)
         }
     }
 
     val distro = config?.distribution?.replaceFirstChar { it.uppercase() } ?: "Ubuntu"
     val version = config?.version ?: "24.04"
-    val gpu = config?.gpuProfile?.label ?: "自动检测"
+    val gpu = live.sharedGpuMode?.let { mode ->
+        when (mode) {
+            GpuRenderMode.ZINK, GpuRenderMode.KGSL -> "高通 Adreno"
+            GpuRenderMode.PANVK -> "Mali · PanVK"
+            GpuRenderMode.VIRGL -> "Mali · VirGL"
+            GpuRenderMode.SOFTWARE -> "软件兼容"
+        }
+    } ?: config?.gpuProfile?.label ?: "自动检测"
     val initialized = config?.initialized == true
     val abi = Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: "ARM64"
     val deviceName = listOf(Build.MANUFACTURER, Build.MODEL)
@@ -180,7 +195,7 @@ internal fun HomePage(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         val contentWidth = when {
             wide -> minOf(maxWidth, 980.dp)
@@ -197,19 +212,12 @@ internal fun HomePage(
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,
-                top = 20.dp,
+                top = linuxHubPageContentTopPadding(),
                 bottom = 164.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                HomeHeader(
-                    statusText = statusText,
-                    statusColor = statusColor,
-                    onStatusClick = statusAction,
-                )
-            }
-
+            item { LinuxHubContentTopProbe() }
             if (wide) {
                 item {
                     Row(
@@ -353,6 +361,7 @@ internal fun HomePage(
                 )
             }
         }
+        header()
     }
 }
 
@@ -368,7 +377,7 @@ private fun HomeServicesCard(
 ) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
 
 
 
@@ -403,7 +412,7 @@ private fun HomeDesktopCard(
 ) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
             HomeServiceRow(
@@ -430,7 +439,7 @@ private fun HomeResourceCard(
     val context = LocalContext.current
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
             Row(
@@ -506,7 +515,7 @@ private fun HomeRemoteCard(
 ) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
             HomeServiceRow(
@@ -602,7 +611,7 @@ private fun HomeSystemInfoCard(
     LinuxHubPressable {
         GlassPane(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = continuousRoundedShape(24.dp),
 
 
 
@@ -629,21 +638,16 @@ private fun HomeHeader(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "LinuxHub",
-                color = AppleInk,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
-            )
-            Text(
-                text = "Linux 容器控制台",
-                color = AppleSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        Text(
+            text = "LinuxHub",
+            modifier = Modifier.weight(1f),
+            color = AppleInk,
+            fontSize = 29.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.width(12.dp))
         HomeStatusBubble(
             text = statusText,
@@ -658,49 +662,34 @@ private fun HomeHeader(
  * 绿色 = 已初始化，橙色 = 待初始化 / 未完成初始化 / 需重开桌面；有动作时整颗可点。
  */
 @Composable
-private fun HomeStatusBubble(
+internal fun HomeStatusBubble(
     text: String,
     color: Color,
     onClick: (() -> Unit)?,
 ) {
-    val bubble: @Composable BoxScope.() -> Unit = {
-        GlassPane(
-            modifier = Modifier.height(38.dp),
-            shape = RoundedCornerShape(50),
+    GlassPane(
+        modifier = Modifier.height(38.dp),
+        shape = continuousRoundedShape(50f),
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxHeight().padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(color, CircleShape),
-                )
-                Text(
-                    text = text,
-                    color = color,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(color, CircleShape),
+            )
+            Text(
+                text = text,
+                color = color,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
-    }
-    if (onClick != null) {
-        LinuxHubPressable(
-            onClick = onClick,
-            modifier = Modifier.height(38.dp),
-            pressedScale = 0.94f,
-            content = bubble,
-        )
-    } else {
-        LinuxHubPressable(
-            modifier = Modifier.height(38.dp),
-            pressedScale = 0.96f,
-            content = bubble,
-        )
     }
 }
 
@@ -711,7 +700,7 @@ private fun HomeEnvironmentCard(
     username: String,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = continuousRoundedShape(28.dp)
     LinuxHubPressable(onClick = onClick) {
         GlassPane(
             modifier = Modifier.fillMaxWidth(),
@@ -795,7 +784,7 @@ private fun HomeMetricCard(
     LinuxHubPressable(modifier = modifier.height(156.dp)) {
         GlassPane(
             modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(24.dp),
+            shape = continuousRoundedShape(24.dp),
 
 
 
@@ -807,7 +796,7 @@ private fun HomeMetricCard(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(AppleSurface.copy(alpha = 0.74f), RoundedCornerShape(9.dp)),
+                        .background(AppleSurface.copy(alpha = 0.74f), continuousRoundedShape(9.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     icon(AppleInk)
@@ -918,7 +907,7 @@ private fun HomeServiceRow(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .background(AppleSurface.copy(alpha = 0.72f), RoundedCornerShape(12.dp)),
+                .background(AppleSurface.copy(alpha = 0.72f), continuousRoundedShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             icon(if (warning) HomeWarning else AppleInk)
@@ -954,7 +943,7 @@ private fun HomeConnectionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = continuousRoundedShape(22.dp)
     LinuxHubPressable(
         onClick = onClick,
         modifier = modifier.height(116.dp),
@@ -973,7 +962,7 @@ private fun HomeConnectionCard(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(AppleSurface.copy(alpha = 0.74f), RoundedCornerShape(9.dp)),
+                        .background(AppleSurface.copy(alpha = 0.74f), continuousRoundedShape(9.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     icon(if (warning) HomeWarning else AppleInk)
@@ -1151,6 +1140,9 @@ private fun readHomeLiveState(context: Context): HomeLiveState {
         totalStorage = storageStat?.totalBytes ?: 0L,
         desktop = runCatching { LinuxHubDesktopSession.status(context) }.getOrNull(),
         network = network,
+        sharedGpuMode = runCatching {
+            GpuRuntimeEnvironment.sharedMode(ContainerPaths(context).rootfsDir)
+        }.getOrNull(),
     )
 }
 

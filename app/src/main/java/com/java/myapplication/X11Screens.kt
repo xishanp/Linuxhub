@@ -1,10 +1,14 @@
 package com.java.myapplication
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.content.pm.ActivityInfo
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,11 +43,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import ai.lotus.liquidglass.rememberLiquidPress
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +69,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,17 +80,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.doro.terminal.shell.desktop.DesktopForegroundNotification
+import com.doro.terminal.shell.desktop.DesktopSessionService
+import com.doro.terminal.shell.desktop.PublicIslandNotifier
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.DeviceGpuProbe
+import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
 import com.doro.terminal.shell.apps.AndroidAppsToDesktop
 import com.doro.terminal.shell.apps.GuestGuiApps
+import com.doro.terminal.shell.apps.GuestAppShortcuts
+import com.doro.terminal.shell.linux.ContainerPaths
 import java.io.File
 import com.doro.terminal.shell.apps.AndroidAppBridge
 import com.doro.terminal.shell.apps.ShizukuBridge
 import com.doro.terminal.shell.desktop.GuestCursor
 import com.doro.terminal.shell.linux.GpuRenderMode
+import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.wd.DesktopKeys
+import com.doro.terminal.shell.wd.WdRuntime
 import com.doro.terminal.shell.wd.WdKeyInput
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import com.doro.terminal.shell.x11.X11State
@@ -134,20 +148,23 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
     LaunchedEffect(Unit) {
         detectedGpu = withContext(Dispatchers.IO) {
             runCatching {
-                DeviceGpuProbe.detect(
-                    File(context.filesDir, "linux/distributions/ubuntu-24.04/rootfs")
-                )
+                val rootfs = File(context.filesDir, "linux/distributions/ubuntu-24.04/rootfs")
+                // Prefer the one shared GPU result written by the full desktop.
+                // Only fall back to a read-only host probe before that file exists.
+                GpuRuntimeEnvironment.sharedMode(rootfs) ?: DeviceGpuProbe.detect(rootfs)
             }.getOrDefault(GpuRenderMode.SOFTWARE)
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+        Modifier.fillMaxSize().widthIn(max = 720.dp)
     ) {
-        LinuxHubPageHeader("LinuxHub 设置")
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                .padding(top = linuxHubPageContentTopPadding())
         ) {
+            LinuxHubContentTopProbe()
             SettingSection("外观")
             val scope = rememberCoroutineScope()
             val pickWallpaper = rememberLauncherForActivityResult(
@@ -165,7 +182,7 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
                 ActionSetting("恢复默认背景", "清除") { AppWallpaper.clear(context) }
             }
             SettingSection("实验室")
-            ActionSetting("实验室功能", "Shizuku · 原生窗口 · 安卓应用") { onOpenLabs() }
+            ActionSetting("实验室功能", "进入") { onOpenLabs() }
 
             SettingSection("图形路线")
             val gpu = detectedGpu
@@ -258,6 +275,54 @@ private fun shizukuText(state: ShizukuBridge.State): String = when (state) {
  * 应用列表。不再把所有内容塞进设置页的纵向滚动区，也不自动选择全部应用。
  */
 /**
+ * 实验室功能 Beta 标记。
+ *
+ * 只给还在高频迭代、已知问题较多的实验功能使用；不改变功能本身的行为。
+ */
+@Composable
+private fun LabsBetaBadge() {
+    Box(
+        modifier = Modifier
+            .clip(continuousRoundedShape(50.dp))
+            .background(XAccent.copy(alpha = 0.10f))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(
+            "Beta",
+            color = XAccent,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** 实验室底部说明：明确标注实验功能测试期与已知不稳定范围。 */
+@Composable
+private fun LabsBetaFootnote() {
+    Spacer(Modifier.height(18.dp))
+    GlassPane(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        shape = continuousRoundedShape(20.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(
+                "Beta 说明",
+                color = XText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "以上实验功能仍处于 Beta 测试阶段，可能存在较多问题，当前版本会持续快速迭代；如遇异常请等待后续版本修复。",
+                color = XText.copy(alpha = 0.62f),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+            )
+        }
+    }
+}
+
+/**
  * 实验室（二级页）。
  *
  * 由设置页通过 SetupPage.LABS 真正导航进来，不叠加在设置页里，所以底部导航栏不会出现。
@@ -266,6 +331,9 @@ private fun shizukuText(state: ShizukuBridge.State): String = when (state) {
 internal fun LabsPage(
     onBack: () -> Unit,
     onOpenNativeApps: () -> Unit,
+    onOpenGuestApps: () -> Unit = {},
+    onOpenStageManager: () -> Unit = {},
+    onOpenIsland: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val selectedCount = AndroidAppsToDesktop.selected(context).size
@@ -274,26 +342,13 @@ internal fun LabsPage(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 720.dp)
-                .statusBarsPadding().navigationBarsPadding()
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 20.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LinuxHubBackButton(onBack)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    "实验室",
-                    color = XText,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                )
-            }
-
+            LinuxHubContentTopProbe()
             GlassPane(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = continuousRoundedShape(24.dp),
             ) {
                 LinuxHubPressable(
                     onClick = onOpenNativeApps,
@@ -305,12 +360,16 @@ internal fun LabsPage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                "原生 APK 应用",
-                                color = XText,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "原生 APK 应用",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 if (selectedCount > 0) "已选择 $selectedCount 个应用" else "Shizuku 授权 · 选择要放进抽屉的应用",
@@ -327,6 +386,357 @@ internal fun LabsPage(
                             modifier = Modifier.padding(start = 12.dp),
                         )
                     }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenGuestApps,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "独立应用模式",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "Linux 应用（DEB）· 只启动一个应用，不启动整套 GNOME",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenStageManager,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "台前调度",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "GNOME 桌面窗口分组与舞台切换",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenIsland,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "上岛",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "Android 原生 Live Updates · vivo 私有原子岛",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
+            LabsBetaFootnote()
+        }
+    }
+}
+
+/**
+ * 实验室 · 台前调度（Beta）。
+ *
+ * 台前调度真正运行在 GNOME 桌面会话里，入口在桌面控制中心；安卓侧这一页只做说明，
+ * 不伪造一个无效开关。
+ */
+@Composable
+internal fun LabsStageManagerPage(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 20.dp)
+        ) {
+            LinuxHubContentTopProbe()
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "台前调度",
+                            color = XText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        LabsBetaBadge()
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "请从桌面的控制中心中调用此处暂未添加模块",
+                        color = XText,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Text(
+                        "Beta 说明",
+                        color = XText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "台前调度仍处于 Beta 测试阶段，功能还在持续补齐，已知问题较多，测试中可能遇到窗口分组、切换或恢复异常；遇到问题请等待后续版本更新。",
+                        color = XText.copy(alpha = 0.62f),
+                        fontSize = 12.sp,
+                        lineHeight = 19.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun VivoIslandPrivate(context: Context): Boolean {
+    val maker = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+    if (maker.contains("vivo") || maker.contains("iqoo")) return true
+    return runCatching {
+        context.packageManager.getPackageInfo("com.vivo.systemuiplugin", 0)
+        true
+    }.getOrDefault(false)
+}
+
+@Composable
+internal fun LabsIslandPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(IslandSettings.enabled(context)) }
+    var promotionAllowed by remember { mutableStateOf(PublicIslandNotifier.canPostPromoted(context)) }
+    var permissionNote by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    BackHandler(onBack = onBack)
+
+    fun refreshPromotionState() {
+        promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
+        if (enabled && promotionAllowed) {
+            permissionNote = null
+            if (LinuxHubDesktopSession.status(context).running) {
+                DesktopSessionService.start(context)
+            }
+            DesktopForegroundNotification.refresh(context)
+        } else if (enabled && !promotionAllowed) {
+            permissionNote = "系统尚未允许本应用发布优先通知，请在系统设置中开启后返回。"
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshPromotionState()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun apply() {
+        IslandSettings.setEnabled(context, enabled)
+        if (enabled) {
+            promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
+            if (!promotionAllowed && !VivoIslandPrivate(context)) {
+                permissionNote = "请在系统上岛设置中允许 LinuxHub，返回后自动生效。"
+                PublicIslandNotifier.openPromotionSettings(context)
+                return
+            }
+        } else {
+            permissionNote = null
+            DesktopForegroundNotification.refresh(context)
+        }
+        refreshPromotionState()
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 24.dp)
+        ) {
+            LinuxHubContentTopProbe()
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "上岛",
+                            color = XText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        LabsBetaBadge()
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    LinuxHubPressable(
+                        onClick = {
+                            enabled = !enabled
+                            apply()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        pressedScale = 0.97f,
+                    ) {
+                        GlassPane(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = continuousRoundedShape(18.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (enabled) "关闭上岛" else "启动上岛",
+                                    color = XText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    if (enabled && !promotionAllowed && !VivoIslandPrivate(context)) {
+                        Spacer(Modifier.height(10.dp))
+                        LinuxHubPressable(
+                            onClick = {
+                                PublicIslandNotifier.openPromotionSettings(context)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            pressedScale = 0.97f,
+                        ) {
+                            GlassPane(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = continuousRoundedShape(16.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "打开系统上岛授权",
+                                        color = XText,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    permissionNote?.let { note ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            note,
+                            color = XText.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "桌面启动后通过 Android 原生 Live Updates（流体云 / 超级岛）显示运行状态和时长；vivo / iQOO 使用私有原子岛协议。点击卡片进入桌面。",
+                        color = XText.copy(alpha = 0.62f),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                    )
                 }
             }
         }
@@ -346,14 +756,14 @@ internal fun LabsNativeApkPage(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding().padding(top = 8.dp)
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
         ) {
-            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
-            LinuxHubPageHeader("原生 APK 应用")
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                    .padding(top = linuxHubPageContentTopPadding())
             ) {
+                LinuxHubContentTopProbe()
                 SettingSection("① Shizuku")
                 NoteSetting("Shizuku", shizukuText(shizuku))
                 ActionSetting(
@@ -470,14 +880,12 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 720.dp)
-                .statusBarsPadding().navigationBarsPadding().imePadding()
+                .navigationBarsPadding().imePadding()
+                .padding(top = linuxHubPageContentTopPadding())
         ) {
-            Box(Modifier.fillMaxWidth().padding(start = 20.dp)) { LinuxHubBackButton(onBack) }
-            LinuxHubPageHeader("选择应用")
-
             GlassPane(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = continuousRoundedShape(20.dp),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp),
@@ -526,7 +934,7 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
             GlassPane(
                 modifier = Modifier.fillMaxWidth().weight(1f)
                     .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
-                shape = RoundedCornerShape(26.dp),
+                shape = continuousRoundedShape(26.dp),
             ) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp)) {
                     val total = apps?.size ?: 0
@@ -649,7 +1057,7 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
                                     ) {
                                         Row(
                                             Modifier.fillMaxWidth()
-                                                .clip(RoundedCornerShape(16.dp))
+                                                .clip(continuousRoundedShape(16.dp))
                                                 .background(
                                                     if (checked) {
                                                         XAccent.copy(alpha = 0.09f)
@@ -674,12 +1082,12 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier.size(42.dp)
-                                                        .clip(RoundedCornerShape(11.dp)),
+                                                        .clip(continuousRoundedShape(11.dp)),
                                                 )
                                             } else {
                                                 Box(
                                                     Modifier.size(42.dp)
-                                                        .clip(RoundedCornerShape(11.dp))
+                                                        .clip(continuousRoundedShape(11.dp))
                                                         .background(XAccent.copy(alpha = 0.10f)),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
@@ -764,7 +1172,7 @@ private fun SwitchSetting(
     enabled: Boolean = true
 ) {
     var checked by remember(key) { mutableStateOf(prefs.getBoolean(key, default)) }
-    val press = rememberLiquidPress(RoundedCornerShape(14.dp), scale = 1.012f, strength = 0.45f)
+    val press = rowPress(continuousRoundedShape(14.dp), scale = 1.012f, strength = GlassStyle.strength)
     Row(
         Modifier
             .fillMaxWidth()
@@ -800,7 +1208,14 @@ private fun ChoiceSetting(
         else option.toString() to option.toString()
     }
     var value by remember(key) { mutableStateOf(prefs.getString(key, options.first().second) ?: options.first().second) }
-    val press = rememberLiquidPress(RoundedCornerShape(14.dp), scale = 1.012f, strength = 0.45f)
+    DisposableEffect(prefs, key) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+            if (changedKey == key) value = prefs.getString(key, options.first().second) ?: options.first().second
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val press = rowPress(continuousRoundedShape(14.dp), scale = 1.012f, strength = GlassStyle.strength)
     Row(
         Modifier
             .fillMaxWidth()
@@ -826,7 +1241,7 @@ private fun gpuTitle(mode: GpuRenderMode): String = when (mode) {
     GpuRenderMode.ZINK, GpuRenderMode.KGSL -> "高通 Adreno"
     GpuRenderMode.PANVK -> "Mali · PanVK"
     GpuRenderMode.VIRGL -> "Mali · VirGL"
-    GpuRenderMode.SOFTWARE -> "未识别"
+    GpuRenderMode.SOFTWARE -> "软件兼容"
 }
 
 private fun gpuDriverStack(mode: GpuRenderMode): String = when (mode) {
@@ -926,6 +1341,530 @@ private fun awaitDesktopProcess(process: Process): Pair<Int, String> {
     return process.waitFor() to tail.toString()
 }
 
+/**
+ * 实验室 · 独立应用模式（二级页面）。
+ *
+ * 对齐「原生 APK 应用」的分层：这里只保留入口和选项，完整应用列表与搜索
+ * 全部放到三级页面 [LabsGuestAppPickerPage]。独立会话默认全屏、只显示所选
+ * Linux 应用，不再露出桌面背景。
+ */
+@Composable
+internal fun LabsGuestAppsPage(
+    onBack: () -> Unit,
+    onOpenPicker: () -> Unit,
+) {
+    val context = LocalContext.current
+    val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
+    var selected by remember { mutableStateOf(GuestGuiApps.selected(context)) }
+    val selectedCount = selected.size
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // 从三级选择页返回时，选择状态必须立即反映到本页；不能只在“清空”时刷新。
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                selected = GuestGuiApps.selected(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) { migrateGuestLegacyPreferences(prefs) }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+        ) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                    .padding(top = linuxHubPageContentTopPadding())
+            ) {
+                LinuxHubContentTopProbe()
+                SettingSection("① 已选择的应用")
+                NoteSetting("已选择", "$selectedCount 个应用")
+                if (selectedCount > 0) {
+                    ActionSetting("清空已选择", "移除全部") {
+                        GuestGuiApps.clearSelected(context)
+                        selected = emptySet()
+                    }
+                }
+                ActionSetting(
+                    "编辑已选择的应用",
+                    "名称 / 图标",
+                ) { onOpenPicker() }
+
+                SettingSection("② 显示")
+                // 与完整桌面共用同一套窗口偏好键，不另存一份 guest* 值。
+                SwitchSetting("全屏", "fullscreen", true, prefs)
+                ChoiceSetting(
+                    "方向",
+                    "forceOrientation",
+                    listOf("横屏" to "landscape", "竖屏" to "portrait"),
+                    prefs,
+                )
+                SwitchSetting("延伸到挖孔区域", "hideCutout", true, prefs)
+                SwitchSetting("保持屏幕常亮", "keepScreenOn", true, prefs)
+
+                SettingSection("③ 鼠标")
+                ChoiceSetting(
+                    "鼠标模式",
+                    "touchMode",
+                    listOf("触控板" to "1", "模拟触摸" to "2"),
+                    prefs,
+                )
+
+                Spacer(Modifier.height(26.dp))
+                LinuxHubPressable(
+                    onClick = { onOpenPicker() },
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.97f,
+                ) {
+                    GlassPane(
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = continuousRoundedShape(16.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "选择应用",
+                                color = XAccent,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(112.dp))
+            }
+        }
+    }
+}
+
+/**
+ * 选择 Linux 应用（第三级页面）。
+ *
+ * 搜索、完整应用列表、真实图标、多选、编辑名称/图标和固定到安卓桌面都只在这里。
+ */
+@Composable
+internal fun LabsGuestAppPickerPage(
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    var apps by remember { mutableStateOf<List<GuestGuiApps.Entry>?>(null) }
+    var query by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf(GuestGuiApps.selected(context)) }
+    var pickerVersion by remember { mutableStateOf(0) }
+    val pickerLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(pickerLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) selected = GuestGuiApps.selected(context)
+        }
+        pickerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { pickerLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var pinning by remember { mutableStateOf<String?>(null) }
+    var pinNote by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<GuestGuiApps.Entry?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editIcon by remember { mutableStateOf<String?>(null) }
+    var editVersion by remember { mutableStateOf(0) }
+
+    val iconPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = editing ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(context.filesDir, "guest-app-icons").apply { mkdirs() }
+                    val out = File(dir, "${GuestAppShortcuts.id(target)}-${System.currentTimeMillis()}.img")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        out.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("无法读取所选图片")
+                    GuestGuiApps.setCustomIcon(context, target, out)
+                    out.absolutePath
+                }.getOrNull()
+            }
+            if (saved != null) editIcon = saved
+            editVersion++
+        }
+    }
+
+    val scan: () -> Unit = {
+        if (!busy) {
+            busy = true
+            error = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { GuestGuiApps.list(context) }.getOrNull()
+                }
+                apps = result
+                busy = false
+                if (result == null) error = "读取 Linux 应用失败，点刷新重试"
+            }
+        }
+    }
+    LaunchedEffect(Unit) { scan() }
+    LaunchedEffect(editVersion) { apps = apps?.toList() }
+
+    BackHandler {
+        if (editing != null) editing = null else onBack()
+    }
+
+    val normalized = query.trim()
+    val filtered = remember(apps, normalized, editVersion) {
+        val all = apps.orEmpty()
+        if (normalized.isEmpty()) all
+        else all.filter {
+            val display = GuestGuiApps.displayName(context, it)
+            display.contains(normalized, ignoreCase = true) ||
+                it.name.contains(normalized, ignoreCase = true) ||
+                it.source.contains(normalized, ignoreCase = true) ||
+                it.exec.contains(normalized, ignoreCase = true)
+        }
+    }
+
+    val toggleEntry: (GuestGuiApps.Entry, Boolean) -> Unit = { entry, choose ->
+        GuestGuiApps.setSelected(context, entry, choose)
+        selected = GuestGuiApps.selected(context)
+    }
+
+    val pinEntry: (GuestGuiApps.Entry) -> Unit = { entry ->
+        if (pinning == null) {
+            pinning = entry.source
+            pinNote = null
+            scope.launch {
+                val displayName = GuestGuiApps.displayName(context, entry)
+                val icon = withContext(Dispatchers.IO) {
+                    val raster: (File, File) -> Boolean = { svg, out ->
+                        runCatching {
+                            val paths = ContainerPaths(context)
+                            val guestSvg = "/" + svg.relativeTo(paths.rootfsDir).path
+                            val guestOut = "/tmp/linuxhub-icon-${GuestAppShortcuts.id(entry)}.png"
+                            val hostOut = File(paths.rootfsDir, guestOut.trimStart('/'))
+                            val manager = LinuxContainerManager(context.applicationContext)
+                            val rsvg = manager.executeContainerCommand(
+                                "command -v rsvg-convert >/dev/null 2>&1 && " +
+                                    "rsvg-convert -w 192 -h 192 '$guestSvg' -o '$guestOut'",
+                                timeoutMs = 20_000,
+                            )
+                            var ok = rsvg.exitCode == 0 && hostOut.isFile && hostOut.length() > 0
+                            if (!ok) {
+                                val gdk = manager.executeContainerCommand(
+                                    "gdk-pixbuf-thumbnailer -s 192 '$guestSvg' '$guestOut'",
+                                    timeoutMs = 20_000,
+                                )
+                                ok = gdk.exitCode == 0 && hostOut.isFile && hostOut.length() > 0
+                            }
+                            if (!ok) return@runCatching false
+                            hostOut.copyTo(out, overwrite = true)
+                            true
+                        }.getOrDefault(false)
+                    }
+                    GuestAppShortcuts.prepareIcon(context, entry, raster)
+                }
+                val pin = withContext(Dispatchers.Main) {
+                    GuestAppShortcuts.requestPin(context, entry, icon)
+                }
+                pinning = null
+                pinNote = buildString {
+                    append(displayName).append("：").append(pin.message)
+                    if (icon == null) append("（没有可用图标，使用应用默认图标）")
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+        ) {
+            if (editing != null) {
+                val target = editing!!
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                        .padding(top = linuxHubPageContentTopPadding())
+                ) {
+                    LinuxHubContentTopProbe()
+                    SettingSection("① 显示名称")
+                    GlassPane(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = continuousRoundedShape(18.dp),
+                    ) {
+                        BasicTextField(
+                            value = editName,
+                            onValueChange = { editName = it.take(80) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                            singleLine = true,
+                            textStyle = TextStyle(color = XText, fontSize = 16.sp),
+                            cursorBrush = SolidColor(XAccent),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (editName.isEmpty()) Text(
+                                        GuestGuiApps.displayName(context, target),
+                                        color = XText.copy(alpha = 0.42f), fontSize = 15.sp,
+                                    )
+                                    inner()
+                                }
+                            },
+                        )
+                    }
+
+                    SettingSection("② 图标")
+                    ActionSetting("自定义图标", if (editIcon != null) "已选择" else "选择图片") {
+                        iconPicker.launch("image/*")
+                    }
+                    if (editIcon != null) {
+                        ActionSetting("移除自定义图标", "恢复原图标") {
+                            GuestGuiApps.setCustomIcon(context, target, null)
+                            editIcon = null
+                            editVersion++
+                        }
+                    }
+                    ActionSetting("恢复默认设置", "名称和图标") {
+                        GuestGuiApps.clearCustomization(context, target)
+                        editName = ""
+                        editIcon = null
+                        editVersion++
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+                    LinuxHubPressable(
+                        onClick = {
+                            GuestGuiApps.setDisplayName(context, target, editName.ifBlank { null })
+                            editVersion++
+                            editing = null
+                            pinNote = "已保存“${GuestGuiApps.displayName(context, target)}”；固定到桌面时会使用新名称和图标"
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        pressedScale = 0.97f,
+                    ) {
+                        GlassPane(
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = continuousRoundedShape(16.dp),
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("保存", color = XAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(112.dp))
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp)
+                        .padding(top = linuxHubPageContentTopPadding())
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            "已选择 ${selected.size} 个",
+                            color = XText, fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                        Row {
+                            LinuxHubPressable(
+                                onClick = {
+                                    GuestGuiApps.clearSelected(context)
+                                    selected = emptySet()
+                                },
+                                pressedScale = 0.94f,
+                            ) {
+                                Text(
+                                    "清空", color = XAccent, fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                )
+                            }
+                            LinuxHubPressable(onClick = { scan() }, pressedScale = 0.94f) {
+                                Text(
+                                    if (busy) "读取中" else "刷新",
+                                    color = XAccent, fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GlassPane(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = continuousRoundedShape(18.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                                singleLine = true,
+                                textStyle = TextStyle(color = XText, fontSize = 15.sp),
+                                cursorBrush = SolidColor(XAccent),
+                                decorationBox = { inner ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (query.isEmpty()) Text(
+                                            "搜索 Linux 应用",
+                                            color = XText.copy(alpha = 0.42f), fontSize = 14.sp,
+                                        )
+                                        inner()
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                            )
+                            if (query.isNotEmpty()) {
+                                LinuxHubPressable(onClick = { query = "" }, pressedScale = 0.94f) {
+                                    Text(
+                                        "清除", color = XAccent, fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    error?.let {
+                        Text(it, color = Color(0xFFB91C1C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    }
+                    pinNote?.let {
+                        Text(it, color = XAccent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    }
+
+                    when {
+                        apps == null -> NoteSetting("应用", if (busy) "正在读取 Linux 应用…" else "尚未读取")
+                        apps?.isEmpty() == true -> NoteSetting("应用", "没有找到已安装的 Linux 图形应用")
+                        filtered.isEmpty() -> NoteSetting("搜索", "没有匹配的应用，换个关键词试试")
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(filtered, key = { it.source }) { entry ->
+                                val checked = entry.source in selected
+                                val displayName = GuestGuiApps.displayName(context, entry)
+                                val pinningThis = pinning == entry.source
+                                var icon by remember(entry.source, editVersion) {
+                                    mutableStateOf<ImageBitmap?>(null)
+                                }
+                                LaunchedEffect(entry.source, editVersion) {
+                                    icon = withContext(Dispatchers.IO) {
+                                        GuestGuiApps.iconBitmap(context, entry, 96)?.asImageBitmap()
+                                    }
+                                }
+                                GlassPane(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = continuousRoundedShape(20.dp),
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                        LinuxHubPressable(
+                                            onClick = { toggleEntry(entry, !checked) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            pressedScale = 0.985f,
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth()
+                                                    .clip(continuousRoundedShape(16.dp))
+                                                    .background(
+                                                        if (checked) XAccent.copy(alpha = 0.09f)
+                                                        else Color.Transparent
+                                                    )
+                                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Checkbox(
+                                                    checked = checked,
+                                                    onCheckedChange = null,
+                                                    colors = CheckboxDefaults.colors(
+                                                        checkedColor = XAccent,
+                                                        uncheckedColor = XText.copy(alpha = 0.32f),
+                                                    ),
+                                                )
+                                                if (icon != null) {
+                                                    Image(
+                                                        bitmap = icon!!,
+                                                        contentDescription = null,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(44.dp)
+                                                            .clip(continuousRoundedShape(12.dp)),
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        Modifier.size(44.dp)
+                                                            .clip(continuousRoundedShape(12.dp))
+                                                            .background(XAccent.copy(alpha = 0.10f)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            displayName.take(1).uppercase(),
+                                                            color = XAccent, fontSize = 17.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        )
+                                                    }
+                                                }
+                                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                                    Text(
+                                                        displayName, color = XText, fontSize = 16.sp,
+                                                        fontWeight = FontWeight.Medium, maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        entry.source, color = XText.copy(alpha = 0.48f),
+                                                        fontSize = 12.sp, maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                if (checked) {
+                                                    LinuxHubPressable(
+                                                        onClick = {
+                                                            editing = entry
+                                                            editName = GuestGuiApps.displayName(context, entry)
+                                                                .takeIf { it != entry.name }.orEmpty()
+                                                            editIcon = GuestGuiApps.customIconPath(context, entry)
+                                                        },
+                                                        pressedScale = 0.94f,
+                                                    ) {
+                                                        Text(
+                                                            "编辑", color = XAccent, fontSize = 13.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                                        )
+                                                    }
+                                                }
+                                                LinuxHubPressable(
+                                                    onClick = { pinEntry(entry) },
+                                                    pressedScale = 0.94f,
+                                                ) {
+                                                    Text(
+                                                        if (pinningThis) "处理中" else "固定",
+                                                        color = XAccent, fontSize = 13.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -986,12 +1925,6 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val desktopScope = rememberCoroutineScope()
     val desktopLaunchGuard = remember { AtomicBoolean(false) }
-    val errorBackShape = RoundedCornerShape(24.dp)
-    val errorBackPress = rememberLiquidPress(
-        errorBackShape,
-        scale = 1.025f,
-        strength = 0.58f,
-    )
 
     // 双指捏合呼出的功能键条。默认收起；捏合一次开、再捏一次关，键条本身不抢焦点。
     var keyBarVisible by remember { mutableStateOf(false) }
@@ -1142,8 +2075,11 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 // 离开桌面页要回到全局的 edge-to-edge（MainActivity 里 enableEdgeToEdge），
                 // 之前这里设成 true，等于把窗口缩回系统栏以内，之后每个页面底部都空出一条白。
                 WindowCompat.setDecorFitsSystemWindows(window, false)
-                WindowCompat.getInsetsController(window, window.decorView)
-                    .show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    show(WindowInsetsCompat.Type.systemBars())
+                    isAppearanceLightStatusBars = true
+                    isAppearanceLightNavigationBars = true
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 activity?.window?.attributes = activity?.window?.attributes?.also {

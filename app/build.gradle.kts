@@ -14,8 +14,8 @@ android {
         applicationId = "com.linuxhub.myth"
         minSdk = 28
         targetSdk = 28
-        versionCode = 203
-        versionName = "Myth-Hades"
+        versionCode = 204
+        versionName = "Myth-Hera"
 
         // 测试副本：`-PtestSuffix=.test` 会产出**另一个包名**的 release 包
         // （同一签名、非 debuggable、独立数据目录），与正式包并存互不影响。
@@ -156,6 +156,7 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
     // Shizuku：实验室功能用来以 shell 身份跑 am / settings / 窗口管理
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

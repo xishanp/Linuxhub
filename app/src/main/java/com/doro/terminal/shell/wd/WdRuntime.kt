@@ -23,7 +23,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 输入仍然走应用原有的 uinput → libinput 通道（guest 里的 mutter 自己捡），
  * 这里不重复实现。
  */
-class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
+class WdRuntime(
+    context: Context,
+    val sessionKey: String? = null,
+    val sessionId: Long = 0,
+) : X11Runtime, DesktopTransport {
     companion object {
         private const val TAG = "LinuxHubWD"
         const val BACKEND = "wd"
@@ -69,9 +73,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     /** 真正写进 screen info 的刷新提示：不限时给 240，等于不按固定节拍 pacing。 */
     private val renderHintHz: Int = if (refreshHz == 0) UNBOUNDED_HINT_HZ else refreshHz
-    private val socketPath = WdBridge.hostSocketPath(appContext)
+    val socketPath: String = WdBridge.hostSocketPath(appContext, sessionKey)
+    val guestSocketPath: String = WdBridge.guestSocketPath(sessionKey)
     private val started = AtomicBoolean(false)
-    private val clipboard = WdClipboard(context.applicationContext)
+    private val clipboard = WdClipboard(context.applicationContext, sessionId)
 
     override val backend: String = BACKEND
     override val display: String = ""
@@ -82,6 +87,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     @Volatile private var height = 0
     @Volatile private var density = 160
     @Volatile private var surface: Surface? = null
+    /** 当前占用唯一显示链的独立应用任务；旧任务的迟到回调不能摘掉新任务的 Surface。 */
+    @Volatile private var surfaceOwner: Any? = null
+    @Volatile private var lastSurfaceWidth = 0
+    @Volatile private var lastSurfaceHeight = 0
     @Volatile private var hostPresentNewgen = false
     private val selectionWaitStarted = AtomicBoolean(false)
     @Volatile private var selectionWaitCompleted = false
@@ -93,8 +102,16 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
             throw IllegalStateException("WD 原生库不可用")
         }
         started.set(true)
-        state = X11State.RUNNING_HEADLESS
-        Log.i(TAG, "WD 传输层就绪 socket=$socketPath (guest 侧 ${WdBridge.GUEST_SOCKET})")
+        // start() is called by both the desktop page and the standalone page.
+        // Once a Surface has entered ATTACHING/RUNNING_ATTACHED, restarting the
+        // bookkeeping must not discard that in-flight state.  Only a stopped or
+        // failed runtime needs to return to the headless state here.
+        if (state == X11State.STOPPED || state == X11State.FAILED ||
+            state == X11State.STARTING || state == X11State.DETACHING
+        ) {
+            state = X11State.RUNNING_HEADLESS
+        }
+        Log.i(TAG, "WD 传输层就绪 socket=$socketPath (guest 侧 $guestSocketPath session=$sessionId)")
     }
 
     override fun connectHeadless(width: Int, height: Int) {
@@ -112,14 +129,30 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     /** 确保 display.sock 已经在听。返回是否就绪。 */
     private fun ensureListening(): Boolean {
-        if (WdBridge.isRunning()) return true
+        if (WdBridge.isRunning(sessionId)) return true
         if (!started.get() || width <= 0 || height <= 0) return false
-        return if (WdBridge.listen(socketPath, width, height, renderHintHz)) {
+        /* The old desktop session may have stopped the native display chain
+         * behind our back (stopDesktopSession does not call WdRuntime.stop()).
+         * The SurfaceView object itself is still alive; only the native bridge
+         * was stopped.  Keep the Surface reference so reattachLastSurface() can
+         * hand the same live Surface to the fresh bridge after listen(). */
+        if (surface != null) {
+            selectionWaitStarted.set(false)
+            selectionWaitCompleted = false
+            if (state == X11State.ATTACHING || state == X11State.RUNNING_ATTACHED)
+                state = X11State.RUNNING_HEADLESS
+            Log.i(TAG, "WD 原生显示链已停止，准备重新挂载现有 Surface")
+        }
+        return if (WdBridge.listen(socketPath, width, height, renderHintHz, sessionId)) {
             // 剪贴板回调目标要在 producer 连上之前注册好，否则第一条
             // OUTPUT_EVENT 到了却没人接。
-            WdBridge.setClipboardTarget(clipboard)
+            WdBridge.setClipboardTarget(clipboard, sessionId)
             clipboard.startListening()
-            state = X11State.RUNNING_HEADLESS
+            // A Surface may already be waiting for the GPU probe.  Creating the
+            // listener is orthogonal to that wait; keep ATTACHING so the UI's
+            // attach loop does not mistake this for a finished Surface.
+            if (state != X11State.ATTACHING && state != X11State.RUNNING_ATTACHED)
+                state = X11State.RUNNING_HEADLESS
             Log.i(TAG, "WD 监听就绪 ${width}x${height}@${renderHintHz}${if (refreshHz == 0) "(不限)" else ""} socket=$socketPath")
             true
         } else {
@@ -130,23 +163,27 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     override fun sendHeadlessWindowSize(width: Int, height: Int) {
-        ensureHeadlessSize(width, height)
+        /* 会话已连上后 WD 不支持在线改环尺寸（fd 属于旧环）。这里只更新
+         * 期望值；桌面真正按新分辨率重建需要重启桌面会话（与 X11 行为一致）。 */
+        this.width = width
+        this.height = height
+        Log.i(TAG, "WD headless 尺寸请求 ${width}x${height}（attached 时保持当前环，重启后生效）")
     }
 
     override fun attachedSize(): Pair<Int, Int>? =
         if (state == X11State.RUNNING_ATTACHED && width > 0 && height > 0) width to height else null
 
-    override fun isDesktopFrameReady(): Boolean = WdBridge.frameCount() > 0
+    override fun isDesktopFrameReady(): Boolean = WdBridge.frameCount(sessionId) > 0
 
     override fun awaitFirstDesktopFrame(timeoutMs: Long): Any {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         while (System.nanoTime() < deadline) {
-            if (WdBridge.frameCount() > 0) return status()
+            if (WdBridge.frameCount(sessionId) > 0) return status()
             Thread.sleep(50)
         }
         throw IllegalStateException(
-            "WD 首帧超时（${timeoutMs}ms）：running=${WdBridge.isRunning()} " +
-                "connected=${WdBridge.isConnected()} buffers=${WdBridge.bufferCount()}"
+            "WD 首帧超时（${timeoutMs}ms）：running=${WdBridge.isRunning(sessionId)} " +
+                "connected=${WdBridge.isConnected(sessionId)} buffers=${WdBridge.bufferCount(sessionId)}"
         )
     }
 
@@ -158,7 +195,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         /* 零拷贝接管：编码器的 input Surface 直接当 guest 的渲染目标，和 SurfaceView
          * 走同一条 dequeue → 交 fd → queue 的路径。挂上之后本地不出图（一次只有
          * 一个环），detach 之后恢复。 */
-        val taken = WdBridge.attachRemote(surface, width, height)
+        val taken = WdBridge.attachRemote(surface, width, height, sessionId = sessionId)
         if (taken) {
             /* 只用 guest 原生光标：宿主鼠标给出的就是**绝对**坐标，直接控制 guest 的
              * 那个指针。所以这里必须保证 guest 的光标主题是它自己的（早期"本地光标"
@@ -172,7 +209,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     override fun detachRemoteSurface() {
-        if (WdBridge.detachRemote()) {
+        if (WdBridge.detachRemote(sessionId)) {
             Log.i(TAG, "WD 远程呈现已释放，回到本地 SurfaceView")
         }
     }
@@ -185,7 +222,9 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         val dw = if (width > 0) width else viewW
         val dh = if (height > 0) height else viewH
         val r = WdGeometry.viewportRect(prefs, viewW, viewH, dw, dh)
-        WdBridge.setViewport(r[0], r[1], r[2], r[3])
+        WdBridge.setViewport(r[0], r[1], r[2], r[3], sessionId)
+        Log.i(TAG, "WD viewport 桌面=${dw}x$dh 视图=${viewW}x$viewH 显示矩形=" +
+            "[${r[0]},${r[1]}]..[${r[2]},${r[3]}] stretch=${WdSettings.displayStretch(prefs)}")
     }
 
     /**
@@ -257,6 +296,29 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         attachSurfaceInternal(surface, width, height, densityDpi, waitForProbe = true)
     }
 
+    /**
+     * 独立应用任务专属的挂载入口：记录这条 Surface 属于哪个任务。
+     *
+     * WD 原生桥全局只有一个 session，两个 GuestAppActivity 任务共用同一个
+     * WdRuntime。旧任务切到后台时 SurfaceHolder 会晚一步发 destroy 回调，
+     * 若它无条件调用 [detachSurface]，就会把新任务刚挂上的 Surface 摘掉，
+     * 画面帧数停在 0（用户看到的“卡死 / 一直等待首帧”）。按 owner 校验后，
+     * 只有当前占用者才能摘自己的 Surface。
+     */
+    fun attachSurfaceOwned(owner: Any, surface: Surface, width: Int, height: Int, densityDpi: Int) {
+        surfaceOwner = owner
+        attachSurfaceInternal(surface, width, height, densityDpi, waitForProbe = true)
+    }
+
+    fun detachSurfaceOwned(owner: Any) {
+        if (surfaceOwner !== owner) {
+            Log.i(TAG, "detachSurfaceOwned ignored: owner=${owner.hashCode()} current=${surfaceOwner?.hashCode()}")
+            return
+        }
+        detachSurface()
+        surfaceOwner = null
+    }
+
     private fun attachSurfaceInternal(
         surface: Surface,
         width: Int,
@@ -270,6 +332,8 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
         }
         this.surface = surface
         this.density = densityDpi
+        this.lastSurfaceWidth = width
+        this.lastSurfaceHeight = height
         val selection = selectedGpu()
         val maliFamily = DeviceGpuProbe.isMaliFamily() || selection?.source == "kbase"
         if (waitForProbe && !selectionWaitCompleted && maliFamily && selection?.isAuthoritativeArch != true) {
@@ -284,10 +348,10 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
             return
         }
         hostPresentNewgen = shouldUseHostPresent(selection, maliFamily)
-        /* HUSK_FIX: 旧驱动/高通仍以真实 Surface 尺寸为准。新版 Mali 的 host-present
-         * 后端则保留会话启动时按设置计算出的桌面尺寸（native 环尺寸），SurfaceView
-         * 只负责按系统规则缩放显示。*/
-        if (!hostPresentNewgen && width > 0 && height > 0) {
+        /* 正规分辨率规则：只有 native 模式（桌面=视图）才跟随 Surface 尺寸；
+         * exact/custom/scaled 保持会话启动时按设置算出的桌面分辨率。 */
+        val nativeMode = WdSettings.displayResolutionMode(prefs) == "native"
+        if (nativeMode && width > 0 && height > 0) {
             this.width = width
             this.height = height
         }
@@ -300,9 +364,11 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
                 "waitedForProbe=$waitForProbe",
         )
         state = X11State.ATTACHING
+        Log.i(TAG, "WD attachSurfaceInternal ${width}x$height waitForProbe=$waitForProbe surfaceValid=${surface.isValid}")
+        // 先按 prefs 算好视口再 attach：present 线程一起来就按正确矩形显示，
+        // 不会先用铺满画一帧再缩回去。
+        applyViewport(width, height)
         if (attach(surface)) {
-            // 视口按 prefs 计算后再套用：等价 LorieView 的 viewport
-            // （拉伸铺满 / 等比居中留黑边）。
             applyViewport(width, height)
             state = X11State.RUNNING_ATTACHED
             clipboard.syncToGuest()
@@ -314,34 +380,101 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
 
     override fun resize(width: Int, height: Int, densityDpi: Int) {
         this.density = densityDpi
-        /* HUSK_FIX: 转屏/改变尺寸后同样以视图尺寸为准，否则指针映射继续用旧尺寸。 */
-        if (!hostPresentNewgen && width > 0 && height > 0) {
+        /* 转屏/尺寸变化：只有 native 模式跟随视图尺寸；其它模式保持设置分辨率，
+         * 指针映射由桌面缓冲坐标系（WdTouchInput 的 desktopW/H）处理。 */
+        val nativeMode = WdSettings.displayResolutionMode(prefs) == "native"
+        if (nativeMode && width > 0 && height > 0) {
             this.width = width
             this.height = height
         }
-        // 与 X11 同一规则（LorieView 的视口逻辑）：只改视口矩形，
-        // 不拆层、不 detach——detach 那一刻会把 mutter 正连着的呈现抽走，转屏当场 139。
+        // 只改视口矩形，不拆层、不 detach。
         val current = surface ?: return
         if (!current.isValid) return
         if (state == X11State.RUNNING_ATTACHED) applyViewport(width, height)
     }
 
     override fun detachSurface() {
-        WdBridge.detach()
+        WdBridge.detach(sessionId)
         surface = null
+        surfaceOwner = null
         selectionWaitStarted.set(false)
         selectionWaitCompleted = false
         state = X11State.RUNNING_HEADLESS
     }
 
+    /**
+     * Re-arm the last Surface after the standalone session restarted the native
+     * display chain.  The SurfaceView itself did not change, so no new
+     * surfaceChanged callback will arrive; the page calls this once the new
+     * listener is ready.  Returns true only when the fresh attach succeeded.
+     */
+    fun reattachLastSurface(): Boolean {
+        val current = surface ?: return false
+        if (!current.isValid) return false
+        val w = lastSurfaceWidth
+        val h = lastSurfaceHeight
+        if (w <= 0 || h <= 0) return false
+        attachSurfaceInternal(current, w, h, density, waitForProbe = false)
+        return state == X11State.RUNNING_ATTACHED
+    }
+
+    /**
+     * Prepare the one WD display chain for a standalone guest app.
+     *
+     * The full desktop and the standalone page share one WdRuntime instance.
+     * The page's SurfaceView is already alive when GuestAppSession.start()
+     * runs, but the previous desktop bridge may still own the display daemon.
+     * Stop only the native bridge, create a fresh listener, and immediately
+     * reattach the retained Surface before Mutter starts.  Without this the
+     * producer waits for screen info/buffers and never creates wayland-0.
+     *
+     * Returns true when the listener is ready.  If a Surface is already
+     * available, a failed reattach is treated as failure rather than silently
+     * starting a compositor that can only time out.
+     */
+    @Synchronized
+    fun restartForGuestSession(): Boolean {
+        if (!WdBridge.available) {
+            state = X11State.FAILED
+            return false
+        }
+        started.set(true)
+        selectionWaitStarted.set(false)
+        selectionWaitCompleted = false
+        // 独立应用页面可能在 Surface 到达、LaunchedEffect 和 onResume 之间
+        // 多次调用这里。已经存在的本任务监听是唯一的事实来源，绝不能为了
+        // “重建”把它 stop 掉；Mutter 随后就会连到被 unlink 的 socket。
+        if (!WdBridge.isRunning(sessionId)) {
+            state = X11State.RUNNING_HEADLESS
+            if (!ensureListening()) return false
+        }
+        val current = surface
+        if (current != null && current.isValid) {
+            val attached = reattachLastSurface()
+            Log.i(
+                TAG,
+                "WD guest session bridge ready surface=retained reattached=$attached state=$state",
+            )
+            return attached
+        }
+        Log.i(TAG, "WD guest session bridge ready surface=pending state=$state")
+        return true
+    }
+
+    @Synchronized
     override fun stop() {
         started.set(false)
         selectionWaitStarted.set(false)
         selectionWaitCompleted = false
         clipboard.stopListening()
-        WdBridge.setClipboardTarget(null)
-        WdBridge.stop()
+        WdBridge.setClipboardTarget(null, sessionId)
+        WdBridge.stop(sessionId)
+        // Also remove the host-side socket file. nativeStop only unlinks a
+        // session whose socket_path was populated; a failed/never-listened
+        // session can leave its per-task socket behind forever.
+        runCatching { java.io.File(socketPath).delete() }
         surface = null
+        surfaceOwner = null
         state = X11State.STOPPED
     }
 
@@ -352,12 +485,12 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
      * 用户在外面复制完回到桌面，只有窗口重新拿到焦点时才能把它捞回来。
      */
     fun syncClipboardFromAndroid(reason: String) {
-        if (!started.get() || !WdBridge.isConnected()) return
+        if (!started.get() || !WdBridge.isConnected(sessionId)) return
         clipboard.syncToGuest(reason)
     }
 
     /** 指针绝对定位，[x]/[y] 用桌面缓冲像素。 */
-    fun pointerTo(x: Float, y: Float) = WdBridge.pointerMotion(x, y, 0f, 0f)
+    fun pointerTo(x: Float, y: Float) = WdBridge.pointerMotion(x, y, 0f, 0f, sessionId)
 
     /**
      * 指针移动：**绝对位置和相对位移都要给**。
@@ -365,19 +498,19 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
      * 只给相对量、把 x/y 填 0，指针会被每次拽到左上角 (0,0)。
      */
     fun pointerMove(x: Float, y: Float, dx: Float, dy: Float) =
-        WdBridge.pointerMotion(x, y, dx, dy)
+        WdBridge.pointerMotion(x, y, dx, dy, sessionId)
 
     fun buttonPressed(pressed: Boolean) =
-        WdBridge.pointerButton(WdBridge.Input.BTN_LEFT, pressed)
+        WdBridge.pointerButton(WdBridge.Input.BTN_LEFT, pressed, sessionId)
 
     /** 任意键：左 [WdBridge.Input.BTN_LEFT]、右 [WdBridge.Input.BTN_RIGHT]、中 [WdBridge.Input.BTN_MIDDLE]。 */
-    fun button(button: Int, pressed: Boolean) = WdBridge.pointerButton(button, pressed)
+    fun button(button: Int, pressed: Boolean) = WdBridge.pointerButton(button, pressed, sessionId)
 
     /** 键盘：直接投 anland 的 KEY 事件（[keycode] 是 Linux evdev 码）。 */
-    fun keyEvdev(action: Int, keycode: Int) = WdBridge.key(action, keycode)
+    fun keyEvdev(action: Int, keycode: Int) = WdBridge.key(action, keycode, sessionId)
 
     fun scroll(vertical: Float) =
-        WdBridge.pointerAxis(WdBridge.Input.AXIS_VERTICAL, vertical)
+        WdBridge.pointerAxis(WdBridge.Input.AXIS_VERTICAL, vertical, sessionId = sessionId)
 
     /**
      * 滚轮：连续值 + 整格数。
@@ -386,7 +519,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
      * 后者对应 mutter 的 `handle_pointer_axis` axis 0/1。
      */
     fun scrollUnits(units: Float, discrete: Int, axis: Int = WdBridge.Input.AXIS_VERTICAL) =
-        WdBridge.pointerAxis(axis, units, discrete)
+        WdBridge.pointerAxis(axis, units, discrete, sessionId)
 
     // ---- 指针位置 ----
     //
@@ -431,22 +564,22 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
     }
 
     fun touchDown(x: Float, y: Float, id: Int = 0) =
-        WdBridge.touch(WdBridge.Input.ACTION_DOWN, x, y, id)
+        WdBridge.touch(WdBridge.Input.ACTION_DOWN, x, y, id, sessionId)
 
     fun touchMove(x: Float, y: Float, id: Int = 0) =
-        WdBridge.touch(WdBridge.Input.ACTION_MOVE, x, y, id)
+        WdBridge.touch(WdBridge.Input.ACTION_MOVE, x, y, id, sessionId)
 
     fun touchUp(x: Float, y: Float, id: Int = 0) =
-        WdBridge.touch(WdBridge.Input.ACTION_UP, x, y, id)
+        WdBridge.touch(WdBridge.Input.ACTION_UP, x, y, id, sessionId)
 
     /** 一批触摸点提交（anland TOUCH_FRAME），不发就是残缺批次。 */
-    fun touchFrame() = WdBridge.touchFrame()
+    fun touchFrame() = WdBridge.touchFrame(sessionId)
 
     fun status(): Status = Status(
-        running = WdBridge.isRunning(),
-        connected = WdBridge.isConnected(),
-        frames = WdBridge.frameCount(),
-        buffers = WdBridge.bufferCount(),
+        running = WdBridge.isRunning(sessionId),
+        connected = WdBridge.isConnected(sessionId),
+        frames = WdBridge.frameCount(sessionId),
+        buffers = WdBridge.bufferCount(sessionId),
         width = width,
         height = height,
     )
@@ -466,6 +599,7 @@ class WdRuntime(context: Context) : X11Runtime, DesktopTransport {
             target,
             hostPresentNewgen = hostPresentNewgen,
             targetFps = refreshHz,
+            sessionId = sessionId,
         )
     }
 }

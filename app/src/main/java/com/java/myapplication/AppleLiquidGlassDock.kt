@@ -1,17 +1,16 @@
 package com.java.myapplication
 
-import ai.lotus.liquidglass.LiquidGlassIconButton
-import ai.lotus.liquidglass.LiquidGlassStyle
-import ai.lotus.liquidglass.LocalLiquidGlassBackdrop
-import ai.lotus.liquidglass.LocalLiquidGlassStyle
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,18 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,11 +61,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import com.doro.terminal.shell.R
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
@@ -111,8 +97,12 @@ internal fun AppleLiquidGlassScene(
 ) {
     val context = LocalContext.current
     val glassGlow = remember { GlassGlowCoordinator() }
+    val gravityAngle = rememberGravityAngle()
     LaunchedEffect(Unit) { AppWallpaper.load(context) }
-    CompositionLocalProvider(LocalGlassGlowCoordinator provides glassGlow) {
+    CompositionLocalProvider(
+        LocalGlassGlowCoordinator provides glassGlow,
+        LocalGravityAngle provides gravityAngle,
+    ) {
     AppleGlassScene(
         background = {
             Box(Modifier.fillMaxSize().background(AppleCanvas)) {
@@ -124,8 +114,6 @@ internal fun AppleLiquidGlassScene(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )
-                    // 壁纸上压一层很淡的白纱：字压在图上也读得清，玻璃也不至于糊成一片。
-                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.28f)))
                 } else Canvas(Modifier.fillMaxSize()) {
                     drawRect(
                         brush = Brush.linearGradient(
@@ -188,15 +176,7 @@ internal fun AppleLiquidGlassDock(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val suppliedStyle = LocalLiquidGlassStyle.current
     val foreground = if (destination == AppleDockDestination.TERMINAL) Color.White else AppleInk
-    val style = suppliedStyle.copy(
-        contentColor = foreground,
-        lensStrength = 0.58f,
-        lensScale = 1.5f,
-        rimAlpha = 0.55f,
-        spectrumAlpha = 0.16f,
-    )
     val onPressHaptic = {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
@@ -208,18 +188,18 @@ internal fun AppleLiquidGlassDock(
         }
     }
     var glowCenter by remember { mutableStateOf<Offset?>(null) }
+    var glowDrag by remember { mutableStateOf(Offset.Zero) }
     var glowPressed by remember { mutableStateOf(false) }
     var glowLongPressed by remember { mutableStateOf(false) }
     var previewDestination by remember { mutableStateOf<AppleDockDestination?>(null) }
     val visuallySelectedDestination = previewDestination ?: destination
     val glowCoordinator = LocalGlassGlowCoordinator.current
     val dockGlowToken = remember { Any() }
-    val openDesktopGlowState = rememberGlassPressGlowState()
     var dockBounds by remember { mutableStateOf<Rect?>(null) }
     var dockGlobalPoint by remember { mutableStateOf<Offset?>(null) }
+    var dockDownPoint by remember { mutableStateOf<Offset?>(null) }
 
-    CompositionLocalProvider(LocalLiquidGlassStyle provides style) {
-        Row(
+    Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
@@ -227,6 +207,7 @@ internal fun AppleLiquidGlassDock(
             DockGlassBar(
                 contentColor = foreground,
                 glowCenter = glowCenter,
+                glowDrag = glowDrag,
                 glowPressed = glowPressed,
                 glowLongPressed = glowLongPressed,
                 excludeSource = dockGlowToken,
@@ -237,6 +218,13 @@ internal fun AppleLiquidGlassDock(
                         onSwitch = switchToState,
                         onTouch = { local ->
                             glowCenter = local
+                            val down = dockDownPoint
+                            if (down == null) {
+                                dockDownPoint = local
+                                glowDrag = Offset.Zero
+                            } else {
+                                glowDrag = glassFollowOffset(local - down)
+                            }
                             val root = dockBounds?.let {
                                 Offset(it.left + local.x, it.top + local.y)
                             }
@@ -245,6 +233,10 @@ internal fun AppleLiquidGlassDock(
                         },
                         onPressedChanged = { pressed ->
                             glowPressed = pressed
+                            if (!pressed) {
+                                dockDownPoint = null
+                                glowDrag = Offset.Zero
+                            }
                             if (pressed) {
                                 dockGlobalPoint?.let {
                                     glowCoordinator?.begin(it, dockGlowToken)
@@ -267,6 +259,7 @@ internal fun AppleLiquidGlassDock(
                     outlineIcon = R.drawable.ic_msg_home,
                     filledIcon = R.drawable.ic_msg_home_filled,
                     onClick = onHome,
+                    contentColor = foreground,
                     modifier = Modifier.weight(1f),
                 )
                 DockTabButton(
@@ -275,6 +268,7 @@ internal fun AppleLiquidGlassDock(
                     outlineIcon = R.drawable.ic_msg_terminal,
                     filledIcon = R.drawable.ic_msg_terminal_filled,
                     onClick = onTerminal,
+                    contentColor = foreground,
                     modifier = Modifier.weight(1f),
                 )
                 DockTabButton(
@@ -283,84 +277,53 @@ internal fun AppleLiquidGlassDock(
                     outlineIcon = R.drawable.ic_msg_settings,
                     filledIcon = R.drawable.ic_msg_settings_filled,
                     onClick = onSettings,
+                    contentColor = foreground,
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            Box(
+            val displayShape = remember { CircleShape }
+            GlassPane(
                 modifier = Modifier
                     .size(64.dp)
-                    .observeGlassPressGlow(openDesktopGlowState),
-            ) {
-                LiquidGlassIconButton(
-                    onClick = onDisplay,
-                    modifier = Modifier.semantics {
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        onPressHaptic()
+                        onDisplay()
+                    }
+                    .semantics {
                         contentDescription = "打开桌面"
                         role = Role.Button
                     },
-                    size = 64.dp,
-                    shape = CircleShape,
-                    blendAmbient = true,
-                    veil = 0f,
-                    shellLens = 24.dp,
-                    shellHighlightAlpha = 0.90f,
-                    shellRimAlpha = 0.85f,
-                    shellSpectrumAlpha = 0f,
-                    shellElevation = 10.dp,
-                    pressScaleX = 0.17f,
-                    pressScaleY = 0.10f,
-                    lean = 4.dp,
-                    onPressedChange = {
-                        if (it) onPressHaptic()
-                    },
-                ) { tint -> DisplayGlyph(tint) }
-                GlassNeighborGlow(
-                    shape = CircleShape,
-                    excludeSource = openDesktopGlowState.sourceToken,
-                    modifier = Modifier.matchParentSize(),
-                )
+                shape = displayShape,
+            ) {
+                DisplayGlyph(foreground)
             }
         }
-    }
 }
 
 @Composable
 private fun DockGlassBar(
     contentColor: Color,
     glowCenter: Offset?,
+    glowDrag: Offset,
     glowPressed: Boolean,
     glowLongPressed: Boolean,
     excludeSource: Any?,
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val backdrop = LocalLiquidGlassBackdrop.current
-    val shape = remember { RoundedCornerShape(50) }
-    val shellModifier = Modifier
-        .shadow(
-            elevation = 10.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = Color(0x14000000),
-            spotColor = Color(0x24000000),
-        )
-        .then(
-            if (backdrop != null) {
-                Modifier.drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { shape },
-                    effects = {
-                        lens(24.dp.toPx(), 24.dp.toPx())
-                    },
-                    highlight = { Highlight.Default.copy(width = 1.dp, alpha = 0.90f) },
-                    shadow = { Shadow(alpha = 0f) },
-                    innerShadow = { InnerShadow(radius = 0.dp, alpha = 0f) },
-                )
-            } else {
-                Modifier.background(Color.White.copy(alpha = 0.82f), shape)
-            },
-        )
-        .dockGlassRim(shape = shape, contentColor = contentColor, alpha = 0.85f)
+    val shape = remember { continuousRoundedShape(50f) }
+    val gravityAngle = LocalGravityAngle.current
+    val shellModifier = Modifier.glassPanel(
+        shape = shape,
+        strength = GlassStyle.strength,
+        surfaceColor = GlassStyle.surfaceTint,
+        elevation = 0.dp,
+        gravityAngle = gravityAngle,
+    )
     val glowAlpha by animateFloatAsState(
         targetValue = if (glowPressed) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -372,9 +335,31 @@ private fun DockGlassBar(
         label = "dock_glow_expansion",
     )
 
+    val pressScale by animateFloatAsState(
+        targetValue = if (glowPressed) 0.985f else 1f,
+        animationSpec = lotusSpring(
+            if (glowPressed) LotusSpringPreset.Snappy else LotusSpringPreset.Smooth
+        ),
+        label = "dock_press_scale",
+    )
+    val followTarget = if (glowPressed) glowDrag else Offset.Zero
+    val follow by animateOffsetAsState(
+        targetValue = followTarget,
+        animationSpec = tween(
+            durationMillis = if (glowPressed) 34 else 260,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "dock_follow_offset",
+    )
     Box(
         modifier = modifier
             .height(64.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                translationX = follow.x
+                translationY = follow.y
+            }
             .then(shellModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -395,18 +380,19 @@ private fun DockGlassBar(
                 excludeSource = excludeSource,
                 modifier = Modifier.fillMaxSize(),
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
+            CompositionLocalProvider(LocalGlassFollowHost provides true) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
+            }
         }
     }
 }
-
 @Composable
 private fun DockTabButton(
     label: String,
@@ -414,6 +400,7 @@ private fun DockTabButton(
     outlineIcon: Int,
     filledIcon: Int,
     onClick: () -> Unit,
+    contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -438,7 +425,7 @@ private fun DockTabButton(
                 selected = selected,
                 outlineIcon = outlineIcon,
                 filledIcon = filledIcon,
-                tint = LocalLiquidGlassStyle.current.contentColor,
+                tint = contentColor,
             )
         }
     }
@@ -634,48 +621,6 @@ private fun Modifier.observeDockSelection(
         onPreviewChanged(null)
         onPressedChanged(false)
         onLongPressChanged(false)
-    }
-}
-
-private fun Modifier.dockGlassRim(
-    shape: Shape,
-    contentColor: Color,
-    alpha: Float,
-): Modifier = drawWithContent {
-    drawContent()
-    val stroke = 1.dp.toPx()
-    val inset = stroke / 2f
-    val width = (size.width - stroke).coerceAtLeast(0f)
-    val height = (size.height - stroke).coerceAtLeast(0f)
-    if (width <= 0f || height <= 0f) return@drawWithContent
-
-    val brush = Brush.verticalGradient(
-        0.00f to Color.White.copy(alpha = 0.92f * alpha),
-        0.10f to Color.White.copy(alpha = 0.16f * alpha),
-        0.55f to contentColor.copy(alpha = 0.025f * alpha),
-        1.00f to contentColor.copy(alpha = 0.14f * alpha),
-    )
-    val outline = shape.createOutline(Size(width, height), layoutDirection, this)
-    val style = Stroke(stroke)
-    translate(inset, inset) {
-        when (outline) {
-            is Outline.Rounded -> drawRoundRect(
-                brush = brush,
-                topLeft = Offset(outline.roundRect.left, outline.roundRect.top),
-                size = Size(outline.roundRect.width, outline.roundRect.height),
-                cornerRadius = outline.roundRect.topLeftCornerRadius,
-                style = style,
-            )
-
-            is Outline.Rectangle -> drawRect(
-                brush = brush,
-                topLeft = Offset(outline.rect.left, outline.rect.top),
-                size = Size(outline.rect.width, outline.rect.height),
-                style = style,
-            )
-
-            is Outline.Generic -> drawPath(path = outline.path, brush = brush, style = style)
-        }
     }
 }
 

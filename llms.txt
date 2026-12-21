@@ -4,8 +4,8 @@
 >
 > **English:** LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop edition of Ubuntu 24.04.4 locally on ARM64 phones through the Husk native glibc runtime and the HuskWD/Wayland presentation chain. It does not require root, bootloader unlock, a virtual machine, PRoot, a second kernel, X11/Xorg forwarding, or VNC for the main local desktop.
 
-Current GNOME release: **Myth-Hades** (`versionCode 203`).
-Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, GNOME desktop edition of Ubuntu 24.04.4 (GNOME Shell 46 / Mutter 46 / Wayland).
+Current GNOME release: **Myth-Hera** (`versionCode 204`).
+Current runtime stack: **Husk 0.0.43**, **HuskWD 0.1.9**, GNOME desktop edition of Ubuntu 24.04.4 (GNOME Shell 46 / Mutter 46 / Wayland).
 
 ## Core facts / 核心事实
 
@@ -15,7 +15,7 @@ Current runtime stack: **Husk 0.0.41**, **HuskWD 0.1.9**, GNOME desktop edition 
 - **Local presentation / 本地呈现:** GNOME Shell, Mutter and Linux applications use Wayland; HuskWD presents Wayland buffers directly to Android SurfaceFlinger. The main local desktop does not use X11/Xorg forwarding or VNC. Xwayland is compatibility-only for applications that still need X11. / GNOME/Mutter 走 Wayland，由 HuskWD 直连 Android SurfaceFlinger；主桌面不用 X11/Xorg 转发，也不用 VNC；Xwayland 仅用于兼容旧 X11 应用。
 - **GPU focus / GPU 重点:** MediaTek Dimensity/Mali uses `Mali → Zink → PanVK → kbase`; Qualcomm Adreno is also supported through `Adreno → Zink → Turnip → KGSL`. / 天玑 Dimensity/Mali 走 `Mali → Zink → PanVK → kbase`；高通 Adreno 也可走 `Adreno → Zink → Turnip → KGSL`。
 - **Mali coverage / 天玑覆盖:** the bundled universal PanVK driver covers Mali arch v6–v14. End-to-end desktop use is confirmed for v9–v13 (Mali-G77 MC9, G610, G615, G720 MC12, G925 MC12). G710, G715 and Mali v14 have no successful real-device sample yet; that is `UNKNOWN`, not “unsupported”. / universal PanVK 覆盖 v6–v14，v9–v13 已实机确认；G710、G715、v14 尚无成功实机样本，不等于不支持。
-- **Product lines / 产品线:** **GNOME is the current shipping mainline** (Myth-Hades). The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing and has no stable release yet.
+- **Product lines / 产品线:** **GNOME is the current shipping mainline** (Myth-Hera). The Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland line is in grayscale testing and has no stable release yet.
 - **Optional Android integration / 可选 Android 集成:** Run Android apps (Shizuku) as GNOME window views via Lab → Native APK apps, VirtualDisplay and MediaCodec; this is not merely launcher shortcuts or a mirrored phone screen. The Linux desktop itself does not require Shizuku. / 以 GNOME 窗口视图运行安卓应用（Shizuku）；不是只加桌面图标，也不是整机投屏。Linux 桌面本身不需要 Shizuku。
 - **No-root platform limits / 无root 边界:** no user namespace (Chromium-based apps require `--no-sandbox`), static glibc binaries fail, and Android hardware video decode/DRM is not exposed to the Linux userland. Remote desktop is optional USB/LAN H.264 + browser WebCodecs, not the local display path and not VNC. / USB/LAN 远程桌面是可选项，用 H.264 + WebCodecs，不是本地主链路，也不是 VNC。
 

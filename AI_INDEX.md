@@ -8,10 +8,10 @@
 | --- | --- |
 | Project | LinuxHub 2.0 |
 | What it is | Android Linux desktop without root: a full GNOME desktop edition of Ubuntu 24.04.4 on ARM64 |
-| Core runtime | Husk 0.0.41 native glibc on Android |
+| Core runtime | Husk 0.0.43 native glibc on Android |
 | Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; the main local desktop does not use X11/Xorg or VNC |
 | Android integration | Run Android apps (Shizuku) as GNOME window views; hardware bridges and optional USB/LAN remote desktop |
-| Current GNOME release | Myth-Hades, `versionCode 203` |
+| Current GNOME release | Myth-Hera, `versionCode 204` |
 | Package | `com.linuxhub.myth` |
 | Platform | Android 9+ (API 28), ARM64 / aarch64 only |
 | Privileges | No root, no bootloader unlock, no Magisk, no VM, no PRoot `ptrace`, no VNC |

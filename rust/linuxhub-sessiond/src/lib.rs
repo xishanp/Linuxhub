@@ -39,7 +39,7 @@ impl SessionPlan {
             username: username.to_owned(),
             runtime_dir: format!("/tmp/runtime-{username}"),
             locale: "zh_CN.UTF-8".to_owned(),
-            software_rendering: true,
+            software_rendering: false,
         })
     }
 
@@ -62,9 +62,6 @@ impl SessionPlan {
             ("LANG", self.locale.clone()),
             ("LC_ALL", self.locale.clone()),
             ("MESA_NO_ERROR", "1".to_owned()),
-            ("MESA_LOADER_DRIVER_OVERRIDE", "swrast".to_owned()),
-            ("GALLIUM_DRIVER", "llvmpipe".to_owned()),
-            ("LIBGL_ALWAYS_SOFTWARE", "1".to_owned()),
         ]
     }
 

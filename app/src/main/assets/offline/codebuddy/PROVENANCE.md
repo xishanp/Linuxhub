@@ -2,29 +2,31 @@
 
 | Field | Value |
 | --- | --- |
-| Package | `@tencent-ai/codebuddy-code` (official native binary) |
+| Package | `@tencent-ai/codebuddy-code` (official npm distribution) |
 | Version | `2.191.3` (checked 2026-12-18) |
-| Artifact | `codebuddy-code-linux-arm64-2.191.3.tgz` |
-| Official artifact name | `codebuddy-code_Linux_arm64.tar.gz` |
-| Source | https://acc-1258344699.cos.accelerate.myqcloud.com/@tencent-ai/codebuddy-code/releases/download/2.191.3/codebuddy-code_Linux_arm64.tar.gz |
-| Checksums | https://acc-1258344699.cos.accelerate.myqcloud.com/@tencent-ai/codebuddy-code/releases/download/2.191.3/checksums.txt |
-| SHA-256 (tarball) | `c600d00084bce240a2b65f65a0e52c158d3b83b91b57aa17c5f26801d731cbb3` |
-| Size (tarball) | 77,088,035 bytes |
-| Size (`codebuddy`) | 185,977,848 bytes |
-| Binary | `ELF 64-bit LSB executable, ARM aarch64, dynamically linked`, interpreter `/lib/ld-linux-aarch64.so.1` |
-| GLIBC required | `GLIBC_2.17`–`GLIBC_2.28` (Ubuntu 24.04 ships 2.39) |
-| Dynamic libraries | `libc.so.6`, `ld-linux-aarch64.so.1`, `libpthread.so.0`, `libdl.so.2`, `libm.so.6` |
+| Artifact | `codebuddy-npm-2.191.3.tgz` |
+| Registry source | https://registry.npmjs.org/@tencent-ai/codebuddy-code/-/codebuddy-code-2.191.3.tgz |
+| Integrity (SHA-512) | `sha512-/fqF9a50fx2OfAUa0g99TKjvnXpd67QQa3LbPsZw6BFgAOZyWVxSRab9kpmYcnpGUknVabx8uiXj+9h6i7KqPQ==` |
+| SHA-1 | `c238529a8ab3d4502017dfd0e61a13a7cd79ff45` |
+| SHA-256 (tarball) | `23cb5ba57eb1a99255760ac6d0d94cb5edba422fd123b02bc4e1f24252dd6bb1` |
+| Size (tarball) | 85,379,708 bytes |
+| Runtime entry | `package/bin/codebuddy` (`#!/usr/bin/env node`, requires Node.js >= 18.20.8) |
+| Main module | `package/lib/node/index.js` |
 
 ## Why it is vendored / 为什么内置
 
-The official native binary is a single self-contained executable and does not need
-Node.js, npm, or any package manager. It is installed during container initialization to
-`/opt/codebuddy-code/codebuddy` and exposed as `/usr/local/bin/codebuddy`.
-The archive in `assets` is the exact official `.tar.gz`; only the local filename uses
-`.tgz` so Android's asset packager does not auto-decompress `.gz` resources.
+The official Linux arm64 native CodeBuddy 2.191.3 binary embeds Bun 1.4.4.
+On the Android 4.19 / Husk runtime it enters a `gettid` loop and exhausts the
+main-thread stack (`SIGSEGV`, exit 139), even with every JSC/JIT environment
+override we tested. The official npm package uses the container's existing
+Node.js 22 runtime and starts cleanly to the authentication prompt. It is
+installed during container initialization to `/opt/codebuddy-code` and exposed
+as `/usr/local/bin/codebuddy`; overwrite-install asset updates replace the
+entire directory when the packaged SHA-256 changes.
 
 ## Limits / 限制
 
-The native binary is currently marked Beta by the official installation documentation.
-Running `codebuddy` still needs network access to the CodeBuddy service and user login;
-bundling the executable does not bypass authentication or service access.
+Running `codebuddy` still needs network access to the CodeBuddy service and
+user login; bundling the package does not bypass authentication or service
+access. The launcher exports `DISABLE_AUTOUPDATER=1` so an automatic npm
+global update cannot rewrite the app-owned container tree.

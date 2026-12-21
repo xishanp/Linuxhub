@@ -2,6 +2,7 @@ package com.java.myapplication
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +38,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
 import androidx.compose.ui.unit.dp
-import ai.lotus.liquidglass.LiquidGlassSurface
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.sqrt
 
@@ -53,24 +64,46 @@ import kotlin.math.sqrt
  * 一共十来个版本），同样的材质在不同页面手感完全不同。现在只有这里定义：
  * 任何地方要玻璃，就 `GlassPane { }`，不要再直接调 LiquidGlassSurface。
  */
+/** Apple 连续曲率 R 圆角：所有玻璃卡片统一走这个构造。 */
+internal fun continuousRoundedShape(radius: Dp): Shape =
+    RoundedRectangle(radius, RoundedCornerStyle.Continuous)
+
+internal fun continuousRoundedShape(radius: Float): Shape =
+    RoundedRectangle(radius.dp, RoundedCornerStyle.Continuous)
+
 internal object GlassStyle {
-    /** 表面强度：越高越"磨砂"，越低越透。 */
-    const val strength = 0.62f
+    /** 折射强度基准。0.55 = 上游 24dp / 48dp 原值。 */
+    const val strength = 0.55f
 
-    /** 边缘高光的亮度。 */
-    const val rimAlpha = 0.70f
+    /** 不再使用；保留参数位，实际高光由 Highlight 决定。 */
+    const val rimAlpha = 0.55f
 
-    /** 投影高度。 */
-    val elevation = 8.dp
+    /** 上游 shadow = null，不投影。 */
+    val elevation = 0.dp
 
-    /**
-     * 面板本身的底色。默认**透明** —— 这是"液态玻璃"和"白卡片"的唯一区别：
-     * 之前没传这个参数，库给的是白色，所以不管怎么调强度，看着都是一张白卡。
-     */
-    val surfaceTint = Color.Transparent
+    /** 普通玻璃本体零模糊。 */
+    val blurRadius = 0.dp
+
+    /** 顶部吸顶标题栏的真实模糊档位。 */
+    val topBarBlurRadius = 24.dp
+
+    /** 支持打赏 / 文件传输二级、三级弹层的独立模糊档位（90）。 */
+    val elevatedBlurRadius = 90.dp
+
+    /** 旧调用兼容位；新材质不再绘制霜面渐变。 */
+    const val veil = 1f
+
+    /** 上游玻璃面：5% 黑，给玻璃一点厚度；采样层仍然直接透出背景。 */
+    val surfaceTint: Color = Color.Black.copy(alpha = 0.05f)
 
     /** 常规卡片圆角。 */
-    val cardShape: Shape = RoundedCornerShape(26.dp)
+    val cardShape: Shape = continuousRoundedShape(26.dp)
+
+    /** 玻璃按压时统一使用的缩放（原 LiquidGlassIconButton 的 Snappy 手感）。 */
+    const val pressScale = 0.94f
+
+    /** 长按时的二次反馈。 */
+    const val longPressScale = 0.90f
 
     /** 弹层（在选择项之上再悬浮一层，用同一个材质，不另立一套）。 */
     val scrim = Color(0x1F000000)
@@ -83,6 +116,13 @@ internal object GlassStyle {
  */
 internal val LocalGlassGlowCoordinator =
     compositionLocalOf<GlassGlowCoordinator?> { null }
+
+/**
+ * True inside a pressable that already moves the whole glass container.
+ * Nested glass must not translate again, otherwise only its contents move and
+ * the surface looks like it is being "pulled by the text".
+ */
+internal val LocalGlassFollowHost = compositionLocalOf { false }
 
 internal class GlassGlowCoordinator {
     var pressRoot by mutableStateOf<Offset?>(null)
@@ -123,6 +163,10 @@ internal class GlassPressGlowState(
     var longPressed by mutableStateOf(false)
     var rootBounds by mutableStateOf<Rect?>(null)
 
+    /** 手指按下后相对按点的位移，单位 px；玻璃本体按这个值跟手偏移。 */
+    var dragOffset by mutableStateOf(Offset.Zero)
+    var pressStart by mutableStateOf<Offset?>(null)
+
     fun toRoot(local: Offset): Offset {
         val bounds = rootBounds ?: return local
         return Offset(bounds.left + local.x, bounds.top + local.y)
@@ -147,6 +191,8 @@ internal fun Modifier.observeGlassPressGlow(state: GlassPressGlowState): Modifie
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             state.center = down.position
+            state.pressStart = down.position
+            state.dragOffset = Offset.Zero
             state.pressed = true
             state.longPressed = false
             state.coordinator?.begin(state.toRoot(down.position), state.sourceToken)
@@ -157,6 +203,7 @@ internal fun Modifier.observeGlassPressGlow(state: GlassPressGlowState): Modifie
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null) return@withTimeoutOrNull false
                         state.center = change.position
+                        state.dragOffset = glassFollowOffset(change.position - (state.pressStart ?: down.position))
                         state.coordinator?.move(state.toRoot(change.position))
                         if (!change.pressed) return@withTimeoutOrNull false
                     }
@@ -172,6 +219,7 @@ internal fun Modifier.observeGlassPressGlow(state: GlassPressGlowState): Modifie
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null) break
                         state.center = change.position
+                        state.dragOffset = glassFollowOffset(change.position - (state.pressStart ?: down.position))
                         state.coordinator?.move(state.toRoot(change.position))
                         if (!change.pressed) break
                     }
@@ -179,10 +227,63 @@ internal fun Modifier.observeGlassPressGlow(state: GlassPressGlowState): Modifie
             } finally {
                 state.pressed = false
                 state.longPressed = false
+                state.dragOffset = Offset.Zero
+                state.pressStart = null
                 state.coordinator?.end(state.sourceToken)
             }
         }
     }
+
+/**
+ * 玻璃跟手位移：越拖越跟，但最多偏出自身尺寸的一小段，避免整块从手指下飞走。
+ * 位移在按压期间直接跟手，抬手后由 animateOffsetAsState 弹簧回零。
+ */
+internal fun glassFollowOffset(delta: Offset): Offset {
+    // 玻璃不是整块平移：拉长形变由 graphicsLayer 负责，这里只保留很小的位移。
+    val maxX = 6f
+    val maxY = 5f
+    val rawX = delta.x * 0.07f
+    val rawY = delta.y * 0.07f
+    return Offset(
+        rawX.coerceIn(-maxX, maxX),
+        rawY.coerceIn(-maxY, maxY),
+    )
+}
+
+/** 玻璃拉伸系数：往哪边拉就往哪边变长，同时整体略微压扁。 */
+internal data class GlassPullDeformation(
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f,
+    val pivotX: Float = 0.5f,
+    val pivotY: Float = 0.5f,
+)
+
+internal fun glassPullDeformation(delta: Offset, boundsWidth: Float, boundsHeight: Float): GlassPullDeformation {
+    if (boundsWidth <= 0f || boundsHeight <= 0f) return GlassPullDeformation()
+    val nx = (delta.x / boundsWidth).coerceIn(-1f, 1f)
+    val ny = (delta.y / boundsHeight).coerceIn(-1f, 1f)
+    val pull = kotlin.math.hypot(nx.toDouble(), ny.toDouble()).toFloat().coerceIn(0f, 1f)
+    if (pull <= 0.001f) return GlassPullDeformation()
+    // 沿拉动方向拉长，垂直方向略压扁；支点放到被拉的一侧，看起来是“被拉长”而不是整体挪动。
+    val alongX = kotlin.math.abs(nx) >= kotlin.math.abs(ny)
+    val stretch = 1f + 0.10f * pull
+    val flatten = 1f - 0.06f * pull
+    return if (alongX) {
+        GlassPullDeformation(
+            scaleX = stretch,
+            scaleY = flatten,
+            pivotX = if (nx >= 0f) 1f else 0f,
+            pivotY = 0.5f,
+        )
+    } else {
+        GlassPullDeformation(
+            scaleX = flatten,
+            scaleY = stretch,
+            pivotX = 0.5f,
+            pivotY = if (ny >= 0f) 1f else 0f,
+        )
+    }
+}
 
 private fun smoothstep(value: Float): Float {
     val t = value.coerceIn(0f, 1f)
@@ -380,50 +481,93 @@ internal fun GlassPane(
      * 液态玻璃不该有底色，所以玻璃按钮一律 elevation = 0。
      */
     elevation: Dp = GlassStyle.elevation,
-    blurRadius: Dp = 0.dp,
+    blurRadius: Dp = GlassStyle.blurRadius,
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val glowState = rememberGlassPressGlowState()
-    if (blurRadius > 0.dp) {
-        Box(
-            modifier = modifier
-                .observeGlassPressGlow(glowState)
-                .glassPanel(
-                    shape = shape,
-                    strength = strength,
-                    tint = surfaceTint.takeIf { it != Color.Transparent },
-                    elevation = elevation,
-                    rimAlpha = GlassStyle.rimAlpha,
-                    veil = 1f,
-                    blurRadius = blurRadius,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            GlassPressGlow(
-                state = glowState,
-                shape = shape,
-                modifier = Modifier.matchParentSize(),
+    val press = rememberGlassPressAnimation(glowState)
+    val interaction = remember { MutableInteractionSource() }
+    val clickModifier = if (onClick != null) {
+        Modifier
+            .semantics {
+                role = Role.Button
+                onClick(label = null) { onClick(); true }
+                if (onLongClick != null) onLongClick(label = null) { onLongClick(); true }
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
             )
-            content()
-        }
     } else {
-        LiquidGlassSurface(
-            modifier = modifier.observeGlassPressGlow(glowState),
-            shape = shape,
-            strength = strength,
-            rimAlpha = GlassStyle.rimAlpha,
-            elevation = elevation,
-            surfaceTint = surfaceTint,
-        ) {
-            GlassPressGlow(
-                state = glowState,
+        Modifier
+    }
+    val followsHost = LocalGlassFollowHost.current
+    val follow by animateOffsetAsState(
+        targetValue = if (followsHost) Offset.Zero else glowState.dragOffset,
+        animationSpec = tween(
+            durationMillis = if (glowState.pressed) 34 else 260,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "glass_follow_offset",
+    )
+    Box(
+        modifier = modifier
+            .observeGlassPressGlow(glowState)
+            .then(clickModifier)
+            .graphicsLayer {
+                val scale = press.scale
+                scaleX = scale
+                scaleY = scale
+                translationX = follow.x
+                translationY = follow.y
+            }
+            .glassPanel(
                 shape = shape,
-                modifier = Modifier.matchParentSize(),
-            )
-            content()
-        }
+                strength = strength,
+                surfaceColor = surfaceTint,
+                elevation = elevation,
+                rimAlpha = GlassStyle.rimAlpha,
+                veil = GlassStyle.veil,
+                blurRadius = blurRadius,
+                backdrop = backdrop ?: LocalGlassBackdrop.current,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        GlassPressGlow(
+            state = glowState,
+            shape = shape,
+            modifier = Modifier.matchParentSize(),
+        )
+        content()
     }
 }
+
+@Composable
+private fun rememberGlassPressAnimation(state: GlassPressGlowState): GlassPressAnimation {
+    val haptic = LocalHapticFeedback.current
+    val longPressed = state.longPressed
+    val pressed = state.pressed
+    val scale by animateFloatAsState(
+        targetValue = when {
+            longPressed -> GlassStyle.longPressScale
+            pressed -> GlassStyle.pressScale
+            else -> 1f
+        },
+        animationSpec = lotusSpring(if (pressed) LotusSpringPreset.Snappy else LotusSpringPreset.Smooth),
+        label = "glass_press_scale",
+    )
+    LaunchedEffect(longPressed) {
+        if (longPressed) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    return remember(scale) { GlassPressAnimation(scale) }
+}
+
+private data class GlassPressAnimation(val scale: Float)
 
 /**
  * 玻璃弹层。

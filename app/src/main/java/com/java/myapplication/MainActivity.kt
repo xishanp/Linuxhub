@@ -60,7 +60,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -71,6 +70,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -81,6 +81,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,8 +130,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.desktop.DesktopForegroundNotification
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.linux.ContainerAssetUpdateResult
+import com.doro.terminal.shell.apps.GuestGuiApps
 import com.doro.terminal.shell.linux.GpuProfile
 import com.doro.terminal.shell.linux.HuskBridgeController
 import com.doro.terminal.shell.linux.InitializationProgress
@@ -145,8 +148,6 @@ import com.doro.terminal.shell.linux.SetupCatalog
 import com.doro.terminal.shell.linux.TerminalLaunchSpec
 import com.doro.terminal.shell.x11.LorieX11Runtime
 import com.doro.terminal.shell.x11.X11RuntimeManager
-import ai.lotus.liquidglass.LiquidGlassSurface
-import ai.lotus.liquidglass.rememberLiquidPress
 
 import com.java.myapplication.ui.theme.MyApplicationTheme
 import com.termux.x11.LorieView
@@ -160,7 +161,7 @@ private val Accent = AppleInk
 private val PageBackground = AppleCanvas
 private val MainText = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_STAGE_MANAGER, LAB_ISLAND }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -220,7 +221,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false)) {
+        intent.getStringExtra(GuestAppActivity.EXTRA_GUEST_APP)?.let { source ->
+            GuestAppActivity.launch(this, source)
+            finish()
+            return
+        }
+        if (intent.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false) ||
+            intent.getBooleanExtra(DesktopForegroundNotification.EXTRA_OPEN_DESKTOP, false)
+        ) {
             desktopRequestToken.intValue += 1
         }
     }
@@ -372,7 +380,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false) == true) {
+        intent?.getStringExtra(GuestAppActivity.EXTRA_GUEST_APP)?.let { source ->
+            GuestAppActivity.launch(this, source)
+            finish()
+            return
+        }
+        if (intent?.getBooleanExtra(DiagnosticsActivity.EXTRA_START_DESKTOP, false) == true ||
+            intent?.getBooleanExtra(DesktopForegroundNotification.EXTRA_OPEN_DESKTOP, false) == true
+        ) {
             desktopRequestToken.intValue = 1
         }
         installKeyCallback()
@@ -387,6 +402,16 @@ class MainActivity : ComponentActivity() {
                 or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
+        // 页面都铺到状态栏下面了：把系统栏图标固定成深色，并让背景透明。
+        // 不这样做的话，浅色页面上的状态栏图标会按启动主题的浅色来画，直接看不见。
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         // 无障碍（键盘拦截）自愈：覆盖安装后系统不会自动重绑，全新初始化会把条目
         // 直接清掉。这里每次启动核对一次，缺了就重绑——不依赖用户手动去设置里开关。
         Thread({
@@ -584,6 +609,7 @@ private fun SetupApp(
     val hasKeyboardAccess = remember { mutableStateOf(keyboardAccessEnabled()) }
     var selectedGpuProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedGpuProfile = GpuProfile.entries.firstOrNull { it.id == selectedGpuProfileId }
+    val scrollOverlapState = remember { LinuxHubScrollOverlapState() }
     var page by rememberSaveable {
         mutableStateOf(
             when {
@@ -605,6 +631,7 @@ private fun SetupApp(
             page = SetupPage.LOCAL_DESKTOP
         }
     }
+    LaunchedEffect(page) { scrollOverlapState.reset() }
 
     val pendingUpdateKey = containerAssetUpdate
         ?.takeIf { it.shouldNotify }
@@ -715,6 +742,50 @@ private fun SetupApp(
         }
     }
     val containerConfig = remember { terminalManager.loadConfig() }
+    val homeCacheHintFile = remember(context) {
+        java.io.File(
+            java.io.File(context.filesDir, "linux"),
+            com.doro.terminal.shell.linux.HuskRuntime.CACHE_RESTART_HINT,
+        )
+    }
+    var homeCacheRestartHint by remember { mutableStateOf(homeCacheHintFile.isFile) }
+    LaunchedEffect(homeCacheHintFile) {
+        while (true) {
+            homeCacheRestartHint = withContext(Dispatchers.IO) { homeCacheHintFile.isFile }
+            delay(2_000)
+        }
+    }
+    val homeInitialized = containerConfig?.initialized == true
+    val homeInitIssue = if (initialized) null else (error ?: interruptedMessage)
+    val homeStatusText: String
+    val homeStatusColor: Color
+    val homeStatusAction: (() -> Unit)?
+    when {
+        homeInitIssue != null -> {
+            homeStatusText = "未完成初始化"
+            homeStatusColor = HomeWarning
+            homeStatusAction = { page = SetupPage.REPAIR }
+        }
+        homeCacheRestartHint -> {
+            homeStatusText = "需重开桌面"
+            homeStatusColor = HomeWarning
+            homeStatusAction = {
+                runCatching { homeCacheHintFile.delete() }
+                homeCacheRestartHint = false
+                page = SetupPage.LOCAL_DESKTOP
+            }
+        }
+        homeInitialized -> {
+            homeStatusText = "已初始化"
+            homeStatusColor = HomeReady
+            homeStatusAction = null
+        }
+        else -> {
+            homeStatusText = "待初始化"
+            homeStatusColor = HomeWarning
+            homeStatusAction = { page = SetupPage.REPAIR }
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, page) {
         val observer = LifecycleEventObserver { _, event ->
@@ -744,6 +815,10 @@ private fun SetupApp(
             page == SetupPage.LABS ||
             page == SetupPage.LAB_NATIVE_APPS ||
             page == SetupPage.LAB_NATIVE_APP_PICKER ||
+            page == SetupPage.LAB_GUEST_APPS ||
+            page == SetupPage.LAB_GUEST_APP_PICKER ||
+            page == SetupPage.LAB_STAGE_MANAGER ||
+            page == SetupPage.LAB_ISLAND ||
             page == SetupPage.TERMINAL ||
             page == SetupPage.ABOUT ||
             page == SetupPage.FILE_TRANSFER ||
@@ -754,6 +829,10 @@ private fun SetupApp(
         page = when (page) {
             SetupPage.LAB_NATIVE_APP_PICKER -> SetupPage.LAB_NATIVE_APPS
             SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
+            SetupPage.LAB_GUEST_APP_PICKER -> SetupPage.LAB_GUEST_APPS
+            SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
+            SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
+            SetupPage.LAB_ISLAND -> SetupPage.LABS
             SetupPage.LABS -> SetupPage.SETTINGS
             else -> SetupPage.HOME
         }
@@ -766,6 +845,7 @@ private fun SetupApp(
             HuskWatermark()
         },
         page = {
+            CompositionLocalProvider(LocalLinuxHubScrollOverlap provides scrollOverlapState) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.Transparent,
@@ -949,6 +1029,9 @@ private fun SetupApp(
                 LabsPage(
                     onBack = { page = SetupPage.SETTINGS },
                     onOpenNativeApps = { page = SetupPage.LAB_NATIVE_APPS },
+                    onOpenGuestApps = { page = SetupPage.LAB_GUEST_APPS },
+                    onOpenStageManager = { page = SetupPage.LAB_STAGE_MANAGER },
+                    onOpenIsland = { page = SetupPage.LAB_ISLAND },
                 )
             }
             SetupPage.LAB_NATIVE_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
@@ -959,6 +1042,23 @@ private fun SetupApp(
             }
             SetupPage.LAB_NATIVE_APP_PICKER -> SwipeBack(onBack = { page = SetupPage.LAB_NATIVE_APPS }) {
                 LabsNativeApkPickerPage(onBack = { page = SetupPage.LAB_NATIVE_APPS })
+            }
+            SetupPage.LAB_GUEST_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsGuestAppsPage(
+                    onBack = { page = SetupPage.LABS },
+                    onOpenPicker = { page = SetupPage.LAB_GUEST_APP_PICKER },
+                )
+            }
+            SetupPage.LAB_GUEST_APP_PICKER -> SwipeBack(onBack = { page = SetupPage.LAB_GUEST_APPS }) {
+                LabsGuestAppPickerPage(
+                    onBack = { page = SetupPage.LAB_GUEST_APPS },
+                )
+            }
+            SetupPage.LAB_STAGE_MANAGER -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsStageManagerPage(onBack = { page = SetupPage.LABS })
+            }
+            SetupPage.LAB_ISLAND -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsIslandPage(onBack = { page = SetupPage.LABS })
             }
             SetupPage.FILE_TRANSFER -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 FileTransferPage { page = SetupPage.HOME }
@@ -976,8 +1076,81 @@ private fun SetupApp(
                 }
                 }
             }
+            }
         },
         overlay = {
+            // 顶部吸顶标题的真实模糊层：必须在 overlay 里，才能采样到 page 的滚动内容。
+            // 标题只由页面自己注册一次，这里统一绘制一份，不会重复。
+            if (
+                page == SetupPage.HOME ||
+                page == SetupPage.ABOUT ||
+                page == SetupPage.FILE_TRANSFER ||
+                page == SetupPage.USB_DESKTOP ||
+                page == SetupPage.LAN_DESKTOP ||
+                page == SetupPage.LABS ||
+                page == SetupPage.LAB_NATIVE_APPS ||
+                page == SetupPage.LAB_NATIVE_APP_PICKER ||
+                page == SetupPage.LAB_GUEST_APPS ||
+                page == SetupPage.LAB_GUEST_APP_PICKER ||
+                page == SetupPage.LAB_STAGE_MANAGER ||
+                page == SetupPage.LAB_ISLAND ||
+                page == SetupPage.SETTINGS
+            ) {
+                if (page == SetupPage.HOME) {
+                    LinuxHubPageHeaderOverlay(
+                        title = "LinuxHub",
+                        onBack = null,
+                        trailing = {
+                            HomeStatusBubble(
+                                text = homeStatusText,
+                                color = homeStatusColor,
+                                onClick = homeStatusAction,
+                            )
+                        },
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        scrollOverlapState = scrollOverlapState,
+                    )
+                } else {
+                LinuxHubPageHeaderOverlay(
+                    title = when (page) {
+                        SetupPage.ABOUT -> "关于 LinuxHub"
+                        SetupPage.FILE_TRANSFER -> "文件传输"
+                        SetupPage.USB_DESKTOP -> "USB 连接"
+                        SetupPage.LAN_DESKTOP -> "局域网"
+                        SetupPage.LABS -> "实验室"
+                        SetupPage.LAB_NATIVE_APPS -> "原生 APK 应用"
+                        SetupPage.LAB_NATIVE_APP_PICKER -> "选择应用"
+                        SetupPage.LAB_GUEST_APPS -> "独立应用模式"
+                        SetupPage.LAB_GUEST_APP_PICKER -> "选择应用"
+                        SetupPage.LAB_STAGE_MANAGER -> "台前调度"
+                        SetupPage.LAB_ISLAND -> "上岛"
+                        SetupPage.SETTINGS -> "LinuxHub 设置"
+                        else -> ""
+                    },
+                    onBack = when (page) {
+                        SetupPage.HOME -> null
+                        SetupPage.LOCAL_DESKTOP -> null
+                        SetupPage.SETTINGS -> null
+                        else -> {
+                            {
+                                page = when (page) {
+                                    SetupPage.LAB_NATIVE_APP_PICKER -> SetupPage.LAB_NATIVE_APPS
+                                    SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
+                                    SetupPage.LAB_GUEST_APP_PICKER -> SetupPage.LAB_GUEST_APPS
+                                    SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
+                                    SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
+                                    SetupPage.LAB_ISLAND -> SetupPage.LABS
+                                    SetupPage.LABS -> SetupPage.SETTINGS
+                                    else -> SetupPage.HOME
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    scrollOverlapState = scrollOverlapState,
+                )
+                }
+            }
             if (
                 (page == SetupPage.HOME || page == SetupPage.TERMINAL || page == SetupPage.SETTINGS) &&
                 !(page == SetupPage.TERMINAL && terminalShortcutBarVisible)
@@ -1000,7 +1173,14 @@ private fun SetupApp(
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 48.dp),
                 )
             }
-            if (page == SetupPage.TERMINAL) {
+            AnimatedVisibility(
+                visible = page == SetupPage.TERMINAL,
+                enter = slideInHorizontally(tween(300)) { full -> full } +
+                    fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(300)) { full -> full } +
+                    fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
                 TerminalTopBar(
                     username = username.ifBlank { "ubuntu" },
                     workspace = terminalWorkspace,
@@ -1017,10 +1197,10 @@ private fun SetupApp(
                             }
                         }
                     },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding(),
+                    modifier = Modifier.statusBarsPadding(),
                 )
+            }
+            if (page == SetupPage.TERMINAL) {
                 if (terminalShortcutBarVisible) {
                     Box(
                         modifier = Modifier
@@ -1081,7 +1261,7 @@ private fun PageFrame(
     bleedBottom: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val shortScreen = maxHeight < 700.dp
         val tablet = maxWidth >= 600.dp
         val landscape = maxWidth > maxHeight
@@ -1144,7 +1324,7 @@ private fun StepIndicator(currentStep: Int) {
                     .height(5.dp)
                     .background(
                         color = if (index <= currentStep) Accent else AppleHairline,
-                        shape = RoundedCornerShape(50)
+                        shape = continuousRoundedShape(50f)
                     )
             )
         }
@@ -1209,7 +1389,7 @@ private fun PermissionPage(
             Spacer(Modifier.height(7.dp))
             PermissionCard(
                 title = "CodeBuddy Code CLI",
-                detail = "内置官方原生 arm64 可执行文件，装在 /opt/codebuddy-code，约 177 MB",
+                detail = "内置官方 npm 发行版，通过 Node.js 22 运行，装在 /opt/codebuddy-code",
                 passed = true,
                 action = "内置",
                 onAction = {},
@@ -1333,8 +1513,8 @@ private fun GpuRouteCard(
     detail: String,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val press = rememberLiquidPress(shape, scale = 1.025f, strength = 0.52f)
+    val shape = continuousRoundedShape(18.dp)
+    val press = rowPress(shape, scale = 1.025f, strength = GlassStyle.strength)
     GlassPane(
         modifier = Modifier.fillMaxWidth().then(press.modifier),
         shape = shape,
@@ -1381,7 +1561,7 @@ private fun PermissionCard(
 ) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = continuousRoundedShape(18.dp),
 
 
 
@@ -1405,7 +1585,7 @@ private fun PermissionCard(
 
 @Composable
 private fun WelcomePage(onContinue: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val shortScreen = maxHeight < 700.dp
         val tablet = maxWidth >= 600.dp
         val contentWidth = when {
@@ -1471,7 +1651,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
 @Composable
 private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
     val shape = CircleShape
-    val press = rememberLiquidPress(shape, scale = 1.06f, strength = 0.70f)
+    val press = rowPress(shape, scale = 1.06f, strength = GlassStyle.strength)
     GlassPane(
         modifier = Modifier
             .size(76.dp)
@@ -1533,7 +1713,7 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
     val failed = items.any { it.blocking && it.state == HuskPreflight.State.FAIL }
     val finished = items.all { it.state != HuskPreflight.State.RUNNING }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val contentWidth = when {
             maxWidth >= 1000.dp -> 560.dp
             maxWidth >= 600.dp -> 500.dp
@@ -1560,7 +1740,7 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
             )
             Spacer(Modifier.height(28.dp))
             items.forEach { item ->
-                GlassPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                GlassPane(modifier = Modifier.fillMaxWidth(), shape = continuousRoundedShape(18.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1944,7 +2124,7 @@ private fun UpdateCompletePage(
         if (isEmpty()) add("容器资源已是最新")
     }.joinToString(" · ")
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val shortScreen = maxHeight < 700.dp
         val tablet = maxWidth >= 600.dp
         val contentWidth = when {
@@ -2050,7 +2230,7 @@ private fun TerminalTopBar(
             ) {
                 sessions.forEach { session ->
                     val active = session == activeSession
-                    // 一条平线的 tab：左边 ×，右边名字，活动项名字是白的，其余压暗。
+                    // 一条平线的 tab：名字在前，关闭叉号紧跟其后；最后一个 × 紧挨着 +。
                     Row(
                         modifier = Modifier
                             .height(40.dp)
@@ -2058,12 +2238,24 @@ private fun TerminalTopBar(
                                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                 indication = null,
                             ) { workspace.activeSession = session }
-                            .padding(start = 2.dp, end = 10.dp),
+                            .padding(start = 10.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            // 第一个叫 username@Linuxhub，后面的按序号区分，别所有 tab 都叫一个名字。
+                            text = if (session == sessions.first()) "$username@Linuxhub"
+                            else "$username@Linuxhub:${sessions.indexOf(session) + 1}",
+                            color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 132.dp),
+                        )
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(26.dp)
                                 .clickable(
                                     enabled = sessions.size > 1,
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -2084,26 +2276,13 @@ private fun TerminalTopBar(
                                 fontWeight = FontWeight.Light,
                             )
                         }
-                        Text(
-                            // 第一个叫 username@Linuxhub，后面的按序号区分，别所有 tab 都叫一个名字。
-                            text = if (session == sessions.first()) "$username@Linuxhub"
-                            else "$username@Linuxhub:${sessions.indexOf(session) + 1}",
-                            color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 132.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
                     }
                 }
-                // 加号就排在最后一个 tab 右边，跟着一起滚。
+                // 加号紧挨最后一个 tab 的关闭叉号，跟着一起滚。
                 Box(
                     modifier = Modifier
                         .height(40.dp)
-                        .width(46.dp)
+                        .width(34.dp)
                         .clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             indication = null,
@@ -2163,7 +2342,7 @@ private fun TerminalBarIconButton(
     content: @Composable () -> Unit,
 ) {
     val shape = CircleShape
-    val press = rememberLiquidPress(shape, scale = 1.08f, strength = 0.58f)
+    val press = rowPress(shape, scale = 1.08f, strength = GlassStyle.strength)
     GlassPane(
         modifier = Modifier
             .size(42.dp)
@@ -2280,7 +2459,7 @@ private fun ColumnScope.PrimaryButton(
     fillWidth: Boolean = false,
     centered: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(32.dp)
+    val shape = continuousRoundedShape(32.dp)
     /* 按压反馈只做缩放，**不再叠 liquidGlassPress**。
      * 那个 modifier 会在同一块形状里再 drawBackdrop 一次，等于把底片又糊一层白：
      * 实测卡片文字透过按钮只剩 ~170/255（几乎看不见）。去掉之后只剩面板自己那一次采样。 */
@@ -2342,8 +2521,8 @@ private fun InlineGlassAction(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val press = rowPress(shape, scale = 1.035f, strength = 0.48f)
+    val shape = continuousRoundedShape(14.dp)
+    val press = rowPress(shape, scale = 1.035f, strength = GlassStyle.strength)
     Box(
         modifier = modifier
             .then(press.modifier)

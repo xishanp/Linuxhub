@@ -1,0 +1,106 @@
+/* LinuxHub Stage Manager — liquid-glass strip and preview chrome.
+ * GNOME Shell auto-loads stylesheet.css from the extension root.
+ */
+
+/* Apple Stage Manager's strip has no enclosing panel: the thumbnails
+ * float directly over the wallpaper, with the app icon overlapping the
+ * thumbnail's lower-left corner. LinuxHub keeps its glass material on the
+ * thumbnail itself instead of drawing a GNOME-style dark shelf.
+ */
+.linuxhub-stage-strip {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.linuxhub-stage-card {
+    border-radius: 14px;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.linuxhub-stage-card-current {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.linuxhub-stage-card-empty {
+    background-color: transparent;
+    border: none;
+}
+
+.linuxhub-stage-card-drop-target {
+    background-color: rgba(255, 255, 255, 0.20);
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.linuxhub-stage-drag-ghost {
+    border-radius: 18px;
+    background-color: rgba(20, 22, 30, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.48);
+}
+
+.linuxhub-stage-preview-pile {
+    border-radius: 14px;
+    background-color: transparent;
+}
+
+.linuxhub-stage-thumb {
+    border-radius: 14px;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.linuxhub-stage-empty-catcher {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.linuxhub-stage-thumb-back {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.linuxhub-stage-thumb-empty {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.linuxhub-stage-fallback-label {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 11px;
+}
+
+.linuxhub-stage-minimized-card {
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.linuxhub-stage-minimized-card-strip {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.linuxhub-stage-minimized-card-strip-bottom {
+    background-color: rgba(255, 255, 255, 0.085);
+    border-color: rgba(255, 255, 255, 0.20);
+}
+
+.linuxhub-stage-minimized-preview {
+    border-radius: 10px;
+    background-color: rgba(12, 14, 20, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.linuxhub-stage-minimized-label {
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}

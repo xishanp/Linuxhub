@@ -2,6 +2,7 @@ package com.doro.terminal.shell.linux
 
 import android.content.Context
 import com.doro.terminal.shell.apps.AndroidAppsToDesktop
+import com.doro.terminal.shell.wd.WdBridge
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.BatteryManager
@@ -21,6 +22,7 @@ class LinuxContainerManager(private val context: Context) {
         paths.baseDir,
         // adb push 一行数字就能切缓存分层，见 HuskRuntime.cacheFlagsFile。
         java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "husk-cache-flags.txt"),
+        cacheWarmExpectedStamp = HuskRuntime.cacheWarmStamp(context),
     )
     /** POSIX temporary directory inside the guest root. */
     private val guestTmp = "/tmp"
@@ -440,10 +442,11 @@ class LinuxContainerManager(private val context: Context) {
                     error = failure.message ?: failure.javaClass.simpleName,
                 )
             }
-        onContainerAssetsUpdated(assetUpdate)
 
         // Refresh the APK-owned runtime assets first: everything below assumes
-        // the guest tools are the ones this build shipped.
+        // the guest tools are the ones this build shipped. CodeBuddy is installed
+        // before the update callback so the completion page cannot appear while
+        // its npm tree is still being unpacked.
         ensureHuskRuntime()
         // APK-owned installer assets are plain file copies and must not depend
         // on slower package maintenance succeeding first.
@@ -451,6 +454,7 @@ class LinuxContainerManager(private val context: Context) {
         // 附带工具，随时可补：不进 startupMaintenance 的 revision 缓存，装失败也不会卡住桌面。
         ensureAgentCompatibilityLauncher()
         ensureCodeBuddyCli()
+        onContainerAssetsUpdated(assetUpdate)
         ensureStartupMaintenance(config.username)
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
@@ -674,73 +678,102 @@ class LinuxContainerManager(private val context: Context) {
         runCatching { Os.chmod(launcher.path, 493) } // 0755
     }
 
-    /** CodeBuddy uses the generic native-agent launcher, not a private identity hack. */
+    /** Official npm package launched through the container's Node.js 22 runtime. */
     private fun installCodeBuddyLauncher() {
         if (!paths.rootfsDir.isDirectory) return
-        ensureAgentCompatibilityLauncher()
         val launcher = File(paths.rootfsDir, CODEBUDDY_LINK_PATH.removePrefix("/"))
         launcher.parentFile?.mkdirs()
+        // 不能经过 husk-agent：它保留 Android 宿主 UID 让 Node 的 uv_os_get_passwd
+        // 查到 10517，而容器 /etc/passwd 里没有这个 UID，内置 CodeBuddy 就会
+        // 报 “uv_os_get_passwd returned ENOENT”。直接走 Husk loader 的普通身份
+        // (NR_FAKE_UID=当前桌面用户)，HOME/TMPDIR 仍由调用方环境提供。
         val script = """
             #!/bin/sh
             set -eu
-            host_root=${shell(agentHostTmp)}
-            export CODEBUDDY_CONFIG_DIR="${'$'}host_root/codebuddy-config"
-            # 目录由 App 在宿主侧建好，这里只做不带 -p 的兜底。
-            [ -d "${'$'}CODEBUDDY_CONFIG_DIR" ] || mkdir "${'$'}CODEBUDDY_CONFIG_DIR" 2>/dev/null || true
-            exec /usr/local/bin/husk-agent ${shell(CODEBUDDY_INSTALL_PATH)} "${'$'}@"
+            export DISABLE_AUTOUPDATER=1
+            exec /usr/local/bin/node ${shell(CODEBUDDY_ENTRY_PATH)} "${'$'}@"
         """.trimIndent() + "\n"
         runCatching { java.nio.file.Files.deleteIfExists(launcher.toPath()) }
         launcher.writeText(script)
         runCatching { Os.chmod(launcher.path, 493) } // 0755
     }
 
-    /**
-     * 目录必须是 0755、文件 0644/0755。
-     *
-     * Android 的 umask 是 077，`mkdirs()` 建出来是 0700 —— 容器里就是 root:root 0700，
-     * 桌面用户（uid 1000）连目录都进不去，`codebuddy` 报的是「找不到文件」，很难往权限上想。
-     * 这里每次都顺手归位一次，旧容器不用重新初始化也能修好。
-     */
-    private fun clampCodeBuddyPermissions(dir: File, binary: File) {
-        if (dir.isDirectory) runCatching { Os.chmod(dir.path, 493) } // 0755
-        listOf(binary, File(dir, CODEBUDDY_BINARY_NAME)).forEach { file ->
-            if (file.isFile) runCatching { Os.chmod(file.path, 493) } // 0755
-        }
-        listOf("LICENSE.txt", "README.md").forEach { name ->
-            val file = File(dir, name)
-            if (file.isFile) runCatching { Os.chmod(file.path, 420) } // 0644
-        }
+    private fun codeBuddyMarkerText(): String = "$CODEBUDDY_VERSION\n$CODEBUDDY_SHA256\n"
+
+    private fun isCodeBuddyReady(installDir: File): Boolean {
+        val marker = paths.codeBuddyReadyMarker
+        if (!marker.isFile || marker.readText() != codeBuddyMarkerText()) return false
+        return listOf(
+            "package.json",
+            "bin/codebuddy",
+            "lib/node/index.js",
+            "dist/codebuddy.js",
+            "dist/codebuddy-headless.js",
+        ).all { File(installDir, it).isFile }
     }
 
     /**
-     * 内置 CodeBuddy Code CLI（官方 native binary，2.191.3，Linux arm64）。
+     * 目录必须是 0755、文件 0644/0755。
      *
-     * 这是官方单个 aarch64 ELF：解到 /opt/codebuddy-code/，再在 /usr/local/bin 挂一个
-     * codebuddy，直接 exec 就行，不需要 Node.js、npm，也不走 apt。
-     * 旧容器里已有的 /opt/claude-code 和 /usr/local/bin/claude 不动，只新增 CodeBuddy。
+     * Android 的 umask 是 077，`mkdirs()` 建出来是 0700；npm tarball 没有显式目录项，
+     * 不递归归位时桌面用户会被挡在目录外。
+     */
+    private fun clampCodeBuddyPermissions(dir: File) {
+        if (!dir.isDirectory) return
+        dir.walkTopDown().forEach { file ->
+            runCatching {
+                when {
+                    file.isDirectory -> Os.chmod(file.path, 493) // 0755
+                    file.isFile -> Os.chmod(file.path, if (file.canExecute()) 493 else 420) // 0755 / 0644
+                }
+            }
+        }
+    }
+
+    private fun ensureCodeBuddyNodeRuntime() {
+        val node = File(paths.rootfsDir, "opt/node22/bin/node")
+        val nodeLink = File(paths.rootfsDir, "usr/local/bin/node")
+        val linkPresent = nodeLink.isFile || java.nio.file.Files.isSymbolicLink(nodeLink.toPath())
+        if (!node.isFile || !linkPresent) ensureNode22Runtime()
+        check(node.isFile) { "CodeBuddy 需要容器内的 Node.js 22 运行时" }
+    }
+
+    private fun writeCodeBuddyRuntimeStamp() {
+        val stamp = File(paths.rootfsDir, CODEBUDDY_RUNTIME_STAMP_PATH.removePrefix("/"))
+        stamp.parentFile?.mkdirs()
+        if (!stamp.isFile || stamp.readText() != CODEBUDDY_RUNTIME_STAMP_CONTENT) {
+            stamp.writeText(CODEBUDDY_RUNTIME_STAMP_CONTENT)
+        }
+        runCatching { Os.chmod(stamp.path, 420) } // 0644
+        stamp.parentFile?.let { runCatching { Os.chmod(it.path, 493) } } // 0755
+    }
+
+    /**
+     * 内置 CodeBuddy Code CLI（官方 npm 发行版，2.191.3，通过容器 Node.js 22 运行）。
      *
-     * 幂等、可覆盖升级：标记和二进制大小都对上就跳过；解包失败只记日志，
-     * 绝不因为「附带工具」把初始化或进桌面拖垮。
+     * 官方 Linux arm64 原生包内置 Bun 1.4.4，在 Android 4.19/Husk 上会进入
+     * gettid 循环并栈溢出；官方 npm 包走 Node 22，能正常完成启动并进入登录页。
+     * 旧容器里已有的 /opt/claude-code 和 /usr/local/bin/claude 不动，只维护 CodeBuddy。
      */
     private fun ensureCodeBuddyCli() {
         val installDir = File(paths.rootfsDir, "opt/codebuddy-code")
-        val binary = File(installDir, CODEBUDDY_BINARY_NAME)
         val marker = paths.codeBuddyReadyMarker
-        val ready = binary.isFile && binary.length() == CODEBUDDY_BINARY_SIZE && marker.isFile
-        if (ready) {
-            clampCodeBuddyPermissions(installDir, binary)
+        if (isCodeBuddyReady(installDir)) {
+            clampCodeBuddyPermissions(installDir)
             installCodeBuddyLauncher()
+            writeCodeBuddyRuntimeStamp()
             return
         }
         synchronized(codeBuddyLock) {
-            if (binary.isFile && binary.length() == CODEBUDDY_BINARY_SIZE && marker.isFile) return
+            if (isCodeBuddyReady(installDir)) return
             runCatching {
+                ensureCodeBuddyNodeRuntime()
                 verifyAsset(CODEBUDDY_ASSET, CODEBUDDY_SHA256)
                 val staging = File(paths.rootfsDir, "opt/.codebuddy-staging")
                 staging.deleteRecursively()
                 check(staging.mkdirs()) { "无法创建 CodeBuddy Code 解包目录" }
                 try {
-                    // 178 MB 解包要几秒：按 10% 报进度，别让初始化在 96% 看起来卡死。
+                    // 约 300 MB 解包：按 10% 报进度，别让初始化在 96% 看起来卡死。
                     var reportedPercent = -1
                     context.assets.open(CODEBUDDY_ASSET).use { input ->
                         TarGzExtractor.extract(input, staging, CODEBUDDY_ASSET_SIZE) { archivePercent ->
@@ -750,26 +783,19 @@ class LinuxContainerManager(private val context: Context) {
                             }
                         }
                     }
-                    val payload = File(staging, CODEBUDDY_BINARY_NAME)
-                    check(payload.isFile && payload.length() == CODEBUDDY_BINARY_SIZE) {
-                        "CodeBuddy Code 解包不完整"
-                    }
+                    val extracted = File(staging, "package")
+                    check(File(extracted, "package.json").isFile) { "CodeBuddy Code 归档缺少 package.json" }
+                    check(File(extracted, "bin/codebuddy").isFile) { "CodeBuddy Code 归档缺少入口" }
+                    check(File(extracted, "lib/node/index.js").isFile) { "CodeBuddy Code 归档缺少 Node 入口" }
+                    check(File(extracted, "dist/codebuddy.js").isFile) { "CodeBuddy Code 归档缺少 CLI 产物" }
+                    clampCodeBuddyPermissions(extracted)
                     installDir.deleteRecursively()
-                    check(installDir.mkdirs()) { "无法创建 /opt/codebuddy-code" }
-                    val installed = File(installDir, CODEBUDDY_BINARY_NAME)
-                    check(payload.renameTo(installed)) { "CodeBuddy Code 落地失败" }
-                    listOf("LICENSE.txt", "README.md").forEach { name ->
-                        val source = File(staging, name)
-                        if (source.isFile) {
-                            runCatching { source.copyTo(File(installDir, name), overwrite = true) }
-                        }
-                    }
-                    // 0755：与 rootfs 里其它系统文件一样由容器 root 持有、所有人可读可执行，
-                    // 桌面用户 husk 直接跑，不需要任何提权、也不碰 root 账户本身。
-                    clampCodeBuddyPermissions(installDir, installed)
+                    check(extracted.renameTo(installDir)) { "CodeBuddy Code 落地失败" }
+                    clampCodeBuddyPermissions(installDir)
                     installCodeBuddyLauncher()
-                    marker.writeText("$CODEBUDDY_VERSION\n$CODEBUDDY_SHA256\n")
-                    appendLog("CODEBUDDY_CODE installed $CODEBUDDY_VERSION at $CODEBUDDY_INSTALL_PATH")
+                    writeCodeBuddyRuntimeStamp()
+                    marker.writeText(codeBuddyMarkerText())
+                    appendLog("CODEBUDDY_CODE installed $CODEBUDDY_VERSION (npm/Node22) at $CODEBUDDY_INSTALL_DIR")
                 } finally {
                     staging.deleteRecursively()
                 }
@@ -806,11 +832,11 @@ class LinuxContainerManager(private val context: Context) {
             // MediaTek guest drivers. Install it once during initialization or
             // on the first launch of an older container; never delete software
             // drivers, because they are the safe fallback.
-            val gpuProfile = migrateLegacySoftwareGpuProfile(config, gpuAcceleration)
-            if (gpuAcceleration && gpuProfile != GpuProfile.SOFTWARE) {
-                installMesaGpuRuntime()
-            }
-            prepareGpuRuntime(gpuProfile, gpuAcceleration)
+            if (gpuAcceleration) installMesaGpuRuntime()
+            // 完整桌面是共享 GPU 结果的唯一写入方；独立应用只读同一份
+            // /etc/doro-gpu-mode 与 /etc/husk/gpu-env。
+            val resolvedMode = prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
+            syncGpuProfile(config, resolvedMode, gpuAcceleration)
             DesktopDefaults.executableAssets.forEach { profileAsset ->
                 copyProfileAsset(
                     profileAsset,
@@ -927,7 +953,39 @@ class LinuxContainerManager(private val context: Context) {
         paths.userDirectoriesMarker.writeText("$userDirectoriesRevision\n")
     }
 
+    /**
+     * 生成 zh_CN.UTF-8 locale。独立应用和完整桌面共用，避免系统语言非中文时
+     * GTK/Qt 应用界面退回英文。已有 locale 时直接跳过。
+     */
+    private fun ensureChineseLocale() {
+        val localeCtype = File(paths.rootfsDir, "usr/lib/locale/zh_CN.utf8/LC_CTYPE")
+        if (localeCtype.isFile) return
+        runCatching {
+            runAsRoot(
+                "localedef -i zh_CN -f UTF-8 zh_CN.UTF-8 && " +
+                    "test -f /usr/lib/locale/zh_CN.utf8/LC_CTYPE",
+                "zh-cn-locale",
+                timeoutMs = 60_000L,
+                idleTimeoutMs = 10_000L,
+            )
+        }.onFailure { appendLog("WARN zh_CN locale unavailable: ${it.message}") }
+    }
+
+    /**
+     * 独立应用会话只需要 session-bus 模板；不部署任何 GNOME Shell 资源。
+     * 与完整桌面的 ensureGnomeSessionAssets() 明确分开。
+     */
+    private fun ensureGuestSessionBusAssets() {
+        val share = File(paths.rootfsDir, "usr/local/share/linuxhub").apply { mkdirs() }
+        val sessionTemplate = File(share, "linuxhub-session-bus.conf.in")
+        if (!sessionTemplate.isFile) {
+            copyAsset("desktop/gnome/linuxhub-session-bus.conf.in", sessionTemplate)
+        }
+        sessionTemplate.setReadable(true, false)
+    }
+
     private fun ensureGnomeSessionAssets(username: String) {
+        ensureChineseLocale()
         val share = File(paths.rootfsDir, "usr/local/share/linuxhub").apply { mkdirs() }
         val overlay = File(share, "gnome-shell-overlay")
         copyAsset(
@@ -947,6 +1005,13 @@ class LinuxContainerManager(private val context: Context) {
             File(
                 paths.rootfsDir,
                 "usr/share/gnome-shell/extensions/ding@rastersoft.com/extension.js",
+            ),
+        )
+        copyAssetTree(
+            "desktop/gnome/extensions/linuxhub-stage-manager@linuxhub",
+            File(
+                paths.rootfsDir,
+                "usr/share/gnome-shell/extensions/linuxhub-stage-manager@linuxhub",
             ),
         )
         copyAsset(
@@ -1013,29 +1078,22 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
-     * Older APKs resolved AUTO -> SOFTWARE before PanVK existed and persisted
-     * that fallback as if it were a deliberate user choice. Upgrade that legacy
-     * state once when the current device exposes a complete Mali/PanVK stack.
-     * A marker prevents a later explicit SOFTWARE selection from being
-     * overridden again.
+     * Keeps the persisted profile in sync with the actual shared GPU result.
+     * Older builds stored the legacy AUTO fallback as SOFTWARE; that stale
+     * value must not keep the UI saying "software" after hardware was selected.
      */
-    private fun migrateLegacySoftwareGpuProfile(
+    private fun syncGpuProfile(
         config: ContainerConfig,
+        resolvedMode: GpuRenderMode,
         enabled: Boolean,
-    ): GpuProfile {
-        val marker = File(paths.rootfsDir, "etc/linuxhub-panvk-auto-migration-v1")
-        val target = GpuProfileMigration.resolve(
-            requested = config.gpuProfile,
-            enabled = enabled,
-            markerExists = marker.isFile,
-            detected = DeviceGpuProbe.detect(paths.rootfsDir),
-        )
-        if (target == config.gpuProfile) return target
-        val updated = config.copy(gpuProfile = target)
-        saveConfig(updated)
-        marker.writeText("mediatek\n")
-        appendLog("GPU PROFILE legacy-software -> mediatek detected=PANVK")
-        return target
+    ) {
+        if (!enabled) return
+        val resolvedProfile = resolvedMode.toProfile()
+        if (config.gpuProfile == resolvedProfile) return
+        runCatching {
+            saveConfig(config.copy(gpuProfile = resolvedProfile))
+            appendLog("GPU PROFILE synced ${config.gpuProfile.id} -> ${resolvedProfile.id} mode=${resolvedMode.id}")
+        }.onFailure { appendLog("WARN GPU profile sync failed: ${it.message}") }
     }
 
     /**
@@ -1065,10 +1123,14 @@ class LinuxContainerManager(private val context: Context) {
             )
         }
         val detection = DeviceGpuProbe.detectDetails(paths.rootfsDir)
-        val requestedMode = if (enabled) {
-            DeviceGpuProbe.resolve(requestedProfile, detection.mode)
-        } else {
-            GpuRenderMode.SOFTWARE
+        val requestedMode = when {
+            !enabled -> GpuRenderMode.SOFTWARE
+            // AUTO is resolved on every shared write. A persisted SOFTWARE value
+            // is the legacy AUTO fallback from older builds; the explicit software
+            // switch is `enabled = false`, not a stored GPU profile.
+            requestedProfile == GpuProfile.AUTO || requestedProfile == GpuProfile.SOFTWARE ->
+                detection.mode
+            else -> DeviceGpuProbe.resolve(requestedProfile, detection.mode)
         }
         var resolvedMode = requestedMode
         if (requestedMode == GpuRenderMode.VIRGL) {
@@ -1077,8 +1139,8 @@ class LinuxContainerManager(private val context: Context) {
                 appendLog("VIRGL server ready socket=${virglServer.socket.path}")
                 requestedMode
             }.getOrElse { failure ->
-                appendLog("WARN VirGL unavailable: ${failure.message}; falling back to SOFTWARE")
-                GpuRenderMode.SOFTWARE
+                appendLog("ERROR VirGL unavailable: ${failure.message}; refusing SOFTWARE fallback")
+                throw IllegalStateException("VirGL 硬件渲染不可用：${failure.message}", failure)
             }
         }
         File(paths.rootfsDir, "etc/doro-gpu-enabled").writeText(if (enabled) "1\n" else "0\n")
@@ -2010,14 +2072,34 @@ class LinuxContainerManager(private val context: Context) {
         marker.writeText("spark-store removed\n")
     }
 
+
+    private val guestAudioBridges = java.util.concurrent.ConcurrentHashMap<String, ContainerAudioBridge>()
+
+    /** 每个独立应用会话自己的音频 FIFO，避免多个应用抢同一条 PCM 管道。 */
+    private fun guestAudioBridge(runtimeDir: String): ContainerAudioBridge {
+        val key = runtimeDir.ifBlank { "/tmp/runtime-${loadConfig()?.username ?: "user"}" }
+        return guestAudioBridges.computeIfAbsent(key) {
+            val dir = File(paths.rootfsDir, key.removePrefix("/"))
+            val pipe = File(dir, "pulse-output.pcm")
+            val log = File(dir, "doro-audio-bridge.log")
+            ContainerAudioBridge(pipe, log)
+        }
+    }
+
+    internal fun stopGuestAudio(runtimeDir: String) {
+        val key = runtimeDir.ifBlank { "/tmp/runtime-${loadConfig()?.username ?: "user"}" }
+        guestAudioBridges.remove(key)?.let { runCatching { it.close() } }
+    }
+
     fun stopDesktopServices() {
+        // 只关闭完整桌面自己的服务；独立应用会话各自有隔离的音频桥。
         audioBridge.close()
         virglServer.close()
     }
 
     fun stopDesktopSession() {
         val config = loadConfig() ?: return
-        killStaleGuestProcesses()
+        killStaleDesktopProcesses()
         runCatching {
             runAsRoot(
                 GnomeDesktopCompatibility.stopScript(config.username),
@@ -2044,43 +2126,121 @@ class LinuxContainerManager(private val context: Context) {
         "husk-media-session",
     )
 
-    private fun killStaleGuestProcesses() {
-        val marker = husk.loader.absolutePath
-        if (marker.isEmpty()) return
+    internal fun killStaleGuestProcesses(onlySessionId: String? = null) {
+        val loader = husk.loader.absolutePath
+        if (loader.isEmpty()) return
         val self = android.os.Process.myPid()
         var killed = 0
-        runCatching {
-            File("/proc").listFiles()?.forEach { dir ->
-                val pid = dir.name.toIntOrNull() ?: return@forEach
-                if (pid == self) return@forEach
-                val cmdline = runCatching {
-                    File(dir, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
-                }.getOrNull() ?: return@forEach
-                if (!cmdline.contains(marker)) return@forEach
-                // Guest 进程的 argv[0] 永远是 libld.so，真实程序名在 `--argv0 <prog>`
-                // 后面。必须解析这一项，否则 dbus-daemon / polkitd / gnome-shell
-                // 一律匹配不上（这正是残留会话 bus 让新会话以退出码 1 结束的原因）。
-                // 只清理会话类进程——绝不能按 libld.so 一律杀，那会误杀用户开着的终端
-                // （它的 --argv0 是 bash / sh / zsh，不在白名单里）。
-                val tokens = cmdline.split('\u0000')
-                val a0 = tokens.indexOfFirst { it == "--argv0" }
-                val prog = if (a0 >= 0 && a0 + 1 < tokens.size) {
-                    tokens[a0 + 1]
-                } else {
-                    tokens.firstOrNull().orEmpty()
+        // 独立会话里 `env -i` 会清掉环境，所以外层 sh 的 marker 只留在 cmdline；
+        // 子进程则继承 environ。两处都要认，否则 watchdog 的 sleep 和带标记的
+        // dash 永远清不掉（ps 里一直挂着 sleep 0.5 就是这个原因）。
+        fun scanAndKill(): Int {
+            var count = 0
+            runCatching {
+                File("/proc").listFiles()?.forEach { dir ->
+                    val pid = dir.name.toIntOrNull() ?: return@forEach
+                    if (pid == self) return@forEach
+                    val cmdline = runCatching {
+                        File(dir, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
+                    }.getOrNull() ?: return@forEach
+                    // 只碰本安装 husk loader 起的进程，不误伤其他安装或原生进程。
+                    if (!cmdline.contains(loader)) return@forEach
+                    val tokens = cmdline.split('\u0000')
+                    val a0 = tokens.indexOfFirst { it == "--argv0" }
+                    val prog = if (a0 >= 0 && a0 + 1 < tokens.size) {
+                        tokens[a0 + 1]
+                    } else {
+                        tokens.firstOrNull().orEmpty()
+                    }
+                    val name = prog.trim().substringAfterLast('/')
+                    val environ = runCatching {
+                        File(dir, "environ").readBytes().toString(Charsets.ISO_8859_1)
+                    }.getOrNull().orEmpty()
+                    val envMarker = environ.split('\u0000')
+                        .firstOrNull { it.startsWith("LH_GUEST_SESSION_MARKER=linuxhub-guest-session-") }
+                    val cmdMarker = tokens.any {
+                        it.contains("LH_GUEST_SESSION_MARKER=linuxhub-guest-session-")
+                    }
+                    // 按会话 id 精确清理时，只杀这个会话自己的进程；其它独立应用
+                    // 会话或完整桌面的进程不能连带杀掉。
+                    if (onlySessionId != null) {
+                        val markerValue = envMarker?.substringAfter("=")
+                            ?: tokens.firstOrNull { it.contains("LH_GUEST_SESSION_MARKER=") }
+                                ?.substringAfter("LH_GUEST_SESSION_MARKER=")
+                        // The guest marker is
+                        // `linuxhub-guest-session-<user>-<sessionKey>`.
+                        // Match the complete `-<sessionKey>` suffix so
+                        // `guest-1` can never match `guest-10`, and never
+                        // match the unsuffixed full-desktop marker.
+                        val expectedSuffix = "-$onlySessionId"
+                        if (markerValue == null || !markerValue.endsWith(expectedSuffix)) return@forEach
+                    }
+                    val isSessionProc = envMarker != null || cmdMarker ||
+                        SESSION_PROC_NAMES.contains(name) ||
+                        name.startsWith("gsd-") ||
+                        name.startsWith("xdg-desktop-portal")
+                    if (!isSessionProc) return@forEach
+                    if (runCatching { android.os.Process.sendSignal(pid, 9) }.isSuccess) count++
                 }
-                val name = prog.trim().substringAfterLast('/')
-                val isSessionProc = SESSION_PROC_NAMES.contains(name) ||
-                    name.startsWith("gsd-") ||
-                    name.startsWith("xdg-desktop-portal")
-                if (!isSessionProc) return@forEach
-                if (runCatching { android.os.Process.sendSignal(pid, 9) }.isSuccess) killed++
             }
+            return count
+        }
+        // 杀一轮后可能有子进程被重新 fork，最多扫三轮直到干净。
+        repeat(3) {
+            val n = scanAndKill()
+            killed += n
+            if (n == 0) return@repeat
+            runCatching { Thread.sleep(120) }
         }
         if (killed > 0) {
             appendLog("DESKTOP_STAGE 清理上一轮残留 guest 进程 $killed 个")
-            Thread.sleep(300)
+            runCatching { Thread.sleep(150) }
         }
+    }
+
+    /** 只清理完整桌面自己的残留；绝不碰带 guest 会话后缀的独立应用进程。 */
+    internal fun killStaleDesktopProcesses() {
+        val loader = husk.loader.absolutePath
+        if (loader.isEmpty()) return
+        val self = android.os.Process.myPid()
+        var killed = 0
+        repeat(3) {
+            var count = 0
+            runCatching {
+                File("/proc").listFiles()?.forEach { dir ->
+                    val pid = dir.name.toIntOrNull() ?: return@forEach
+                    if (pid == self) return@forEach
+                    val cmdline = runCatching {
+                        File(dir, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
+                    }.getOrNull() ?: return@forEach
+                    if (!cmdline.contains(loader)) return@forEach
+                    val tokens = cmdline.split('\u0000')
+                    val a0 = tokens.indexOfFirst { it == "--argv0" }
+                    val prog = if (a0 >= 0 && a0 + 1 < tokens.size) tokens[a0 + 1]
+                    else tokens.firstOrNull().orEmpty()
+                    val name = prog.trim().substringAfterLast('/')
+                    val environ = runCatching {
+                        File(dir, "environ").readBytes().toString(Charsets.ISO_8859_1)
+                    }.getOrNull().orEmpty()
+                    val marker = environ.split('\u0000')
+                        .firstOrNull { it.startsWith("LH_GUEST_SESSION_MARKER=linuxhub-guest-session-") }
+                    // 完整桌面 marker 不带额外 session 后缀；带后缀的是独立应用会话。
+                    if (marker != null) {
+                        val value = marker.substringAfter("=")
+                        val suffix = value.removePrefix("linuxhub-guest-session-")
+                        if (suffix.contains('-')) return@forEach
+                    }
+                    val isDesktopProc = marker != null || SESSION_PROC_NAMES.contains(name) ||
+                        name.startsWith("gsd-") || name.startsWith("xdg-desktop-portal")
+                    if (!isDesktopProc) return@forEach
+                    if (runCatching { android.os.Process.sendSignal(pid, 9) }.isSuccess) count++
+                }
+            }
+            killed += count
+            if (count == 0) return@repeat
+            runCatching { Thread.sleep(120) }
+        }
+        if (killed > 0) appendLog("DESKTOP_STAGE 清理完整桌面残留进程 $killed 个")
     }
 
     fun startDesktop(
@@ -2088,7 +2248,7 @@ class LinuxContainerManager(private val context: Context) {
         gpuAcceleration: Boolean = true,
     ): Process {
         appendLog("DESKTOP_STAGE begin backend=wd display=$display gpu=$gpuAcceleration")
-        killStaleGuestProcesses()
+        killStaleDesktopProcesses()
         val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
         appendLog("DESKTOP_STAGE packages-ready")
         // Keep the client and server in lockstep after an APK update.  The
@@ -2100,8 +2260,8 @@ class LinuxContainerManager(private val context: Context) {
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
         removeLegacyGpuWrappers()
-        val gpuProfile = migrateLegacySoftwareGpuProfile(config, gpuAcceleration)
-        val gpuCapability = prepareGpuRuntime(gpuProfile, gpuAcceleration)
+        val gpuCapability = prepareGpuRuntime(config.gpuProfile, gpuAcceleration)
+        syncGpuProfile(config, gpuCapability, gpuAcceleration)
         appendLog("GPU_CAPABILITY ${gpuCapability.id}")
         appendLog("GPU_RENDER_MODE ${gpuCapability.id}")
         ensureX11ControlAsset()
@@ -2130,9 +2290,12 @@ class LinuxContainerManager(private val context: Context) {
         // gnome-shell 根本没起来。去掉 `set -e`：关键步骤本来就显式 `exit 1`，
         // 其余非关键命令失败不再致命。同时由宿主（真实 uid）预建运行时目录，
         // 避免 `mkdir -p pulse` 在 shim 下偶发建不出来导致后续 chmod 失败。
-        val runtimeDir = File(paths.rootfsDir, "tmp/runtime-husk")
+        val runtimeDir = File(paths.rootfsDir, "tmp/runtime-${config.username}")
         File(runtimeDir, "pulse").mkdirs()
         File(runtimeDir, "husk-media").mkdirs()
+        // Audio is optional for a single app, but starting the host bridge before
+        // the guest script runs closes the first-open PulseAudio race.
+        runCatching { audioBridge.start() }
         val script = "printf 'stage=session-user\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             GnomeDesktopCompatibility.sessionScript(
                 display,
@@ -2153,6 +2316,593 @@ class LinuxContainerManager(private val context: Context) {
         appendLog("DESKTOP_STAGE process-started")
         startSelfCheckHook(config.username, display)
         return process
+    }
+
+    /**
+     * 独立应用模式（GuestAppSession）的最小会话。
+     *
+     * 与 [startDesktop] 的区别只有一条：**不启动 gnome-shell / gnome-session /
+     * GNOME 扩展 / Dock / DING**。只起：
+     *   system bus（复用） + 私有 session bus + 最小 Wayland 合成器（Anland 版 mutter）
+     *   + 目标应用的 .desktop Exec。
+     *
+     * 显示与输入仍走同一条 HuskWD/Anland 直连链（HUSK_WD_SOCKET 指向宿主
+     * WdRuntime 监听的 display.sock），不另造协议。
+     */
+    internal fun startGuestAppSession(
+        display: String,
+        targets: List<com.doro.terminal.shell.apps.GuestAppSession.Target>,
+        sessionId: String? = null,
+        socketPath: String = WdBridge.GUEST_SOCKET,
+        runtimeDir: String = "",
+    ): Process {
+        val clean = targets.distinctBy { it.desktopId }
+        require(clean.isNotEmpty()) { "没有要启动的独立应用" }
+        appendLog("GUEST_APP_STAGE begin targets=${clean.map { it.desktopId }} session=${sessionId ?: "-"}")
+        // 只清理本会话自己上一次遗留的进程；不能全局清掉其它独立应用会话。
+        killStaleGuestProcesses(onlySessionId = sessionId)
+        val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
+        // 独立应用不拥有 GPU 结果：只装运行库，不写 /etc/husk/gpu-env、
+        // 不写 /etc/doro-gpu-mode、不选路、不降级。
+        installRuntime(refreshGpuEnv = false)
+        ensureHuskLibraryPath()
+        val gpuMode = guestGpuMode()
+        appendLog("GUEST_APP_STAGE sharedGpu=${gpuMode.id}")
+        // 与完整桌面一致：先启动系统 helper，再起 session bus / 合成器。
+        // 不调用完整桌面的维护/修复脚本，避免它们在启动窗口前改共享 /run。
+        HuskBridgeController.ensureStarted(context)
+        // 独立应用不跑完整桌面的“维护/修复”脚本：那些函数会在启动窗口前
+        // 运行一串 guest 命令，期间也可能改共享的 /run、/etc、用户目录，
+        // 造成 WD 监听已被清理或共享桌面设置被改。完整桌面已经生成的结果
+        // 直接继承；这里只准备本任务自己的 runtime 目录和 session bus 模板。
+        val effectiveRuntimeDir = runtimeDir.ifBlank { "/tmp/runtime-${config.username}" }
+        val runtimeDirFile = File(paths.rootfsDir, effectiveRuntimeDir.removePrefix("/"))
+        File(runtimeDirFile, "pulse").mkdirs()
+        File(runtimeDirFile, "husk-media").mkdirs()
+        runCatching { guestAudioBridge(effectiveRuntimeDir).start() }
+            .onFailure { appendLog("WARN guest audio bridge unavailable: ${it.message}") }
+        ensureGuestSessionBusAssets()
+        val script = guestAppSessionScript(
+            username = config.username,
+            targets = clean,
+            gpuMode = gpuMode,
+            busScope = context.packageName.substringAfterLast('.'),
+            sessionId = sessionId,
+            socketPath = socketPath,
+            runtimeDir = effectiveRuntimeDir,
+        )
+        val startSession = "printf 'stage=outer-root\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            // 纯 Mutter 最小会话不需要 GNOME Shell 的 accounts/colord/RTKit
+            // 服务，也不能在启动独立应用时触碰共享的 /run/dbus 状态。
+            "printf 'stage=before-su\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            script
+        appendLog("GUEST_APP_STAGE process-create")
+        val process = sessionProcess(config.username, "/bin/sh", "-c", startSession)
+            .apply { environment().putAll(loginEnvironment()) }
+            .redirectErrorStream(true)
+            .start()
+        appendLog("GUEST_APP_STAGE process-started")
+        startSelfCheckHook(config.username, "wayland-0")
+        return process
+    }
+
+    /** 独立应用只读取完整桌面写好的共享结果，绝不自行写入或降级。 */
+    internal fun guestGpuMode(): GpuRenderMode {
+        val root = paths.rootfsDir
+        val modeFile = File(root, GpuRuntimeEnvironment.MODE_FILE.removePrefix("/"))
+        val enabledFile = File(root, "etc/doro-gpu-enabled")
+        val enabled = !enabledFile.isFile || enabledFile.readText().trim() != "0"
+        if (!enabled) return GpuRenderMode.SOFTWARE
+        return runCatching {
+            GpuRenderMode.fromId(modeFile.takeIf { it.isFile }?.readText())
+        }.getOrDefault(GpuRenderMode.SOFTWARE)
+    }
+
+    /**
+     * 向已经运行的最小 Mutter 会话追加一个目标应用。
+     *
+     * 这是「第二个应用不能顶掉第一个」的唯一追加入口：只起新应用进程，
+     * 不重启 mutter，不重启 dbus，也不杀旧目标。启动脚本在 guest 里执行，
+     * 与应用使用完全相同的环境与统一 marker。
+     */
+    internal fun launchGuestAppInSession(
+        target: com.doro.terminal.shell.apps.GuestAppSession.Target,
+        gpuMode: GpuRenderMode = guestGpuMode(),
+        busScope: String? = context.packageName.substringAfterLast('.'),
+        sessionId: String? = null,
+        socketPath: String = WdBridge.GUEST_SOCKET,
+        runtimeDir: String = "",
+    ): Process {
+        val config = requireNotNull(loadConfig()) { "Ubuntu 尚未初始化" }
+        val script = guestAppLaunchScript(
+            username = config.username,
+            target = target,
+            gpuMode = gpuMode,
+            busScope = busScope,
+            sessionId = sessionId,
+            socketPath = socketPath,
+            runtimeDir = runtimeDir.ifBlank { "/tmp/runtime-${config.username}" },
+        )
+        appendLog("GUEST_APP_STAGE append target=${target.desktopId}")
+        val process = sessionProcess(config.username, "/bin/sh", "-c", script)
+            .apply { environment().putAll(loginEnvironment()) }
+            .redirectErrorStream(true)
+            .start()
+        Thread {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line -> appendLog("GUEST_APP_APPEND ${target.desktopId}: $line") }
+                }
+            }
+        }.apply {
+            name = "linuxhub-guest-append-${target.desktopId}"
+            isDaemon = true
+            start()
+        }
+        return process
+    }
+
+    /**
+     * 独立应用模式的最小会话脚本。
+     *
+     * 结构完全照 [GnomeDesktopCompatibility.sessionScript] 的前半段（同一套环境、
+     * 私有 session bus、GPU 环境、HuskWD socket），只是把最后的
+     * `exec gnome-shell` 换成：
+     *   1. 起最小合成器 `mutter --wayland --no-x11 --wd --wd-socket=/run/husk/display.sock`
+     *      （Anland 版 mutter，不加载任何 GNOME Shell JS / 扩展 / Dock / DING）；
+     *   2. 等 wayland-0 socket 就绪；
+     *   3. 按 `.desktop` 的 Exec 拉起目标应用（带 WAYLAND_DISPLAY / GDK_BACKEND=wayland）；
+     *   4. 应用退出或合成器退出即整个会话结束（不留后台进程）。
+     *
+     * 不写 `set -e`：关键步骤显式 exit 1，其余铺垫失败不致命（与完整桌面脚本同口径）。
+     */
+    private fun guestAppSessionScript(
+        username: String,
+        targets: List<com.doro.terminal.shell.apps.GuestAppSession.Target>,
+        gpuMode: GpuRenderMode,
+        busScope: String?,
+        sessionId: String? = null,
+        socketPath: String = "/run/husk/display.sock",
+        runtimeDir: String = "/tmp/runtime-$username",
+    ): String {
+        val sessionBusAbstract = if (busScope.isNullOrBlank()) {
+            "linuxhub-session-bus-$username${if (sessionId.isNullOrBlank()) "" else "-$sessionId"}"
+        } else {
+            "linuxhub-session-bus-$busScope-$username${if (sessionId.isNullOrBlank()) "" else "-$sessionId"}"
+        }
+        val q = { v: String -> "'" + v.replace("'", "'\\''") + "'" }
+        val marker = if (sessionId.isNullOrBlank()) "linuxhub-guest-session-$username"
+            else "linuxhub-guest-session-$username-$sessionId"
+        val launchBlock = buildLaunchBlock(targets, q)
+        val gpuShell = GpuRuntimeEnvironment.inheritedGuestSessionShell(gpuMode)
+        val shell = """
+            export LH_GUEST_SESSION_MARKER=${q(marker)}
+            unset DISPLAY WAYLAND_DISPLAY SESSION_MANAGER
+            export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh
+            export XDG_RUNTIME_DIR=${q(runtimeDir)}
+            mkdir -p "§XDG_RUNTIME_DIR"
+            chmod 700 "§XDG_RUNTIME_DIR"
+            printf '%s\n' "§§" > "§XDG_RUNTIME_DIR/linuxhub-guest-session.pid"
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games
+            export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu
+            export XDG_SESSION_TYPE=wayland DESKTOP_SESSION=ubuntu
+            doro_guest_data_dir="§XDG_RUNTIME_DIR/linuxhub-guest-data"
+            mkdir -p "§doro_guest_data_dir/dbus-1/services"
+            rm -f "§doro_guest_data_dir/dbus-1/services/"*.service 2>/dev/null || true
+            for doro_service in /usr/share/dbus-1/services/*.service; do
+              [ -f "§doro_service" ] || continue
+              doro_service_base=§{doro_service##*/}
+              ln -sf "§doro_service" "§doro_guest_data_dir/dbus-1/services/§doro_service_base" 2>/dev/null || true
+            done
+            export XDG_DATA_DIRS="§doro_guest_data_dir:/usr/local/share:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
+            export GSETTINGS_SCHEMA_DIR=/usr/share/glib-2.0/schemas
+            export GI_TYPELIB_PATH=/usr/lib/aarch64-linux-gnu/girepository-1.0:/usr/lib/girepository-1.0
+            export LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu:/usr/lib
+            # WD/Anland 版 mutter 由 HuskRuntime 安装到标准系统库路径；
+            # 独立会话不再覆盖一个不存在的 guest-mutter 目录。
+            export XCURSOR_THEME=Yaru XCURSOR_SIZE=24
+            export DBUS_SYSTEM_BUS_ADDRESS=${q("unix:path=/run/dbus/system_bus_socket")}
+            export GDK_BACKEND=wayland CLUTTER_BACKEND=wayland MESA_NO_ERROR=1
+            export HUSK_WD_SOCKET=${q(socketPath)} ANLAND_SOCKET=${q(socketPath)}
+            $gpuShell
+            # 每个独立应用会话使用自己的 PulseAudio socket 和 PCM FIFO。
+            mkdir -p "§XDG_RUNTIME_DIR/pulse" "§XDG_RUNTIME_DIR/husk-media"
+            chmod 700 "§XDG_RUNTIME_DIR/pulse"
+            doro_pulse_config="§XDG_RUNTIME_DIR/pulseaudio.pa"
+            doro_audio_pipe="§XDG_RUNTIME_DIR/pulse-output.pcm"
+            if [ -f /usr/local/share/linuxhub/pulseaudio.pa ]; then
+              sed -e "s|@PULSE_SOCKET@|§XDG_RUNTIME_DIR/pulse/native|g" \
+                  -e "s|/run/doro-audio/pulse-output.pcm|§doro_audio_pipe|g" \
+                  /usr/local/share/linuxhub/pulseaudio.pa > "§doro_pulse_config" 2>/dev/null || true
+            fi
+            export PULSE_SERVER="unix:§XDG_RUNTIME_DIR/pulse/native"
+            export PULSE_RUNTIME_PATH="§XDG_RUNTIME_DIR/pulse"
+            # 纯 Mutter 最小会话：只保留合成器所需的 KMS 环境，
+            # 不加载 GNOME Shell 模式、overlay、GJS 或扩展。
+            export MUTTER_DEBUG_FORCE_KMS_MODE=0
+            # 独立应用最小 Mutter 与完整桌面共用同一套 GPU 选择结果，
+            # 只继承 /etc/husk/gpu-env 的硬件导出，不再清掉 Zink/PanVK 变量，
+            # 也不在 shell 里另写第二套 GPU 策略。
+            export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim
+            export NO_AT_BRIDGE=1 GTK_A11Y=none
+            unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+            export DBUS_SESSION_BUS_ADDRESS=${q("unix:abstract=$sessionBusAbstract")}
+            doro_session_bus_owned=0
+            doro_session_lock="§XDG_RUNTIME_DIR/linuxhub-session-start.lock"
+            doro_lock_owned=0
+            doro_release_session_lock() {
+              if [ "§doro_lock_owned" -eq 1 ]; then
+                rm -f "§doro_session_lock/owner"
+                rmdir "§doro_session_lock" 2>/dev/null || true
+                doro_lock_owned=0
+              fi
+            }
+
+            doro_kill_marker() {
+              doro_sig=§1
+              for p in /proc/[0-9]*; do
+                [ -r "§p/environ" ] || continue
+                [ "§{p#/proc/}" = "§§" ] && continue
+                tr '\0' '\n' < "§p/environ" 2>/dev/null | grep -Fxq \
+                  "LH_GUEST_SESSION_MARKER=§LH_GUEST_SESSION_MARKER" || continue
+                n=§(awk '{print §2}' "§p/stat" 2>/dev/null | tr -d '()')
+                case "§n" in
+                  dash|sh|env|sleep|awk|grep|tr|sed|cat|pkill|pgrep) ;;
+                  *) kill -"§doro_sig" "§{p#/proc/}" 2>/dev/null || true ;;
+                esac
+              done
+            }
+
+            # 先清理本会话上一次残留的进程，再启动 session bus。
+            # 这段清理必须在 dbus-daemon 启动之前：它按 marker 匹配，
+            # 刚起的 dbus-daemon 也带同一个 marker，放在后面会把刚起的
+            # session bus 一起杀掉，随后 gnome-shell 报
+            # "Failed to connect to session bus: 连接被拒绝" 直接退出。
+            doro_kill_marker TERM
+            sleep 0.2
+            doro_kill_marker KILL
+            rm -f "§XDG_RUNTIME_DIR/wayland-0" "§XDG_RUNTIME_DIR/wayland-0.lock"
+
+
+            doro_session_bus_reachable() {
+              dbus-send --bus="§DBUS_SESSION_BUS_ADDRESS" --dest=org.freedesktop.DBus \
+                --type=method_call --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1
+            }
+            doro_bus_ready() {
+              doro_session_bus_reachable || return 1
+              doro_bus_pid_file=§(cat "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" 2>/dev/null || true)
+              [ -n "§doro_bus_pid_file" ] && kill -0 "§doro_bus_pid_file" 2>/dev/null
+            }
+            doro_lock_try=0
+            while ! mkdir "§doro_session_lock" 2>/dev/null; do
+              doro_lock_try=§((doro_lock_try + 1))
+              if [ "§doro_lock_try" -ge 100 ]; then
+                doro_lock_owner=§(cat "§doro_session_lock/owner" 2>/dev/null || true)
+                if [ -z "§doro_lock_owner" ] || ! kill -0 "§doro_lock_owner" 2>/dev/null; then
+                  rm -f "§doro_session_lock/owner"
+                  rmdir "§doro_session_lock" 2>/dev/null || true
+                  if mkdir "§doro_session_lock" 2>/dev/null; then doro_lock_owned=1; break; fi
+                fi
+                printf 'session_bus=lock_timeout lock=%s owner=%s\n' \
+                  "§doro_session_lock" "§doro_lock_owner" >>/tmp/doro-session-dbus.log
+                exit 1
+              fi
+              sleep 0.1
+            done
+            if [ "§doro_lock_owned" -eq 0 ]; then
+              doro_lock_owned=1
+              printf '%s\n' "§§" > "§doro_session_lock/owner"
+            fi
+            trap 'doro_release_session_lock' EXIT
+
+            if ! doro_bus_ready; then
+              if [ -f "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" ]; then
+                doro_old_session_pid=§(cat "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" 2>/dev/null || true)
+                if [ -n "§doro_old_session_pid" ] && kill -0 "§doro_old_session_pid" 2>/dev/null; then
+                  kill -TERM "§doro_old_session_pid" 2>/dev/null || true
+                  doro_stop_try=0
+                  while kill -0 "§doro_old_session_pid" 2>/dev/null && [ "§doro_stop_try" -lt 20 ]; do
+                    doro_stop_try=§((doro_stop_try + 1))
+                    sleep 0.1
+                  done
+                  if kill -0 "§doro_old_session_pid" 2>/dev/null; then
+                    kill -KILL "§doro_old_session_pid" 2>/dev/null || true
+                  fi
+                fi
+              fi
+              rm -f "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" "§XDG_RUNTIME_DIR/linuxhub-session-bus.conf"
+              test -f /usr/local/share/linuxhub/linuxhub-session-bus.conf.in || {
+                printf 'session_bus=config_missing\n' >>/tmp/doro-session-dbus.log
+                exit 1
+              }
+              sed "s|@SESSION_BUS_ABSTRACT@|$sessionBusAbstract|g" \
+                /usr/local/share/linuxhub/linuxhub-session-bus.conf.in > "§XDG_RUNTIME_DIR/linuxhub-session-bus.conf" || {
+                printf 'session_bus=config_render_failed\n' >>/tmp/doro-session-dbus.log
+                exit 1
+              }
+              doro_session_bus_pid=§(dbus-daemon --config-file="§XDG_RUNTIME_DIR/linuxhub-session-bus.conf" \
+                --fork --nopidfile --print-pid=1 2>>/tmp/doro-session-dbus.log) || {
+                printf 'session_bus=start_failed\n' >>/tmp/doro-session-dbus.log
+                exit 1
+              }
+              printf '%s\n' "§doro_session_bus_pid" > "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid"
+              doro_session_bus_owned=1
+              doro_bus_try=0
+              while [ "§doro_bus_try" -lt 50 ]; do
+                if doro_bus_ready; then break; fi
+                doro_bus_try=§((doro_bus_try + 1))
+                sleep 0.1
+              done
+              if [ "§doro_bus_try" -ge 50 ]; then
+                printf 'session_bus=unreachable attempts=%s address=%s\n' \
+                  "§doro_bus_try" "§DBUS_SESSION_BUS_ADDRESS" >>/tmp/doro-session-dbus.log
+                exit 1
+              fi
+            fi
+            export DBUS_SESSION_BUS_PID=§(cat "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" 2>/dev/null || true)
+            # mutter 46 的 meta_wayland_init 会 g_bus_get_sync(G_BUS_TYPE_SESSION)，
+            # 拿不到 session bus 就 assert(session_bus) 直接 abort（真机 12:48:28
+            # 的 meta-wayland.c:621）。启动合成器前再确认一次地址真的可连，
+            # 不可连就把真实原因写出来，不要把一个注定 abort 的 mutter 拉起来。
+            if ! doro_session_bus_reachable; then
+              printf 'session_bus=unreachable_before_mutter pid=%s address=%s\n' \
+                "§DBUS_SESSION_BUS_PID" "§DBUS_SESSION_BUS_ADDRESS" >>/tmp/doro-session-dbus.log
+              printf 'stage=guest-app-bus-unreachable pid=%s address=%s\n' \
+                "§DBUS_SESSION_BUS_PID" "§DBUS_SESSION_BUS_ADDRESS" >&2
+              doro_release_session_lock
+              trap - EXIT
+              exit 1
+            fi
+            printf 'session_bus=ready pid=%s address=%s\n' \
+              "§DBUS_SESSION_BUS_PID" "§DBUS_SESSION_BUS_ADDRESS" >>/tmp/doro-session-dbus.log
+            doro_release_session_lock
+            trap - EXIT
+
+            doro_session_payload_alive() {
+              doro_sid=§1
+              [ -n "§doro_sid" ] || return 1
+              for p in /proc/[0-9]*; do
+                [ -r "§p/stat" ] || continue
+                sid=§(awk '{print §6}' "§p/stat" 2>/dev/null)
+                state=§(awk '{print §3}' "§p/stat" 2>/dev/null)
+                [ "§state" = "Z" ] && continue
+                [ "§sid" = "§doro_sid" ] || continue
+                n=§(awk '{print §2}' "§p/stat" 2>/dev/null | tr -d '()')
+                case "§n" in
+                  mutter|dbus-daemon|dbus-broker|gvfsd*|colord|polkitd|xdg-desktop-por*|at-spi-bus-laun*|gnome-keyring-d*|gsd-*|dconf-service|tracker-*|evolution-*|goa-*|fcitx*|pulseaudio|pipewire|wireplumber) ;;
+                  *) return 0 ;;
+                esac
+              done
+              return 1
+            }
+            doro_marker_payload_alive() {
+              for p in /proc/[0-9]*; do
+                [ -r "§p/environ" ] || continue
+                tr '\0' '\n' < "§p/environ" 2>/dev/null | grep -Fxq \
+                  "LH_GUEST_SESSION_MARKER=§LH_GUEST_SESSION_MARKER" || continue
+                n=§(awk '{print §2}' "§p/stat" 2>/dev/null | tr -d '()')
+                case "§n" in
+                  dash|sh|env|sleep|awk|grep|tr|sed|cat|pkill|pgrep|mutter|dbus-daemon|dbus-broker|gvfsd*|colord|polkitd|xdg-desktop-por*|at-spi-bus-laun*|gnome-keyring-d*|gsd-*|dconf-service|tracker-*|evolution-*|goa-*|fcitx*|pulseaudio|pipewire|wireplumber) ;;
+                  *) return 0 ;;
+                esac
+              done
+              return 1
+            }
+            doro_kill_session() {
+              doro_sid=§1
+              doro_sig=§2
+              [ -n "§doro_sid" ] || return 0
+              for p in /proc/[0-9]*; do
+                [ -r "§p/stat" ] || continue
+                sid=§(awk '{print §6}' "§p/stat" 2>/dev/null)
+                [ "§sid" = "§doro_sid" ] && kill -"§doro_sig" "§{p#/proc/}" 2>/dev/null || true
+              done
+            }
+
+            printf 'stage=guest-app-pre-mutter uid=%s runtime=%s marker=%s\n' \
+              "§(id -u)" "§XDG_RUNTIME_DIR" "§LH_GUEST_SESSION_MARKER" >&2
+            # 独立应用默认铺满：把 Mutter 原生 maximize 动作绑到 <Super>m。
+            # 应用首帧后由宿主通过 WD 键盘通道发一次 Super+M，触发 Mutter 的
+            # meta_window_maximize，不重编 Mutter、不改 Wayland 客户端。
+            gsettings set org.gnome.desktop.wm.keybindings maximize "['<Super>m']" 2>/dev/null || true
+            if [ -x /usr/local/bin/husk-media-session ]; then
+              XDG_RUNTIME_DIR="§XDG_RUNTIME_DIR" /usr/local/bin/husk-media-session start \
+                >>/tmp/doro-media-session.log 2>&1 || true
+            fi
+            if command -v pulseaudio >/dev/null 2>&1; then
+              pulseaudio --daemonize=yes --exit-idle-time=-1 \
+                --log-target=file:/tmp/doro-pulseaudio.log --log-time=yes \
+                -nF "§doro_pulse_config" >/dev/null 2>&1 || true
+            fi
+            printf 'stage=guest-app-compositor-start\n' >&2
+            doro_mutter_sid=0
+            doro_start_mutter() {
+              rm -f "§XDG_RUNTIME_DIR/wayland-0" "§XDG_RUNTIME_DIR/wayland-0.lock"
+              if command -v setsid >/dev/null 2>&1; then
+                setsid env DBUS_SESSION_BUS_ADDRESS="§DBUS_SESSION_BUS_ADDRESS" \
+                  DBUS_SESSION_BUS_PID="§DBUS_SESSION_BUS_PID" \
+                  mutter --wayland --no-x11 --wd --wd-socket=${q(socketPath)} \
+                  --wayland-display=wayland-0 2>&1 &
+                doro_mutter_pid=§!
+                doro_mutter_sid=§doro_mutter_pid
+              else
+                env DBUS_SESSION_BUS_ADDRESS="§DBUS_SESSION_BUS_ADDRESS" \
+                  DBUS_SESSION_BUS_PID="§DBUS_SESSION_BUS_PID" \
+                  mutter --wayland --no-x11 --wd --wd-socket=${q(socketPath)} \
+                  --wayland-display=wayland-0 2>&1 &
+                doro_mutter_pid=§!
+              fi
+              printf 'stage=guest-app-mutter-pid pid=%s sid=%s\n' "§doro_mutter_pid" "§doro_mutter_sid" >&2
+              doro_wl_try=0
+              while [ "§doro_wl_try" -lt 100 ]; do
+                if [ -S "§XDG_RUNTIME_DIR/wayland-0" ]; then return 0; fi
+                if ! kill -0 "§doro_mutter_pid" 2>/dev/null; then
+                  return 1
+                fi
+                doro_wl_try=§((doro_wl_try + 1))
+                sleep 0.1
+              done
+              kill -9 "§doro_mutter_pid" 2>/dev/null || true
+              return 1
+            }
+            if ! doro_start_mutter; then
+              printf 'stage=guest-app-compositor-retry\n' >&2
+              sleep 0.4
+              if ! doro_start_mutter; then
+                printf 'stage=guest-app-compositor-died\n' >&2
+                [ -S "§XDG_RUNTIME_DIR/wayland-0" ] && echo wayland_socket=yes >&2 || echo wayland_socket=no >&2
+                [ -S ${q(socketPath)} ] && echo wd_socket=yes >&2 || echo wd_socket=no >&2
+                exit 1
+              fi
+            fi
+            printf 'stage=guest-app-ready wayland=wayland-0\n' >&2
+            # Wayland xdg_toplevel 默认按应用自身尺寸打开；独立应用模式只显示
+            # 目标应用，因此会话启动后立即让应用自己最大化，不依赖无效的
+            # org.gnome.mutter force-fullscreen（该 key 在 46 已不在 gschema）。
+            # 独立应用不能改共享的 org.gnome.mutter 配置：dynamic-workspaces
+            # 是完整桌面和独立会话共用的用户设置，写 false 会把桌面固定成 4 个
+            # 工作区。auto-maximize 也只由 Mutter 默认/目标应用自身决定。
+
+            $launchBlock
+
+            while kill -0 "§doro_mutter_pid" 2>/dev/null; do
+              doro_marker_payload_alive || break
+              sleep 0.5
+            done
+            printf 'stage=guest-app-exit\n' >&2
+
+            kill -TERM "§doro_mutter_pid" 2>/dev/null || true
+            [ "§doro_mutter_sid" -gt 0 ] && doro_kill_session "§doro_mutter_sid" TERM
+            sleep 0.3
+            kill -KILL "§doro_mutter_pid" 2>/dev/null || true
+            [ "§doro_mutter_sid" -gt 0 ] && doro_kill_session "§doro_mutter_sid" KILL
+            doro_kill_marker TERM
+            sleep 0.2
+            doro_kill_marker KILL
+            if [ "§doro_session_bus_owned" -eq 1 ]; then
+              doro_bus_pid=§(cat "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" 2>/dev/null || true)
+              [ -n "§doro_bus_pid" ] && kill -TERM "§doro_bus_pid" 2>/dev/null || true
+              sleep 0.2
+              [ -n "§doro_bus_pid" ] && kill -KILL "§doro_bus_pid" 2>/dev/null || true
+              rm -f "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" "§XDG_RUNTIME_DIR/linuxhub-session-bus.conf"
+            fi
+            if [ -x /usr/local/bin/husk-media-session ]; then
+              XDG_RUNTIME_DIR="§XDG_RUNTIME_DIR" /usr/local/bin/husk-media-session stop >/dev/null 2>&1 || true
+            fi
+            if [ -f "§XDG_RUNTIME_DIR/pulse/pid" ]; then
+              doro_pulse_pid=§(cat "§XDG_RUNTIME_DIR/pulse/pid" 2>/dev/null || true)
+              [ -n "§doro_pulse_pid" ] && kill -TERM "§doro_pulse_pid" 2>/dev/null || true
+            fi
+            rm -f "§XDG_RUNTIME_DIR/linuxhub-guest-app.pid" "§XDG_RUNTIME_DIR/linuxhub-guest-session.pid"
+            exit 0
+        """.trimIndent().replace("§", "$")
+        return shell
+    }
+
+    private fun fullscreenWrappedExec(execLine: String): String =
+        "export WAYLAND_DISPLAY=wayland-0; cd \"\$HOME\" 2>/dev/null || true; " +
+            "exec $execLine"
+
+    private fun buildLaunchBlock(
+        targets: List<com.doro.terminal.shell.apps.GuestAppSession.Target>,
+        q: (String) -> String,
+    ): String {
+        val blocks = targets.mapIndexed { index, target ->
+            val execLine = target.exec
+                .replace(Regex("""\s*%[fFuUdDnNickvm]"""), "")
+                .trim()
+            val launchCommand = fullscreenWrappedExec(execLine)
+            """
+            printf 'stage=guest-app-launch target=%s\n' ${q(target.desktopId)} >&2
+            doro_app_pid_$index=0
+            if command -v setsid >/dev/null 2>&1; then
+              setsid /bin/sh -c ${q(launchCommand)} 2>&1 &
+              doro_app_pid_$index=§!
+            else
+              /bin/sh -c ${q(launchCommand)} 2>&1 &
+              doro_app_pid_$index=§!
+            fi
+            printf 'stage=guest-app-started target=%s pid=%s\n' ${q(target.desktopId)} "§doro_app_pid_$index" >&2
+            """.trimIndent()
+        }
+        return blocks.joinToString("\n")
+    }
+
+    /**
+     * 向运行中的最小会话追加一个应用的独立脚本。
+     *
+     * 与主会话使用同一套 XDG_RUNTIME_DIR、私有 session bus、GPU 环境、
+     * HUSK_WD_SOCKET 和统一 marker，但不启动/不清理 Mutter。
+     */
+    private fun guestAppLaunchScript(
+        username: String,
+        target: com.doro.terminal.shell.apps.GuestAppSession.Target,
+        gpuMode: GpuRenderMode,
+        busScope: String?,
+        sessionId: String? = null,
+        socketPath: String = "/run/husk/display.sock",
+        runtimeDir: String = "/tmp/runtime-$username",
+    ): String {
+        val sessionBusAbstract = if (busScope.isNullOrBlank()) {
+            "linuxhub-session-bus-$username${if (sessionId.isNullOrBlank()) "" else "-$sessionId"}"
+        } else {
+            "linuxhub-session-bus-$busScope-$username${if (sessionId.isNullOrBlank()) "" else "-$sessionId"}"
+        }
+        val q = { v: String -> "'" + v.replace("'", "'\\''") + "'" }
+        val execLine = target.exec
+            .replace(Regex("""\s*%[fFuUdDnNickvm]"""), "")
+            .trim()
+        val launchCommand = fullscreenWrappedExec(execLine)
+        val marker = if (sessionId.isNullOrBlank()) "linuxhub-guest-session-$username"
+            else "linuxhub-guest-session-$username-$sessionId"
+        val gpuShell = GpuRuntimeEnvironment.inheritedGuestSessionShell(gpuMode)
+        val shell = """
+            export LH_GUEST_SESSION_MARKER=${q(marker)}
+            unset DISPLAY WAYLAND_DISPLAY SESSION_MANAGER
+            export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh
+            export XDG_RUNTIME_DIR=${q(runtimeDir)}
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games
+            export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu
+            export XDG_SESSION_TYPE=wayland DESKTOP_SESSION=ubuntu
+            doro_guest_data_dir="§XDG_RUNTIME_DIR/linuxhub-guest-data"
+            export XDG_DATA_DIRS="§doro_guest_data_dir:/usr/local/share:/usr/share" XDG_CONFIG_DIRS=/etc/xdg
+            export GSETTINGS_SCHEMA_DIR=/usr/share/glib-2.0/schemas
+            export GI_TYPELIB_PATH=/usr/lib/aarch64-linux-gnu/girepository-1.0:/usr/lib/girepository-1.0
+            export LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu:/usr/lib
+            export XCURSOR_THEME=Yaru XCURSOR_SIZE=24
+            export DBUS_SYSTEM_BUS_ADDRESS=${q("unix:path=/run/dbus/system_bus_socket")}
+            export GDK_BACKEND=wayland CLUTTER_BACKEND=wayland MESA_NO_ERROR=1
+            export HUSK_WD_SOCKET=${q(socketPath)} ANLAND_SOCKET=${q(socketPath)}
+            $gpuShell
+            mkdir -p "§XDG_RUNTIME_DIR/pulse" "§XDG_RUNTIME_DIR/husk-media"
+            export PULSE_SERVER="unix:§XDG_RUNTIME_DIR/pulse/native"
+            export PULSE_RUNTIME_PATH="§XDG_RUNTIME_DIR/pulse"
+            # 只继承 /etc/husk/gpu-env 的原生硬件选择，不另写一套 GPU 策略，
+            # 也不清掉硬件 Zink/PanVK 导出。
+            export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim
+            export NO_AT_BRIDGE=1 GTK_A11Y=none
+            export DBUS_SESSION_BUS_ADDRESS=${q("unix:abstract=$sessionBusAbstract")}
+            doro_wl_try=0
+            while [ "§doro_wl_try" -lt 100 ]; do
+              [ -S "§XDG_RUNTIME_DIR/wayland-0" ] && break
+              doro_wl_try=§((doro_wl_try + 1))
+              sleep 0.1
+            done
+            if [ ! -S "§XDG_RUNTIME_DIR/wayland-0" ]; then
+              printf 'stage=guest-app-append-no-wayland\n' >&2
+              exit 1
+            fi
+            printf 'stage=guest-app-launch target=%s\n' ${q(target.desktopId)} >&2
+            if command -v setsid >/dev/null 2>&1; then
+              setsid /bin/sh -c ${q(launchCommand)} 2>&1 &
+            else
+              /bin/sh -c ${q(launchCommand)} 2>&1 &
+            fi
+            doro_append_pid=§!
+            printf 'stage=guest-app-started target=%s pid=%s\n' ${q(target.desktopId)} "§doro_append_pid" >&2
+            wait "§doro_append_pid" 2>/dev/null || true
+        """.trimIndent().replace("§", "$")
+        return shell
     }
 
     /**
@@ -2233,7 +2983,7 @@ class LinuxContainerManager(private val context: Context) {
         // finishes. Install the APT hook and .deb handler synchronously here
         // so the very first apt/dpkg operation already uses the shared path.
         ensureDebPackageInstaller(config.username)
-        installRuntime()
+        installRuntime(refreshGpuEnv = false)
         ensureSudoInstalled(config.username)
         ensureStartupMaintenance(config.username)
         val userCommand = "cd \"${'$'}HOME\" 2>/dev/null || true; exec /bin/sh -lc ${shell(command)}"
@@ -2286,6 +3036,42 @@ class LinuxContainerManager(private val context: Context) {
             truncated = truncated,
             durationMs = (System.nanoTime() - startedAt) / 1_000_000
         )
+    }
+
+    /**
+     * Kill a watchdog-timed-out command and every descendant.
+     *
+     * `Process.destroy()` only signals the direct /bin/sh; the Husk loader's
+     * nested exec chain survives and can keep a stale `husk-ldconfig` around.
+     * /proc/<pid>/task/<tid>/children is available on this Android kernel and
+     * does not require root for our own app processes.
+     */
+    /** Best-effort lookup of the direct child pid without relying on Process.pid(). */
+    private fun processPid(process: Process): Long? {
+        val marker = process.toString()
+        return runCatching {
+            File("/proc").listFiles()?.mapNotNull { dir ->
+                val pid = dir.name.toLongOrNull() ?: return@mapNotNull null
+                val cmd = File(dir, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
+                pid.takeIf { cmd.contains(marker) }
+            }?.firstOrNull()
+        }.getOrNull()
+    }
+
+    private fun killProcessTree(rootPid: Long) {
+        val visited = HashSet<Long>()
+        fun walk(pid: Long) {
+            if (!visited.add(pid)) return
+            val children = runCatching {
+                File("/proc/$pid/task").listFiles()?.flatMap { task ->
+                    File(task, "children").readText().trim().split(' ').mapNotNull { it.toLongOrNull() }
+                }.orEmpty()
+            }.getOrDefault(emptyList())
+            children.forEach(::walk)
+            runCatching { android.os.Process.sendSignal(pid.toInt(), 9) }
+        }
+        walk(rootPid)
+        Thread.sleep(120)
     }
 
     private fun runAsRoot(
@@ -2343,8 +3129,16 @@ val reader = Thread {
             }
             if (failure != null) {
                 appendLog("WATCHDOG $failure")
+                // A shell/loader can spawn a child that keeps running after the
+                // direct child is destroyed (the husk-ldconfig hang is exactly
+                // this shape: /bin/sh -> libld.so -> libld.so). Kill the whole
+                // process tree before returning so the next attempt cannot see
+                // a stale child still holding the rootfs/ld index.
+                val pid = runCatching { processPid(process) }.getOrNull()
                 process.destroy()
                 Thread.sleep(PROCESS_KILL_GRACE_MS)
+                if (process.isAlive) process.destroyForcibly()
+                if (pid != null) killProcessTree(pid)
                 break
             }
         }
@@ -2474,12 +3268,25 @@ val reader = Thread {
     private fun ensureHuskLibraryPath() {
         if (!husk.isPresent) return
         if (!File(paths.rootfsDir, "usr/sbin/husk-ldconfig").isFile) return
+        val index = husk.huskLibraryPathFile
+        // A previous successful scan already wrote the complete RUNPATH index.
+        // Re-running husk-ldconfig on every desktop/guest-app launch is both
+        // unnecessary and, on this device, can wedge the whole session in the
+        // loader. The index is refreshed by explicit package maintenance, not
+        // by every app launch.
+        val existing = runCatching {
+            index.isFile && index.length() > 0L && index.readLines().any { it.trim().startsWith("/") }
+        }.getOrDefault(false)
+        if (existing) {
+            appendLog("HUSK_LIBRARY_PATH reuse ${index.path}")
+            return
+        }
         runCatching {
             runAsRoot(
-                "test -x /usr/sbin/husk-ldconfig && /usr/sbin/husk-ldconfig --library-path-file /etc/ld.so.husk-path",
+                "test -x /usr/sbin/husk-ldconfig && timeout 20 /usr/sbin/husk-ldconfig --library-path-file /etc/ld.so.husk-path",
                 "husk-library-path",
-                timeoutMs = 180_000L,
-                idleTimeoutMs = 60_000L,
+                timeoutMs = 25_000L,
+                idleTimeoutMs = 15_000L,
             )
         }.onFailure { appendLog("WARN husk library path: ${it.message}") }
     }
@@ -2490,8 +3297,10 @@ val reader = Thread {
     // 全新容器第一次起桌面时缓存必须关（139）。这里负责"那次跑完之后把缓存打开，
     // 并让用户重开一次"。判据是**一次性产物是否落地**，不是时间，超时兜底 120s。
 
+    private fun cacheWarmStamp(): String = HuskRuntime.cacheWarmStamp(context)
+
     fun cacheWarmupPending(): Boolean =
-        !HuskRuntime.cacheWarmValid(paths.baseDir)
+        !HuskRuntime.cacheWarmValid(paths.baseDir, cacheWarmStamp())
 
     fun cacheRestartHint(): Boolean =
         File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).isFile
@@ -2532,15 +3341,28 @@ val reader = Thread {
         if (!cacheWarmupPending()) return
         runCatching {
             File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER)
-                .writeText(HuskRuntime.cacheWarmStamp())
+                .writeText(cacheWarmStamp())
             File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).writeText("1")
         }
     }
 
-    private fun ensureHuskRuntime() {
+    private fun ensureHuskRuntime(refreshGpuEnv: Boolean = true) {
         if (!paths.rootfsDir.isDirectory) return
-        runCatching { husk.ensureInstalled { asset, dest -> copyAsset(asset, dest) } }
-            .onFailure { appendLog("WARN husk runtime unavailable: ${it.message}") }
+        runCatching {
+            val installStamp = File(paths.baseDir, "husk/assets.install-stamp")
+            val installedStamp = cacheWarmStamp()
+            val refreshRuntimeAssets = !installStamp.isFile ||
+                runCatching { installStamp.readText().trim() }.getOrNull() != installedStamp
+            husk.ensureInstalled(
+                copyAsset = { asset, dest -> copyAsset(asset, dest) },
+                refreshGpuEnv = refreshGpuEnv,
+                refreshRuntimeAssets = refreshRuntimeAssets,
+            )
+            if (refreshRuntimeAssets) {
+                installStamp.parentFile?.mkdirs()
+                installStamp.writeText(installedStamp)
+            }
+        }.onFailure { appendLog("WARN husk runtime unavailable: ${it.message}") }
     }
 
     /**
@@ -2552,8 +3374,8 @@ val reader = Thread {
      * the interface list itself (evidence 112/116/121), so none of it belongs in
      * a Husk container.
      */
-    private fun installRuntime() {
-        ensureHuskRuntime()
+    private fun installRuntime(refreshGpuEnv: Boolean = true) {
+        ensureHuskRuntime(refreshGpuEnv)
         writeGuestRuntimeFiles()
     }
 
@@ -2594,6 +3416,29 @@ val reader = Thread {
             check(temporary.renameTo(target)) { "运行时资源替换失败：${target.name}" }
         } finally {
             if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    /**
+     * Copies an APK asset directory into the rootfs and widens its Unix modes.
+     *
+     * Android creates app-owned files as 0600 and directories as 0700. GNOME
+     * Shell loads extensions as the desktop identity, so every extension file
+     * must be world-readable and every directory traversable by that user.
+     */
+    private fun copyAssetTree(assetDir: String, targetDir: File) {
+        val children = context.assets.list(assetDir).orEmpty()
+        if (children.isEmpty()) {
+            copyAsset(assetDir, targetDir)
+            targetDir.setReadable(true, false)
+            return
+        }
+        targetDir.mkdirs()
+        check(targetDir.isDirectory) { "无法创建运行时资源目录：${targetDir.name}" }
+        targetDir.setReadable(true, false)
+        targetDir.setExecutable(true, false)
+        children.forEach { child ->
+            copyAssetTree("$assetDir/$child", File(targetDir, child))
         }
     }
 
@@ -3084,20 +3929,21 @@ val reader = Thread {
         private const val CONTAINER_ASSETS_PACK_ASSET = "offline/container-assets.tar"
         private const val CONTAINER_ASSETS_STAGING_DIR = "container-assets-staging"
         private const val FASTFETCH_FILE = "fastfetch-linux-aarch64.deb"
-        // 内置 CodeBuddy Code CLI：官方 native binary（2.191.3，Linux arm64，
-        // 单个 Bun 编译的 aarch64 ELF），不走 npm/Node/apt。
-        // 本地文件名用 .tgz 避免 Android 资源打包器自动解压 .gz。
-        private const val CODEBUDDY_FILE = "codebuddy-code-linux-arm64-2.191.3.tgz"
+        // 内置 CodeBuddy Code CLI：官方 npm 发行版（2.191.3），通过容器 Node.js 22 运行。
+        // 官方 Linux arm64 原生包内置 Bun 1.4.4，在 Android 4.19/Husk 上会栈溢出；
+        // npm 包不依赖内置 Bun。本地文件名用 .tgz 保留原归档且避免被自动解压。
+        private const val CODEBUDDY_FILE = "codebuddy-npm-2.191.3.tgz"
         private const val CODEBUDDY_ASSET = "offline/codebuddy/$CODEBUDDY_FILE"
         private const val CODEBUDDY_SHA256 =
-            "c600d00084bce240a2b65f65a0e52c158d3b83b91b57aa17c5f26801d731cbb3"
-        private const val CODEBUDDY_ASSET_SIZE = 77088035L
-        private const val CODEBUDDY_BINARY_SIZE = 185977848L
+            "23cb5ba57eb1a99255760ac6d0d94cb5edba422fd123b02bc4e1f24252dd6bb1"
+        private const val CODEBUDDY_ASSET_SIZE = 85379708L
         private const val CODEBUDDY_VERSION = "2.191.3"
         private const val CODEBUDDY_INSTALL_DIR = "/opt/codebuddy-code"
-        private const val CODEBUDDY_BINARY_NAME = "codebuddy"
-        private const val CODEBUDDY_INSTALL_PATH = "$CODEBUDDY_INSTALL_DIR/$CODEBUDDY_BINARY_NAME"
+        private const val CODEBUDDY_ENTRY_PATH = "$CODEBUDDY_INSTALL_DIR/bin/codebuddy"
         private const val CODEBUDDY_LINK_PATH = "/usr/local/bin/codebuddy"
+        private const val CODEBUDDY_RUNTIME_STAMP_PATH = "/usr/local/share/linuxhub/codebuddy-runtime"
+        private const val CODEBUDDY_RUNTIME_STAMP_CONTENT =
+            "@tencent-ai/codebuddy-code=2.191.3\nruntime=node22\n"
         private const val FASTFETCH_ASSET = "offline/fastfetch/$FASTFETCH_FILE"
         private const val FASTFETCH_SHA256 = "e809ecce6f409dec4857a527f9406628d168313d9f6d33a87b0c19c0535d78b0"
         private const val LIBRSVG_COMMON_FILE = "librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb"

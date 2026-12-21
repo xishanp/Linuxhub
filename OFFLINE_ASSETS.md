@@ -1,6 +1,6 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
+LinuxHub 2.0 当前主线（Myth-Hera / versionCode 204）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
 > 当前发布口径：整包镜像约 **1.62 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
@@ -26,6 +26,7 @@ LinuxHub 2.0 当前主线（Myth-Hades / versionCode 203）从一份压缩系统
 | `node/node22-linux-arm64.tgz` | Node.js 22 ARM64 离线运行时 |
 | `babel/husk-babel-node-offline.tgz` | Babel 离线依赖包 |
 | `claude/claude-code-linux-arm64-2.1.332.tgz` | Claude Code CLI `2.1.332`（初始化安装到 guest） |
+| `codebuddy/codebuddy-npm-2.191.3.tgz` | CodeBuddy Code CLI `2.191.3` 官方 npm 包（初始化安装到 `/opt/codebuddy-code`，复用容器 Node.js 22） |
 | `firefox/firefox-161.0-linux-aarch64-zh-CN.tar.xz` | Firefox 161 中文 ARM64 包 |
 | `certificates/openssl_3.0.13-0ubuntu3.16_arm64.deb` | 离线 OpenSSL |
 | `certificates/ca-certificates_20260601~24.04.1_all.deb` | 离线 CA 信任根 |

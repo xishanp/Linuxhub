@@ -14,11 +14,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -41,8 +43,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import com.kyant.backdrop.highlight.HighlightStyle
 import kotlin.math.sqrt
 
 internal object LotusPalette {
@@ -114,119 +115,6 @@ enum class LotusBackgroundStyle {
 }
 
 /**
- * 玻璃描边：最顶端一小段高光白，往下转浅灰，底边最深。
- *
- * 纯白底上这是玻璃"存在感"的主力 —— 参照定稿图采样：上沿 238~245、下沿 234。
- *
- * @param alpha 整体浓度。小控件（左上角圆钮）调低会更通透。
- */
-internal fun glassRimBrush(alpha: Float = 1f): Brush =
-  Brush.verticalGradient(
-    // ⚠️ 这三段的比例是"白底上能不能一眼看出是玻璃"的关键，别随手调平。
-    // 0.00 那一刀必须是**高 alpha 的纯白镜面**（苹果的 specular）。白底上白色高光本来是看不见的，
-    // 它能被看见全靠下面 [glassVeilBrush] 把玻璃体压暗了几个百分点 —— 体暗、边亮，边才成立。
-    0.00f to Color.White.copy(alpha = 0.92f * alpha),
-    0.10f to Color.White.copy(alpha = 0.16f * alpha),
-    // 中段：极淡的墨，给玻璃"厚度"。
-    0.55f to LotusPalette.Ink.copy(alpha = 0.025f * alpha),
-    // 下沿：接触阴影，最深 -> 玻璃"压在"画面上的那一笔。
-    1.00f to LotusPalette.Ink.copy(alpha = 0.140f * alpha),
-  )
-
-/**
- * 玻璃**内**描边（v11 起所有玻璃边都走它，别再直接用 [androidx.compose.foundation.border]）。
- *
- * `Modifier.border` 是把线宽**骑在轮廓上**画的：一半在形状外、一半在内。圆角/胶囊上外侧那半
- * 会被抗锯齿啃成毛边，读起来就是"一圈脏线、双层边"——用户原话：「你怎么在一块大玻璃上把它
- * 描边描得这么丑」。内缩半个线宽之后，边永远落在实心区域内，弧线是干净的。
- */
-internal fun Modifier.glassRim(
-  shape: Shape,
-  alpha: Float = 1f,
-  width: Dp = 1.dp,
-  // 用户已明确否掉整圈彩虹描边。色散只允许由真实 lens 在背后有内容时自然产生，
-  // 不再额外画一圈 sweep spectrum。
-  spectrum: Float = 0f,
-): Modifier =
-  drawWithContent {
-    drawContent()
-    // ---- "采光"：边缘一圈极淡的光谱（色散）----
-    //
-    // 用户口径：「我要是彩色那种，在"思考和模型选择"那里，边缘会出现光」——
-    // 面板边缘那道彩光是 `lens(chromaticAberration = true)` 折出来的，**但它只在背后有内容时**
-    // 才看得见（纯白上折射白还是白）。所以这里补一层显式的 sweep 光谱描边：
-    // 无论背景是什么，每块玻璃的边缘都自带那一圈彩色光，一眼能认出是玻璃。
-    // alpha 必须压得很低（0.16）——再高就从"光"变成"彩色描边"了。
-    if (spectrum > 0f) {
-      val sStroke = width.toPx() * 1.6f
-      val sInset = sStroke / 2f
-      val sw = (size.width - sStroke).coerceAtLeast(0f)
-      val sh = (size.height - sStroke).coerceAtLeast(0f)
-      if (sw > 0f && sh > 0f) {
-        val spectral =
-          Brush.sweepGradient(
-            colors =
-              listOf(
-                  Color(0xFFFF4D6A),
-                  Color(0xFFFFC24D),
-                  Color(0xFF6BE39A),
-                  Color(0xFF4DC8FF),
-                  Color(0xFF9B8CFF),
-                  Color(0xFFFF4D6A),
-                )
-                .map { it.copy(alpha = spectrum) },
-            center = Offset(size.width / 2f, size.height / 2f),
-          )
-        val sOutline = shape.createOutline(Size(sw, sh), layoutDirection, this)
-        val sStyle = Stroke(sStroke)
-        translate(sInset, sInset) {
-          when (sOutline) {
-            is Outline.Rounded ->
-              drawRoundRect(
-                brush = spectral,
-                topLeft = Offset(sOutline.roundRect.left, sOutline.roundRect.top),
-                size = Size(sOutline.roundRect.width, sOutline.roundRect.height),
-                cornerRadius = sOutline.roundRect.topLeftCornerRadius,
-                style = sStyle,
-              )
-            is Outline.Generic ->
-              drawPath(path = sOutline.path, brush = spectral, style = sStyle)
-            else -> drawRect(brush = spectral, style = sStyle)
-          }
-        }
-      }
-    }
-    val stroke = width.toPx()
-    val inset = stroke / 2f
-    val w = (size.width - stroke).coerceAtLeast(0f)
-    val h = (size.height - stroke).coerceAtLeast(0f)
-    if (w <= 0f || h <= 0f) return@drawWithContent
-    val brush = glassRimBrush(alpha)
-    val style = Stroke(stroke)
-    val outline = shape.createOutline(Size(w, h), layoutDirection, this)
-    translate(inset, inset) {
-      when (outline) {
-        is Outline.Rounded ->
-          drawRoundRect(
-            brush = brush,
-            topLeft = Offset(outline.roundRect.left, outline.roundRect.top),
-            size = Size(outline.roundRect.width, outline.roundRect.height),
-            cornerRadius = outline.roundRect.topLeftCornerRadius,
-            style = style,
-          )
-        is Outline.Rectangle ->
-          drawRect(
-            brush = brush,
-            topLeft = Offset(outline.rect.left, outline.rect.top),
-            size = Size(outline.rect.width, outline.rect.height),
-            style = style,
-          )
-        is Outline.Generic -> drawPath(path = outline.path, brush = brush, style = style)
-      }
-    }
-  }
-
-/**
  * 玻璃的"霜面"（frost veil）。
  *
  * ## 为什么必须有它（这条推翻了"纯透才是好玻璃"的直觉）
@@ -244,18 +132,6 @@ internal fun Modifier.glassRim(
  *
  * @param scale 1 = 标准浮层；左上角那类小圆钮用 0.5 左右更透。
  */
-internal fun glassVeilBrush(scale: Float = 1f): Brush =
-  Brush.verticalGradient(
-    // ⚠️ 顶部**不再是全透**。旧配方是 0% -> 2% -> 7%，只有下沿有灰：白底上读出来就是
-    // 「一块白板 + 下沿一条阴影」，不是玻璃（用户原话：「背景不透…只有选中的地方有一点点折射」）。
-    // 苹果的 regular 变体在 HIG 里的定义是 "blurs and **adjusts the luminosity** of background
-    // content" —— 亮背景主动压暗，这是材质层，不是 bug。纯白 #FFFFFF 是亮度天花板，白高光在白底上
-    // 不可能更亮，所以"看得见"只能靠体色比画布暗几个百分点换来。
-    0.00f to LotusPalette.Ink.copy(alpha = 0.016f * scale),
-    0.55f to LotusPalette.Ink.copy(alpha = 0.030f * scale),
-    1.00f to LotusPalette.Ink.copy(alpha = 0.052f * scale),
-  )
-
 /**
  * 苹果风白底的"环境光" —— 一块几乎全是白的底，但有两件事在发生：
  *
@@ -408,7 +284,7 @@ fun Modifier.glassPanel(
   shape: Shape,
   strength: Float = 0.55f,
   tint: Color? = null,
-  elevation: Dp = 7.dp,
+  elevation: Dp = 0.dp,
   rimAlpha: Float = 0.55f,
   veil: Float = 1f,
   blurScale: Float = LiquidBlurScale,
@@ -416,23 +292,24 @@ fun Modifier.glassPanel(
   backdrop: Backdrop? = LocalGlassBackdrop.current,
   exportedBackdrop: LayerBackdrop? = null,
   blurRadius: Dp? = null,
+  surfaceColor: Color? = null,
+  gravityAngle: Float = LocalGravityAngle.current,
 ): Modifier {
   if (backdrop == null) return this
   val density = LocalDensity.current
-  // 模糊与折射**分开调**：液态玻璃的观感是"背后几乎看得清（轻模糊）+ 边缘一圈明显折射"，
-  // 不是整块高斯模糊。原来两者死绑在同一个 strength 上，要折射就得一起糊 —— 那正是
-  // 用户否掉的"糊成高斯模糊"。
-  // blurRadius 非空时直接使用独立半径（弹层等需要明确可感知模糊的场合），不再由 strength 推导。
-  val blurPx = with(density) { (blurRadius ?: (16f * strength * blurScale).dp).toPx() }
-  val lensPx = with(density) { (20f * strength * lensScale).dp.toPx() }
+
+  // 统一玻璃本体零模糊；只有被明确排除的旧页面（支持打赏 / 文件传输弹层）才走 blurRadius。
+  val blurPx = with(density) { (blurRadius ?: 0.dp).toPx() }
+  // 基准 0.55 = 上游 24dp / 48dp；strength 只缩放折射，不再引入模糊。
+  val s = (strength / 0.55f).coerceIn(0.5f, 1.6f)
+  val refractHeightPx = with(density) {
+    (24f * s * lensScale / LiquidLensScale).dp.toPx()
+  }
+  val refractAmountPx = with(density) {
+    (48f * s * lensScale / LiquidLensScale).dp.toPx()
+  }
+
   return this
-    .shadow(
-      elevation = elevation,
-      shape = shape,
-      clip = false,
-      ambientColor = Color(0x12000000),
-      spotColor = Color(0x1C000000),
-    )
     .drawBackdrop(
       backdrop = backdrop,
       shape = { shape },
@@ -440,26 +317,28 @@ fun Modifier.glassPanel(
       effects = {
         vibrancy()
         if (blurPx > 0f) blur(blurPx)
-        if (lensPx > 0f) {
-          // 折射带**比玻璃尺寸窄**：能量集中在边缘一圈，中间保持清澈。
-          // 第一参 = 边缘折射带的高度，第二参 = 位移量（越大越"玻璃鼓起来"）。
-          lens(lensPx * 0.62f, lensPx * 1.15f, chromaticAberration = true)
-        }
+        lens(
+          refractHeightPx,
+          refractAmountPx,
+          depthEffect = true,
+          chromaticAberration = true,
+        )
       },
-      // 镜面高光：上游默认只有 0.5dp 宽 / 0.25dp 模糊。加宽到 1dp 才读得出"玻璃边缘"那道光。
-      highlight = { Highlight.Default.copy(width = 1.dp, alpha = 0.90f) },
-      shadow = { Shadow(alpha = 0f) },
-      // 恒 0：内投影画在玻璃内部，浅色底上会变成中央一块灰。
-      innerShadow = { InnerShadow(radius = 0f.dp, alpha = 0f) },
+      highlight = {
+        Highlight(
+          style = HighlightStyle.Default(
+            angle = gravityAngle,
+            falloff = 2f,
+          )
+        )
+      },
+      shadow = null,
       onDrawSurface = {
-        // 霜面：玻璃在纯白底上唯一的"面"。见 [glassVeilBrush] 的说明。
-        if (veil > 0f) drawRect(brush = glassVeilBrush(scale = veil))
+        surfaceColor?.let { drawRect(it) }
         tint?.let { drawRect(it) }
       },
     )
-    .glassRim(shape = shape, alpha = rimAlpha)
 }
-
 /**
  * **浮层玻璃统一配方** —— 所有"飘在页面上面"的玻璃（弹层 / 长按面板 / 菜单 / 确认框 /
  * 输入条上的小片子）都走它。2026-10-11 定。
@@ -493,21 +372,21 @@ const val FloatingGlassRimAlpha: Float = 0.55f
 @Composable
 fun Modifier.floatGlass(
   shape: Shape,
-  strength: Float = 0.6f,
-  elevation: Dp = 16.dp,
-  veil: Float = 1f,
+  strength: Float = GlassStyle.strength,
+  elevation: Dp = GlassStyle.elevation,
+  veil: Float = GlassStyle.veil,
   dim: Float = 0f,
   blurScale: Float = LiquidBlurScale,
 ): Modifier =
   glassPanel(
     shape = shape,
     strength = strength,
-    // ⛔ 不要在这里加白霜。白底上的"白板"就是它造成的。
     tint = if (dim > 0f) Color.Black.copy(alpha = dim) else null,
     elevation = elevation,
     rimAlpha = FloatingGlassRimAlpha,
     veil = veil,
     blurScale = blurScale,
+    surfaceColor = GlassStyle.surfaceTint,
   )
 
 /**
@@ -527,7 +406,7 @@ fun Modifier.floatGlass(
 @Composable
 fun Modifier.glassInline(
   shape: Shape,
-  strength: Float = 0.5f,
+  strength: Float = GlassStyle.strength,
   active: Float = 0f,
   lensScale: Float = LiquidLensScale,
   dark: Boolean = false,
@@ -537,55 +416,40 @@ fun Modifier.glassInline(
   val a = active.coerceIn(0f, 1f)
   if (a <= 0.001f) return this
   val density = LocalDensity.current
-  val blurPx = with(density) { (16f * strength * LiquidBlurScale).dp.toPx() * a }
-  val lensPx = with(density) { (20f * strength * lensScale).dp.toPx() * a }
-  return this
-    // ---- ⚠️ 2026-10-16：按下必须**看得见**，不能只靠折射 ----
-    //
-    // 用户口径：「设置的时候这些按键……按了之后没任何反应，这就很无力」「反馈感的话，
-    // 就像玻璃拉伸那种」。实测确认：这一版以前按下只做「折射背景 + 一圈白描边」，
-    // 而设置页 / MD 页拿到的 backdrop 是**纯白底色** —— 没东西可折射，白边压在白底上
-    // 也看不见，最后只剩 2% 缩放，肉眼就是"按了没反应"。
-    //
-    // 所以按下时让这块玻璃**真的离开纸面一点点**，三样都跟按压强度 a 走：
-    //   ① 投影（Modifier.shadow）：抬起来才有影子，白底上最读得出来；
-    //   ② 玻璃体（glassVeilBrush）：见它头部那段 —— 纯白底上白高光不可能更亮，
-    //      只有把体色压暗几个百分点，边上那圈镜面高光才成立；
-    //   ③ 镜面描边（glassRim）：苹果那圈 specular。
-    // ⛔ 依然不许用"整块变灰"当反馈（那是用户否掉的传统 ripple）。
-    .shadow(
-      elevation = PressLift * a,
-      shape = shape,
-      clip = false,
-      ambientColor = Color(0x14000000),
-      spotColor = Color(0x1F000000),
-    )
-    .drawBackdrop(
-      backdrop = backdrop,
-      shape = { shape },
-      effects = {
-        vibrancy()
-        if (blurPx > 0f) blur(blurPx)
-        if (lensPx > 0f) lens(lensPx * 0.78f, lensPx * 1.5f, chromaticAberration = true)
-      },
-      highlight = { Highlight.Default.copy(width = 1.dp, alpha = 0.90f * a) },
-      shadow = { Shadow(alpha = 0f) },
-      innerShadow = { InnerShadow(radius = 0f.dp, alpha = 0f) },
-      onDrawSurface = {
-        if (dark) {
-          // 暗色终端：不能再用压暗霜面，否则越按越黑。保持同一套折射，只换成
-          // 极轻的白色体色和更亮的边缘采光，让按键状态在深色背景上读得出来。
-          drawRect(Color.White.copy(alpha = 0.12f * a))
-        } else {
-          drawRect(brush = glassVeilBrush(scale = a))
-        }
-      },
-    )
-    .glassRim(shape = shape, alpha = (if (dark) 1.15f else 0.9f) * a)
+  val gravityAngle = LocalGravityAngle.current
+  val s = (strength / 0.55f).coerceIn(0.5f, 1.6f)
+  val refractHeightPx = with(density) {
+    (24f * s * lensScale / LiquidLensScale).dp.toPx() * a
+  }
+  val refractAmountPx = with(density) {
+    (48f * s * lensScale / LiquidLensScale).dp.toPx() * a
+  }
+  return this.drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+      vibrancy()
+      lens(
+        refractHeightPx,
+        refractAmountPx,
+        depthEffect = true,
+      )
+    },
+    highlight = {
+      Highlight(
+        style = HighlightStyle.Default(
+          angle = gravityAngle,
+          falloff = 2f,
+        )
+      )
+    },
+    shadow = null,
+    onDrawSurface = {
+      drawRect(Color.Black.copy(alpha = 0.05f * a))
+    },
+  )
 }
 
-/** 按下时玻璃"抬起"多少。见 [glassInline] 里那段说明：白底上没投影就等于没反馈。 */
-private val PressLift = 7.dp
 
 /**
  * **行级按压反馈** —— 列表里那种"整行都是按键"的地方用它。
@@ -650,6 +514,8 @@ class RowPress internal constructor(
   val interaction: MutableInteractionSource,
   /** 串在行 Modifier 上，**必须在 clickable 之前**。 */
   val modifier: Modifier,
+  /** 行本身持有的跟手状态，松手后自动回到中心。 */
+  internal val glowState: GlassPressGlowState,
 )
 
 @Composable
@@ -667,15 +533,31 @@ fun rowPress(
       animationSpec = lotusSpring(LotusSpringPreset.Snappy),
       label = "rowPress",
     )
+  val glowState = rememberGlassPressGlowState()
+  val follow by animateOffsetAsState(
+    targetValue = glowState.dragOffset,
+    animationSpec = tween(
+      durationMillis = if (glowState.pressed) 34 else 260,
+      easing = FastOutSlowInEasing,
+    ),
+    label = "row_follow_offset",
+  )
   return RowPress(
     interaction = interaction,
-    modifier = Modifier.pressLiquid(
-      active = press,
-      shape = shape,
-      scale = scale,
-      strength = strength,
-      dark = dark,
-    ),
+    modifier = Modifier
+      .observeGlassPressGlow(glowState)
+      .graphicsLayer {
+        translationX = follow.x
+        translationY = follow.y
+      }
+      .pressLiquid(
+        active = press,
+        shape = shape,
+        scale = scale,
+        strength = strength,
+        dark = dark,
+      ),
+    glowState = glowState,
   )
 }
 
@@ -684,21 +566,45 @@ fun rowPress(
 fun GlassSurface(
   modifier: Modifier = Modifier,
   shape: Shape,
-  strength: Float = 0.55f,
+  strength: Float = GlassStyle.strength,
   tint: Color? = null,
-  elevation: Dp = 7.dp,
-  rimAlpha: Float = 0.55f,
-  veil: Float = 1f,
+  elevation: Dp = GlassStyle.elevation,
+  rimAlpha: Float = GlassStyle.rimAlpha,
+  veil: Float = GlassStyle.veil,
   blurScale: Float = LiquidBlurScale,
   lensScale: Float = LiquidLensScale,
+  blurRadius: Dp = GlassStyle.blurRadius,
+  surfaceColor: Color? = GlassStyle.surfaceTint,
   contentAlignment: Alignment = Alignment.Center,
   content: @Composable BoxScope.() -> Unit,
 ) {
   val glowState = rememberGlassPressGlowState()
+  val pressScale by animateFloatAsState(
+    targetValue = if (glowState.pressed) 0.985f else 1f,
+    animationSpec = lotusSpring(
+      if (glowState.pressed) LotusSpringPreset.Snappy else LotusSpringPreset.Smooth
+    ),
+    label = "glass_surface_press_scale",
+  )
+  val followsHost = LocalGlassFollowHost.current
+  val follow by animateOffsetAsState(
+    targetValue = if (followsHost) Offset.Zero else glowState.dragOffset,
+    animationSpec = tween(
+      durationMillis = if (glowState.pressed) 34 else 260,
+      easing = FastOutSlowInEasing,
+    ),
+    label = "glass_surface_follow_offset",
+  )
   Box(
     modifier =
       modifier
         .observeGlassPressGlow(glowState)
+        .graphicsLayer {
+          scaleX = pressScale
+          scaleY = pressScale
+          translationX = follow.x
+          translationY = follow.y
+        }
         .glassPanel(
           shape = shape,
           strength = strength,
@@ -708,6 +614,8 @@ fun GlassSurface(
           veil = veil,
           blurScale = blurScale,
           lensScale = lensScale,
+          blurRadius = blurRadius,
+          surfaceColor = surfaceColor,
         ),
     contentAlignment = contentAlignment,
   ) {

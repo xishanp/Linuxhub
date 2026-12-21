@@ -1,9 +1,44 @@
-# Changelog
+# 更新记录
 
-All notable changes to LinuxHub are documented here.
+> 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
-The format follows Keep a Changelog. Public release names use the project mythology scheme; `versionCode` remains the Android upgrade-order integer.
+## 12 月 21 日 · 二十一号补丁（Myth-Hera · versionCode 204）
 
+本轮是正式覆盖版，包名仍为 `com.linuxhub.myth`，可直接覆盖 Zeus 202 / Hades 203 / Hera 204，不需要重新初始化。运行时随包升级到 **Husk 0.0.43**，loader 为 `784dcdd81cfb…`（SHA-256 `784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d`），资产修订 `husk-runtime-0.0.43-20261221`。
+
+### 一、台前调度与独立应用
+
+- **台前调度（Beta）**：新增 GNOME Shell 46 扩展，提供窗口分组、舞台切换、侧栏卡片、窗口快照、拖拽合并和空 Stage 切换；入口固定在桌面控制中心。
+- 窗口最小化改为**假最小化**：窗口保持 mapped 并留在合成器里，只从桌面移开，卡片继续使用实时窗口快照；恢复、最小化和快速连续点击补齐动画与状态保护。
+- **独立应用模式（Beta）**：实验室可选择单个 Linux 桌面应用，以独立 Android 任务启动最小 Mutter 会话；支持独立快捷方式、任务卡片和每个会话隔离的音频/会话状态。
+- 修复独立应用会话与完整桌面共用 GPU 结果时的继承路径，独立应用不再运行第二套 GPU 选路。
+
+### 二、上岛与实验室
+
+- 实验室新增 **上岛（Beta）**：桌面启动后通过 Android 公开的 Live Updates / promoted ongoing 通知显示运行状态和时长；点击卡片进入桌面。
+- vivo / iQOO 使用私有原子岛通道；不支持公开 promoted ongoing 的系统自然退化为普通前台通知，不申请额外权限。
+- 实验室入口统一改为「进入」，原生 APK 应用、独立应用模式和台前调度均标注 Beta，并在页面底部补充 Beta 说明。
+
+### 三、液态玻璃、连续曲率与按压动效
+
+- 所有玻璃控件接入连续曲率 R 角，统一 `GlassPane` 的按压状态：按下 Snappy 缩放、松手 Smooth 回弹、拖动跟随手指并产生拉伸/压扁形变。
+- 底部菜单栏整条接入跟手偏移与回弹；嵌套玻璃不再重复位移，避免只有文字或内部内容被单独拉动。
+- 顶部覆盖层改为无圆角、无描边、无高亮的全宽纯模糊带，纵向从上到下连续渐隐，内容进入标题区域后才出现。
+- 移除页面里遮挡采样的纯白底、白纱和旧玻璃遮罩，恢复壁纸/水印透出；5% 黑玻璃面保留。
+
+### 四、终端、文件与远程桌面
+
+- 终端标签栏改为名称在前、关闭叉号紧跟其后，最后一个叉号紧贴加号；终端栏进出使用整体动画。
+- 文件传输二级/三级弹层保留真实模糊与玻璃操作层；文件打开、重命名、属性等弹窗统一走 overlay 玻璃。
+- USB / 局域网远程桌面支持在手机扬声器和电脑扬声器之间切换；电脑端通过独立音频 WebSocket + Web Audio 播放。
+- 桌面空白点击、长按菜单、窗口最小化/恢复和输入路径继续收口，减少快速操作时的状态叠加。
+
+### 五、运行时、构建与文档
+
+- 随包更新 Husk 0.0.43 loader 与 CodeBuddy npm 2.191.3 离线包；CodeBuddy 改走容器 Node.js 22，避免原生二进制在 4.19 内核上的 `gettid` 循环。
+- 缓存预热标记改为按 `ASSET_REVISION + versionCode + lastUpdateTime` 失效，覆盖安装后会重新走一次关缓存首启。
+- 修复 `docs/ai`、README、AI 索引、发布命名和离线资产说明中的 Hades/203/Husk 0.0.41 旧口径；当前版本统一为 **Myth-Hera / 204 / Husk 0.0.43**。
+- 发布资产继续附带 **Shizuku** 与 **黑域 / 黑阈（Brevent）** 官方 APK，并在 Release 顶部说明两者用途。
 
 ## 12 月 17 日 · 十七号补丁（Myth-Hades · versionCode 203）
 

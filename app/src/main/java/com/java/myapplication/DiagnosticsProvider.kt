@@ -6,6 +6,8 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
+import com.doro.terminal.shell.linux.ContainerPaths
+import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
 import com.doro.terminal.shell.linux.LinuxContainerManager
 
 /**
@@ -37,7 +39,11 @@ class DiagnosticsProvider : ContentProvider() {
             putBoolean("initialized", manager.isInitialized())
             putBoolean("systemUsable", manager.hasUsableSystem())
             putString("username", config?.username.orEmpty())
-            putString("gpuProfile", config?.gpuProfile?.id.orEmpty())
+            val sharedGpu = GpuRuntimeEnvironment.sharedMode(ContainerPaths(requireNotNull(context)).rootfsDir)
+            // The persisted profile is only the old UI field; the shared file is
+            // the result the sessions actually inherit. Prefer it for probes.
+            putString("gpuProfile", sharedGpu?.toProfile()?.id ?: config?.gpuProfile?.id.orEmpty())
+            putString("gpuMode", sharedGpu?.id.orEmpty())
             putString("completedStep", diagnostics.completedStep.orEmpty())
             putString("failedMessage", diagnostics.failedMessage.orEmpty())
             putString("logPath", diagnostics.logPath)

@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.lotus.liquidglass.LiquidGlassSurface
 import com.doro.terminal.shell.R
 import java.io.File
 
@@ -67,7 +65,7 @@ private const val SupportCodeAsset = "about/linuxhub-appreciation-code.png"
 private const val SupportCodeDisplayName = "LinuxHub-赞赏码.png"
 
 // 两棵树各自发版，跟 App 的 versionName 无关，所以单独标出来；升级时同步改这两个常量。
-private const val HuskCoreVersion = "0.0.41"
+private const val HuskCoreVersion = "0.0.43"
 private const val HuskWdVersion = "0.1.9"
 
 @Composable
@@ -79,7 +77,7 @@ internal fun LinuxHubAboutPage(
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Hades" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Hera" }
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -113,17 +111,20 @@ internal fun LinuxHubAboutPage(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 760.dp),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 150.dp),
+            contentPadding = PaddingValues(
+                start = 24.dp,
+                end = 24.dp,
+                top = linuxHubPageContentTopPadding(),
+                bottom = 150.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                AboutHeader(title = "关于 LinuxHub", onBack = onBack)
-            }
+            item { LinuxHubContentTopProbe() }
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
@@ -217,28 +218,10 @@ internal fun LinuxHubAboutPage(
 }
 
 @Composable
-private fun AboutHeader(title: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(66.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LinuxHubBackButton(onClick = onBack)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = title,
-            color = AppleInk,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp,
-        )
-    }
-}
-
-@Composable
 private fun AboutGroup(content: @Composable ColumnScope.() -> Unit) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
 
 
 
@@ -317,8 +300,8 @@ private fun AboutSupportDialog(
 ) {
     GlassDialog(
         onDismiss = onDismiss,
-        strength = 0.48f,
-        blurRadius = 8.dp,
+        strength = GlassStyle.strength,
+        blurRadius = GlassStyle.elevatedBlurRadius,
     ) {
         Text(
             text = "支持 & 打赏作者",
@@ -359,9 +342,9 @@ private fun AboutGlassAction(
     ) {
         GlassPane(
             modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(14.dp),
+            shape = continuousRoundedShape(14.dp),
             surfaceTint = Color.Transparent,
-            blurRadius = 6.dp,
+            blurRadius = GlassStyle.elevatedBlurRadius,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(label, color = AppleInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)

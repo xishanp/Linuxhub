@@ -44,6 +44,11 @@ class HuskRuntime(
      * 用来在**同一台机、同一个容器**上逐层定位新容器首帧的 139，不用重打包。
      */
     private val cacheFlagsFile: File? = null,
+    /**
+     * 缓存预热标记应匹配的安装批次。APK 覆盖安装后 versionCode / lastUpdateTime
+     * 变化，必须让旧标记失效，重新走一次关缓存首启。
+     */
+    private val cacheWarmExpectedStamp: String = ASSET_REVISION,
 ) {
 
     companion object {
@@ -57,9 +62,28 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        private const val ASSET_REVISION = "husk-runtime-pathfast-20261214"
+        private const val ASSET_REVISION = "husk-runtime-0.0.43-20261221"
 
-        /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
+        /**
+         * 预热标记里写的"这批资产"的标识。
+         *
+         * 每次安装新 APK（versionCode / lastUpdateTime 变化）都必须重走一次
+         * 关缓存首启，避免沿用上一版的缓存标记。Husk 资产换代时再改
+         * [ASSET_REVISION] 即可。
+         */
+        fun cacheWarmStamp(context: android.content.Context): String {
+            val info = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }.getOrNull()
+            val versionCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                info?.longVersionCode ?: 0L
+            } else {
+                @Suppress("DEPRECATION")
+                (info?.versionCode ?: 0).toLong()
+            }
+            return "$ASSET_REVISION:$versionCode:${info?.lastUpdateTime ?: 0L}"
+        }
+
         fun cacheWarmStamp(): String = ASSET_REVISION
 
         /**
@@ -76,7 +100,14 @@ class HuskRuntime(
             val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
             return stamp == ASSET_REVISION
         }
-        const val LOADER_SHA256 = "91711f0b3c1182303a64f65f4afa8c656acfa6e4e277a764fce11101e031ed6f"
+
+        fun cacheWarmValid(baseDir: File, expectedStamp: String): Boolean {
+            val f = File(baseDir, CACHE_WARM_MARKER)
+            if (!f.isFile) return false
+            val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
+            return stamp == expectedStamp
+        }
+        const val LOADER_SHA256 = "784dcdd81cfb7d04cc25a78f570dcc344d1945b3888f371485e5ea7a51b1a83d"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
         /**
@@ -239,10 +270,15 @@ class HuskRuntime(
      * domain (`lckpwdf()` needs `link(2)`, which is refused; measured in the
      * Husk repo, evidence 111), so `useradd`-family names point at husk-usermgr.
      */
-    fun ensureInstalled(copyAsset: (String, File) -> Unit) {
+    fun ensureInstalled(
+        copyAsset: (String, File) -> Unit,
+        refreshGpuEnv: Boolean = true,
+        refreshRuntimeAssets: Boolean = false,
+    ) {
         synchronized(this) {
             val marker = File(baseDir, "husk/assets.version")
-            val refresh = !marker.isFile || marker.readText().trim() != ASSET_REVISION
+            val refresh = refreshRuntimeAssets || !marker.isFile ||
+                marker.readText().trim() != ASSET_REVISION
             val loaderHash = sha256(loader)
             if (refresh || loaderHash != LOADER_SHA256) {
                 loader.parentFile?.mkdirs()
@@ -307,7 +343,9 @@ class HuskRuntime(
             // 驱动文件必须先落盘：writeGpuEnv 会按 ICD 清单决定家族，
             // 清单缺失时它直接抛，后面的安装步骤就全都跑不到（实测 17:50）。
             installMaliVk(copyAsset)
+            if (refreshGpuEnv) {
                 Log.i(TAG, "ensureInstalled gpu-env family=${writeGpuEnv()}")
+            }
             installMutterWd(copyAsset, refresh)
             installVa(copyAsset)
             // /usr/sbin/ldconfig must never reach the distro's ldconfig.real:
@@ -432,16 +470,22 @@ class HuskRuntime(
                 }
                 lines += "VK_ICD_FILENAMES=$selected"
                 lines += "VK_DRIVER_FILES=$selected"
-                // 2.0's session script exports swrast; evidence 187/191 proved
-                // whole-screen zink works on Husk, so override both defaults.
+                // Shared hardware route: Zink -> PanVK -> kbase. Never rewrite
+                // this to swrast/llvmpipe when a probe is inconclusive.
                 lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
                 lines += "!GALLIUM_DRIVER=zink"
                 lines += "-LIBGL_ALWAYS_SOFTWARE"
                 lines += "MESA_GLES_VERSION_OVERRIDE=3.2"
-                // PanVK's build enables DXVK compat + geometryShader; zink's
-                // quad emulation crashes the Bifrost backend.
                 lines += "PANVK_DXVK_COMPAT=0"
                 lines += "GSK_RENDERER=cairo"
+                // Oldgen (Mali arch <= 9) uses the shared legacy PanVK ICD.
+                // PanVK refuses vkCreateInstance without this opt-in; keep it
+                // in the one shared result so every session inherits the same
+                // driver decision instead of re-selecting it.
+                if (selected == icd("husk_panvk_guest.json")) {
+                    lines += "PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1"
+                    lines += "MESA_VK_IGNORE_CONFORMANCE_WARNING=1"
+                }
             }
             !preferMali && freedreno != null -> {
                 family = "adreno-kgsl"
@@ -501,9 +545,13 @@ class HuskRuntime(
                 lines += "COGL_DEBUG=disable-atlas"
             }
             else -> {
-                family = "software"
-                lines += "LIBGL_ALWAYS_SOFTWARE=1"
-                lines += "GALLIUM_DRIVER=llvmpipe"
+                // No supported hardware driver was found. Do not silently write
+                // a software profile: fail visibly and let the caller decide.
+                family = "unavailable"
+                lines += "-LIBGL_ALWAYS_SOFTWARE"
+                lines += "!MESA_LOADER_DRIVER_OVERRIDE=zink"
+                lines += "!GALLIUM_DRIVER=zink"
+                lines += "GSK_RENDERER=cairo"
             }
         }
 
@@ -1058,7 +1106,7 @@ class HuskRuntime(
         if (raw.isNotEmpty()) {
             return if (raw.length <= 2 && raw.all { it.isDigit() }) raw else "7"
         }
-        if (!cacheWarmValid(baseDir)) return "0"
+        if (!cacheWarmValid(baseDir, cacheWarmExpectedStamp)) return "0"
         return "7"
     }
 

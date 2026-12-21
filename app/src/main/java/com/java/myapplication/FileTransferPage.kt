@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
@@ -80,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import ai.lotus.liquidglass.LiquidGlassSurface
 import androidx.core.content.FileProvider
 import com.doro.terminal.shell.linux.ContainerPaths
 import kotlinx.coroutines.Dispatchers
@@ -296,7 +294,7 @@ internal fun FileTransferPage(onBack: () -> Unit) {
     // 和「关于」页同一个骨架：不刷底色，只铺 LiquidGlassSurface。
     // 只让内容避状态栏；底部由各自的底栏自己处理手势区 inset，免得底部叠出一条白。
     Box(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.fillMaxSize().widthIn(max = 760.dp)) {
@@ -321,36 +319,22 @@ internal fun FileTransferPage(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-                        FileTransferHeader(title = "文件传输", onBack = onBack)
-                        TransferStatusList(items, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.height(10.dp))
-                        TransferEntryBar(
-                            modifier = Modifier.padding(bottom = 8.dp),
-                            onClick = { browsing = true },
-                        )
+                    Box(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                            TransferStatusList(
+                                items,
+                                modifier = Modifier.weight(1f).padding(top = linuxHubPageContentTopPadding()),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            TransferEntryBar(
+                                modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp),
+                                onClick = { browsing = true },
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FileTransferHeader(title: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(66.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LinuxHubBackButton(onClick = onBack)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = title,
-            color = AppleInk,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp,
-        )
     }
 }
 
@@ -360,7 +344,7 @@ private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit)
     LinuxHubPressable(onClick = onClick, modifier = modifier.fillMaxWidth(), pressedScale = 0.985f) {
         GlassPane(
             modifier = Modifier.fillMaxWidth().height(60.dp),
-            shape = RoundedCornerShape(30.dp),
+            shape = continuousRoundedShape(30.dp),
 
 
 
@@ -394,10 +378,11 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
     ) {
+        item { LinuxHubContentTopProbe() }
         item {
             GlassPane(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = continuousRoundedShape(24.dp),
 
 
 
@@ -654,12 +639,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
     }
 
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-        BrowserHeader(
-            path = displayPath(dirOf(side), rootOf(side), side),
-            stats = stats,
-            onBack = onBack,
-        )
+        Column(Modifier.fillMaxSize().padding(top = linuxHubPageContentTopPadding())) {
         Row(Modifier.fillMaxWidth().weight(1f)) {
             PaneColumn(
                 sideLabel = "安卓",
@@ -692,7 +672,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             )
         }
         BrowserToolbar(
-            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.navigationBarsPadding().padding(top = 8.dp, bottom = 8.dp),
             canGoBack = cursorOf(side) > 0,
             canForward = cursorOf(side) < historyOf(side).lastIndex,
             canGoUp = dirOf(side).absolutePath != rootOf(side).absolutePath,
@@ -702,6 +682,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             onNewFolder = { creatingFolder = true },
             onRefresh = { reloadTick++ },
         )
+        }
     }
 
     menuTarget?.let { target ->
@@ -773,36 +754,6 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
                 reloadTick++
             },
         )
-    }
-    }
-}
-
-@Composable
-private fun BrowserHeader(path: String, stats: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(78.dp).padding(start = 20.dp, end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LinuxHubBackButton(onClick = onBack)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = path,
-                color = AppleInk,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stats,
-                color = AppleSecondary.copy(alpha = 0.9f),
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
@@ -904,7 +855,7 @@ private fun FileEntryRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(continuousRoundedShape(10.dp))
                 .background(if (selected) FtAccent.copy(alpha = 0.16f) else Color.Transparent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 6.dp, vertical = 7.dp),
@@ -1208,7 +1159,7 @@ private fun FileThumb(
             bitmap = bmp.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = modifier.clip(RoundedCornerShape(6.dp)),
+            modifier = modifier.clip(continuousRoundedShape(6.dp)),
         )
     } else {
         FileGlyph(isDir = false, kind = kind, name = file.name, selected = selected, modifier = modifier)
@@ -1284,7 +1235,7 @@ private fun BrowserToolbar(
 ) {
     GlassPane(
         modifier = modifier.fillMaxWidth().height(58.dp),
-        shape = RoundedCornerShape(29.dp),
+        shape = continuousRoundedShape(29.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
@@ -1445,7 +1396,7 @@ private fun GlassAction(
     label: String,
     danger: Boolean = false,
     modifier: Modifier = Modifier,
-    blurRadius: Dp = 0.dp,
+    blurRadius: Dp = GlassStyle.elevatedBlurRadius,
     onClick: () -> Unit,
 ) {
     val tint = if (danger) Color(0xFFB91C1C) else AppleInk
@@ -1458,7 +1409,7 @@ private fun GlassAction(
     ) {
         GlassPane(
             modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(14.dp),
+            shape = continuousRoundedShape(14.dp),
             surfaceTint = if (danger) Color(0x1FB91C1C) else Color.Transparent,
             blurRadius = blurRadius,
         ) {
@@ -1493,8 +1444,8 @@ private fun FileActionSheet(
 
     GlassDialog(
         onDismiss = { if (pending != null) pending = null else onDismiss() },
-        strength = 0.48f,
-        blurRadius = 8.dp,
+        strength = GlassStyle.strength,
+        blurRadius = GlassStyle.elevatedBlurRadius,
     ) {
         val mode = pending
         if (mode != null) {
@@ -1517,11 +1468,11 @@ private fun FileActionSheet(
             )
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = { pending = null })
+                GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = { pending = null })
                 GlassAction(
                     if (mode == EditMode.MOVE) "移动" else "复制",
                     modifier = Modifier.weight(1f),
-                    blurRadius = 6.dp,
+                    blurRadius = GlassStyle.elevatedBlurRadius,
                     onClick = {
                         onTransfer(mode)
                         pending = null
@@ -1563,7 +1514,7 @@ private fun FileActionSheet(
                         label = label,
                         danger = label == "删除",
                         modifier = Modifier.weight(1f),
-                        blurRadius = 6.dp,
+                        blurRadius = GlassStyle.elevatedBlurRadius,
                         onClick = action,
                     )
                 }
@@ -1588,7 +1539,7 @@ private fun FileInfoDialog(
         "时间" to formatStamp(file.lastModified()),
         "路径" to file.absolutePath,
     )
-    GlassDialog(onDismiss = onDismiss, blurRadius = 8.dp) {
+    GlassDialog(onDismiss = onDismiss, blurRadius = GlassStyle.elevatedBlurRadius) {
         Text("属性", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         rows.forEach { (k, v) ->
@@ -1606,9 +1557,9 @@ private fun FileInfoDialog(
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onCopyToAndroid != null) {
-                GlassAction("复制到安卓", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onCopyToAndroid)
+                GlassAction("复制到安卓", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onCopyToAndroid)
             }
-            GlassAction("关闭", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onDismiss)
+            GlassAction("关闭", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
         }
     }
 }
@@ -1616,17 +1567,17 @@ private fun FileInfoDialog(
 @Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
-    GlassDialog(onDismiss = onDismiss, blurRadius = 8.dp) {
+    GlassDialog(onDismiss = onDismiss, blurRadius = GlassStyle.elevatedBlurRadius) {
         Text("重命名", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = 6.dp, onClick = onDismiss)
+            GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
             GlassAction(
                 "确定",
                 modifier = Modifier.weight(1f),
-                blurRadius = 6.dp,
+                blurRadius = GlassStyle.elevatedBlurRadius,
                 onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
             )
         }

@@ -140,11 +140,25 @@ class WdTouchInput(
 
     private var seen = 0
     private var touchTrace = 0
+    private var longPressHapticFired = false
+
+    /** One LONG_PRESS tick per gesture, shared by long-press right-click and
+     * long-press-then-drag. It fires when the press becomes a long press, just
+     * like Android's native context-menu feedback. */
+    private fun fireLongPressHaptic() {
+        if (longPressHapticFired)
+            return
+        longPressHapticFired = true
+        runCatching {
+            view.isHapticFeedbackEnabled = true
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
 
     private val longPressRunnable = Runnable {
         if (!moved && maxPointers <= 1 && !dragging) {
             longPress = true
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            fireLongPressHaptic()
         }
     }
 
@@ -459,6 +473,7 @@ class WdTouchInput(
         dragging = false
         scrolling = false
         maxPointers = 1
+        longPressHapticFired = false
         suppressPointer = false
         wheelX = 0f
         wheelY = 0f
@@ -523,6 +538,7 @@ class WdTouchInput(
 
         if (longPress && !dragging && !suppressPointer) {
             dragging = true
+            fireLongPressHaptic()
             runtime.button(WdBridge.Input.BTN_LEFT, true)
         }
 
@@ -702,7 +718,7 @@ class WdTouchInput(
         if (rawLongPressArmed && !rawLongPressFired && activeIds.size == 1) {
             rawLongPressFired = true
             rawLongPressArmed = false
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            fireLongPressHaptic()
             Log.i(TAG, "rawTouch longPress armed @ ${rawDownX.toInt()},${rawDownY.toInt()}")
         }
     }
@@ -752,6 +768,7 @@ class WdTouchInput(
         geomLatched = true
         rawLongPressArmed = true
         rawLongPressFired = false
+        longPressHapticFired = false
         rawMoves = 0
     }
 

@@ -107,6 +107,9 @@ object LinuxHubDesktopSession {
                 stoppedByUser = false
                 synchronized(logLock) { output.clear() }
                 attachOutputReader(context, launched)
+                // 预热标记必须由真实桌面进程的存活状态落盘，不能依赖页面是否
+                // 还在轮询 status()；用户启动后很快返回首页时，页面轮询会停掉。
+                launchCacheWarmupWatch(context, launched)
                 // WD 的帧只有在 UI 把 Surface 挂上来之后才会产生（生产者的缓冲
                 // 由宿主提供），所以这里不等首帧。
                 return status(context)
@@ -127,6 +130,31 @@ object LinuxHubDesktopSession {
                 starting.set(false)
             }
         }
+    }
+
+    /** 桌面进程真实启动时间；用于公共通知和上岛的运行时长映射。 */
+    fun startedAtMillis(): Long = startedAt
+
+    /**
+     * 桌面真实存活满 15 秒后落一次预热标记。独立于 Compose 页面轮询，
+     * 这样启动桌面后马上返回首页也不会丢掉“需重开桌面”的提示。
+     */
+    private fun launchCacheWarmupWatch(context: Context, managed: Process) {
+        Thread {
+            val deadline = System.currentTimeMillis() + 15_000L
+            while (System.currentTimeMillis() < deadline) {
+                if (!managed.isAlive) return@Thread
+                runCatching { Thread.sleep(500L) }
+            }
+            if (!managed.isAlive) return@Thread
+            runCatching {
+                val warmup = LinuxContainerManager(context)
+                if (warmup.cacheWarmupPending()) warmup.markCacheWarm()
+            }
+        }.apply {
+            name = "linuxhub-cache-warmup"
+            isDaemon = true
+        }.start()
     }
 
     fun status(context: Context): Status {
@@ -198,17 +226,7 @@ object LinuxHubDesktopSession {
     fun stop(context: Context): Status {
         synchronized(lock) {
             try {
-                process?.let { managed ->
-                    managed.destroy()
-                    for (attempt in 0 until 20) {
-                        if (!managed.isAlive) break
-                        Thread.sleep(50)
-                    }
-                    if (managed.isAlive) managed.destroyForcibly()
-                }
-                process = null
-                startedAt = 0
-                stoppedByUser = true
+                stopDesktopProcess(context)
                 LinuxContainerManager(context).stopDesktopSession()
                 LinuxContainerManager(context).stopDesktopServices()
                 runtime(context).stop()
@@ -217,6 +235,47 @@ object LinuxHubDesktopSession {
             }
         }
         return status(context)
+    }
+
+    /**
+     * Stop the full desktop session when switching to a standalone guest app.
+     *
+     * The standalone page already mounted its SurfaceView and handed that
+     * Surface to the singleton [com.doro.terminal.shell.wd.WdRuntime]. Calling
+     * [stop] here would invoke WdRuntime.stop(), which clears that Surface and
+     * stops the native display chain. Mutter then waits forever in Anland
+     * setup for screen info/buffers and never creates wayland-0. Keep the
+     * runtime and its Surface alive; GuestAppSession restarts the bridge and
+     * reattaches the same Surface before starting its minimal compositor.
+     */
+    fun stopForGuest(context: Context): Status {
+        synchronized(lock) {
+            try {
+                stopDesktopProcess(context)
+                LinuxContainerManager(context).stopDesktopSession()
+                LinuxContainerManager(context).stopDesktopServices()
+                // Deliberately do not call runtime(context).stop(): the
+                // SurfaceView belongs to the standalone page and must remain
+                // available for WdRuntime.reattachLastSurface().
+            } finally {
+                DesktopSessionService.stop(context)
+            }
+        }
+        return status(context)
+    }
+
+    private fun stopDesktopProcess(context: Context) {
+        process?.let { managed ->
+            managed.destroy()
+            for (attempt in 0 until 20) {
+                if (!managed.isAlive) break
+                Thread.sleep(50)
+            }
+            if (managed.isAlive) managed.destroyForcibly()
+        }
+        process = null
+        startedAt = 0
+        stoppedByUser = true
     }
 
     private fun attachOutputReader(context: Context, managed: Process) {

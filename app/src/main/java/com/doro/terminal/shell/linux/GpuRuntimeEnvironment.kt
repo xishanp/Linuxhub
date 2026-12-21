@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.linux
 
+import java.io.File
+
 /**
  * Rendering policy for the Linux session.
  *
@@ -10,6 +12,23 @@ package com.doro.terminal.shell.linux
  */
 internal object GpuRuntimeEnvironment {
     const val MODE_FILE = "/etc/doro-gpu-mode"
+
+    /**
+     * Reads the one shared GPU result written by the full desktop session.
+     * Returns null when the shared result has not been created yet.
+     */
+    fun sharedMode(rootfsDir: File): GpuRenderMode? {
+        val enabledFile = File(rootfsDir, "etc/doro-gpu-enabled")
+        val enabled = runCatching {
+            if (enabledFile.isFile) enabledFile.readText().trim() != "0" else true
+        }.getOrDefault(true)
+        if (!enabled) return GpuRenderMode.SOFTWARE
+        val modeFile = File(rootfsDir, MODE_FILE.removePrefix("/"))
+        if (!modeFile.isFile) return null
+        return runCatching {
+            GpuRenderMode.fromId(modeFile.readText())
+        }.getOrNull()
+    }
     private const val PANVK_ICD = "/usr/share/vulkan/icd.d/husk_panvk_guest.json"
 
     /* 新一代 Mali universal 驱动覆盖 v6–v14；v10 起用它，v9 及以下保留已验证的旧驱动。
@@ -87,7 +106,7 @@ internal object GpuRuntimeEnvironment {
             append("doro_vk_reason=$d{doro_vk_reason:-vk_probe_failed}; ")
             append("doro_reason=newgen_vk_unavailable_default_newgen; fi; ")
             append("else doro_reason=missing_newgen_runtime_libs_default_newgen; fi; ")
-            append("else doro_icd=$PANVK_ICD; doro_reason=kbase_oldgen; fi ;; esac; ")
+            append("else doro_icd=$PANVK_ICD; doro_reason=kbase_oldgen; doro_vk_rc=0; doro_vk_reason=oldgen_shared; fi ;; esac; ")
             append("else doro_reason=not_authoritative_kbase_default_newgen; fi; ")
             append("printf \'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s dep=%s\\n\' ")
             append("\"$d{doro_probe_rc}\" \"$d{doro_source}\" \"$d{doro_authority}\" ")
@@ -97,27 +116,58 @@ internal object GpuRuntimeEnvironment {
             append("export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 ")
             append("MESA_VK_IGNORE_CONFORMANCE_WARNING=1; ")
             append("else unset PAN_I_WANT_A_BROKEN_VULKAN_DRIVER MESA_VK_IGNORE_CONFORMANCE_WARNING; fi; ")
+            append("if [ \"$d{doro_vk_rc}\" = 0 ]; then ")
             append("export VK_ICD_FILENAMES=$d{doro_icd} VK_DRIVER_FILES=$d{doro_icd}; ")
+            append("else unset VK_ICD_FILENAMES VK_DRIVER_FILES; fi; ")
         }
     }
 
-    private fun panvkExports(): String =
-        "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
+    private fun panvkExports(): String {
+        val d = "$"
+        return "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
             "ZINK_DESCRIPTORS TU_DEBUG; " +
             "export DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk " +
-            "MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink " +
             panvkIcdExports() +
-            "export PANVK_DXVK_COMPAT=0 MESA_GLES_VERSION_OVERRIDE=3.2 " +
+            "if [ \"$d{doro_vk_rc}\" = 0 ]; then " +
+            "export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink " +
+            "PANVK_DXVK_COMPAT=0 MESA_GLES_VERSION_OVERRIDE=3.2 " +
             "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M; " +
+            "else " +
+            "unset VK_ICD_FILENAMES VK_DRIVER_FILES PAN_I_WANT_A_BROKEN_VULKAN_DRIVER " +
+            "MESA_VK_IGNORE_CONFORMANCE_WARNING; " +
+            // Keep the hardware route explicit. Do not silently switch the
+            // session to llvmpipe when a probe fails; logs must show the failure.
+            "unset LIBGL_ALWAYS_SOFTWARE; " +
+            "export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink; " +
+            "fi; " +
+            "export GJS_DISABLE_JIT=1; "
+    }
+
+    private fun kgslExports(): String =
+        "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
+            "ZINK_DESCRIPTORS TU_DEBUG; " +
+            "export DORO_GPU_RUNTIME=1 doro_gpu_mode=zink doro_gpu_capability=kgsl " +
+            "MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink " +
+            "GSK_RENDERER=cairo MESA_SHADER_CACHE_MAX_SIZE=512M; " +
             "export GJS_DISABLE_JIT=1; "
 
-    /** Legacy 1.x path: keep desktop helpers on the safe software renderer. */
-    fun sessionShell(mode: GpuRenderMode): String =
-        "doro_gpu_mode=software; doro_gpu_capability=${mode.id}; " + legacySoftwareExports()
+    private fun virglExports(): String =
+        "unset MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES VK_DRIVER_FILES " +
+            "LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
+            "FD_KGSL_ENABLE_DMABUF GSK_RENDERER; " +
+            "export DORO_GPU_RUNTIME=1 doro_gpu_mode=virgl doro_gpu_capability=virgl " +
+            "GALLIUM_DRIVER=virpipe VTEST_SOCKET=/tmp/.virgl_test; " +
+            "export GJS_DISABLE_JIT=1; "
 
     /**
-     * GNOME 2.0 path. PanVK is inherited by the whole session; other hardware
-     * modes stay application-scoped until their Mutter/X11 path is proven.
+     * 唯一一套会话 GPU 策略。硬件模式直接继承共享的 /etc/husk/gpu-env，
+     * 不再由会话脚本覆盖成 llvmpipe；只有显式 SOFTWARE 才允许软件导出。
+     */
+    fun sessionShell(mode: GpuRenderMode): String = gnomeSessionShell(mode)
+
+    /**
+     * GNOME 2.0 path. 所有硬件模式都由共享 GPU 结果驱动；只有显式 SOFTWARE
+     * 才走 llvmpipe。
      */
     fun gnomeSessionShell(mode: GpuRenderMode): String =
         // `SAL_USE_VCLPLUGIN=gtk3` 以前由逐应用的 `doro-gpu-run` 包装设置，只给
@@ -125,8 +175,29 @@ internal object GpuRuntimeEnvironment {
         // 包装层整体去掉之后改成会话级导出：只有 LibreOffice 会读它。
         (when (mode) {
             GpuRenderMode.PANVK -> panvkExports()
-            else -> gnomeSoftwareExports(mode)
+            GpuRenderMode.KGSL, GpuRenderMode.ZINK -> kgslExports()
+            GpuRenderMode.VIRGL -> virglExports()
+            GpuRenderMode.SOFTWARE -> gnomeSoftwareExports(mode)
         }) + "export SAL_USE_VCLPLUGIN=gtk3; "
+
+    /**
+     * 独立应用会话的 GPU 入口：只记录继承关系，不运行第二套 GPU 选择。
+     *
+     * `/etc/husk/gpu-env` 由完整桌面生成，Husk loader 在进入 guest 进程时
+     * 已经把它注入整棵进程树。这里不能再调用 [gnomeSessionShell]（那会再次
+     * 执行 `husk-gpu-probe`、重写 VK_ICD_FILENAMES / MESA / GALLIUM），也不能
+     * unset 或覆盖任何 GPU 变量；只保留独立的 LibreOffice 非 GPU 导出。
+     */
+    fun inheritedGuestSessionShell(mode: GpuRenderMode): String =
+        // /etc/husk/gpu-env is generated by the full desktop and injected by
+        // the Husk loader into the whole guest process tree. Do not probe,
+        // select, unset or overwrite any GPU variable here. The only export
+        // below is the non-GPU LibreOffice toolkit choice.
+        "printf 'gpu=inherit mode=%s\\n' " + quoteShell(mode.id) + " >&2; " +
+            "export SAL_USE_VCLPLUGIN=gtk3; "
+
+    private fun quoteShell(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
 
     fun profileScript(): String =
         "case \$- in *i*) ;; *) return 0 ;; esac\n" +
@@ -142,7 +213,27 @@ internal object GpuRuntimeEnvironment {
             "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M\n" +
             "    return 0\n" +
             "    ;;\n" +
+            "  zink|kgsl)\n" +
+            "    unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
+            "ZINK_DESCRIPTORS TU_DEBUG\n" +
+            "    export DORO_GPU_RUNTIME=1 doro_gpu_mode=zink doro_gpu_capability=kgsl " +
+            "MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink " +
+            "GSK_RENDERER=cairo MESA_SHADER_CACHE_MAX_SIZE=512M\n" +
+            "    return 0\n" +
+            "    ;;\n" +
+            "  virgl)\n" +
+            "    unset MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES VK_DRIVER_FILES " +
+            "LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE " +
+            "FD_KGSL_ENABLE_DMABUF GSK_RENDERER\n" +
+            "    export DORO_GPU_RUNTIME=1 doro_gpu_mode=virgl doro_gpu_capability=virgl " +
+            "GALLIUM_DRIVER=virpipe VTEST_SOCKET=/tmp/.virgl_test\n" +
+            "    return 0\n" +
+            "    ;;\n" +
+            "  software)\n" +
+            "    " + legacySoftwareExports().trimEnd().replace("; ", "\n").replace(";", "") + "\n" +
+            "    export doro_gpu_mode=software doro_gpu_capability=software\n" +
+            "    return 0\n" +
+            "    ;;\n" +
             "esac\n" +
-            legacySoftwareExports().trimEnd().replace("; ", "\n").replace(";", "") + "\n"
-
+            "return 0\n"
 }

@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.Process
 import androidx.core.content.ContextCompat
 import com.doro.terminal.shell.apps.AndroidAppLaunchRelay
+import com.doro.terminal.shell.apps.GuestAppSession
 
 /**
  * Foreground owner for the main app process.
@@ -49,7 +50,16 @@ class DesktopSessionService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        DesktopDiagnostics.append(this, TAG, "onTaskRemoved; keeping desktop process alive")
+        // 一个独立应用 = 一个 Android 任务，可能同时存在多个任务卡片。这里只在
+        // 最近任务里已经没有任何 GuestAppActivity 时才收会话；不能因为划掉其中
+        // 一个任务就把其它独立应用或主应用链路的会话一起停掉。
+        if (GuestAppSession.isActive()) {
+            DesktopDiagnostics.append(this, TAG, "onTaskRemoved; checking remaining guest tasks")
+            runCatching { GuestAppSession.stopIfNoGuestTasks(applicationContext) }
+                .onFailure { DesktopDiagnostics.append(this, TAG, "guest stop failed: ${it.message}") }
+        } else {
+            DesktopDiagnostics.append(this, TAG, "onTaskRemoved; keeping desktop process alive")
+        }
         super.onTaskRemoved(rootIntent)
     }
 

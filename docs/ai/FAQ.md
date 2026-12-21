@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Hades / versionCode 203 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Hera / versionCode 204 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -124,7 +124,7 @@ No. Shizuku is required only for the optional feature that runs Android apps as 
 
 ## Is there a standalone Android-desktop mode for DEB applications?
 
-Not in the current release. A single DEB-app session (`GuestAppSession`, with `mutter` without `gnome-shell`) is under consideration for a future release. The current shipped feature that runs Android apps as GNOME window views is for Android apps, not DEB applications.
+Yes, as a Beta feature. Lab → Standalone app mode (`GuestAppSession`) launches one Linux desktop application in a minimal Mutter session as its own Android task, with an independent shortcut and recents card. It is separate from the Shizuku feature that runs Android apps as GNOME window views.
 
 ## Does LinuxHub support external monitors?
 
@@ -142,9 +142,9 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Hades**, `versionCode 203`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Hera**, `versionCode 204`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hades).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hera).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

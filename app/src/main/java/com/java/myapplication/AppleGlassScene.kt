@@ -1,6 +1,5 @@
 package com.java.myapplication
 
-import ai.lotus.liquidglass.LocalLiquidGlassBackdrop
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +45,9 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.sign
+
+/** 真实背景层（壁纸/水印）的采样源；页面内按钮必须用它，避免采到页面内容或空白。 */
+internal val LocalBackgroundGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
  * 屏幕坐标玻璃采样。
@@ -285,21 +288,25 @@ internal fun AppleGlassScene(
     val pageBackdrop = rememberLayerBackdrop()
     val combinedBackdrop = rememberCombinedBackdrop(backgroundBackdrop, pageBackdrop)
     val screenBackdrop = remember(backgroundBackdrop) { ScreenSpaceBackdrop(backgroundBackdrop) }
+    val backgroundScreenBackdrop = remember(backgroundBackdrop) { ScreenSpaceBackdrop(backgroundBackdrop) }
     val overscrollFactory = remember { BounceOverscrollFactory() }
 
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { screenBackdrop.sourceCoordinates = it }
+                .onGloballyPositioned {
+                    screenBackdrop.sourceCoordinates = it
+                    backgroundScreenBackdrop.sourceCoordinates = it
+                }
                 .layerBackdrop(backgroundBackdrop),
         ) {
             background()
         }
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
-                LocalLiquidGlassBackdrop provides screenBackdrop,
                 LocalGlassBackdrop provides screenBackdrop,
+                LocalBackgroundGlassBackdrop provides backgroundScreenBackdrop,
                 LocalOverscrollFactory provides overscrollFactory,
             ) {
                 Box(Modifier.fillMaxSize().layerBackdrop(pageBackdrop)) {
@@ -309,8 +316,8 @@ internal fun AppleGlassScene(
         }
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
-                LocalLiquidGlassBackdrop provides combinedBackdrop,
                 LocalGlassBackdrop provides combinedBackdrop,
+                LocalBackgroundGlassBackdrop provides backgroundScreenBackdrop,
             ) {
                 overlay()
             }

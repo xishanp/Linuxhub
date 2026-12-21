@@ -383,7 +383,7 @@ fn panvk_icd_exports() -> String {
          doro_vk_reason=${doro_vk_reason:-vk_probe_failed}; \
          doro_reason=newgen_vk_unavailable_default_newgen; fi; \
          else doro_reason=missing_newgen_runtime_libs_default_newgen; fi; \
-         else doro_icd=/usr/share/vulkan/icd.d/husk_panvk_guest.json; doro_reason=kbase_oldgen; fi ;; esac; \
+         else doro_icd=/usr/share/vulkan/icd.d/husk_panvk_guest.json; doro_reason=kbase_oldgen; doro_vk_rc=0; doro_vk_reason=oldgen_shared; fi ;; esac; \
          else doro_reason=not_authoritative_kbase_default_newgen; fi; \
          printf 'probe_rc=%s source=%s authority=%s arch=%s icd=%s reason=%s vk_rc=%s vk_reason=%s dep=%s\n' \
          "$doro_probe_rc" "$doro_source" "$doro_authority" "$doro_arch" "$doro_icd" \
@@ -396,8 +396,8 @@ fn panvk_icd_exports() -> String {
 }
 
 fn gpu_environment(mode: GpuMode) -> String {
-    if mode == GpuMode::Panvk {
-        return format!(
+    match mode {
+        GpuMode::Panvk => format!(
             "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
              ZINK_DESCRIPTORS TU_DEBUG; \
              export DORO_GPU_RUNTIME=1 doro_gpu_mode=panvk doro_gpu_capability=panvk \
@@ -407,39 +407,44 @@ fn gpu_environment(mode: GpuMode) -> String {
              MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512M; \
              export GJS_DISABLE_JIT=1; ",
             panvk_icd_exports()
-        );
-    }
-
-    // Qualcomm (kgsl): the Shell runs on zink driving the Turnip we build for
-    // kgsl. Validated on this device 2026-11-28 (Adreno 825, PLE110).
-    //
-    // The ICD path and its kgsl knobs live in etc/husk/gpu-env, which the loader
-    // injects into every guest process, so this block only has to stop the legacy
-    // software defaults from winning and select zink for GL. It must not set
-    // VK_ICD_FILENAMES itself: that filename changes with the Mesa build and the
-    // loader already resolved it once (see install-husk.sh 2b-3).
-    if mode == GpuMode::Kgsl {
-        return String::from(
+        ),
+        GpuMode::Kgsl => String::from(
             "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
              ZINK_DESCRIPTORS TU_DEBUG; \
              export DORO_GPU_RUNTIME=1 doro_gpu_mode=zink doro_gpu_capability=kgsl \
              MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink \
              GSK_RENDERER=cairo MESA_SHADER_CACHE_MAX_SIZE=512M; \
              export GJS_DISABLE_JIT=1; ",
-        );
+        ),
+        // The legacy `zink` id is still used by older callers; it is the same
+        // Qualcomm Zink -> Turnip -> KGSL hardware route as `kgsl`.
+        GpuMode::Zink => String::from(
+            "unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
+             ZINK_DESCRIPTORS TU_DEBUG; \
+             export DORO_GPU_RUNTIME=1 doro_gpu_mode=zink doro_gpu_capability=kgsl \
+             MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink \
+             GSK_RENDERER=cairo MESA_SHADER_CACHE_MAX_SIZE=512M; \
+             export GJS_DISABLE_JIT=1; ",
+        ),
+        GpuMode::Virgl => String::from(
+            "unset MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES VK_DRIVER_FILES \
+             LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE \
+             FD_KGSL_ENABLE_DMABUF GSK_RENDERER; \
+             export DORO_GPU_RUNTIME=1 doro_gpu_mode=virgl doro_gpu_capability=virgl \
+             GALLIUM_DRIVER=virpipe VTEST_SOCKET=/tmp/.virgl_test; \
+             export GJS_DISABLE_JIT=1; ",
+        ),
+        // Software is only an explicit user choice. Hardware routes never fall
+        // back to swrast/llvmpipe here.
+        GpuMode::Software => String::from(
+            "unset VK_ICD_FILENAMES VK_DRIVER_FILES MESA_VK_WSI_PRESENT_MODE \
+             FD_KGSL_ENABLE_DMABUF LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE ZINK_DESCRIPTORS TU_DEBUG \
+             PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE; \
+             export doro_gpu_mode=software doro_gpu_capability=software \
+             MESA_LOADER_DRIVER_OVERRIDE=swrast GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1; \
+             export GJS_DISABLE_JIT=1; ",
+        ),
     }
-
-    // MediaTek zink / VirGL stay application-scoped until their Mutter path is
-    // validated. Keep the Shell on llvmpipe but preserve the capability id for
-    // doro-gpu-run. DO NOT change this to the hardware path without a device.
-    format!(
-        "unset VK_ICD_FILENAMES VK_DRIVER_FILES MESA_VK_WSI_PRESENT_MODE \
-         FD_KGSL_ENABLE_DMABUF LIBGL_ALWAYS_INDIRECT LIBGL_DRI3_DISABLE ZINK_DESCRIPTORS TU_DEBUG \
-         PANVK_DXVK_COMPAT MESA_GLES_VERSION_OVERRIDE; \
-         export doro_gpu_mode=software doro_gpu_capability={} \
-         MESA_LOADER_DRIVER_OVERRIDE=swrast GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1; export GJS_DISABLE_JIT=1; ",
-        mode.id()
-    )
 }
 
 fn shell_quote(value: &str) -> String {
@@ -504,10 +509,11 @@ mod tests {
         assert!(!kgsl.contains("VK_ICD_FILENAMES="));
 
         let zink = session_script(":1", "tester", GpuMode::Zink);
-        assert!(zink.contains("doro_gpu_mode=software doro_gpu_capability=zink"));
-        assert!(zink.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
-        assert!(zink.contains("GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1"));
-        assert!(!zink.contains("MESA_LOADER_DRIVER_OVERRIDE=zink"));
+        assert!(zink.contains("doro_gpu_mode=zink doro_gpu_capability=kgsl"));
+        assert!(zink.contains("MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink"));
+        assert!(!zink.contains("MESA_LOADER_DRIVER_OVERRIDE=swrast"));
+        assert!(!zink.contains("GALLIUM_DRIVER=llvmpipe"));
+        assert!(!zink.contains("LIBGL_ALWAYS_SOFTWARE=1"));
         assert!(!zink.contains("VK_ICD_FILENAMES="));
 
         let panvk = session_script(":1", "tester", GpuMode::Panvk);
@@ -521,6 +527,8 @@ mod tests {
         assert!(panvk.contains("doro_icd=/usr/share/vulkan/icd.d/husk_panvk_newgen.json"));
         assert!(panvk.contains("icd=/usr/share/vulkan/icd.d/husk_panvk_newgen.json"));
         assert!(panvk.contains("VK_ICD_FILENAMES=\"$doro_icd\""));
+        assert!(panvk.contains("doro_vk_rc=0; doro_vk_reason=oldgen_shared"));
+        assert!(panvk.contains("doro_icd=/usr/share/vulkan/icd.d/husk_panvk_guest.json"));
         assert!(!panvk.contains("VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/husk_panvk_guest.json"));
         assert!(panvk.contains("export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1"));
         assert!(panvk.contains("PANVK_DXVK_COMPAT=0"));

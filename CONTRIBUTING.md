@@ -45,7 +45,7 @@ docs: update GNOME architecture
 跑通设备不需要写代码，也不需要跑日志。只需在 [已确认设备登记](docs/device-reports/confirmed-devices.md) 的表格末尾追加一行：
 
 ```markdown
-| @你的GitHub用户名 | 手机型号 | SoC | GPU | arch（不知道写 UNKNOWN） | Myth-Hades 203 | 已进桌面并正常使用 | 可选备注 |
+| @你的GitHub用户名 | 手机型号 | SoC | GPU | arch（不知道写 UNKNOWN） | Myth-Hera 204 | 已进桌面并正常使用 | 可选备注 |
 ```
 
 然后提交 PR，标题写 `test: <设备型号> confirmed`。直接编辑入口和社交平台文案见 [实机设备登记指南](docs/device-reports/README.md)。

@@ -21,7 +21,7 @@ class ContainerPaths(context: Context) {
     val desktopInstallerAssetsMarker = File(rootfsDir, ".doro-deb-installer-assets-ready")
     val userDirectoriesMarker = File(rootfsDir, ".doro-user-directories-ready")
     val fastfetchReadyMarker = File(rootfsDir, ".doro-fastfetch-ready")
-    /** 内置 CodeBuddy Code CLI（/opt/codebuddy-code）的完成标记。 */
+    /** 内置 CodeBuddy Code CLI（官方 npm 包，安装在 /opt/codebuddy-code）的完成标记。 */
     val codeBuddyReadyMarker = File(rootfsDir, ".doro-codebuddy-code-ready")
     val trustedCertificatesReadyMarker = File(rootfsDir, ".doro-ca-certificates-ready")
     val mesaGpuReadyMarker = File(rootfsDir, ".doro-mesa-gpu-27.0.0-devel-20261025-r2-ready")

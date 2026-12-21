@@ -1,5 +1,5 @@
 # linuxhub-container-assets-v1
-revision	2026-12-18-terminal-fastfetch-logo-v5
+revision	2026-12-18-codebuddy-node22-v6
 file	etc/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
 file	etc/hostname	0644	6fe4b374e2cd483bd49df0060b5352ffa8673ed8c52937771d74428937e46944
 file	etc/hosts	0644	10c09f9663115f0d6409ce507b2981010916edb43300438d7fc28537851d3cf4
@@ -14,6 +14,7 @@ file	usr/bin/gnome-control-center	0755	9a09f9bd8e0731945604535f6abe66f06f91f3508
 file	usr/lib/aarch64-linux-gnu/gnome-terminal/gschemas.compiled	0644	a5234f73de28e0f0d0e840e412ddb22d61eca564ef185f2837cbbcd9668b2a2f
 file	usr/local/bin/doro-fetch	0755	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
 file	usr/local/share/linuxhub/apply-ubuntu-defaults.sh	0755	d2fc6e905d65554cc3c21c0726404f3fefc10cb2ad0d0e837345aebff40eb7e8
+file	usr/local/share/linuxhub/codebuddy-runtime	0644	f750a40f307f121f1fdcef6a4186c8bb0bbb6a58ff2e801011c08b3573322027
 file	usr/local/share/linuxhub/fastfetch-logo.txt	0644	80b660cc584da1582d6fa41349ffc6294e814f540a748c2a4d810656f780a07c
 file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa9850641d1a996c0adb6a0b6b835d926b9b24a25ec9b4466
 file	usr/share/applications/gnome-network-panel.desktop	0644	50e3efa9cf830094f226f3a350571da00a1b98321d8cb54dd8a2e45d9317f227

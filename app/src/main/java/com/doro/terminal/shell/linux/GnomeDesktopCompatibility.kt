@@ -92,14 +92,8 @@ internal object GnomeDesktopCompatibility {
         busScope: String? = null,
         agentTmpDir: String = "/tmp",
     ): String {
-        // `ZINK` is this app's id for "Adreno + kgsl": DeviceGpuProbe only ever
-        // returns it when the host is Qualcomm and /dev/kgsl-3d0 exists, while
-        // MediaTek hardware is PANVK/VIRGL. The session planner keeps its own
-        // `zink` entry for the not-yet-validated MediaTek path, so hand it the
-        // Qualcomm renderer explicitly - otherwise an Adreno device matches the
-        // MediaTek branch and the Shell is pinned to llvmpipe (measured: the log
-        // said "Created surfaceless renderer without GPU" on PLE110).
-        // Mali/PanVK/VirGL/software are passed through untouched.
+        // 共享 GPU 结果只由 /etc/doro-gpu-mode + /etc/husk/gpu-env 决定。
+        // Rust/legacy 会话脚本本身按同一结果选择硬件或显式软件路线。
         val sessionMode = if (gpuMode == GpuRenderMode.ZINK) GpuRenderMode.KGSL else gpuMode
         val base = RustSessionControl.sessionScript(display, username, sessionMode)
             ?: legacySessionScript(display, username, sessionMode)
@@ -115,6 +109,9 @@ internal object GnomeDesktopCompatibility {
                 "$SESSION_BUS_ABSTRACT_PREFIX$busScope-$username",
             )
         }
+        // 共享 GPU 结果只能有一套：/etc/doro-gpu-mode 与 /etc/husk/gpu-env
+        // 已经由完整桌面写入并注入。Rust/legacy 会话脚本本身只按这个结果
+        // 选择硬件或显式软件路线，不再做任何二次字符串替换。
         return waylandDirect(scoped, agentTmpDir)
     }
 
@@ -148,6 +145,8 @@ internal object GnomeDesktopCompatibility {
         "doro_freeze_desktop() { " +
             "gsettings set org.gnome.shell disabled-extensions \"[\'tiling-assistant@ubuntu.com\']\" " +
             ">/dev/null 2>&1 || true; " +
+            "gsettings set org.gnome.mutter dynamic-workspaces true >/dev/null 2>&1 || true; " +
+            "gsettings reset org.gnome.mutter num-workspaces >/dev/null 2>&1 || true; " +
             "{ echo \"== desktop freeze \$(date -u +%FT%TZ)\"; " +
             "echo \"mutter=\$(sha256sum /usr/lib/aarch64-linux-gnu/libmutter-14.so.0.0.0 2>/dev/null | cut -c1-16)\"; " +
             "echo \"gpu_model=\$(cat /etc/husk/gpu-model 2>/dev/null)\"; " +
@@ -362,29 +361,20 @@ internal object GnomeDesktopCompatibility {
     private fun legacyStopScript(username: String): String =
         "XDG_RUNTIME_DIR=${quote("/tmp/runtime-$username")} " +
             "/usr/local/bin/husk-media-session stop 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x gnome-shell 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x gnome-session 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x Xwayland 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x wireplumber 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x pipewire 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x pulseaudio 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x gsd-media-keys 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x gsd-color 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x gsd-xsettings 2>/dev/null || true; " +
-            "pkill -TERM -u ${quote(username)} -x fcitx5 2>/dev/null || true; " +
+            // Only the full desktop marker; guest markers carry a session suffix and must survive.
+            "for p in /proc/[0-9]*; do " +
+            "[ -r \"${'$'}p/environ\" ] || continue; " +
+            "if tr '\\0' '\\n' < \"${'$'}p/environ\" 2>/dev/null | grep -Fxq " +
+            "\"LH_GUEST_SESSION_MARKER=linuxhub-guest-session-$username\"; then " +
+            "kill -TERM \"${'$'}{p#/proc/}\" 2>/dev/null || true; fi; done; " +
             "if [ -f \"/tmp/runtime-$username/linuxhub-session-bus.pid\" ]; then " +
-            "kill -TERM \"\$(cat \"/tmp/runtime-$username/linuxhub-session-bus.pid\")\" 2>/dev/null || true; fi; " +
+            "kill -TERM \"${'$'}(cat \"/tmp/runtime-$username/linuxhub-session-bus.pid\")\" 2>/dev/null || true; fi; " +
             "sleep 1; " +
-            "pkill -KILL -u ${quote(username)} -x gnome-shell 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x gnome-session 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x Xwayland 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x wireplumber 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x pipewire 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x pulseaudio 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x gsd-media-keys 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x gsd-color 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x gsd-xsettings 2>/dev/null || true; " +
-            "pkill -KILL -u ${quote(username)} -x fcitx5 2>/dev/null || true; " +
+            "for p in /proc/[0-9]*; do " +
+            "[ -r \"${'$'}p/environ\" ] || continue; " +
+            "if tr '\\0' '\\n' < \"${'$'}p/environ\" 2>/dev/null | grep -Fxq " +
+            "\"LH_GUEST_SESSION_MARKER=linuxhub-guest-session-$username\"; then " +
+            "kill -KILL \"${'$'}{p#/proc/}\" 2>/dev/null || true; fi; done; " +
             "rm -f \"/tmp/runtime-$username/linuxhub-session-bus\" " +
             "\"/tmp/runtime-$username/linuxhub-session-bus.conf\" " +
             "\"/tmp/runtime-$username/linuxhub-session-bus.pid\" " +

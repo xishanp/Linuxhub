@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -25,6 +26,9 @@
          这需要系统级 WRITE_SECURE_SETTINGS（adb grant 一次，重启保留）。 -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- 兼容标准 Android 桌面：请求固定桌面快捷方式。ColorOS 另有自定义
+         oplus.permission.PIN_SHORTCUT 门禁，由系统 Launcher 自己弹窗，不能绕过。 -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
  
     <application
         android:allowBackup="true"
@@ -72,6 +76,24 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- 独立应用模式（DEB 单应用最小会话）的独立入口：
+             快捷方式直接拉起它，不经过 MainActivity / 启动页 / 首页 / 设置框架。
+             只有 SurfaceView + 输入层 + 快捷键条，自己管理方向与全屏。 -->
+        <activity
+            android:name="com.java.myapplication.GuestAppActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:documentLaunchMode="intoExisting"
+            android:taskAffinity=""
+            android:excludeFromRecents="false"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="com.doro.terminal.shell.action.GUEST_APP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="com.java.myapplication.MainActivity"
             android:exported="true"

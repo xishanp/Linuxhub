@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.lotus.liquidglass.LiquidGlassSurface
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.desktop.RemoteDesktopServer
 import kotlinx.coroutines.Dispatchers
@@ -160,18 +158,17 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 8.dp)) {
-            ConnectionHeader(
-                title = if (mode == RemoteDesktopMode.USB) "USB 连接" else "局域网",
-                onBack = onBack,
-            )
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().widthIn(max = 760.dp)
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 132.dp),
+                    contentPadding = PaddingValues(
+                        top = linuxHubPageContentTopPadding(),
+                        bottom = 132.dp,
+                    ),
                 ) {
+                    item { LinuxHubContentTopProbe() }
                     item {
                         RemoteStatusCard(
                             mode = mode,
@@ -274,7 +271,6 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                     item { RemoteStepsCard(mode) }
                     item { RemoteLogCard(logs = logs) }
                 }
-            }
         }
     }
 }
@@ -286,7 +282,7 @@ private fun RemoteAudioRouteCard(
 ) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = continuousRoundedShape(22.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
@@ -339,7 +335,7 @@ private fun AudioRouteButton(
         Box(
             modifier = Modifier.fillMaxSize().background(
                 if (selected) AppleInk else AppleSurface.copy(alpha = 0.72f),
-                RoundedCornerShape(14.dp),
+                continuousRoundedShape(14.dp),
             ),
             contentAlignment = Alignment.Center,
         ) {
@@ -350,24 +346,6 @@ private fun AudioRouteButton(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-    }
-}
-
-@Composable
-private fun ConnectionHeader(title: String, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        LinuxHubBackButton(onClick = onBack)
-        Text(
-            title,
-            color = AppleInk,
-            fontSize = 29.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp,
-        )
     }
 }
 
@@ -429,7 +407,7 @@ private fun UsbPlatformOption(
         Box(
             modifier = Modifier.fillMaxSize().background(
                 if (selected) AppleInk else AppleSurface.copy(alpha = 0.72f),
-                RoundedCornerShape(14.dp),
+                continuousRoundedShape(14.dp),
             ),
             contentAlignment = Alignment.Center,
         ) {
@@ -459,7 +437,7 @@ private fun RemoteStatusCard(
     }
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = continuousRoundedShape(26.dp),
 
 
 
@@ -554,7 +532,7 @@ private fun RemoteResourcePanel(resources: RemoteResources) {
     val desktop = resources.desktop
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = continuousRoundedShape(24.dp),
 
 
 
@@ -647,7 +625,7 @@ private fun ConnectionValueCard(
     }
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = continuousRoundedShape(22.dp),
 
 
 
@@ -705,7 +683,7 @@ private fun RemoteActions(
 private fun RemoteStepsCard(mode: RemoteDesktopMode) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = continuousRoundedShape(22.dp),
 
 
 
@@ -732,7 +710,7 @@ private fun RemoteLogCard(logs: String) {
     val tail = logs.lineSequence().filter { it.isNotBlank() }.toList().takeLast(8).joinToString("\n")
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = continuousRoundedShape(22.dp),
 
 
 

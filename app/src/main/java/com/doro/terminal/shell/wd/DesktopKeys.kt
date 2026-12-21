@@ -36,6 +36,8 @@ internal object DesktopKeys {
     const val EVDEV_SHIFT_LEFT = 42
     const val EVDEV_CTRL_LEFT = 29
     const val EVDEV_ALT_LEFT = 56
+    const val EVDEV_SUPER_LEFT = 125
+    const val EVDEV_KEY_M = 50
 
     /** 与 [sequence] 完全同构，只是键码全部是 evdev（Linux input-event-codes.h）。 */
     fun sequenceEvdev(keyCodeEvdev: Int, shift: Boolean, ctrl: Boolean, alt: Boolean): List<Stroke> {

@@ -142,8 +142,8 @@ internal class WdIme(
 
     private fun tapKey(evdev: Int) {
         if (evdev == 0) return
-        WdBridge.key(0, evdev)
-        WdBridge.key(1, evdev)
+        runtime.keyEvdev(WdBridge.Input.ACTION_DOWN, evdev)
+        runtime.keyEvdev(WdBridge.Input.ACTION_UP, evdev)
     }
 
     /**
@@ -320,7 +320,7 @@ internal class WdIme(
 
         private fun sendText(text: String) {
             if (text.isEmpty()) return
-            WdBridge.textInput(text.toByteArray(Charsets.UTF_8))
+            WdBridge.textInput(text.toByteArray(Charsets.UTF_8), runtime.sessionId)
         }
     }
 }
