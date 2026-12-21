@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import re
 import unittest
 from pathlib import Path
@@ -31,6 +32,10 @@ class RootfsImageLockTest(unittest.TestCase):
         self.assertEqual(int(size.group(1)), self.lock["size"])
         self.assertEqual(digest.group(1), self.lock["sha256"])
 
+    @unittest.skipIf(
+        os.environ.get("LINUXHUB_SKIP_IGNORED_IMAGE_BYTES") == "1",
+        "ignored 1.5 GiB shipping image is not checked into git",
+    )
     def test_shipping_image_matches_lock(self):
         self.assertTrue(IMAGE.is_file(), f"missing {IMAGE}")
         self.assertEqual(IMAGE.stat().st_size, self.lock["size"])

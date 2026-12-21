@@ -2,6 +2,7 @@
 """Release gate: shipping image baseline, APT indices, delta and APK runtime assets."""
 from __future__ import annotations
 
+import argparse
 import gzip
 import hashlib
 import json
@@ -164,6 +165,14 @@ def check_delta() -> None:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--source-only",
+        action="store_true",
+        help="validate tracked manifests/runtime/delta; skip the ignored 1.5 GiB rootfs binary",
+    )
+    args = parser.parse_args()
+
     lock = json.loads(LOCK.read_text())
     require(lock.get("release") == "Myth-Poseidon", "lock release is not Myth-Poseidon")
     require(lock.get("version_code") == 205, "lock version_code is not 205")
@@ -171,11 +180,18 @@ def main() -> int:
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
     check_runtime_assets()
-    check_image(lock)
+    if args.source_only:
+        print("NOTE: ignored shipping image bytes are absent from a git checkout; ")
+        print("      lock / manager constants are checked here, full image bytes only in the release workspace.")
+    else:
+        check_image(lock)
     check_delta()
     print("shipping assets: PASS")
-    print(f"  image: {lock['size']} bytes, {lock['sha256']}")
-    print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
+    if args.source_only:
+        print("  image: tracked lock + manager constants checked; binary bytes skipped")
+    else:
+        print(f"  image: {lock['size']} bytes, {lock['sha256']}")
+        print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
     print("  APK runtime assets: Husk 0.0.46, 10/10 hashes match")
     print("  container delta: 45/45 payloads match manifest")
     return 0

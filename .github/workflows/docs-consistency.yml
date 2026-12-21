@@ -18,7 +18,9 @@ jobs:
         run: sh tools/ci/check-doc-consistency.sh
       - name: XFCE 旧桌面代码与资产退休检查
         run: sh tools/ci/check-desktop-migration.sh
-      - name: shipping image / APT / Husk / delta 一致性
-        run: python3 tools/ci/verify-shipping-assets.py
+      - name: shipping manifest / APT / Husk / delta 一致性（CI 无被忽略的大镜像）
+        run: python3 tools/ci/verify-shipping-assets.py --source-only
       - name: rootfs lock unit test
+        env:
+          LINUXHUB_SKIP_IGNORED_IMAGE_BYTES: "1"
         run: python3 tools/offline/test_rootfs_image_lock.py
