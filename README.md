@@ -222,6 +222,19 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 - 支持窗口移动、缩放、叠放、工作区切换和桌面返回手势。
 - 首帧可见性、Surface 尺寸变化和窗口消失后的空帧问题由呈现链统一处理。
 
+### 会话服务监督（自 0.0.45 起）
+
+Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于统一管理 guest 会话自己启动的服务进程树。它不是 Android PID 1：不申请 root 或 `CAP_SYS_ADMIN`，不创建 PID namespace / cgroup，也不管理 Android 系统服务；它只是当前 guest 会话的 subreaper 和唯一回收点。
+
+- 通过 `PR_SET_CHILD_SUBREAPER` 与 `wait4(-1, WNOHANG)` 回收会话子树中的孤儿进程，避免僵尸和遗留服务进程。
+- 支持最多 16 个服务、每个服务最多 32 个参数；支持 `always` / `on-failure` / `once` 重启策略。
+- 支持 `after=` 依赖排序、`ready=path:` / `ready_timeout=` 就绪检查、`health=path:` / `health_timeout=` 健康检查、`restart_limit=` / `restart_window=`、`log_max=` 和 `stop_timeout=`。
+- 每个服务使用独立进程组；停机按依赖逆序执行 `SIGTERM` → `stop_timeout` → `SIGKILL`。
+- `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
+- 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
+
+LinuxHub 的 Husk 0.0.46 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+
 ### GNOME 会话与 D-Bus
 
 - 使用独立的 LinuxHub GNOME session mode。

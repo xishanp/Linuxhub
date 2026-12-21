@@ -130,6 +130,8 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 
 ### 会话服务
 
+会话服务由 Husk 的 `husk-init` 提供会话级监督能力：它是通过 `PR_SET_CHILD_SUBREAPER` 建立的会话子树的唯一回收点，支持服务依赖排序、就绪/健康检查、重启策略与退避、日志轮转、进程组清理、单实例锁和状态快照。它不是 Android PID 1，也不管理 Android 系统服务；LinuxHub 0.0.46 的运行时会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。
+
 桌面会话的正式服务包括：
 
 - D-Bus session bus 与 system bus 视图。
@@ -296,6 +298,8 @@ Both paths share Wayland, Mutter, HuskWD and desktop launch logic. Only GPU driv
 All hardware bridges run under LinuxHub's application UID and use only granted permissions. They do not bypass Android's permission model and are not a malware sandbox.
 
 ### Session services
+
+Husk `husk-init` provides session-level supervision: it is the sole reaper for the session subtree created through `PR_SET_CHILD_SUBREAPER`, and supports dependency ordering, readiness/health checks, restart policies and backoff, log rotation, process-group cleanup, a singleton lock and status snapshots. It is not Android PID 1 and does not manage Android system services; LinuxHub 0.0.46 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`.
 
 The desktop session includes:
 

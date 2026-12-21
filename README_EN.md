@@ -222,6 +222,19 @@ Any program that cleared its environment and forked a child used to kill that ch
 - Window move, resize, stacking, workspace switching and the back gesture are supported.
 - First-frame visibility, surface resizing and the "empty frame after a window disappears" problem are handled centrally in the presentation chain.
 
+### Session service supervision (since 0.0.45)
+
+Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service supervisor for the guest session's own process tree. It is not Android PID 1: it requests no root or `CAP_SYS_ADMIN`, creates no PID namespace or cgroup, and does not manage Android system services. It is only the subreaper and sole reaper for the current guest session.
+
+- Uses `PR_SET_CHILD_SUBREAPER` and `wait4(-1, WNOHANG)` to reap orphaned processes in the session subtree, preventing zombies and leftover service processes.
+- Supports up to 16 services and 32 arguments per service, with `always` / `on-failure` / `once` restart policies.
+- Supports `after=` dependency ordering, `ready=path:` / `ready_timeout=`, `health=path:` / `health_timeout=`, `restart_limit=` / `restart_window=`, `log_max=` and `stop_timeout=`.
+- Each service runs in its own process group; shutdown walks dependencies in reverse order with `SIGTERM` → `stop_timeout` → `SIGKILL`.
+- `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
+- The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
+
+LinuxHub's Husk 0.0.46 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+
 ### GNOME session and D-Bus
 
 - A dedicated LinuxHub GNOME session mode.
