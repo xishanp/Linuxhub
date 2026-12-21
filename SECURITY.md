@@ -2,9 +2,9 @@
 
 ## Supported version / 支持版本
 
-Security fixes are provided for the latest source revision and the latest published release.
+Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Hera` / `versionCode 204`, running Husk `0.0.43`.
 
-安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Prometheus` / `201`。
+安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Hera` / `versionCode 204`，运行时为 Husk `0.0.43`。
 
 ## Reporting a vulnerability / 报告安全问题
 
@@ -25,9 +25,13 @@ Please use GitHub Security Advisories and include the affected version, device d
 
 ## Security boundaries / 安全边界
 
-LinuxHub uses PRoot user-space isolation. PRoot is not a hardware virtual machine and must not be treated as a hostile-code security sandbox.
+LinuxHub does not use PRoot, a virtual machine, or a second kernel. Android remains the only kernel. Husk runs the Ubuntu glibc userland inside the LinuxHub Android app process, without `ptrace` path translation.
 
-LinuxHub 使用 PRoot 用户空间隔离。PRoot 不是硬件虚拟机，不能当作运行恶意代码的安全沙箱。
+LinuxHub 不使用 PRoot、虚拟机或第二套内核。Android 仍是唯一内核；Husk 在 LinuxHub 的 Android 应用进程内运行 Ubuntu glibc 用户态，不使用 `ptrace` 路径翻译。
+
+The guest `root` identity is a Linux identity inside the Android app UID's process boundary, not Android system root. Husk's path and identity views are not a hostile-code security sandbox: programs in the guest run with the Android app's permissions and can access what that app UID and its explicit bindings allow.
+
+guest 中的 `root` 是 Android 应用 UID 进程边界内的 Linux 身份，不是 Android 系统 root。Husk 的路径和身份视图不是恶意代码安全沙箱：guest 内程序以 Android 应用的权限运行，可以访问该应用 UID 及其显式绑定允许访问的内容。
 
 用户主动绑定到 Linux 容器的 Android 共享存储、下载目录和个人文件会暴露给容器内程序。请只安装可信软件，并在运行不可信程序前移除不必要的目录绑定。
 

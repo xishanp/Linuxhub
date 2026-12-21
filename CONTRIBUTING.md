@@ -33,7 +33,8 @@ docs: update GNOME architecture
 
 - 不得静默回退到伪硬件加速。
 - GPU 后端必须经过实际能力检测，并明确记录最终线路。
-- 不得破坏 PRoot、GNOME、X11、Lorie 或终端现有流程。
+- 当前主链路是 `Husk → glibc 用户态 → GNOME/Mutter → Wayland → HuskWD → SurfaceFlinger`，不得破坏终端、输入、GPU、远程桌面等现有流程。
+- `Xwayland` / X11 / Lorie 仅作为旧应用兼容链路保留，不是主桌面路径；PRoot 是已淘汰的旧运行链，不要重新引入。
 - 输入修改需检查软键盘、外接键盘、鼠标、触摸板和指针捕获。
 - 原生层修改需检查缓冲区、GPU 复制完成和文件描述符生命周期。
 - 远程桌面修改需验证 HTTPS、配对码、会话关闭和输入积压处理。

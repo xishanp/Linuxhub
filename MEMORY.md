@@ -3,15 +3,13 @@
 > 给下一个会话（和我自己）看的：当前状态、发版铁律、待办清单、踩过的坑。
 > 每次动发版或桌面栈之前，先读这一页。
 
-## 一、当前状态（2026-11-22）
+## 一、当前状态（Myth-Hera 204）
 
-- 发布：GitHub Release tag `myth-prometheus`，**原地覆盖，不新开版本**
-- 包名 `com.linuxhub.myth`，versionCode **201**，versionName `Myth-Prometheus`，显示名 `LinuxHub`
-- 签名证书 SHA-256 `dc82aff0c06fdef4df5df54befbb79a0446a5ef95741c4f4ad18e0455b4fea10`（v3）
-- 当前发布 APK SHA-256 `c4951876599b5a8a388170952039a724959f5c48004aec8f92e1de7379adc2b7`
-  - 内容：平板大尺寸修复（`DesktopSizePolicy`）+ 原生 Xlorie 重建
-- 回滚包：`artifacts/rollback/LinuxHub-Myth-Prometheus.apk`，SHA-256 `c4951876…`（**与当前发布包同一份**）
-- 更早的 `0aa2d258…`（无平板修复）已于 2026-11-22 删除，本地不再保留旧包
+- 发布：GitHub Release tag `myth-hera`，versionName **Myth-Hera**，versionCode **204**
+- 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.43**，呈现 **HuskWD 0.1.9**
+- 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
+- 当前正式 APK 与 SHA-256 以 [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hera) 和 [README.md](README.md) 为准
+- 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 
 ## 二、发版铁律（吃过大亏）
