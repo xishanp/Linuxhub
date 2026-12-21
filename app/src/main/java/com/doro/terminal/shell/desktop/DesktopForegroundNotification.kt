@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -74,10 +75,14 @@ object DesktopForegroundNotification {
         } else {
             CHANNEL_ID
         }
+        val title = context.getString(R.string.desktop_session_notification_title)
+        val text = context.getString(R.string.desktop_session_notification_text)
+        val appIcon = Icon.createWithResource(context, R.drawable.home_linuxhub_mark)
         val builder = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_linuxhub)
-            .setContentTitle(context.getString(R.string.desktop_session_notification_title))
-            .setContentText(context.getString(R.string.desktop_session_notification_text))
+            .setLargeIcon(appIcon)
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(contentIntent)
             .addAction(
                 R.drawable.ic_stat_linuxhub,
@@ -94,6 +99,7 @@ object DesktopForegroundNotification {
                 .setUsesChronometer(true)
                 .setShowWhen(true)
             PublicIslandNotifier.apply(context, builder)
+            XiaomiIslandNotifier.apply(context, builder, title, text)
         } else {
             builder.setShowWhen(false)
         }

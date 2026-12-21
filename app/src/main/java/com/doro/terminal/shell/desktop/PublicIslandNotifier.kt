@@ -55,6 +55,9 @@ internal object PublicIslandNotifier {
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+        // HyperOS 3 会把 promoted ongoing 画成普通 Android 岛，反而盖掉小米
+        // 超级岛模板；检测到协议可用时只走 miui.focus.param。
+        if (XiaomiIslandNotifier.isHyperOsIslandSupported(context)) return
         if (Build.VERSION.SDK_INT >= 36) {
             runCatching { builder.setShortCriticalText("运行中") }
         }

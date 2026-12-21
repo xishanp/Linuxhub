@@ -108,6 +108,10 @@ class StageManagerAssetsTest {
         assertTrue(sidebar.contains("_backgroundGroup"))
         assertTrue(sidebar.contains("_isDesktopBlankAt"))
         assertTrue(sidebar.contains("_dingGrid"))
+        // DING is a single reactive full-desktop surface; blank clicks must be
+        // classified by its icon grid, not by actor reactivity.
+        assertTrue(sidebar.contains("return !this._dingIconAreaContains(x, y, monitor);"))
+        assertFalse(sidebar.contains("if (cursor.reactive)"))
         assertTrue(sidebar.contains("get_actor_at_pos"))
         assertTrue(sidebar.contains("toggleEmptyStage"))
         assertTrue(sidebar.contains("_desktopWindowSignals"))
@@ -262,6 +266,11 @@ class StageManagerAssetsTest {
         assertTrue(runtime.contains("_waitForRestoreGeometry"))
         assertTrue(runtime.contains("_windowFrameRect"))
         assertTrue(runtime.contains("_rectsMatch"))
+        // Drag-out restore must land at the release rect, not the stale
+        // pre-minimize parked geometry.
+        assertTrue(runtime.contains("const restoreRect = this._pendingRestoreAnchors.get(win) ?? null;"))
+        assertTrue(runtime.contains("const target = restoreRect ?? this._anchorRect(anchor);"))
+        assertTrue(runtime.contains("const geometry = restoreRect ? {"))
         assertTrue(runtime.contains("moveWindowToStage("))
 
         val sidebar = File(extensionDir, "stage-sidebar.js").readText()

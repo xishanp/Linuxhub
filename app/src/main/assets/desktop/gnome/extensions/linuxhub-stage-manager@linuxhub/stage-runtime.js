@@ -526,15 +526,32 @@ export class StageManagerRuntime {
         const original = this._parkedWindowActors.get(win) ?? null;
         if (!actor)
             return false;
-        const geometry = original?.geometry ?? this._actorVisibleGeometry(actor);
-        if (!geometry)
+        const parkedGeometry = original?.geometry ??
+            this._actorVisibleGeometry(actor);
+        if (!parkedGeometry)
             return false;
+        // Drag-out restore already chose a final screen rect. The parked
+        // geometry is only the old pre-minimize frame, so using it as the ease
+        // destination makes the window flash at the drop point and fly back
+        // to where it was before being collected. Keep the old geometry for
+        // normal card/stage restores, but overwrite it with the release rect
+        // whenever the drag path owns the target.
+        const restoreRect = this._pendingRestoreAnchors.get(win) ?? null;
+        const geometry = restoreRect ? {
+            ...parkedGeometry,
+            x: restoreRect.x,
+            y: restoreRect.y,
+            width: restoreRect.width,
+            height: restoreRect.height,
+            translationX: 0,
+            translationY: 0,
+        } : parkedGeometry;
         this._parkedWindowActors.set(win, {
             ...original,
             geometry,
             transition: 'restoring',
         });
-        const target = this._anchorRect(anchor);
+        const target = restoreRect ?? this._anchorRect(anchor);
         let xDest = geometry.x;
         let yDest = geometry.y;
         let xScale = geometry.scaleX;
@@ -1115,15 +1132,14 @@ export class StageManagerRuntime {
         }
         if (this._rectsMatch(frame, targetRect))
             return true;
-        const before = frame;
         this._tileWindow(win, targetRect);
         const after = this._windowFrameRect(win);
-        // X11 applies move_resize synchronously (possibly clamped by size
-        // hints); Wayland only changes the frame after the configure ack.
-        if (this._rectsMatch(after, targetRect) ||
-            (after && before && !this._rectsMatch(after, before))) {
+        // Wait for the configure carrying the requested rect. An intermediate
+        // acknowledge (for example the pre-unmaximize or pre-park frame) must
+        // not start the visible ease, or the window flashes at the drop point
+        // and then jumps when the real configure arrives.
+        if (this._rectsMatch(after, targetRect))
             return true;
-        }
         this._waitForRestoreGeometry(win, targetRect, 'tile', after);
         return false;
     }
@@ -1162,27 +1178,20 @@ export class StageManagerRuntime {
             const frame = this._windowFrameRect(win);
             const timedOut = GLib.get_monotonic_time() >= state.deadline;
             if (state.phase === 'unmaximize') {
-                const acked = !state.baseline ||
+                const acked = Boolean(frame && state.baseline) &&
                     !this._rectsMatch(frame, state.baseline);
                 if (!acked && !timedOut)
                     return GLib.SOURCE_CONTINUE;
                 state.phase = 'tile';
-                state.baseline = frame;
                 this._tileWindow(win, state.targetRect);
                 const after = this._windowFrameRect(win);
-                if (!after || this._rectsMatch(after, state.targetRect) ||
-                    (frame && !this._rectsMatch(after, frame))) {
+                if (this._rectsMatch(after, state.targetRect))
                     return finish();
-                }
                 state.baseline = after;
                 return GLib.SOURCE_CONTINUE;
             }
-            const acked = !state.baseline ||
-                !this._rectsMatch(frame, state.baseline);
-            if (!this._rectsMatch(frame, state.targetRect) &&
-                !acked && !timedOut) {
+            if (!this._rectsMatch(frame, state.targetRect) && !timedOut)
                 return GLib.SOURCE_CONTINUE;
-            }
             return finish();
         };
         state.timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, tick);

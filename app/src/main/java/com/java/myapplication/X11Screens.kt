@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.Build
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -56,6 +57,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +85,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.DesktopForegroundNotification
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.desktop.PublicIslandNotifier
+import com.doro.terminal.shell.desktop.XiaomiIslandNotifier
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.DeviceGpuProbe
 import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
@@ -237,10 +240,16 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
             // 只留 WD 真读的项：手写笔/轻触移动/忽略手柄/指针捕获/捕获变换在 WD 路径没有消费者，
             // 已从页面摘掉（选了不生效的开关比没有更糟），差异记录见 husk-wd 账本。
             SliderSetting("指针速度", "capturedPointerSpeedFactor", 1f, 300f, 100f, prefs)
+            ChoiceSetting(
+                "返回键",
+                "desktopBackAction",
+                listOf("呼出键盘" to "keyboard", "返回主页" to "home"),
+                prefs
+            )
 
             // 键盘：「优先扫描码 / 硬件键盘兼容 / DeX Meta / Esc 拦截 / 强制字符输入」五项是
             // Termux:X11 的遗留开关，WD 键盘通道（evdev 直投）不读这些偏好，已摘掉。
-            // 其他行为：「同步剪贴板 / 上滑动作 / 下滑动作 / 返回键动作」同理——剪贴板桥常开，
+            // 其他行为：「同步剪贴板 / 上滑动作 / 下滑动作」同理——剪贴板桥常开，
             // 上滑手势由固定语义接管，故不再给开关。
             Spacer(Modifier.height(112.dp))
         }
@@ -609,9 +618,12 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     BackHandler(onBack = onBack)
 
+    fun privateIslandAvailable(): Boolean =
+        VivoIslandPrivate(context) || XiaomiIslandNotifier.isHyperOsIslandSupported(context)
+
     fun refreshPromotionState() {
         promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
-        if (enabled && promotionAllowed) {
+        if (enabled && (promotionAllowed || privateIslandAvailable())) {
             permissionNote = null
             if (LinuxHubDesktopSession.status(context).running) {
                 DesktopSessionService.start(context)
@@ -634,7 +646,7 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
         IslandSettings.setEnabled(context, enabled)
         if (enabled) {
             promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
-            if (!promotionAllowed && !VivoIslandPrivate(context)) {
+            if (!promotionAllowed && !privateIslandAvailable()) {
                 permissionNote = "请在系统上岛设置中允许 LinuxHub，返回后自动生效。"
                 PublicIslandNotifier.openPromotionSettings(context)
                 return
@@ -694,7 +706,7 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
                             }
                         }
                     }
-                    if (enabled && !promotionAllowed && !VivoIslandPrivate(context)) {
+                    if (enabled && !promotionAllowed && !privateIslandAvailable()) {
                         Spacer(Modifier.height(10.dp))
                         LinuxHubPressable(
                             onClick = {
@@ -732,7 +744,7 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "桌面启动后通过 Android 原生 Live Updates（流体云 / 超级岛）显示运行状态和时长；vivo / iQOO 使用私有原子岛协议。点击卡片进入桌面。",
+                        "桌面启动后通过 Android 原生 Live Updates（流体云 / 超级岛）显示运行状态和时长；vivo / iQOO 使用私有原子岛协议，小米 HyperOS 3 使用焦点通知 / 超级岛模板。点击卡片进入桌面。",
                         color = XText.copy(alpha = 0.62f),
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -1988,11 +2000,20 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
         }
     }
 
+    // 第一次返回只拦截；2 秒内再按一次才执行设置里的动作，避免误触直接叫出键盘或离开桌面。
+    val lastDesktopBackAt = remember { mutableLongStateOf(0L) }
     val handleDesktopBack: () -> Unit = {
-        when (prefs.getString("backButtonAction", "toggle soft keyboard")) {
-            "exit" -> onBack()
-            "no action" -> Unit
-            else -> showPhoneKeyboard()
+        val now = SystemClock.elapsedRealtime()
+        val previous = lastDesktopBackAt.longValue
+        val withinDoubleBackWindow = previous != 0L && now >= previous && now - previous <= 2_000L
+        if (!withinDoubleBackWindow) {
+            lastDesktopBackAt.longValue = now
+        } else {
+            lastDesktopBackAt.longValue = 0L
+            when (prefs.getString("desktopBackAction", "keyboard")) {
+                "home" -> onBack()
+                else -> showPhoneKeyboard()
+            }
         }
     }
 

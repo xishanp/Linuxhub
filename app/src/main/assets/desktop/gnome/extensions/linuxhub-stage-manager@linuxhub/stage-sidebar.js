@@ -1238,35 +1238,23 @@ export class StageSidebar {
             if (!area || x < area.x || x >= area.x + area.width ||
                 y < area.y || y >= area.y + area.height)
                 return false;
-            // Use the real window hit-test. The fixed DING grid rejected
-            // clicks on blank space near the edges and was not a true hit test.
-            // A real managed window under the pointer always wins. DING's
-            // full-work-area desktop window is not a managed window.
-            if (this._windowAt(x, y))
-                return false;
             const actor = global.stage.get_actor_at_pos(
                 Clutter.PickMode.ALL, x, y);
-            const metaWindow = this._actorMetaWindow(actor);
-            // Top bar, Dock, menus, our strip and the overview are shell
-            // chrome. They must never be treated as desktop blank area.
-            if (!metaWindow && this._isShellChromeActor(actor))
+            const background = Main.layoutManager?._backgroundGroup ?? null;
+            if (actor && background &&
+                (actor === background || background.contains(actor)))
+                return true;
+            if (this._isShellChromeActor(actor))
                 return false;
+            if (this._windowAt(x, y))
+                return false;
+            const metaWindow = this._actorMetaWindow(actor);
             if (metaWindow && !this._isDesktopWindow(metaWindow))
                 return false;
-            // If the pick landed on a DING icon child, it is not blank. Walk
-            // only the picked actor's ancestor chain; the DING desktop actor
-            // itself is the transparent work-area surface.
-            if (actor && metaWindow && this._isDesktopWindow(metaWindow)) {
-                const desktopActor = metaWindow.get_compositor_private?.() ?? null;
-                let cursor = actor;
-                while (cursor && cursor !== desktopActor) {
-                    if (cursor.reactive)
-                        return false;
-                    cursor = cursor.get_parent?.() ?? null;
-                }
-            }
-            // No managed window and no shell chrome: accept blank work area.
-            return true;
+            // DING is one full-work-area surface whose icon children are drawn
+            // inside the same reactive actor. Ancestor reactivity therefore
+            // cannot distinguish icons from empty desktop; use its grid.
+            return !this._dingIconAreaContains(x, y, monitor);
         } catch (e) {
             return false;
         }
