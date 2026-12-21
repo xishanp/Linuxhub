@@ -47,13 +47,14 @@ LinuxHub 2.0 当前主线（Myth-Hera / versionCode 204）从一份压缩系统�
 
 - `tools/offline/build_vendor_apps.py` —— 把 VSCode、Claude Desktop、Chromium 及其依赖锁定成 vendor 归档。
 - `tools/offline/capture-rootfs-image.sh` —— 从已安装 Electron 应用的 guest 捕获完整镜像。
-- `tools/offline/rootfs-image.lock.json` —— 该完整 vendor 捕获流程的历史锁定值（2.4 GB 级镜像）；**不要把它当成当前 APK 的 1.54 GB 系统镜像口径**。
+- `tools/offline/rootfs-image.lock.json` —— 该完整 vendor 捕获流程的历史锁定值（2.4 GB 级镜像）；**不要把它当成当前 APK 的 1.62 GB 系统镜像口径**。
 
 当前发布包仍以 `LinuxContainerManager.kt` 的 `SYSTEM_IMAGE_*` 常量和仓库内 `rootfs-gnome-arm64.bin` 为准。Electron 应用改由 `linuxhub-apps` 的 `.lhapp` 分发。
 
 ## 完整性与升级 / Integrity and updates
 
 - APK 覆盖安装保留 rootfs、用户目录和配置；运行资产按 loader SHA-256 与资产修订版本刷新。
-- 当前系统镜像在内容版本变化时整包替换，不在初始化里逐包 `dpkg -i` 安装 729 个系统包。
+- 首次初始化解压整包镜像，不在初始化里逐包 `dpkg -i` 安装 729 个系统包。
+- APK 覆盖安装不重解整包镜像：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项；更新完成后显示新增、更新、移除项数，缓存预热标记按 `ASSET_REVISION + versionCode + lastUpdateTime` 失效。
 - 发布前必须校验 `rootfs-gnome-arm64.bin` 的大小和 SHA-256 与代码常量一致。
 - 不要自行重签名或重打包 APK：内置资源指纹会被改写，初始化会报「内置资源校验失败」。

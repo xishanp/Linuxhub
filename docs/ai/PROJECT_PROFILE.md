@@ -79,7 +79,7 @@ Android app process (LinuxHub)
 - Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
 - Android hardware video decode/DRM is not exposed as Linux V4L2/Codec2 nodes; 4K hardware decoding and browser DRM are not provided by this no-root path.
 - Running Android apps as GNOME window views requires Shizuku; the Linux desktop itself does not.
-- A standalone Linux DEB “single-app mode” that launches from the Android home screen is planned, not shipped in the current release.
+- Standalone app mode (Beta) is shipped: Lab → Standalone app mode launches one Linux desktop application in a minimal Mutter session as its own Android task, with an independent shortcut and recents card. It is separate from the Shizuku feature that runs Android apps as GNOME window views.
 - 16 KiB and 64 KiB kernel page sizes are not verified on real devices; 4 KiB pages are the verified reference.
 
 ## Source map

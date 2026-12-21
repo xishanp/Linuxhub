@@ -38,8 +38,8 @@
 
 ## 3. 红线（不许动，除非任务本身就是改它）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，1.54 GB，内部 gzip，解压约 4.3 GB；**不含** VSCode / Claude Desktop / Chromium（Electron 系改由 `linuxhub-apps` 的 `.lhapp` 分发）。
-  **系统层初始化只解压，不执行逐包 `dpkg`**；证书、sudo 等辅助资源仍由各自步骤安装。要改桌面应用就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 整包镜像，约 1.62 GB，内部 gzip，解压约 4.3 GB；**不含** VSCode / Claude Desktop / Chromium（Electron 系改由 `linuxhub-apps` 的 `.lhapp` 分发）。
+  **首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；证书、sudo 等辅助资源仍由各自步骤安装。要改桌面应用就改镜像构建（`tools/offline/`），不要在初始化流程里现场 `apt install`。
 - 签名配置（`~/.lotusai/signing/`，证书 `CN=Lotus AI`）与 `versionCode 204 / Myth-Hera`。
 - Husk 0.0.43 运行时版本号（当前发布包同时配套 HuskWD 0.1.9）。
 - PRoot / X11 时期的包袱不要带回来：`fake_id0`、路径重写、`ashmem → memfd`、

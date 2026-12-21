@@ -90,9 +90,9 @@ Shipped alongside this repository's Release as unmodified official APKs (not re-
 - Full Chinese environment, Yaru theme, Ubuntu Dock, desktop icons and window management.
 - Nautilus file manager, GNOME Settings, terminal, text editor and screenshot tool.
 - Multiple windows, workspaces, app grid, desktop icons, drag and drop, two-way clipboard and back gesture.
-- Terminal tabs; tapping anywhere in the terminal raises the keyboard; the tab bar follows the current window.
-- File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh.
-- The system layer ships a ~1.5 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
+- Terminal tabs; tapping anywhere in the terminal raises the keyboard; the tab bar follows the current window. Tab names come first, the close button follows immediately, and the last close button sits next to the plus button; the whole terminal bar animates in and out. The `doro-fetch` welcome card is adapted to narrow phone screens and falls back to plain text when fastfetch is unavailable.
+- File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh; open files with a system app, real image thumbnails, two-pane actions and overlay-glass dialogs.
+- The system layer ships a ~1.62 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
 ### Run Android apps (Shizuku) as GNOME window views
 
@@ -140,17 +140,20 @@ Shipped alongside this repository's Release as unmodified official APKs (not re-
 - LinuxHub home dashboard: Ubuntu version, user, device, architecture, GPU path, live memory / storage / network / desktop state, resolution, uptime and connected remote clients.
 - Direct entry points to terminal, desktop, file transfer, USB remote, LAN remote and about.
 - Liquid-glass visuals, a local glass toolbar and a translucent LinuxHub mark.
-- All glass controls use continuous-curvature rounded corners. Press scales with a Snappy spring and releases with Smooth; dragging follows the finger with a small offset and stretch/flatten deformation, including the whole bottom menu bar.
-- The top overlay is a full-width, borderless, highlight-free pure blur that fades from top to bottom and only appears once content enters the title area.
+- All glass controls use continuous-curvature rounded corners. Press scales with a Snappy spring and releases with Smooth; while held and dragged, the whole glass follows the finger with a small offset and stretches toward the drag direction while the other side contracts and the surface flattens slightly. The whole bottom menu bar follows too; nested glass no longer translates twice, so text and inner content no longer move on their own.
+- The top overlay is a full-width, borderless, highlight-free pure blur that fades continuously from top to bottom and only appears once content actually enters the title coverage area; blank pages and the top of a page show no black layer. The 5% black glass surface remains, while the white backing, white veil and old glass masks that blocked backdrop sampling are removed.
+- The home initialisation state is a floating glass status bubble to the right of the title. The dock drops the selected liquid bubble in favour of filled / outlined icons with a springy swap and a long-press glow. Liquid-glass overscroll samples the screen-space backdrop so the background no longer stretches with the spring.
+- About adds a voluntary Support & appreciation entry: the appreciation code can be saved to the gallery and there is a Bilibili official-site link. Appreciation is optional and never affects features or updates.
 - The desktop service runs under a foreground notification and can be force-stopped.
 - Picture-in-picture, fullscreen, portrait/landscape and cutout handling.
 - Keep-screen-on; Android user activity is refreshed every 120 s so the screen does not sleep after two to three minutes.
 
 ### Lab Beta features
 
-- **Standalone app mode (Beta)**: choose a Linux desktop app under Lab → Standalone app mode and launch a minimal Mutter session as its own Android task; each task shows only that app window and supports an independent shortcut and recents card.
-- **Stage Manager (Beta)**: a GNOME Shell 46 extension provides window grouping, stage switching, sidebar cards and window snapshots. Its entry point is the desktop Control Center; the Android Lab page only explains it.
-- **Dynamic Island (Beta)**: after the desktop starts, a public Android Live Updates / promoted-ongoing notification shows the running state and duration. vivo / iQOO use the private atomic-island channel; unsupported systems fall back to an ordinary foreground notification. Tapping the card enters the desktop.
+- **Standalone app mode (Beta)**: choose a Linux desktop app under Lab → Standalone app mode and launch a minimal Mutter session as its own Android task; each task shows only that app window and supports an independent shortcut, recents card, real icon, custom name / icon and per-session audio / session state. It inherits the full desktop GPU result and does not run a second GPU selection pass.
+- **Stage Manager (Beta)**: a GNOME Shell 46 extension provides window grouping, stage switching, sidebar cards, window snapshots, drag merging, empty-stage switching, maximise / fullscreen / workspace state, lock-screen restore and persistence. Its entry point is the desktop Control Center; the Android Lab page only explains it. Minimisation is a fake minimise: windows stay mapped for live snapshots, with fixes for delayed-restore overlap / stale sidebar cards and desktop blank-hit testing.
+- **Dynamic Island (Beta)**: after the desktop starts, a public Android Live Updates / promoted-ongoing notification shows the running state and the real startup duration. vivo / iQOO use the private atomic-island channel; unsupported systems fall back to an ordinary foreground notification without requesting extra permissions. Tapping the card enters the desktop; no custom content input is provided.
+- Lab entries now read “Open”; Native APK apps, Standalone app mode, Stage Manager and Dynamic Island are all marked Beta, with a Beta note at the bottom of the page.
 
 ## Runtime and presentation
 
@@ -346,9 +349,10 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - Graphical setup for permissions, Linux user name and password; container creation starts only after the device environment check passes.
 - Six checklist items (system image unpack / desktop environment and apps / login account / Claude Code CLI / admin rights / GPU path), each showing done, failed, timed out or why; the unpack item reports "unpacked N% · M s elapsed" live.
 - Overall timeout plus a "no output for too long" process watchdog; cancelled or failed installs leave a recoverable state.
-- First initialisation needs about 6 GB free (≈1.5 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
+- First initialisation needs about 6 GB free (≈1.62 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
 - APK in-place installs keep the rootfs, home directories and existing configuration; runtime assets refresh by loader SHA-256 and asset revision without re-initialisation.
-- The system layer only changes with the whole-image archive: a new content version re-unpacks the image once instead of patching package by package.
+- APK overwrites also apply a **container delta asset update**: the manifest hash drives only the added / updated / removed entries, without re-unpacking the whole image or re-initialising the rootfs; the completion page shows the number of added, updated and removed entries.
+- First initialisation still unpacks the whole image. The cache warm-up marker is invalidated by `ASSET_REVISION + versionCode + lastUpdateTime`, so an overwrite goes through the cold-cache first-start notice again.
 - Symlinks, SUID / SGID and the merged `/usr` are prebuilt in the image; initialisation no longer fixes permissions on the fly.
 - **Upgrading from 1.2.0 / Myth-Prometheus (201) requires uninstalling first.** That generation predates the formal release signing key (introduced at `c8624295`), so its certificate differs from Zeus 202 / Hades 203 / Hera 204 and the system rejects an overwrite (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstalling wipes container data.
 - **Do not re-sign the APK.** Re-signing or repacking with MT Manager / APK Editor can rewrite bundled assets; initialisation then reports `内置资源校验失败：<asset>（期望 …，实际 …）`. That is the integrity check catching a modified package, not a bug.

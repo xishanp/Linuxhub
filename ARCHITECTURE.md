@@ -145,8 +145,8 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 - Android 网络接口通过 Husk 网络桥进入 Linux 用户态。
 - CA 证书与 HTTPS 信任链随包提供，APT 可直接访问 Ubuntu `noble` 源。
 - 支持 `.deb` 安装器、APT 包管理、应用菜单刷新和 MIME 关联。
-- 离线资产是一个 1.54 GB 整包镜像（内部 gzip；初始化需要约 6 GB 可用空间）：系统层、GNOME 桌面、37 个桌面应用与高通 / 天玑两套 GPU 驱动都在里面，初始化只解压；Electron 系应用不随镜像内置。
-- APK 覆盖升级保留 rootfs、用户目录和配置，并补齐新增或更新的 vendor 应用。
+- 离线资产是一个约 1.62 GB 整包镜像（内部 gzip；初始化需要约 6 GB 可用空间）：系统层、GNOME 桌面、37 个桌面应用与高通 / 天玑两套 GPU 驱动都在里面，首次初始化只解压；Electron 系应用不随镜像内置。
+- APK 覆盖升级保留 rootfs、用户目录和配置：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项，不重解整包镜像，也不要求重新初始化；同时补齐新增或更新的 vendor 应用。
 - 初始化、升级和资产缺失时按内容指纹执行校验与自修复。
 
 ### 可选远程桌面
@@ -312,8 +312,8 @@ When a session service fails, the control center keeps readable logs and a resta
 - Android network interfaces enter the Linux userland through the Husk network bridge.
 - CA certificates and HTTPS trust ship with the APK; APT can reach the Ubuntu `noble` repository.
 - `.deb` installer, APT, application-menu refresh and MIME associations are integrated.
-- Offline assets are a single 1.54 GB image (gzip inside; initialization requires about 6 GB free): system layer, GNOME desktop, 37 desktop applications and both GPU driver stacks. Initialization only unpacks the image; Electron-family apps are not bundled.
-- APK upgrades preserve the rootfs, home directory and configuration, and add new or updated vendor applications.
+- Offline assets are a single ~1.62 GB image (gzip inside; initialization requires about 6 GB free): system layer, GNOME desktop, 37 desktop applications and both GPU driver stacks. First initialisation only unpacks the image; Electron-family apps are not bundled.
+- APK overwrites preserve the rootfs, home directory and configuration: `container-assets.manifest` + `container-assets.tar` apply only added / updated / removed entries by manifest hash, without re-unpacking the whole image or re-initialising; new or updated vendor applications are also repaired.
 - Initialization, upgrades and missing-asset recovery use content fingerprints for validation and self-repair.
 
 ### Optional remote desktop

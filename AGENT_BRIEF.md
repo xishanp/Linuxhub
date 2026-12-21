@@ -33,7 +33,7 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 204`，`versionName = Myth-Hera`（当前发布版；2026-12-21 二十一号补丁）
+- `applicationId = com.linuxhub.myth`，`versionCode = 204`，`versionName = Myth-Hera`（当前发布版；2026-12-21 Myth-Hera 正式版）
 - 运行时 `Husk 0.0.43`：loader `784dcdd81cfb…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.43-20261221`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
@@ -84,7 +84,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ## 3. 不许动的地方（红线）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 1.54 GB 整包镜像，**系统层初始化只解压，不执行逐包 `dpkg`**；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.62 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
 - 签名配置（`~/.lotusai/signing/`）与 `versionCode 204 / Myth-Hera`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
 - Husk 0.0.43 的版本号（当前配套 HuskWD 0.1.9）
