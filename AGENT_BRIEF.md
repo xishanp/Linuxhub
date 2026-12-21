@@ -73,6 +73,8 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 - **`run-as` 不可用**：正式包不是 debuggable，读不到 app 私有目录
 
 ### 2.6 发布 / 上传（血泪）
+
+- 当前正式版本：`Myth-Hera` / `versionCode 204`，tag `myth-hera`，运行时 Husk `0.0.43`、HuskWD `0.1.9`。
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
 - 当前约 1.96 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）

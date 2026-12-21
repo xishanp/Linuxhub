@@ -76,7 +76,7 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 - 装机前确认包名 `com.linuxhub.myth`、`versionCode 204` —— 同签名才能覆盖安装；versionCode 递增也照装。
 - 真机：天玑 RMX3357（`adb -s UKHMMB8PYTGECMNV`）。
   高通一线通常没有设备在手，只能做代码路径核对 —— **没跑过就写"未验证"，不要写成已验收**。
-- 发布：**换了版本名就开新 tag**（`myth-hades` → `myth-hera`），只有同一版本名内的补丁才替换该 tag 的资产。
+- 发布：**换了版本名就开新 tag**（例如 `myth-hades` → 当前 `myth-hera`；Hades 203 是上一代，不是当前版本），只有同一版本名内的补丁才替换该 tag 的资产。
   tag 名用小写版本名，标题用 `LinuxHub 2.0 · Myth-<名字>`。
 
 ## 6. 给别的智能体派活
@@ -97,4 +97,6 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 | `CHANGELOG.md` | 每版改了什么 |
 | `OFFLINE_ASSETS.md` | 镜像 / 离线资产的构成与生成 |
 | `docs/design/` | 设计决策与真机证据 |
-| `CONTRIBUTING.md` / `SECURITY.md` | 协作与安全口径 |
+| `CONTRIBUTING.md` / `SECURITY.md` | 协作与安全口径（当前 Husk / Wayland / HuskWD 架构） |
+| `AGENT_BRIEF.md` / `docs/release-naming.md` | 当前版本事实与发布命名规则 |
+| `MEMORY.md` | 跨会话状态记录（当前为 Myth-Hera 204） |

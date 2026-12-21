@@ -16,18 +16,12 @@
 
 1. 必须：
    ```sh
-   sh ./gradlew :app:assembleRelease -PrebuildX11Native=true -x lintVitalRelease --no-daemon
+   sh ./gradlew :app:assembleRelease -x lintVitalRelease --no-daemon
    ```
-   不带 `-PrebuildX11Native=true` 会打包 `app/src/main/jniLibs-fallback` 里的 **stale libXlorie.so**，
-   丢掉 `setContinuousFrames` JNI 修复和 1 秒 idle SurfaceView keepalive。这个错误已经在 2026-11-22 发生过一次。
-2. 签名前后都要核对四项：
-   - `lib/arm64-v8a/libXlorie.so` 大小 **3547232**、SHA-256 前缀 `6e5b9865`
-   - 该 .so 含字符串 `setContinuousFrames`
-   - `assets/desktop/profile/doro-gpu-run.sh` 含 `GSK_RENDERER=cairo`
-   - dex 里含 `/proc/self/status`（组名修复）
-3. 覆盖发布：`gh release upload myth-prometheus <apk> <apk>.sha256 --clobber`，**不要动 tag**
-4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-prometheus` 核对 asset 的 `digest=`
-5. 旧包不要删：回滚包保留在 `artifacts/rollback/`
+2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 204` / `Myth-Hera`、Husk `0.0.43`、HuskWD `0.1.9` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
+3. 当前版本 tag 为 `myth-hera`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
+4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-hera` 核对 asset 的 `digest=`。
+5. 旧包不要删；历史 Myth-Prometheus（201）的 X11 构建步骤不再适用于当前 Husk 主线。
 
 ## 三、待办清单（都能做，按优先级；用户说晚点弄）
 
