@@ -2,6 +2,41 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 12 月 26 日 · Myth-Apollo（versionCode 207）
+
+本轮为 **Myth-Apollo 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.49**，呈现层升级到 **HuskWD 1.0.0**，loader 为 `20c8601684db…`（SHA-256 `20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2`），资产修订 `husk-runtime-0.0.49-20261226-r217`。
+
+### 一、直接触摸（原生 Linux 触摸）
+
+- `WdTouchInput` 直接触摸路径重写为与 Termux:X11（Lorie）一致的原生触摸语义：不再把触摸翻译成鼠标事件或猜测手势，单指点击 / 拖动 / 滚动 / 选择以及双指捏合之外的窗口移动、边缘拉伸、拖放全部交给 Mutter 与桌面应用原生处理。
+- 事件顺序与 `InputEventSender.sendTouchEvent()` 对齐：DOWN / POINTER_DOWN 发 Begin；UP / POINTER_UP / CANCEL 先补最终坐标 Update 再 End；一个 MotionEvent 的点放进同一批，批尾只发一次 TOUCH_FRAME；补齐 CANCEL、抬手清理、触点槽位与捏合判定（0.86 / 1.16）。
+- 修正 DING 桌面点击、双击、长按、拖动与 `.desktop` 启动路径混用的问题，解决应用偶发点不开、长按有效但启动失败、抬手后窗口回弹；同步更新 DING 桌面 JS 与 `mutter-46.2-huskwd.patch`。
+- Mutter / Anland 移除 pointer 模拟，改为原生 Clutter touch：补 touch slot、最后坐标、光标显隐同步、坐标映射与异常触摸帧保护。
+
+### 二、HuskWD 1.0.0
+
+- `husk-wd` 收口到 `1.0.0`，更新 `VERSION`、`CHANGELOG.md`、`README.md` 与 Mutter 补丁。
+- GNOME / Mutter 与 KDE / KWin 的 Anland 输入后端同步到原生触摸语义，显示 / 渲染与双平台资产一并更新。
+
+### 三、输入法、设置与网络
+
+- `WdIme` 改为挂进窗口根布局的 1×1 输入锚点，处理 attach / detach 生命周期；独立应用与桌面统一通过 `WdIme.showForHost()` 拉起输入法，并补齐 IME resize / inset 处理（独立应用模式补 `SOFT_INPUT_ADJUST_RESIZE`）。
+- 设置页恢复「直接触摸」模式并整理设置分组：显示后端 / 合成器说明、分辨率模式、显示缩放、精确与自定义分辨率、桌面帧率、强制方向、保持屏幕常亮等统一到同一套玻璃分组，补充自定义图标与恢复默认逻辑，移除 WD 下不生效的旧选项。
+- 新增 `HuskNetworkConfig`：DNS / `resolv.conf` / `network.conf` / `gai.conf` 与 wget / curl / apt 网络配置独立成类，并在默认网络或 DNS 变化时自动刷新。
+- 页面转场重叠状态按页隔离，修复新页首帧被上一页污染；顶部模糊改为 150 ms 时间插值淡入淡出。
+
+### 四、通知与上岛
+
+- 前台通知不再设置 `largeIcon`，小图标改用带安全边的 `ic_island_capsule` 并写入 `android.app.preferSmallIcon=true`，修复 ColorOS 展开态出现两个图标、胶囊态左侧图标缺失 / 缺角。
+- vivo / iQOO 岛与小米 HyperOS 3 岛图标改为 `ic_launcher_linuxhub_foreground`；vivo 通知 `smallIcon` 改用全透明 `ic_stat_linuxhub_blank`，各密度 `ic_stat_linuxhub.png` 同步更新。
+
+### 五、运行时、容器资产与构建
+
+- Husk 运行时升级到 **0.0.49**：loader、libc、`husk-usermgr`、`husk-ldconfig`、`husk-su`、`husk-init`、PipeWire / V4L2 桥接、Mutter WD 库、VA 与 PanVK 资产按 `r217` 校验；补齐 Mutter 默认插件链接，并在统一 `gpu-env` 中注入 `MOZ_SHM_NO_SEALS=1`。
+- 重建 `rootfs-gnome-arm64.bin`，重新打包 `container-assets.tar` / `container-assets.manifest`（修订 `2026-12-26-ding-touch-rootcoords-v2`，45 → 48 个 payload）与 `tools/offline/rootfs-image.lock.json`。
+- 缓存预热标记改为只按 `ASSET_REVISION` 判定，Husk loader 换代时重新走一次冷缓存首启。
+- 更新 `HuskHardwareAssetsTest`、`GnomeDesktopCompatibilityTest`、`verify-shipping-assets.py` 与发布文档；最终 APK 已重新构建并覆盖安装验证。
+
 ## 12 月 21 日 · Myth-Poseidon（versionCode 205）
 
 本轮为 **Myth-Poseidon 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.46**，loader 为 `0686acc43985…`（SHA-256 `0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71`），资产修订 `husk-runtime-0.0.46-20261221`。

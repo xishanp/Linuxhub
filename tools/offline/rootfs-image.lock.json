@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-Poseidon",
-  "version_code": 205,
+  "release": "Myth-Apollo",
+  "version_code": 207,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
-  "sha256": "bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2",
-  "size": 1583614990,
-  "uncompressed_size": 4482099200,
+  "sha256": "ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9",
+  "size": 1583614616,
+  "uncompressed_size": 4482119680,
   "archive_entries": 115825,
   "apt_suites": [
     "noble",

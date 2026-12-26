@@ -7,9 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import com.doro.terminal.shell.R
 import com.java.myapplication.IslandSettings
@@ -77,10 +77,14 @@ object DesktopForegroundNotification {
         }
         val title = context.getString(R.string.desktop_session_notification_title)
         val text = context.getString(R.string.desktop_session_notification_text)
-        val appIcon = Icon.createWithResource(context, R.drawable.home_linuxhub_mark)
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_stat_linuxhub)
-            .setLargeIcon(appIcon)
+            .setSmallIcon(R.drawable.ic_island_capsule)
+            .addExtras(
+                Bundle().apply {
+                    // 展开态只保留小图标，不再显示左侧大图；小图标用透明安全边版本。
+                    putBoolean("android.app.preferSmallIcon", true)
+                },
+            )
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(contentIntent)

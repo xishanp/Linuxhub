@@ -41,8 +41,9 @@ class HuskHardwareAssetsTest {
 
 
     @Test
-    fun husk0046RuntimeAssetsMatchThePinnedDigests() {
-        assertEquals("0.0.46", HuskRuntime.VERSION)
+    fun guestRuntimeAssetsRemainInApkAndMatchPinnedDigests() {
+        assertEquals("0.0.49", HuskRuntime.VERSION)
+        val assets = File("src/main/assets/husk/arm64-v8a")
         val expected = mapOf(
             "libld.so" to HuskRuntime.LOADER_SHA256,
             "libc.so.6" to HuskRuntime.LIBC_PATCHED_SHA256,
@@ -56,9 +57,12 @@ class HuskHardwareAssetsTest {
             "libhusk_v4l2.so" to HuskRuntime.V4L2_BRIDGE_SHA256,
         )
         expected.forEach { (name, want) ->
-            val file = File("src/main/assets/husk/arm64-v8a/$name")
-            assertTrue("$name is missing", file.isFile)
+            val file = File(assets, name)
+            assertTrue("$name is missing from APK runtime structure", file.isFile)
             assertEquals("runtime asset drifted: $name", want, sha256(file))
+        }
+        listOf("mali-vk", "mali-vk-newgen", "mutter-wd", "va").forEach { dir ->
+            assertTrue("$dir runtime structure is missing from APK", File("src/main/assets/husk/$dir").isDirectory)
         }
     }
 
@@ -80,7 +84,6 @@ class HuskHardwareAssetsTest {
         val assets = File("src/main/assets/husk/arm64-v8a")
         val minimumSizes = mapOf(
             "husk-bridges" to 100_000L,
-            "libhusk_v4l2.so" to 100_000L,
             "libld.so" to 100_000L,
         )
 

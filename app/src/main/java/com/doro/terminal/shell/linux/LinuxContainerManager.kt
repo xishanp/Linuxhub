@@ -3,7 +3,6 @@ package com.doro.terminal.shell.linux
 import android.content.Context
 import com.doro.terminal.shell.apps.AndroidAppsToDesktop
 import com.doro.terminal.shell.wd.WdBridge
-import android.net.ConnectivityManager
 import android.os.Build
 import android.os.BatteryManager
 import android.os.Environment
@@ -17,12 +16,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class LinuxContainerManager(private val context: Context) {
     private val paths = ContainerPaths(context)
+
+    init {
+        // Calls refresh() from a binder thread whenever the default network or
+        // its DNS changes, including Wi-Fi <-> mobile and VPN switches.
+        HuskNetworkConfig.register(context)
+    }
     private val husk = HuskRuntime(
         paths.rootfsDir,
         paths.baseDir,
         // adb push 一行数字就能切缓存分层，见 HuskRuntime.cacheFlagsFile。
         java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "husk-cache-flags.txt"),
-        cacheWarmExpectedStamp = HuskRuntime.cacheWarmStamp(context),
     )
     /** POSIX temporary directory inside the guest root. */
     private val guestTmp = "/tmp"
@@ -455,6 +459,7 @@ class LinuxContainerManager(private val context: Context) {
         // before the update callback so the completion page cannot appear while
         // its npm tree is still being unpacked.
         ensureHuskRuntime()
+        ensureNetworkConfig()
         // APK-owned installer assets are plain file copies and must not depend
         // on slower package maintenance succeeding first.
         ensureDebPackageInstaller(config.username)
@@ -1192,6 +1197,7 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     fun loginEnvironment(): Map<String, String> {
+        if (paths.rootfsDir.isDirectory) ensureNetworkConfig()
         val user = runCatching { loadConfig()?.username }.getOrNull() ?: "husk"
         return husk.bootstrapEnvironment() + mapOf(
             "TERM" to "xterm-256color",
@@ -1202,38 +1208,10 @@ class LinuxContainerManager(private val context: Context) {
 
     fun sessionWorkingDirectory(): String = paths.rootfsDir.path
 
-    /**
-     * DNS 用手机当前网络的系统服务器，取不到才兜底。
-     *
-     * 以前是硬编码 `223.5.5.5 / 119.29.29.29 / 8.8.8.8` 再加 `rotate`：国内 UDP/53
-     * 到 8.8.8.8 基本不通，rotate 又让 glibc 轮流从三个里挑开头，于是每三次解析就有
-     * 一次先去撞墙、白等 timeout 秒 —— 现场表现就是「下一会儿停一会儿，不知道卡在哪」。
-     *
-     * 系统 DNS 优先的理由不止是快：校园网/公司网封 53 出站、运营商劫持、CGNAT 这些
-     * 环境下，公网 DNS 直接不通，而手机自己那条路是通的。
-     */
     private fun ensureNetworkConfig() {
+        if (!paths.rootfsDir.isDirectory) return
         ensureGuestTmp()
-        writeResolvConfIfOurs()
-        File(paths.rootfsDir, "etc/gai.conf").apply {
-            parentFile?.mkdirs()
-            writeText("precedence ::ffff:0:0/96  100\n")
-        }
-        File(paths.rootfsDir, "etc/wgetrc").writeText(
-            "prefer-family = IPv4\ntimeout = 20\ntries = 3\n"
-        )
-        File(paths.rootfsDir, "etc/curlrc").writeText(
-            "--ipv4\n--connect-timeout 20\n--retry 3\n--retry-delay 2\n"
-        )
-        File(paths.rootfsDir, "etc/apt/apt.conf.d/99doro-network").apply {
-            parentFile?.mkdirs()
-            writeText(
-                "Acquire::ForceIPv4 \"true\";\n" +
-                    "Acquire::Retries \"3\";\n" +
-                    "Acquire::http::Timeout \"20\";\n" +
-                    "Acquire::https::Timeout \"20\";\n"
-            )
-        }
+        HuskNetworkConfig.refresh(context)
     }
 
     /**
@@ -1252,50 +1230,6 @@ class LinuxContainerManager(private val context: Context) {
         runCatching { Os.chmod(tmp.path, 1023) } // 01777
         runCatching { hostSharedTmp.mkdirs() }
     }
-
-    /** 我们自己上次写进去的内容；用来分辨「文件被用户改过」，改过就不动它。 */
-    private val resolvWrittenMarker by lazy { File(paths.baseDir, ".doro-resolv-written") }
-
-    private fun writeResolvConfIfOurs() {
-        val target = File(paths.rootfsDir, "etc/resolv.conf")
-        val desired = buildResolvConf()
-        val current = runCatching { target.readText() }.getOrNull()
-        // 上一次我们写的内容对不上当前文件 → 用户动过，尊重他，别每次进桌面都覆盖。
-        val lastOurs = runCatching { resolvWrittenMarker.readText() }.getOrNull()
-        if (current != null && lastOurs != null && current != lastOurs && current != desired) return
-        if (current == desired) {
-            runCatching { resolvWrittenMarker.parentFile?.mkdirs(); resolvWrittenMarker.writeText(desired) }
-            return
-        }
-        runCatching {
-            target.parentFile?.mkdirs()
-            target.writeText(desired)
-            resolvWrittenMarker.parentFile?.mkdirs()
-            resolvWrittenMarker.writeText(desired)
-        }
-    }
-
-    private fun buildResolvConf(): String {
-        val servers = systemDnsServers().take(2).ifEmpty {
-            listOf("223.5.5.5", "119.29.29.29")
-        }
-        return buildString {
-            servers.forEach { append("nameserver ").append(it).append('\n') }
-            // rotate 在这种「三个里有一个不通」的场合是纯负优化，去掉。
-            append("options timeout:3 attempts:2\n")
-        }
-    }
-
-    /** 当前活动网络的 DNS。guest 没有 IPv6 地址，AAAA 写进去也用不上，只取 IPv4。 */
-    private fun systemDnsServers(): List<String> = runCatching {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
-        val network = cm.activeNetwork ?: return emptyList()
-        val props = cm.getLinkProperties(network) ?: return emptyList()
-        props.dnsServers
-            .mapNotNull { it.hostAddress }
-            .filter { !it.contains(':') }
-            .distinct()
-    }.getOrElse { emptyList() }
 
     /**
      * The minimal Ubuntu rootfs has no CA bundle. Without it DNS and TCP work,
@@ -3044,10 +2978,8 @@ val reader = Thread {
     // 全新容器第一次起桌面时缓存必须关（139）。这里负责"那次跑完之后把缓存打开，
     // 并让用户重开一次"。判据是**一次性产物是否落地**，不是时间，超时兜底 120s。
 
-    private fun cacheWarmStamp(): String = HuskRuntime.cacheWarmStamp(context)
-
     fun cacheWarmupPending(): Boolean =
-        !HuskRuntime.cacheWarmValid(paths.baseDir, cacheWarmStamp())
+        !HuskRuntime.cacheWarmValid(paths.baseDir)
 
     fun cacheRestartHint(): Boolean =
         File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).isFile
@@ -3088,7 +3020,7 @@ val reader = Thread {
         if (!cacheWarmupPending()) return
         runCatching {
             File(paths.baseDir, HuskRuntime.CACHE_WARM_MARKER)
-                .writeText(cacheWarmStamp())
+                .writeText(HuskRuntime.cacheWarmStamp())
             File(paths.baseDir, HuskRuntime.CACHE_RESTART_HINT).writeText("1")
         }
     }
@@ -3097,7 +3029,7 @@ val reader = Thread {
         if (!paths.rootfsDir.isDirectory) return
         runCatching {
             val installStamp = File(paths.baseDir, "husk/assets.install-stamp")
-            val installedStamp = cacheWarmStamp()
+            val installedStamp = HuskRuntime.cacheWarmStamp()
             val refreshRuntimeAssets = !installStamp.isFile ||
                 runCatching { installStamp.readText().trim() }.getOrNull() != installedStamp
             husk.ensureInstalled(
@@ -3599,9 +3531,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1583614990L
+        private const val SYSTEM_IMAGE_SIZE = 1583614616L
         private const val SYSTEM_IMAGE_SHA256 =
-            "bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2"
+            "ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =

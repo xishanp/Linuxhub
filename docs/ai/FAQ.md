@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Poseidon / versionCode 205 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Apollo / versionCode 207 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -142,9 +142,9 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Poseidon**, `versionCode 205`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Apollo**, `versionCode 207`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-poseidon).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-apollo).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

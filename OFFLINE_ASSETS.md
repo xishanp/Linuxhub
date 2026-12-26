@@ -1,6 +1,6 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 当前主线（Myth-Poseidon / versionCode 205）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
+LinuxHub 2.0 当前主线（Myth-Apollo / versionCode 207）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
 > 当前发布口径：整包镜像约 **1.58 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
@@ -9,9 +9,9 @@ LinuxHub 2.0 当前主线（Myth-Poseidon / versionCode 205）从一份压缩系
 | 项目 | 当前值 |
 | --- | --- |
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
-| 大小 / Size | `1,583,614,990` B（约 1.58 GB） |
-| SHA-256 | `bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2` |
-| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.46 |
+| 大小 / Size | `1,583,614,616` B（约 1.58 GB） |
+| SHA-256 | `ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9` |
+| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.49 |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
 | 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库 |
 | 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |
@@ -55,6 +55,6 @@ LinuxHub 2.0 当前主线（Myth-Poseidon / versionCode 205）从一份压缩系
 
 - APK 覆盖安装保留 rootfs、用户目录和配置；运行资产按 loader SHA-256 与资产修订版本刷新。
 - 首次初始化解压整包镜像，不在初始化里逐包 `dpkg -i` 安装 729 个系统包。
-- APK 覆盖安装不重解整包镜像：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项；更新完成后显示新增、更新、移除项数，缓存预热标记按 `ASSET_REVISION + versionCode + lastUpdateTime` 失效。
+- APK 覆盖安装不重解整包镜像：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项；更新完成后显示新增、更新、移除项数，缓存预热标记按 `ASSET_REVISION` 失效。
 - 发布前必须校验 `rootfs-gnome-arm64.bin` 的大小和 SHA-256 与代码常量一致。
 - 不要自行重签名或重打包 APK：内置资源指纹会被改写，初始化会报「内置资源校验失败」。

@@ -609,7 +609,6 @@ private fun SetupApp(
     val hasKeyboardAccess = remember { mutableStateOf(keyboardAccessEnabled()) }
     var selectedGpuProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedGpuProfile = GpuProfile.entries.firstOrNull { it.id == selectedGpuProfileId }
-    val scrollOverlapState = remember { LinuxHubScrollOverlapState() }
     var page by rememberSaveable {
         mutableStateOf(
             when {
@@ -626,13 +625,14 @@ private fun SetupApp(
             }
         )
     }
+    // 每次切页都换一份新的 overlap state：新页首帧从“无重叠”开始，
+    // 旧页在 AnimatedContent 退场动画里写到它自己的 detached state，绝不污染新页。
+    val scrollOverlapState = remember(page) { LinuxHubScrollOverlapState() }
     LaunchedEffect(desktopRequestToken) {
         if (desktopRequestToken > 0 && initialized) {
             page = SetupPage.LOCAL_DESKTOP
         }
     }
-    LaunchedEffect(page) { scrollOverlapState.reset() }
-
     val pendingUpdateKey = containerAssetUpdate
         ?.takeIf { it.shouldNotify }
         ?.let { "${it.revision}:${it.added}:${it.updated}:${it.removed}" }
@@ -845,7 +845,6 @@ private fun SetupApp(
             HuskWatermark()
         },
         page = {
-            CompositionLocalProvider(LocalLinuxHubScrollOverlap provides scrollOverlapState) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.Transparent,
@@ -856,6 +855,10 @@ private fun SetupApp(
                     transitionSpec = { linuxHubPageTransition(initialState, targetState) },
                     label = "linuxhub-page",
                 ) { current ->
+                val detachedOverlapState = remember(current) { LinuxHubScrollOverlapState() }
+                val pageOverlapState =
+                    if (current == page) scrollOverlapState else detachedOverlapState
+                CompositionLocalProvider(LocalLinuxHubScrollOverlap provides pageOverlapState) {
                 when (current) {
             SetupPage.PERMISSIONS -> PermissionPage(
                 hasFileAccess = hasFileAccess.value,

@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` and the public GitHub Release on 2026-12-21. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` and the public GitHub Release on 2026-12-26. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -23,16 +23,16 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Poseidon |
-| `versionCode` | 205 |
-| Current public APK | LinuxHub-Myth-Poseidon.apk, 1,936,872,691 bytes |
-| APK SHA-256 | `2e94211b4e606da58748b50d50fd2bcf800643ddfc874c9e18b172d7dc524d1e` |
-| Runtime | Husk 0.0.46 from the APK runtime overlay (asset revision `husk-runtime-0.0.46-20261221`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.46 |
-| Presentation | HuskWD 0.1.9 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
+| GNOME release name | Myth-Apollo |
+| `versionCode` | 207 |
+| Current public APK | LinuxHub-Myth-Apollo.apk, 1,937,024,983 bytes |
+| APK SHA-256 | `5b78c118ceb5e4ff4e4f4abd9a5b051af9b9240ce01bc89e148ae7672e2afe64` |
+| Runtime | Husk 0.0.49 from the APK runtime overlay (asset revision `husk-runtime-0.0.49-20261226-r217`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.49 |
+| Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,583,614,990 bytes, SHA-256 `bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2` |
-| Husk loader SHA-256 | `0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71` |
-| Patched glibc SHA-256 | `49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45` |
+| System image | `rootfs-gnome-arm64.bin`, 1,583,614,616 bytes, SHA-256 `ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9` |
+| Husk loader SHA-256 | `20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2` |
+| Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
 The system image contains the Ubuntu/GNOME system layer, desktop applications and GPU stacks. VSCode, Claude Desktop and Chromium are **not** in the system image; they are distributed as optional `.lhapp` packages by `linuxhub-apps`. The desktop boots without them.

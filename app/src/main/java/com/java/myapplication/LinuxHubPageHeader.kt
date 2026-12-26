@@ -1,5 +1,8 @@
 package com.java.myapplication
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +63,21 @@ import com.kyant.backdrop.effects.blur
  */
 internal class LinuxHubScrollOverlapState {
     var contentTopPx by mutableFloatStateOf(Float.POSITIVE_INFINITY)
-    internal var probeToken: Any? = null
+    private var hasProbe = false
+
+    /**
+     * 页面转场期间 AnimatedContent 可能先给新内容一个尚未 placement 的 root y=0；
+     * 新页真正内容一定有顶部留白，所以首次采样为 0 时丢弃，等下一次 placement。
+     */
+    fun updateContentTop(topPx: Float) {
+        if (!topPx.isFinite()) return
+        if (!hasProbe && topPx <= 0f) return
+        hasProbe = true
+        contentTopPx = topPx
+    }
 
     fun reset() {
-        probeToken = null
+        hasProbe = false
         contentTopPx = Float.POSITIVE_INFINITY
     }
 }
@@ -78,7 +93,11 @@ internal fun LinuxHubContentTopProbe(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(1.dp)
             .onGloballyPositioned { coordinates ->
-                state.contentTopPx = coordinates.boundsInRoot().top
+                if (!coordinates.isAttached ||
+                    coordinates.size.width <= 0 ||
+                    coordinates.size.height <= 0
+                ) return@onGloballyPositioned
+                state.updateContentTop(coordinates.boundsInRoot().top)
             },
     )
 }
@@ -157,27 +176,34 @@ internal fun LinuxHubPageHeaderOverlay(
     val density = LocalDensity.current
     val overlapState = scrollOverlapState ?: LocalLinuxHubScrollOverlap.current
     val headerBottomPx = with(density) { titleCoverage.toPx() }
-    val overlapRangePx = with(density) { 18.dp.toPx() }.coerceAtLeast(1f)
     val contentTopPx = overlapState?.contentTopPx ?: Float.POSITIVE_INFINITY
-    // 只看内容真实顶部位置：内容真正压进标题下缘后才开始出现，
-    // 进入标题区 18dp 时达到满强度；页面在顶部或空页面时严格为 0。
-    val contentActive = if (contentTopPx.isFinite()) {
-        ((headerBottomPx - contentTopPx) / overlapRangePx).coerceIn(0f, 1f)
-    } else {
-        0f
+    // 位置只负责回答“内容有没有真正进入标题覆盖区”，不再拿 18dp 去做硬切换。
+    // 强度交给时间插值：快速滑过标题下沿时也连续淡入/淡出，不会一帧从 0 跳到 100。
+    val hasOverlap = contentTopPx.isFinite() && contentTopPx < headerBottomPx
+    val blurActivation = remember(scrollOverlapState) { Animatable(0f) }
+    LaunchedEffect(scrollOverlapState, hasOverlap) {
+        blurActivation.animateTo(
+            targetValue = if (hasOverlap) 1f else 0f,
+            animationSpec = tween(
+                durationMillis = 150,
+                easing = FastOutSlowInEasing,
+            ),
+        )
     }
+    val blurAlpha = blurActivation.value.coerceIn(0f, 1f)
+    val showBlur = hasOverlap || blurAlpha > 0.001f
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(blurHeight),
     ) {
-        if (contentActive > 0.001f) {
+        if (showBlur) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .topFadeBlur(
                         backdrop = backdrop,
-                        contentActive = contentActive,
+                        active = blurAlpha,
                     ),
             )
         }
@@ -198,25 +224,28 @@ internal fun LinuxHubPageHeaderOverlay(
 @Composable
 private fun Modifier.topFadeBlur(
     backdrop: Backdrop?,
-    contentActive: Float,
+    active: Float,
     blurRadius: Dp = 64.dp,
 ): Modifier {
     if (backdrop == null) return this
     val density = LocalDensity.current
     val blurPx = with(density) { blurRadius.toPx() }
-    val active = contentActive.coerceIn(0f, 1f)
-    // 整块顶部黑模糊从 100 到 0 的均匀连续衰减。
+    val layerAlpha = active.coerceIn(0f, 1f)
+    /** DstIn 遮罩只负责把模糊纹理从实到无地淡出。 */
     val fadeStops = arrayOf(
         0f to Color.Black.copy(alpha = 1f),
         1f to Color.Black.copy(alpha = 0f),
     )
-    val blackAlpha = 0.34f * active
+    /** 黑色单独线性淡出，避免再被 DstIn 乘第二次变成硬/非线性衰减。 */
     val blackStops = arrayOf(
-        0f to Color.Black.copy(alpha = blackAlpha),
+        0f to Color.Black.copy(alpha = 0.34f),
         1f to Color.Black.copy(alpha = 0f),
     )
     return this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .graphicsLayer {
+            alpha = layerAlpha
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
         .drawWithContent {
             drawContent()
             drawRect(
@@ -227,25 +256,22 @@ private fun Modifier.topFadeBlur(
                 ),
                 blendMode = BlendMode.DstIn,
             )
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colorStops = blackStops,
+                    startY = 0f,
+                    endY = size.height.coerceAtLeast(1f),
+                ),
+            )
         }
         .drawBackdrop(
             backdrop = backdrop,
             shape = { androidx.compose.ui.graphics.RectangleShape },
-            effects = { if (active > 0.01f) blur(blurPx * active) },
+            effects = { blur(blurPx) },
             highlight = null,
             shadow = null,
             onDrawBackdrop = { drawBackdrop ->
                 drawBackdrop()
-                if (active > 0.01f) {
-                    // 黑色与模糊共用同一段连续线性衰减。
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colorStops = blackStops,
-                            startY = 0f,
-                            endY = size.height.coerceAtLeast(1f),
-                        ),
-                    )
-                }
             },
         )
 }

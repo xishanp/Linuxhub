@@ -44,11 +44,6 @@ class HuskRuntime(
      * 用来在**同一台机、同一个容器**上逐层定位新容器首帧的 139，不用重打包。
      */
     private val cacheFlagsFile: File? = null,
-    /**
-     * 缓存预热标记应匹配的安装批次。APK 覆盖安装后 versionCode / lastUpdateTime
-     * 变化，必须让旧标记失效，重新走一次关缓存首启。
-     */
-    private val cacheWarmExpectedStamp: String = ASSET_REVISION,
 ) {
 
     companion object {
@@ -67,29 +62,10 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.46"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261221"
+        const val VERSION = "0.0.49"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261226-r217"
 
-        /**
-         * 预热标记里写的"这批资产"的标识。
-         *
-         * 每次安装新 APK（versionCode / lastUpdateTime 变化）都必须重走一次
-         * 关缓存首启，避免沿用上一版的缓存标记。Husk 资产换代时再改
-         * [ASSET_REVISION] 即可。
-         */
-        fun cacheWarmStamp(context: android.content.Context): String {
-            val info = runCatching {
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            }.getOrNull()
-            val versionCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                info?.longVersionCode ?: 0L
-            } else {
-                @Suppress("DEPRECATION")
-                (info?.versionCode ?: 0).toLong()
-            }
-            return "$ASSET_REVISION:$versionCode:${info?.lastUpdateTime ?: 0L}"
-        }
-
+        /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
 
         /**
@@ -107,18 +83,12 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        fun cacheWarmValid(baseDir: File, expectedStamp: String): Boolean {
-            val f = File(baseDir, CACHE_WARM_MARKER)
-            if (!f.isFile) return false
-            val stamp = runCatching { f.readText().trim() }.getOrNull() ?: return false
-            return stamp == expectedStamp
-        }
-        const val LOADER_SHA256 = "0686acc43985b6881b1494537a463086e596ec2d327eb1ba88f880215c1c9f71"
+        const val LOADER_SHA256 = "20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
-        const val LIBC_PATCHED_SHA256 = "49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45"
-        const val USERMGR_SHA256 = "6b3f16b80052f2d7fa1b05fbb0f5cb5dfcef0651862454de5b235c93cb3d437a"
-        const val LDCONFIG_SHA256 = "3a397f866fe05d60192f5c97fd03948e3342691f4735041f7e9a8544140c597f"
-        const val SU_SHA256 = "baf6271e56c026c8f26d1f6f5f1271af8b7b4ebaf09d7bc3f65479a14a76a78d"
+        const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
+        const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
+        const val LDCONFIG_SHA256 = "be694d3b85bb59596ced1da8ca96a67cc5bd72cd6b02bc486a0579baa4da437e"
+        const val SU_SHA256 = "b5e69d409dfc6143ddc664fa68a3de5911683cb4c92994c23307eb7d93b199aa"
         const val HUSK_INIT_SHA256 = "3649566c0325987043a2b73a952449612abfbfcca17903aa38f582546e6265f8"
         const val HUSK_SESSION_INIT_SHA256 = "1009c1e3d77f1900d751871cd5bf4df771ab43ac757924b524650c0d7fbbf9b4"
         const val SERVICES_CONF_TEMPLATE_SHA256 = "49076dba4d50f8974387977387f452e6fc00ea2a5ce0812701ce2c83e69f42b2"
@@ -139,7 +109,7 @@ class HuskRuntime(
          */
         private val mutterWdLibs = listOf(
             Triple("libmutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu",
-                "ddaa6f8b3c9a9fe1411d5c1b96b2974be1a3f6a910fe20d3857b06566e43c22b"),
+                "a4dd349904d3e3d9510d286f2192a968ae122b7552f673d39f3c2ead14abf851"),
             Triple("libmutter-clutter-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
                 "a3a7b24139b718b60d3426796631853535ec34d4e5b5f48abd020fb79c710ed7"),
             Triple("libmutter-cogl-14.so.0.0.0", "usr/lib/aarch64-linux-gnu/mutter-14",
@@ -430,7 +400,7 @@ class HuskRuntime(
             installLdconfigWrapper()
             installShadowTools()
             // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
-            // Husk 0.0.46 digests. The plugin is only replaced when the rootfs
+            // Husk 0.0.49 digests. The plugin is only replaced when the rootfs
             // already carries the distro plugin (mirrors install-husk.sh).
             val v4l2Bridge = File(rootfsDir, "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so")
             installVerifiedTool(V4L2_BRIDGE_ASSET, v4l2Bridge, V4L2_BRIDGE_SHA256)
@@ -663,6 +633,12 @@ class HuskRuntime(
         val allLines = buildList {
             add("@GPU_FAMILY=$family")
             addAll(lines)
+            // Firefox 161 使用 memfd 共享内存；部分 Android 内核对
+            // F_ADD_SEALS 返回 EPERM，内容进程会直接崩。上游兼容开关只关闭
+            // seal 加固，不影响正常共享内存。放进统一的 gpu-env，由 Husk
+            // 加载器注入所有 guest 进程，dock / 终端 / xdg-open / 自建启动项
+            // 全部一致，不依赖桌面启动壳。
+            add("!MOZ_SHM_NO_SEALS=1")
             addAll(chipLines)
             addAll(extraEnv)
         }
@@ -985,6 +961,7 @@ class HuskRuntime(
             }
         }
         ensureMutterSonameSymlink()
+        ensureMutterDefaultPlugin()
         if (installed > 0) Log.i(TAG, "ensureInstalled mutter-wd installed=$installed")
 
     }
@@ -1022,6 +999,64 @@ class HuskRuntime(
             }
         }
         Log.i(TAG, "mutter soname symlink ensured target=$expected current=${current ?: "missing"}")
+    }
+
+    /**
+     * 我们的 Mutter 46.2 是按 `--prefix=/usr` 编译的，二进制里写死的默认插件
+     * 目录是 `/usr/lib/mutter-14/plugins`；Ubuntu 24.04 的发行版插件实际安装
+     * 在 multiarch 路径 `/usr/lib/aarch64-linux-gnu/mutter-14/plugins`。
+     *
+     * 完整 GNOME Shell 自己注册 shell 插件，不会走默认插件；独立应用模式启动
+     * 裸 `mutter --wayland` 时会加载 `libdefault.so`，找不到就在创建
+     * `wayland-0` 前退出。这里只补齐编译期路径，不复制或改造驱动/GSettings。
+     */
+    private fun ensureMutterDefaultPlugin() {
+        val source = File(
+            rootfsDir,
+            "usr/lib/aarch64-linux-gnu/mutter-14/plugins/libdefault.so",
+        )
+        if (!source.isFile) {
+            Log.w(TAG, "mutter default plugin missing in rootfs: ${source.path}")
+            return
+        }
+        val dir = File(rootfsDir, "usr/lib/mutter-14/plugins")
+        val dest = File(dir, "libdefault.so")
+        val relativeTarget = "../../aarch64-linux-gnu/mutter-14/plugins/libdefault.so"
+        val current = runCatching {
+            if (!java.nio.file.Files.isSymbolicLink(dest.toPath())) null
+            else java.nio.file.Files.readSymbolicLink(dest.toPath()).toString()
+        }.getOrNull()
+        if (current == relativeTarget && dest.isFile) return
+
+        dir.mkdirs()
+        runCatching { java.nio.file.Files.deleteIfExists(dest.toPath()) }
+        val linked = runCatching {
+            java.nio.file.Files.createSymbolicLink(
+                dest.toPath(),
+                java.nio.file.Paths.get(relativeTarget),
+            )
+        }.isSuccess || runCatching {
+            Os.symlink(relativeTarget, dest.path)
+            true
+        }.getOrDefault(false)
+
+        if (linked && dest.isFile) {
+            Log.i(TAG, "mutter default plugin link ensured -> $relativeTarget")
+            return
+        }
+
+        // 极少数 Android 文件系统不允许在应用数据目录创建 symlink；插件只有
+        // 67 KiB，回退成同内容副本，仍保持独立应用最小会话可启动。
+        runCatching {
+            source.copyTo(dest, overwrite = true)
+            dest.setReadable(true, false)
+            check(dest.isFile && sha256(dest) == sha256(source)) {
+                "mutter default plugin copy verification failed"
+            }
+        }.onFailure {
+            Log.e(TAG, "unable to stage mutter default plugin at ${dest.path}", it)
+        }
+        if (dest.isFile) Log.i(TAG, "mutter default plugin staged at ${dest.path}")
     }
 
     /**
@@ -1196,7 +1231,7 @@ class HuskRuntime(
         if (raw.isNotEmpty()) {
             return if (raw.length <= 2 && raw.all { it.isDigit() }) raw else "7"
         }
-        if (!cacheWarmValid(baseDir, cacheWarmExpectedStamp)) return "0"
+        if (!cacheWarmValid(baseDir)) return "0"
         return "7"
     }
 
@@ -1205,9 +1240,13 @@ class HuskRuntime(
         // guest-visible identity aligned without changing the host kernel UTS.
         "HOSTNAME" to LINUXHUB_HOSTNAME,
         "NR_ROOTFS" to rootfsDir.path,
+        // Written by HuskNetworkConfig and re-read by the shim on every
+        // ip/getifaddrs/netlink query, so a long-lived guest follows network
+        // changes without restarting.
+        "NR_NETWORK_CONFIG" to File(baseDir, "network.conf").path,
         "NR_LD" to loader.path,
         "NR_LIBRARY_PATH" to libraryPath(),
-        "NR_SIGSYS" to "enosys",
+        "NR_SIGSYS" to "table",
         // 性能缓存（父目录 fd / cwd / fd->路径 / 挂载表节流）默认在 shim 里是关的。
         // 这里显式打开：fd 号记账已经收口（close/dup/fcntl/close_range 都清缓存），
         // 139 是否还在就靠这一行验。

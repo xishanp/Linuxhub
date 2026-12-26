@@ -2,9 +2,9 @@
 
 ## Supported version / 支持版本
 
-Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Poseidon` / `versionCode 205`, running Husk `0.0.46`.
+Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Apollo` / `versionCode 207`, running Husk `0.0.49`.
 
-安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Poseidon` / `versionCode 205`，运行时为 Husk `0.0.46`。
+安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Apollo` / `versionCode 207`，运行时为 Husk `0.0.49`。
 
 ## Reporting a vulnerability / 报告安全问题
 

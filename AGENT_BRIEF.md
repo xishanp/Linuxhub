@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-21（Myth-Poseidon 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
+> 最后核对：2026-12-26（Myth-Apollo 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,8 +33,8 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 205`，`versionName = Myth-Poseidon`（当前发布版；2026-12-21 Myth-Poseidon 正式版）
-- 运行时 `Husk 0.0.46`：loader `0686acc43985…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.46-20261221`
+- `applicationId = com.linuxhub.myth`，`versionCode = 207`，`versionName = Myth-Apollo`（当前发布版；2026-12-26 Myth-Apollo 正式版）
+- 运行时 `Husk 0.0.49`：loader `20c8601684db…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.49-20261226-r217`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
 
@@ -42,7 +42,7 @@
 - **arm64 only**：loader 的 GOT 改写与 syscall 直通只对 aarch64 成立
 - **应用私有目录必须可执行**：`noexec` → 看起来像 loader 损坏
 - **glibc 必须是打过补丁的 2.39**：`HuskRuntime.kt` 里是 `check(release == "2.39")`，不是建议。换发行版/升级基底 = 这套补丁作废
-- **`LIBC_PATCHED_SHA256`（前 12 位 `49a8d4150510`）必须与设备一致**，否则 `ensureInstalled` 会拒绝安装
+- **`LIBC_PATCHED_SHA256`（前 12 位 `cf5c65f0823b`）必须与设备一致**，否则 `ensureInstalled` 会拒绝安装
 - **`ensureInstalled()` 只比较"设备文件 hash == LOADER_SHA256 常量"**：只改 assets 不改常量 = 继续跑旧 loader（这是最容易自欺的坑）
 
 ### 2.3 运行时机制（别描述错）
@@ -74,7 +74,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ### 2.6 发布 / 上传（血泪）
 
-- 当前正式版本：`Myth-Poseidon` / `versionCode 205`，tag `myth-poseidon`，运行时 Husk `0.0.46`、HuskWD `0.1.9`。
+- 当前正式版本：`Myth-Apollo` / `versionCode 207`，tag `myth-apollo`，运行时 Husk `0.0.49`、HuskWD `1.0.0`。
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
 - 当前约 1.96 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
@@ -87,9 +87,9 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 ## 3. 不许动的地方（红线）
 
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.58 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
-- 签名配置（`~/.lotusai/signing/`）与 `versionCode 205 / Myth-Poseidon`
+- 签名配置（`~/.lotusai/signing/`）与 `versionCode 207 / Myth-Apollo`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
-- Husk 0.0.46 的版本号（当前配套 HuskWD 0.1.9）
+- Husk 0.0.49 的版本号（当前配套 HuskWD 1.0.0）
 - PRoot / X11 时代的包袱**不要带回来**：`fake_id0`、路径重写、`ashmem → memfd`、`LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 探测、"每个应用自己挑渲染器"的启动包装
 - `docs/research/` 下的东西不进仓库（gitignore），但**总账在本地、必须读**
 

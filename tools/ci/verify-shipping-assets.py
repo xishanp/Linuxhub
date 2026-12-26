@@ -59,28 +59,28 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.46" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.49" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.46" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.49" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*205\b", gradle) is not None,
-            "app versionCode is not 205")
-    require('versionName = "Myth-Poseidon"' in gradle,
-            "app versionName is not Myth-Poseidon")
+    require(re.search(r"versionCode\s*=\s*207\b", gradle) is not None,
+            "app versionCode is not 207")
+    require('versionName = "Myth-Apollo"' in gradle,
+            "app versionName is not Myth-Apollo")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.46"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.46")
+    require('HuskCoreVersion = "0.0.49"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.49")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.46"' in text, "HuskRuntime.VERSION != 0.0.46")
-    require('husk-runtime-0.0.46-20261221' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261221"' in text,
-            "HuskRuntime asset revision is not 0.0.46")
+    require('const val VERSION = "0.0.49"' in text, "HuskRuntime.VERSION != 0.0.49")
+    require('husk-runtime-0.0.49-20261226-r217' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261226-r217"' in text,
+            "HuskRuntime asset revision is not 0.0.49")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -156,13 +156,13 @@ def check_image(lock: dict) -> None:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2026-12-21-apt-husk0045-v1" in lines, "bad container delta revision")
+    require("revision\t2026-12-26-ding-touch-rootcoords-v2" in lines, "bad container delta revision")
     file_entries = {}
     for line in lines:
         if line.startswith("file\t"):
             _, path, mode, digest = line.split("\t")
             file_entries[path] = (mode, digest)
-    require(len(file_entries) == 45, f"container delta should contain 45 files, got {len(file_entries)}")
+    require(len(file_entries) == 48, f"container delta should contain 48 files, got {len(file_entries)}")
     apt_entries = [p for p in file_entries if p.startswith("var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_")]
     require(len(apt_entries) == 20, f"container delta APT list count {len(apt_entries)} != 20")
     require("etc/apt/sources.list" in file_entries, "container delta missing etc/apt/sources.list")
@@ -193,8 +193,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Poseidon", "lock release is not Myth-Poseidon")
-    require(lock.get("version_code") == 205, "lock version_code is not 205")
+    require(lock.get("release") == "Myth-Apollo", "lock release is not Myth-Apollo")
+    require(lock.get("version_code") == 207, "lock version_code is not 207")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
@@ -212,8 +212,8 @@ def main() -> int:
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
         print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.46, 10/10 hashes match")
-    print("  container delta: 45/45 payloads match manifest")
+    print("  APK runtime assets: Husk 0.0.49, 10/10 hashes match")
+    print("  container delta: 48/48 payloads match manifest")
     return 0
 
 

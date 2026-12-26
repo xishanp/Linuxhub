@@ -101,7 +101,7 @@ internal object VivoIslandNotifier {
             val title = "Ubuntu 桌面正在运行"
             val content = "运行中 · 点击进入桌面"
             val click = desktopPendingIntent(context)
-            val icon = Icon.createWithResource(context, R.drawable.home_linuxhub_mark)
+            val icon = Icon.createWithResource(context, R.mipmap.ic_launcher_linuxhub_foreground)
             val extras = Bundle().apply {
                 putInt(OPERATION, 0)
                 putInt(TEMPLATE, 4)
@@ -152,7 +152,7 @@ internal object VivoIslandNotifier {
                 })
             }
             val notification = Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_linuxhub)
+                .setSmallIcon(R.drawable.ic_stat_linuxhub_blank)
                 .setLargeIcon(icon)
                 .setContentTitle(title)
                 .setContentText(content)
@@ -183,7 +183,7 @@ internal object VivoIslandNotifier {
                 putInt(CHANGED_RECORD, Int.MAX_VALUE)
             }
             val notification = Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_linuxhub)
+                .setSmallIcon(R.drawable.ic_stat_linuxhub_blank)
                 .setContentTitle("")
                 .setContentText("")
                 .setOnlyAlertOnce(true)

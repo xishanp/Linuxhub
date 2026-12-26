@@ -5,9 +5,9 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Poseidon`
+- Current version name: `Myth-Apollo`
 
-`Myth-Poseidon` identifies the current GNOME desktop release; the app display name
+`Myth-Apollo` identifies the current GNOME desktop release; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -29,7 +29,7 @@ mythological order does not determine Android upgrade order.
 Current version:
 
 ```text
-Myth-Poseidon
+Myth-Apollo
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

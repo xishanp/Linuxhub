@@ -58,8 +58,8 @@ class WdTouchInput(
         private const val TAP_SLOP_DP = 12f
 
         /** 两指间距相对起始值变化到这个倍数才算捏合（避免手指微抖误触）。 */
-        private const val PINCH_IN_RATIO = 0.72f
-        private const val PINCH_OUT_RATIO = 1.38f
+        private const val PINCH_IN_RATIO = 0.86f
+        private const val PINCH_OUT_RATIO = 1.16f
     }
 
     init {
@@ -667,255 +667,203 @@ class WdTouchInput(
 
     /* ── 直接触摸（设置里的 touchMode = 3）──────────────────────────────────
      *
-     * 原则只有一条：**忠实镜像 MotionEvent，不猜手势**。
-     * 拖动窗口 / 边缘拉伸 / 拖放落点全部由 mutter 在收到 wl_touch 之后自己判定，
-     * 应用层只负责三件事：哪根手指按下了、它现在在哪、它什么时候抬起。
+     * 1:1 对齐 Termux:X11（Lorie）的直接触摸路径：
+     *   InputStrategyInterface.NullInputStrategy 不把触摸翻译成鼠标事件，只把
+     *   MotionEvent 原样送给合成器；合成器/客户端负责点击、拖动和窗口移动。
+     *   除双指捏合呼出小键盘外不再翻译任何手势；单指点击、拖动、
+     *   滚动、选择全部由 Mutter 与桌面应用原生处理。
      *
-     * 三条硬规则（都是踩过坑换来的）：
-     *   1. **几何锁存**：手势开始时把 desktopW/H、viewW/H 快照下来，手势期间不再重算。
-     *      以前 UP 那一帧用「当前」几何重算坐标，一旦横竖判定翻转，x 会算成 ≈0，
-     *      mutter 就认为拖到了左边缘 —— 这就是「拖动窗口松手直接飞到最左边」的成因之一。
-     *   2. **收尾必须带坐标**：任何 TouchEnd 之前都先补一次 TouchUpdate，并且
-     *      **绝不再用 0,0**（0,0 就是左上角，另一种「飞最左 / 图标弹回」的成因）。
-     *      mutter 的 notify_touch_up_in_impl 用的是 seat 里记的「最后一次 MOVE 坐标」。
-     *   3. **一批一帧**：一个 MotionEvent = 一批点，批尾必须 TOUCH_FRAME
-     *      （anland 的批语义，否则整批丢弃，日志是
-     *      "Anland input dropped an incomplete touch frame"，随后 139）。
-     *      UP 时先把落点单独提交一帧，再发抬手 —— 保证 mutter 先拿到最终坐标。
-     *
-     * 长按（A 语义）：单指按住不动到 longPressTimeout → 触觉反馈；**抬手时**在落点补一次
-     * BTN_RIGHT（右键菜单），此后本手势不再转发任何事件。
-     * 为什么不是「到点就发右键」：anland 协议只有 DOWN/MOVE/UP，没有 touch cancel，
-     * 到点发右键之后那一次 UP 会变成左键落在刚弹出的菜单上，直接把菜单点掉。
-     * 「抬手瞬间：左键点击（触摸正常结束）→ 右键」才是稳定顺序。
+     * 和 InputEventSender.sendTouchEvent() 对齐的事件顺序：
+     *   - MOVE：只发当前 MotionEvent 里的每个 pointer 的 Update，不遍历 historical samples；
+     *   - 非 MOVE：只处理 actionIndex；DOWN/POINTER_DOWN → Begin；
+     *     其余（UP/POINTER_UP/CANCEL）→ 先 Update(最终坐标) 再 End(最终坐标)；
+     *   - 一个 MotionEvent 的点放进同一批，末尾只发一次 TOUCH_FRAME，Update 和 End 不拆帧。
+     * 坐标映射也与 X11 一致：先线性映射，再 (int) 截断并 clamp。
      */
 
-    /** 手势级几何锁存，只在 [beginRawGesture] 里赋值。 */
-    private var latchW = 0f
-    private var latchH = 0f
-    private var latchVW = 1f
-    private var latchVH = 1f
-    private var geomLatched = false
+    /** id → 最后已知的桌面坐标；只用于 X11 同款“Android 偶尔不发 UP”的收尾。 */
+    private val rawLastPos = HashMap<Int, FloatArray>()
 
-    /** id → 最后已知的桌面坐标，给「Android 没发 UP 就消失的手指」收尾用。 */
-    private val lastPos = HashMap<Int, FloatArray>()
+    private var rawFrameDirty = false
+    /** 双指捏合：只在直接触摸流里本地判断，触发后截断整个触控序列。 */
+    private var rawPinchStartSpan = 0f
+    private var rawPinchStartX0 = 0f
+    private var rawPinchStartY0 = 0f
+    private var rawPinchStartX1 = 0f
+    private var rawPinchStartY1 = 0f
+    private var rawPinchFired = false
+    private var rawSuppressAfterPinch = false
 
-    /** 批内有没有未提交的点，避免发出空帧。 */
-    private var frameDirty = false
-
-    private var rawLongPressArmed = false
-    private var rawLongPressFired = false
-    private var rawDownViewX = 0f
-    private var rawDownViewY = 0f
-    private var rawDownX = 0f
-    private var rawDownY = 0f
-    private var rawMoves = 0
-
-    /** 长按容差：平板手指几乎不可能完全不动，2 倍 slop 之内都算「按住」。 */
-    private val rawLongPressSlop: Float get() = touchSlop * 2f
-
-    private val rawLongPressRunnable = Runnable {
-        if (rawLongPressArmed && !rawLongPressFired && activeIds.size == 1) {
-            rawLongPressFired = true
-            rawLongPressArmed = false
-            fireLongPressHaptic()
-            Log.i(TAG, "rawTouch longPress armed @ ${rawDownX.toInt()},${rawDownY.toInt()}")
-        }
+    private fun rawMapX(x: Float): Float {
+        val max = desktopW.toInt().coerceAtLeast(0)
+        if (viewW <= 0f || max <= 0) return 0f
+        return (x * desktopW / viewW).toInt().coerceIn(0, max).toFloat()
     }
 
-    private fun cancelRawLongPress() {
-        rawLongPressArmed = false
-        view.removeCallbacks(rawLongPressRunnable)
+    private fun rawMapY(y: Float): Float {
+        val max = desktopH.toInt().coerceAtLeast(0)
+        if (viewH <= 0f || max <= 0) return 0f
+        return (y * desktopH / viewH).toInt().coerceIn(0, max).toFloat()
     }
 
-    private fun mapX(x: Float): Float =
-        if (latchW > 0f) (x * latchW / latchVW).coerceIn(0f, latchW) else x
-
-    private fun mapY(y: Float): Float =
-        if (latchH > 0f) (y * latchH / latchVH).coerceIn(0f, latchH) else y
-
-    /** 批尾提交。没有新点就不发帧（空帧会被 anland 当成残缺批次）。 */
-    private fun flushFrame() {
-        if (frameDirty) {
+    private fun rawFlushFrame() {
+        if (rawFrameDirty) {
             runtime.touchFrame()
-            frameDirty = false
+            rawFrameDirty = false
         }
     }
 
-    /**
-     * 手势开始：刷新一次几何并锁存；顺手把上一次没收干净的手指按最后坐标关掉，
-     * 否则那些 slot 会一直挂在 mutter 里，下个手势就会被当成第二根手指。
-     */
-    private fun beginRawGesture() {
-        if (activeIds.isNotEmpty()) {
-            val leaked = activeIds.size
-            for (id in activeIds) {
-                val p = lastPos[id] ?: continue
-                runtime.touchMove(p[0], p[1], id)
-                runtime.touchUp(p[0], p[1], id)
-                frameDirty = true
-            }
-            flushFrame()
-            activeIds.clear()
-            lastPos.clear()
-            Log.i(TAG, "rawTouch: 上次手势残留 $leaked 个指针，已按最后坐标关闭")
+    private fun resetRawPinchState() {
+        rawPinchStartSpan = 0f
+        rawPinchStartX0 = 0f
+        rawPinchStartY0 = 0f
+        rawPinchStartX1 = 0f
+        rawPinchStartY1 = 0f
+        rawPinchFired = false
+        rawSuppressAfterPinch = false
+    }
+
+    /** 关闭当前所有直接触摸点；捏合截断时用最新事件坐标，避免后端留下未结束的 touch slot。 */
+    private fun endRawTouches(current: HashMap<Int, FloatArray>? = null) {
+        for (id in activeIds.toList()) {
+            val pos = current?.get(id) ?: rawLastPos[id] ?: continue
+            runtime.touchMove(pos[0], pos[1], id)
+            runtime.touchUp(pos[0], pos[1], id)
+            rawFrameDirty = true
+            activeIds.remove(id)
+            rawLastPos.remove(id)
         }
-        refreshGeometry()
-        latchW = desktopW
-        latchH = desktopH
-        latchVW = viewW
-        latchVH = viewH
-        geomLatched = true
-        rawLongPressArmed = true
-        rawLongPressFired = false
-        longPressHapticFired = false
-        rawMoves = 0
     }
 
-    private fun rawTouchBegin(e: MotionEvent, index: Int) {
-        val id = e.getPointerId(index)
-        val vx = e.getX(index)
-        val vy = e.getY(index)
-        if (!activeIds.add(id)) return
-        val x = mapX(vx)
-        val y = mapY(vy)
-        lastPos[id] = floatArrayOf(x, y)
-        runtime.touchDown(x, y, id)
-        frameDirty = true
-        Log.i(TAG, "rawTouch down id=$id view=${vx.toInt()},${vy.toInt()} " +
-            "desk=${x.toInt()},${y.toInt()} latch=${latchW.toInt()}x${latchH.toInt()} " +
-            "view=${latchVW.toInt()}x${latchVH.toInt()}")
-    }
+    private fun rawPinchDetected(e: MotionEvent): Boolean {
+        if (rawPinchFired || e.pointerCount != 2 || rawPinchStartSpan <= 0f) return false
+        val span = spanBetween(e)
+        if (span <= 0f) return false
+        val ratio = span / rawPinchStartSpan
+        if (ratio >= PINCH_IN_RATIO && ratio <= PINCH_OUT_RATIO) return false
 
-    /** 抬手：先补最终坐标并**单独提交一帧**，再发 TouchEnd。 */
-    private fun rawTouchEnd(e: MotionEvent, index: Int): FloatArray? {
-        val id = e.getPointerId(index)
-        if (!activeIds.remove(id)) return null
-        // 长按成立后坐标冻结在按下点，手指后面怎么飘都不影响菜单位置。
-        val x = if (rawLongPressFired) rawDownX else mapX(e.getX(index))
-        val y = if (rawLongPressFired) rawDownY else mapY(e.getY(index))
-        runtime.touchMove(x, y, id)
-        frameDirty = true
-        flushFrame()
-        runtime.touchUp(x, y, id)
-        frameDirty = true
-        lastPos.remove(id)
-        Log.i(TAG, "rawTouch up id=$id desk=${x.toInt()},${y.toInt()} longPress=$rawLongPressFired")
-        return floatArrayOf(x, y)
+        // 同向双指是滚动/滑动手势；只有两指位移明显相反才是捏合，
+        // 否则双指上滑时手指间距的小漂移会被误判成捏合。
+        val dx0 = e.getX(0) - rawPinchStartX0
+        val dy0 = e.getY(0) - rawPinchStartY0
+        val dx1 = e.getX(1) - rawPinchStartX1
+        val dy1 = e.getY(1) - rawPinchStartY1
+        val moved0 = dx0 * dx0 + dy0 * dy0 > touchSlop * touchSlop
+        val moved1 = dx1 * dx1 + dy1 * dy1 > touchSlop * touchSlop
+        if (moved0 && moved1 && dx0 * dx1 + dy0 * dy1 >= 0f) return false
+        return true
     }
 
     private fun rawTouch(e: MotionEvent): Boolean {
         val action = e.actionMasked
-        if (action == MotionEvent.ACTION_DOWN || !geomLatched) beginRawGesture()
 
-        when (action) {
-            MotionEvent.ACTION_DOWN -> {
-                rawDownViewX = e.getX(e.actionIndex)
-                rawDownViewY = e.getY(e.actionIndex)
-                rawDownX = mapX(rawDownViewX)
-                rawDownY = mapY(rawDownViewY)
-                rawTouchBegin(e, e.actionIndex)
-                if (activeIds.size == 1)
-                    view.postDelayed(rawLongPressRunnable, longPressTimeout)
-            }
-
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                cancelRawLongPress()   // 多指 = 滚轮/捏合，不可能是长按
-                rawTouchBegin(e, e.actionIndex)
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                // 长按已成立：本手势剩下的部分一律不转发，抬手时只补一次右键。
-                if (!rawLongPressFired) {
-                    // 历史采样先发：高速滑动时 Android 会把多个采样合并进一个 MotionEvent。
-                    for (h in 0 until e.historySize) {
-                        for (i in 0 until e.pointerCount) {
-                            val id = e.getPointerId(i)
-                            if (!activeIds.contains(id)) continue
-                            val x = mapX(e.getHistoricalX(i, h))
-                            val y = mapY(e.getHistoricalY(i, h))
-                            lastPos[id] = floatArrayOf(x, y)
-                            runtime.touchMove(x, y, id)
-                            frameDirty = true
-                        }
-                    }
-
-                    val present = HashSet<Int>(e.pointerCount)
-                    for (i in 0 until e.pointerCount) {
-                        val id = e.getPointerId(i)
-                        present.add(id)
-                        if (!activeIds.contains(id)) continue
-                        val vx = e.getX(i)
-                        val vy = e.getY(i)
-                        val x = mapX(vx)
-                        val y = mapY(vy)
-                        lastPos[id] = floatArrayOf(x, y)
-                        runtime.touchMove(x, y, id)
-                        frameDirty = true
-                        if (activeIds.size == 1 &&
-                            (abs(vx - rawDownViewX) > rawLongPressSlop ||
-                                abs(vy - rawDownViewY) > rawLongPressSlop)
-                        ) cancelRawLongPress()
-                    }
-
-                    // Android 有时不发 POINTER_UP/UP：按 X11 的做法在 MOVE 里清理，
-                    // 但**必须用最后已知坐标**收尾 —— 以前这里是 0,0，等于把手指瞬移到左上角。
-                    for (id in activeIds.filterNot { present.contains(it) }) {
-                        val p = lastPos[id] ?: continue
-                        Log.i(TAG, "rawTouch stale id=$id @ ${p[0].toInt()},${p[1].toInt()}")
-                        runtime.touchMove(p[0], p[1], id)
-                        runtime.touchUp(p[0], p[1], id)
-                        frameDirty = true
-                        activeIds.remove(id)
-                        lastPos.remove(id)
-                    }
-
-                    if (rawMoves++ % 12 == 0 || e.historySize > 2) {
-                        Log.i(TAG, "rawTouch move #${rawMoves} ptr=${e.pointerCount} " +
-                            "hist=${e.historySize} " +
-                            "view=${e.x.toInt()},${e.y.toInt()} " +
-                            "desk=${mapX(e.x).toInt()},${mapY(e.y).toInt()}")
-                    }
-                }
-            }
-
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                cancelRawLongPress()
-                val wantRightClick = rawLongPressFired && action == MotionEvent.ACTION_UP
-                rawTouchEnd(e, e.actionIndex)
-                if (wantRightClick) {
-                    emitRightClick(rawDownX, rawDownY)
-                    rawLongPressFired = false
-                }
-            }
-
-            MotionEvent.ACTION_CANCEL -> {
-                cancelRawLongPress()
-                for (i in 0 until e.pointerCount) {
-                    val id = e.getPointerId(i)
-                    if (!activeIds.remove(id)) continue
-                    val p = lastPos[id] ?: continue
-                    runtime.touchMove(p[0], p[1], id)
-                    runtime.touchUp(p[0], p[1], id)
-                    frameDirty = true
-                }
-                activeIds.clear()
-                lastPos.clear()
-                rawLongPressFired = false
-                Log.i(TAG, "rawTouch cancel")
+        if (action == MotionEvent.ACTION_DOWN) {
+            refreshGeometry()
+            resetRawPinchState()
+            // 上一次手势如果因 Android 丢 UP 而残留，先按最后坐标收掉，避免复用的 slot 卡死。
+            if (activeIds.isNotEmpty()) {
+                endRawTouches()
             }
         }
 
-        if (activeIds.isEmpty()) geomLatched = false
-        flushFrame()
-        return true
-    }
+        // 捏合已经呼出/收起小键盘：本次手势剩余 MOVE/UP 全部截断，
+        // 但不能在 POINTER_UP 就提前解除，否则残留的那一根手指会继续送给桌面。
+        if (rawSuppressAfterPinch) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                resetRawPinchState()
+            }
+            rawFlushFrame()
+            return true
+        }
 
-    /** 长按的右键：指针先落到菜单位置，再按下/抬起右键（顺序反了菜单会开在旧位置）。 */
-    private fun emitRightClick(x: Float, y: Float) {
-        runtime.moveCursorTo(x, y)
-        runtime.button(WdBridge.Input.BTN_RIGHT, true)
-        runtime.button(WdBridge.Input.BTN_RIGHT, false)
-        Log.i(TAG, "rawTouch right click @ ${x.toInt()},${y.toInt()}")
+        if (action == MotionEvent.ACTION_MOVE) {
+            if (rawPinchDetected(e)) {
+                val current = HashMap<Int, FloatArray>(e.pointerCount)
+                for (i in 0 until e.pointerCount) {
+                    current[e.getPointerId(i)] = floatArrayOf(
+                        rawMapX(e.getX(i)),
+                        rawMapY(e.getY(i)),
+                    )
+                }
+                endRawTouches(current)
+                rawPinchFired = true
+                rawSuppressAfterPinch = true
+                rawFlushFrame()
+                Log.i(TAG, "rawTouch pinch -> toggle key bar")
+                onPinch?.invoke()
+                return true
+            }
+
+            val present = HashSet<Int>(e.pointerCount)
+            for (i in 0 until e.pointerCount) {
+                val id = e.getPointerId(i)
+                present.add(id)
+                val viewX = e.getX(i)
+                val viewY = e.getY(i)
+                val x = rawMapX(viewX)
+                val y = rawMapY(viewY)
+                rawLastPos[id] = floatArrayOf(x, y)
+                runtime.touchMove(x, y, id)
+                rawFrameDirty = true
+            }
+
+            // X11 的“Android 偶尔不发 UP”兜底：只清掉当前 MotionEvent 里不存在的手指。
+            for (id in activeIds.filterNot { present.contains(it) }) {
+                val pos = rawLastPos[id] ?: continue
+                runtime.touchUp(pos[0], pos[1], id)
+                rawFrameDirty = true
+                activeIds.remove(id)
+                rawLastPos.remove(id)
+            }
+        } else {
+            val index = e.actionIndex
+            val id = e.getPointerId(index)
+            val x = rawMapX(e.getX(index))
+            val y = rawMapY(e.getY(index))
+            when (action) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                        if (e.pointerCount == 2) {
+                            rawPinchStartSpan = spanBetween(e)
+                            rawPinchStartX0 = e.getX(0)
+                            rawPinchStartY0 = e.getY(0)
+                            rawPinchStartX1 = e.getX(1)
+                            rawPinchStartY1 = e.getY(1)
+                        } else {
+                            rawPinchStartSpan = 0f
+                        }
+                        rawPinchFired = false
+                    }
+                    activeIds.add(id)
+                    rawLastPos[id] = floatArrayOf(x, y)
+                    runtime.touchDown(x, y, id)
+                    rawFrameDirty = true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                    activeIds.remove(id)
+                    rawLastPos.remove(id)
+                    // InputEventSender.sendTouchEvent(): End 之前先发同坐标 Update，
+                    // 两条事件留在同一批里，由下面唯一的 TOUCH_FRAME 收尾。
+                    runtime.touchMove(x, y, id)
+                    runtime.touchUp(x, y, id)
+                    rawFrameDirty = true
+
+                    if (action == MotionEvent.ACTION_UP) {
+                        resetRawPinchState()
+                    } else if (action == MotionEvent.ACTION_POINTER_UP) {
+                        rawPinchStartSpan = 0f
+                    } else if (action == MotionEvent.ACTION_CANCEL) {
+                        // Android 的 CANCEL 只带 actionIndex；把其余已按下 pointer 一并结束，
+                        // 防止 Anland 的 touch slot 泄漏。
+                        endRawTouches()
+                        resetRawPinchState()
+                    }
+                }
+            }
+        }
+
+        rawFlushFrame()
+        return true
     }
 }

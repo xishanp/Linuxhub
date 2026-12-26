@@ -198,6 +198,12 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun sharedGpuEnvCarriesFirefoxNoSealsCompatibilityForEveryGuestProcess() {
+        val source = java.io.File("src/main/java/com/doro/terminal/shell/linux/HuskRuntime.kt").readText()
+        assertTrue(source.contains("add(\"!MOZ_SHM_NO_SEALS=1\")"))
+    }
+
+    @Test
     fun hardwareSessionProfilesNeverFallBackToSoftware() {
         listOf(
             GpuRenderMode.PANVK to "doro_gpu_mode=panvk",

@@ -142,6 +142,9 @@ class GuestAppActivity : ComponentActivity() {
             if (fullscreen) hide(WindowInsetsCompat.Type.systemBars())
             else show(WindowInsetsCompat.Type.systemBars())
         }
+        // 独立应用模式也要让系统输入法真实参与窗口 inset；否则全屏沉浸态下
+        // IME 即使被拉起，按键条和画面也不会为软键盘让位。
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (fullscreen) (
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -391,10 +394,13 @@ private fun GuestAppScreen(
 
     val showKeyboard: () -> Unit = {
         lorieView?.let { view ->
-            val targetView = com.doro.terminal.shell.wd.WdIme.target ?: view
-            targetView.requestFocus()
-            context.getSystemService(InputMethodManager::class.java)
-                ?.showSoftInput(targetView, InputMethodManager.SHOW_IMPLICIT)
+            // WD 画布走挂进窗口的 1x1 转发锚点；只有没有 WD 锚点时（例如 X11
+            // 上游 LorieView 自己的 InputConnection）才直接对画布请求输入法。
+            if (!com.doro.terminal.shell.wd.WdIme.showForHost(view)) {
+                view.requestFocus()
+                context.getSystemService(InputMethodManager::class.java)
+                    ?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            }
         }
     }
 

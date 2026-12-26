@@ -68,7 +68,7 @@ internal object XiaomiIslandNotifier {
         if (!isHyperOsIslandSupported(context)) return false
         return runCatching {
             // 首页同款透明无边框标志；不要用带底板的启动器图标。
-            val icon = Icon.createWithResource(context, R.drawable.home_linuxhub_mark)
+            val icon = Icon.createWithResource(context, R.mipmap.ic_launcher_linuxhub_foreground)
             builder.addExtras(
                 Bundle().apply {
                     putString(PARAM_KEY, buildParamJson(title, content))

@@ -3,12 +3,12 @@
 > 给下一个会话（和我自己）看的：当前状态、发版铁律、待办清单、踩过的坑。
 > 每次动发版或桌面栈之前，先读这一页。
 
-## 一、当前状态（Myth-Poseidon 205）
+## 一、当前状态（Myth-Apollo 207）
 
-- 发布：GitHub Release tag `myth-poseidon`，versionName **Myth-Poseidon**，versionCode **205**
-- 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.46**，呈现 **HuskWD 0.1.9**
+- 发布：GitHub Release tag `myth-apollo`，versionName **Myth-Apollo**，versionCode **207**
+- 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.49**，呈现 **HuskWD 1.0.0**
 - 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
-- 当前正式 APK 与 SHA-256 以 [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-poseidon) 和 [README.md](README.md) 为准
+- 当前正式 APK 与 SHA-256 以 [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-apollo) 和 [README.md](README.md) 为准
 - 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 
@@ -18,9 +18,9 @@
    ```sh
    sh ./gradlew :app:assembleRelease -x lintVitalRelease --no-daemon
    ```
-2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 205` / `Myth-Poseidon`、Husk `0.0.46`、HuskWD `0.1.9` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
-3. 当前版本 tag 为 `myth-poseidon`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
-4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-poseidon` 核对 asset 的 `digest=`。
+2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 207` / `Myth-Apollo`、Husk `0.0.49`、HuskWD `1.0.0` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
+3. 当前版本 tag 为 `myth-apollo`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
+4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-apollo` 核对 asset 的 `digest=`。
 5. 旧包不要删；历史 Myth-Prometheus（201）的 X11 构建步骤不再适用于当前 Husk 主线。
 
 ## 三、待办清单（都能做，按优先级；用户说晚点弄）

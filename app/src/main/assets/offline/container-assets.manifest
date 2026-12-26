@@ -1,5 +1,5 @@
 # linuxhub-container-assets-v1
-revision	2026-12-21-apt-husk0045-v1
+revision	2026-12-26-ding-touch-rootcoords-v2
 file	etc/apt/sources.list	0644	e7b1ed84ab173c99fa37f3263aa1345eb72a66ff1ec23cad126a6223144ac38f
 file	etc/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
 file	etc/hostname	0644	6fe4b374e2cd483bd49df0060b5352ffa8673ed8c52937771d74428937e46944
@@ -11,10 +11,10 @@ file	etc/skel/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa70981
 file	home/@HOME@/.bashrc	0644	64e6d4e15be64fb053c1e7f98fe3fa3bb415087ca3558106a55520aaf28491f3
 file	home/@HOME@/.config/dconf/user	0644	93fdea906257607ccc0099e412b5034016096e0fa18912897a4e460da184cc26
 file	home/@HOME@/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
-file	usr/bin/gnome-control-center	0755	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
+file	usr/bin/gnome-control-center	0644	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
 file	usr/lib/aarch64-linux-gnu/gnome-terminal/gschemas.compiled	0644	a5234f73de28e0f0d0e840e412ddb22d61eca564ef185f2837cbbcd9668b2a2f
-file	usr/local/bin/doro-fetch	0755	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
-file	usr/local/share/linuxhub/apply-ubuntu-defaults.sh	0755	d2fc6e905d65554cc3c21c0726404f3fefc10cb2ad0d0e837345aebff40eb7e8
+file	usr/local/bin/doro-fetch	0644	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
+file	usr/local/share/linuxhub/apply-ubuntu-defaults.sh	0644	d2fc6e905d65554cc3c21c0726404f3fefc10cb2ad0d0e837345aebff40eb7e8
 file	usr/local/share/linuxhub/codebuddy-runtime	0644	f750a40f307f121f1fdcef6a4186c8bb0bbb6a58ff2e801011c08b3573322027
 file	usr/local/share/linuxhub/fastfetch-logo.txt	0644	80b660cc584da1582d6fa41349ffc6294e814f540a748c2a4d810656f780a07c
 file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa9850641d1a996c0adb6a0b6b835d926b9b24a25ec9b4466
@@ -25,6 +25,9 @@ file	usr/share/glib-2.0/schemas/99-husk-look.gschema.override	0644	303b708b8a03b
 file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	aee20b049182a7b7580842df10cff24520617e77aeec6a54e07d58d9b184f7be
 file	usr/share/glib-2.0/schemas/org.gnome.Terminal.gschema.xml	0644	b06cdeaddb2536086eef20e656d50e288b7325fa8d4326e9288f937a8da8baaf
 file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72267d145ef5bff511df20bc336ae6c21855e86e7d23a67d5eae64335297607
+file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js	0644	fd8497464802bfbc2a65044023ec8eb9c7837004ba4f001b60b97f417ff123f1
+file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopManager.js	0644	4e5f52969b3323ef074a95e885762265886a9a070c1ebba57825958cd492d1c2
+file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/stackItem.js	0644	3571d2cc858fc5218d3b82440fa4d67a897f3fb3d0695285eb7d55b29c661ae7
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_InRelease	0644	36f1aef93e23f340616aa13d86a4cd6927cd74213e2b0dcd7fb6238140d314b7
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_main_binary-arm64_Packages	0644	0cd332ea62018b423d421c09732fad2daf358cfdd34e08a32e19b75a5124c1f1
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages	0644	fa8e1bf1238b3d4b0e9eb11dddfe67eae6751761c53b2b890f90bd69667fb29a
@@ -45,5 +48,3 @@ file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_main_binary-
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_multiverse_binary-arm64_Packages	0644	8366aff857c36873ea82b5569ed3ec0278c8c73fb78c81cead476666ddf0760c
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_restricted_binary-arm64_Packages	0644	6672845e00c74d21cbe84478a57c5eba1826bf96d9f14a0f759d3b7f5fd7b287
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_universe_binary-arm64_Packages	0644	adb1c01115c3b11d2a5cde43b17ce3c53fa7cc48f834b930f63910d2c7dc74f5
-delete	usr/local/share/linuxhub/fastfetch-logo-desktop.txt
-delete	usr/local/share/linuxhub/fastfetch-logo-small.txt

@@ -1,6 +1,8 @@
 package com.doro.terminal.shell.wd
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Color
 import android.text.InputType
 import android.util.Log
@@ -10,8 +12,11 @@ import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * 手机系统输入法（软键盘）→ anland `INPUT_TYPE_TEXT_INPUT`。
@@ -64,6 +69,22 @@ internal class WdIme(
         @Volatile
         private var hostView: View? = null
 
+        /** 每个画布对应自己的 1x1 输入法锚点，避免多任务之间共用脱离窗口的旧锚点。 */
+        private val instances =
+            java.util.WeakHashMap<View, java.lang.ref.WeakReference<WdIme>>()
+
+        /**
+         * 显式请求当前画布对应的系统输入法。
+         *
+         * 输入法锚点必须已经挂进窗口；画布刚创建时 parent 还是 null，不能只把
+         * 一个未 attach 的 EditText 记到静态 target 上就调用 showSoftInput。
+         */
+        fun showForHost(host: View): Boolean {
+            val ime = synchronized(instances) { instances[host]?.get() } ?: return false
+            ime.requestSoftKeyboard()
+            return true
+        }
+
         /**
          * 软键盘是否真的显示着。
          *
@@ -106,10 +127,98 @@ internal class WdIme(
     }
 
     init {
-        (host.parent as? ViewGroup)?.addView(hiddenInput)
-        target = hiddenInput
+        synchronized(instances) {
+            instances[host] = java.lang.ref.WeakReference(this)
+        }
+        hiddenInput.isFocusable = true
+        hiddenInput.isFocusableInTouchMode = true
+        hiddenInput.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         hiddenInput.setOnFocusChangeListener { _, hasFocus -> anchorFocused = hasFocus }
         hostView = host
+        host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                attachAnchor()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                detachAnchor()
+            }
+        })
+        if (host.isAttachedToWindow) attachAnchor() else host.post { attachAnchor() }
+    }
+
+    /**
+     * 把 1x1 锚点挂到真正的窗口根 View 上。
+     *
+     * Compose AndroidView 的 factory 执行时 LorieView 还没加入窗口，host.parent 是
+     * null；之前直接 `(host.parent as? ViewGroup)?.addView(...)` 等于什么都没做，
+     * 后续 showSoftInput 只能对一个未 attach 的 EditText 空调用。
+     */
+    private fun attachAnchor(): Boolean {
+        if (hiddenInput.isAttachedToWindow) return true
+        if (!host.isAttachedToWindow) return false
+        val root = host.rootView as? ViewGroup ?: return false
+        (hiddenInput.parent as? ViewGroup)?.removeView(hiddenInput)
+        hiddenInput.layoutParams = FrameLayout.LayoutParams(1, 1)
+        root.addView(hiddenInput)
+        target = hiddenInput
+        return hiddenInput.isAttachedToWindow
+    }
+
+    private fun detachAnchor() {
+        (hiddenInput.parent as? ViewGroup)?.removeView(hiddenInput)
+        anchorFocused = false
+        if (target === hiddenInput) target = null
+    }
+
+    private fun requestSoftKeyboard() {
+        val wasAttached = hiddenInput.isAttachedToWindow
+        if (!attachAnchor()) {
+            host.postDelayed({ requestSoftKeyboard() }, 32L)
+            return
+        }
+        if (!wasAttached) {
+            hiddenInput.post { requestSoftKeyboardNow() }
+        } else {
+            requestSoftKeyboardNow()
+        }
+    }
+
+    private fun requestSoftKeyboardNow() {
+        if (!hiddenInput.isAttachedToWindow) {
+            attachAnchor()
+            if (!hiddenInput.isAttachedToWindow) return
+        }
+        hiddenInput.visibility = View.VISIBLE
+        if (!hiddenInput.hasFocus()) {
+            if (!hiddenInput.requestFocus()) hiddenInput.requestFocusFromTouch()
+        }
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        val accepted = imm?.showSoftInput(hiddenInput, InputMethodManager.SHOW_IMPLICIT) == true
+        Log.i(
+            TAG_IME,
+            "showSoftInput attached=${hiddenInput.isAttachedToWindow} " +
+                "focused=${hiddenInput.hasFocus()} accepted=$accepted",
+        )
+        if (accepted) return
+        // 少数 ROM 在焦点刚切换的那一帧返回 false，等窗口完成一次 focus 再试；
+        // 仍不接受时走 WindowInsetsController，避免只依赖 IMM 的 OEM 分支差异。
+        hiddenInput.postDelayed({
+            if (!hiddenInput.isAttachedToWindow) return@postDelayed
+            if (!hiddenInput.hasFocus()) hiddenInput.requestFocus()
+            val retried = imm?.showSoftInput(hiddenInput, InputMethodManager.SHOW_IMPLICIT) == true
+            if (!retried) showImeViaInsets()
+        }, 60L)
+    }
+
+    private fun showImeViaInsets() {
+        var current: Context? = context
+        while (current is ContextWrapper && current !is Activity) current = current.baseContext
+        val activity = current as? Activity ?: return
+        runCatching {
+            WindowCompat.getInsetsController(activity.window, hiddenInput)
+                .show(WindowInsetsCompat.Type.ime())
+        }.onFailure { Log.w(TAG_IME, "show IME via insets failed", it) }
     }
 
     /**

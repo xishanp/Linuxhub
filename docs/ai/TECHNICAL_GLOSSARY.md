@@ -40,8 +40,8 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **MediaCodec** | Android hardware media codec used for the optional Android app GNOME window-view stream and remote desktop video. |
 | **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays for running Android apps as GNOME window views. It is not required for the Linux desktop itself. |
 | **`.lhapp`** | Optional application package format distributed through `linuxhub-apps`; used for Electron-family and other applications that are not baked into the system image. |
-| **Myth-Poseidon** | Current GNOME desktop release name (`versionCode 205`) for LinuxHub 2.0. |
-| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public Greek-mythology release name. The current pair is `205` / `Myth-Poseidon`. |
+| **Myth-Apollo** | Current GNOME desktop release name (`versionCode 207`) for LinuxHub 2.0. |
+| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public Greek-mythology release name. The current pair is `207` / `Myth-Apollo`. |
 | **KDE line** | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland output backend sharing HuskWD. It is in grayscale testing and is not the stable shipping desktop. |
 | **Universal PanVK** | The new-generation `panvk-kbase-android` Mali Vulkan driver asset covering Mali arch v6–v14; used by default, with legacy FristOneRR only for authoritative `arch <= 9`. |
 | **Authoritative probe** | The LinuxHub kbase probe that reads `RAW_GPU_ID` and reports arch with `authority=authoritative_arch`. Device-name fallback is diagnostic only. |
