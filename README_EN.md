@@ -74,13 +74,6 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 
 > Initialisation flow and upgrade retention rules are detailed under [Initialisation, upgrades and system integration](#initialisation-upgrades-and-system-integration).
 
-### Companion privileged apps (official builds)
-
-Shipped alongside this repository's Release as unmodified official APKs (not re-signed or repackaged):
-
-- **Shizuku v13.6.0** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-apollo/shizuku-v13.6.0.r1086.2650830c-release.apk)): optional authorisation tool. It gives **Lab → Native APK apps** shell / ADB-level access so selected Android apps run as GNOME window views through VirtualDisplay + MediaCodec. The Linux desktop itself does not depend on Shizuku.
-- **Brevent v4.2.32.1** ([download](https://github.com/xishanp/Linuxhub/releases/download/myth-apollo/Brevent-v4.2.32.1.apk)): optional background-process manager for app standby / blacklist rules, reducing the risk of LinuxHub or its container being killed while in the background or with the screen off. It is not required to run the desktop and does not promise to bypass system limits.
-
 ## Core features
 
 ### GNOME desktop edition of Ubuntu

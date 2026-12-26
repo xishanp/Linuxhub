@@ -74,13 +74,6 @@
 
 > 初始化流程与升级保留规则见[初始化、升级与系统集成](#初始化升级与系统集成)。
 
-### 配套权限应用（官方正式版）
-
-随本仓库 Release 一并提供，均为官方原始 APK，未重签、未改包：
-
-- **Shizuku v13.6.0**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-apollo/shizuku-v13.6.0.r1086.2650830c-release.apk)）：可选授权工具。为「实验室 → 原生 APK 应用」提供 shell / ADB 级权限，让选中的安卓应用通过 VirtualDisplay + MediaCodec 以 GNOME 窗口视图运行。Linux 桌面本身不依赖 Shizuku。
-- **黑域 / 黑阈（Brevent）v4.2.32.1**（[下载](https://github.com/xishanp/Linuxhub/releases/download/myth-apollo/Brevent-v4.2.32.1.apk)）：可选后台进程管理工具。用于管理应用后台驻留 / 黑名单，降低 LinuxHub 或容器在后台、息屏时被系统杀掉的风险。它不是运行桌面所必需的权限，也不承诺绕过系统限制。
-
 ## 核心功能
 
 ### GNOME 桌面版 Ubuntu
