@@ -76,10 +76,10 @@
 
 ## 镜像审计（重打后）
 
-- `app/src/main/assets/offline/container-assets.tar`：45 个条目，未命中这三个 helper，也未命中 `doro-x11`、XFCE、Plank、Thunar 名称。
+- `app/src/main/assets/offline/container-assets.tar`：48 个 payload 条目，未命中这三个 helper，也未命中 `doro-x11`、XFCE、Plank、Thunar 名称。
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin`：
-  - 大小 `1,583,614,990` 字节，115,825 个条目，未压缩大小 `4,482,099,200` 字节。
-  - SHA-256 `bc14950176301ca364856b5dc81edf53e57fe8fcfdad2b3f3b6337e64fb315a2`。
+  - 大小 `1,583,614,616` 字节，115,825 个条目，未压缩大小 `4,482,119,680` 字节。
+  - SHA-256 `ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9`。
   - 不含 `doro-x11-*`、`doro-start-plank`、`doro-refresh-launchers`、旧 `linuxhub-deb-installer` 或 `usr/share/plank`。
   - 不含 `husk-android-window`；它和另外两个现役 helper 仍由 APK 在初始化/启动时从 `desktop/profile/` 复制到容器。
   - `dpkg status` 中没有 XFCE/Plank/Thunar/xfwm4/xfdesktop/xfconf/genmon 包，也没有对应桌面可执行文件；镜像中的 `Yaru*/xfwm4` 和 Humanity 的 `xfce-*` 图标是 Ubuntu 主题/图标包的兼容资源，不是 LinuxHub 的 XFCE 代码。
