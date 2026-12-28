@@ -1718,22 +1718,22 @@ static void *present_main_body(void *arg)
     }
     LOGI("Surface 已稳定为 %dx%d（桌面请求 %ux%u）",
          screen_w, screen_h, s->width, s->height);
-    /* 正规分辨率：本地路径一律保留设置算出的桌面尺寸（native 会话启动时传的
+    /* 正规分辨率：本地路径保留设置算出的桌面尺寸（native 会话启动时传的
      * 就是视图尺寸，因此行为不变）。只有编码器目标仍以编码 Surface 尺寸为准。
-     * 旧的“Surface 尺寸覆盖桌面尺寸”就是 exact/custom/scaled 全被拉满的根因。 */
+     * SurfaceView 的显示尺寸由 Compose 按等比视口摆放（黑边在 View 外），
+     * direct 路径的 BufferQueue 缓冲按桌面尺寸配置，SurfaceFlinger 负责把
+     * 缓冲缩放到 SurfaceView 的显示矩形；不再让 Surface 尺寸覆盖桌面分辨率。 */
     if (target_kind == TARGET_ENCODER) {
         s->width = (uint32_t)screen_w;
         s->height = (uint32_t)screen_h;
-    } else if (!newgen_host_present || s->width == 0 || s->height == 0) {
-        /* direct 路径：guest 直接渲染进 SurfaceView 的 BufferQueue，缓冲尺寸
-         * 必须等于 Surface 尺寸，这是它原本的语义。 */
+    } else if (s->width == 0 || s->height == 0) {
+        /* 没有显式桌面尺寸时才退回 Surface 尺寸（兼容旧的 nativeStart 调用）。 */
         s->width = (uint32_t)screen_w;
         s->height = (uint32_t)screen_h;
     } else {
-        /* host-ahb 路径（本机）：桌面缓冲保持设置分辨率（native=视图尺寸），
-         * remote_blit 再按 viewport 等比显示到 Surface 上，不再拉伸成满屏。 */
-        LOGI("WD 本地显示：桌面缓冲 %ux%u，Surface %dx%d（按视口等比显示）",
-             s->width, s->height, screen_w, screen_h);
+        LOGI("WD 本地显示：桌面缓冲 %ux%u，Surface %dx%d（%s）",
+             s->width, s->height, screen_w, screen_h,
+             newgen_host_present ? "宿主 AHB 视口等比显示" : "BufferQueue 等比缩放");
     }
 
     /* 新驱动本地 SurfaceView 和远程编码器都走宿主自有线性 AHB 环：
@@ -1783,7 +1783,9 @@ static void *present_main_body(void *arg)
          * 线程才开始 dequeue，避免恰好在 acquiredCount 打满时误判无槽。 */
         usleep(350 * 1000);
     } else {
-        ANativeWindow_setBuffersGeometry(win, screen_w, screen_h,
+        /* direct 路径：缓冲按桌面分辨率出图，SurfaceView 的显示矩形由 Compose
+         * 按同一比例摆好，SurfaceFlinger 将缓冲缩放到该矩形，黑边在 View 外。 */
+        ANativeWindow_setBuffersGeometry(win, (int32_t)s->width, (int32_t)s->height,
                                          AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
         /* BLASTBufferQueue owns the real slot count; setBufferCount(1) only returns
          * another wrapper/fd from its existing pool. Keep at least the dequeued
@@ -2732,6 +2734,25 @@ Java_com_doro_terminal_shell_wd_WdBridge_nativeDetach(JNIEnv *env, jclass clazz,
     pthread_mutex_unlock(&g_lock);
     LOGI("WD 已摘下 SurfaceView（daemon 继续监听）session=%lld", (long long)session_id);
     return JNI_TRUE;
+}
+
+/* 桌面缓冲分辨率：与 SurfaceView 的显示尺寸解耦（exact/custom/scaled 时
+ * 由 Compose 把 SurfaceView 摆成等比视口，SurfaceFlinger 缩放到该矩形）。 */
+JNIEXPORT void JNICALL
+Java_com_doro_terminal_shell_wd_WdBridge_nativeSetDesktopSize(JNIEnv *env, jclass clazz,
+                                                              jint width, jint height,
+                                                              jlong session_id)
+{
+    (void)env;
+    (void)clazz;
+    struct session *s = session_get(session_id);
+    if (!s || width <= 0 || height <= 0)
+        return;
+    pthread_mutex_lock(&g_lock);
+    s->width = (uint32_t)width;
+    s->height = (uint32_t)height;
+    pthread_mutex_unlock(&g_lock);
+    LOGI("WD 桌面缓冲尺寸设为 %dx%d session=%lld", width, height, (long long)session_id);
 }
 
 /* Anland/WD 正规分辨率：guest 缓冲按设置分辨率出图，宿主在 Surface 上按

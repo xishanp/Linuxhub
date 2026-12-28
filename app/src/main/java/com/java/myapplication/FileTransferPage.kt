@@ -86,6 +86,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Properties
 
 /**
  * 文件传输。
@@ -98,8 +99,8 @@ import java.io.File
  * `LinuxHubPressable` 的弹簧缩放。不要另立一套样式。
  */
 
-private val FtAccent = Color(0xFF2E9D57)
-private val FtWarn = Color(0xFFB25000)
+private val FtAccent: Color get() = AppPalette.statusGood
+private val FtWarn: Color get() = AppPalette.statusWarning
 
 internal enum class TransferPhase { PENDING, RUNNING, DONE, FAILED }
 
@@ -503,9 +504,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
     val paths = remember(context) { ContainerPaths(context) }
     val androidRoot = remember { File("/storage/emulated/0") }
     val linuxRoot = remember(paths) { paths.rootfsDir }
-    val linuxHome = remember(linuxRoot) {
-        File(linuxRoot, "home/husk").takeIf { it.isDirectory } ?: linuxRoot
-    }
+    val linuxHome = remember(context, linuxRoot) { resolveLinuxHome(paths) }
 
     // 每栏一条历史 + 游标：像 MT 一样，‹ › 是当前栏的后退/前进，不是全局的。
     var androidHistory by remember { mutableStateOf(listOf(androidRoot)) }
@@ -605,9 +604,10 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
 
     fun selectedFiles() = selection.mapNotNull { File(dirOf(side), it).takeIf(File::exists) }
 
-    fun deleteSelected() {
-        if (selection.isEmpty()) return
-        selectedFiles().forEach { runCatching { it.deleteRecursively() } }
+    fun deleteFiles(fallback: File? = null) {
+        val files = selectedFiles().ifEmpty { listOfNotNull(fallback) }
+        if (files.isEmpty()) return
+        files.forEach { runCatching { it.deleteRecursively() } }
         selection = emptySet()
         reloadTick++
     }
@@ -643,7 +643,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         Row(Modifier.fillMaxWidth().weight(1f)) {
             PaneColumn(
                 sideLabel = "安卓",
-                path = displayPath(androidDir, androidRoot, PaneSide.ANDROID),
+                path = displayPath(androidDir, androidRoot, PaneSide.ANDROID, linuxHome),
                 root = androidRoot,
                 dir = androidDir,
                 entries = androidEntries,
@@ -658,7 +658,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             Box(Modifier.width(1.dp).fillMaxHeight().background(AppleHairline.copy(alpha = 0.7f)))
             PaneColumn(
                 sideLabel = "Linux",
-                path = displayPath(linuxDir, linuxRoot, PaneSide.LINUX),
+                path = displayPath(linuxDir, linuxRoot, PaneSide.LINUX, linuxHome),
                 root = linuxRoot,
                 dir = linuxDir,
                 entries = linuxEntries,
@@ -709,7 +709,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             },
             onRename = { menuTarget = null; renameTarget = target },
             onInfo = { menuTarget = null; infoTarget = target },
-            onDelete = { menuTarget = null; deleteSelected() },
+            onDelete = { menuTarget = null; deleteFiles(target) },
             onShare = { menuTarget = null; shareFile(context, target) },
         )
     }
@@ -1399,7 +1399,7 @@ private fun GlassAction(
     blurRadius: Dp = GlassStyle.elevatedBlurRadius,
     onClick: () -> Unit,
 ) {
-    val tint = if (danger) Color(0xFFB91C1C) else AppleInk
+    val tint = if (danger) AppPalette.statusDanger else AppleInk
     // 弹层里的每个操作也是玻璃：外框有折射、里面却是一块死色块，看着就是两张皮。
     // 这里用同一个 GlassPane（圆角 14dp），危险项只加一层淡红 tint，不改材质。
     LinuxHubPressable(
@@ -1616,12 +1616,39 @@ private val LinuxDirLabels = mapOf(
 private fun entryLabel(file: File, root: File): String =
     LinuxDirLabels[file.name] ?: file.name
 
-private fun displayPath(dir: File, root: File, side: PaneSide): String {
+/**
+ * FileTransferPage runs in the Android host process, so it must resolve the same
+ * home directory the guest session uses. Never hardcode `home/husk`: the rootfs
+ * image ships a skeleton `/home/husk`, while the initialized account can be any
+ * valid username (for example `/home/qwer`) and that is where GNOME/XDG dirs live.
+ */
+private fun resolveLinuxHome(paths: ContainerPaths): File {
+    val rootfs = paths.rootfsDir
+    val username = runCatching {
+        if (!paths.configFile.isFile) return@runCatching null
+        Properties().apply {
+            paths.configFile.inputStream().use(::load)
+        }.getProperty("username")?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+    if (username != null) {
+        val configured = File(rootfs, "home/$username")
+        if (configured.isDirectory) return configured
+    }
+    val homes = File(rootfs, "home").listFiles()?.filter { it.isDirectory }.orEmpty()
+    return when {
+        homes.size == 1 -> homes[0]
+        else -> homes.firstOrNull { it.name != "husk" } ?: homes.firstOrNull() ?: rootfs
+    }
+}
+
+private fun displayPath(dir: File, root: File, side: PaneSide, linuxHome: File? = null): String {
     val path = dir.absolutePath
     if (side == PaneSide.ANDROID) return if (path.endsWith("/")) path else "$path/"
-    val home = "/home/husk"
-    if (path == home) return "~"
-    if (path.startsWith("$home/")) return "~" + path.removePrefix(home)
+    val home = linuxHome?.absolutePath
+    if (home != null) {
+        if (path == home) return "~"
+        if (path.startsWith("$home/")) return "~" + path.removePrefix(home)
+    }
     if (path == root.absolutePath) return "/"
     return path.removePrefix(root.absolutePath).ifBlank { "/" }
 }

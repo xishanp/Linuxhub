@@ -41,11 +41,12 @@ universal 新驱动默认使用本目录；只有 kbase `RAW_GPU_ID` 权威判�
 `bmdhacks/malisx2`（v7/v9/v11，最活跃）、`wonderkast02/panvk-g720-kbase-csf`（v10/v12）、
 `Noysz/panvk-g99-jm`（v9）、`LukeValen/panvk-mali-g52`（v7）、`FristOneRR-Panvk-Source`（JM 基础）。
 
-## 2026-12-15 实机状态
+## 2026-12-28 实机状态
 
 - 用户实机确认：天玑 8200（Mali-G610 / v10）、天玑 8300 系（Mali-G615 / v11）、**V12 整档**（G720 MC12，含天玑 9300 / 9300+ / 9400E）与 **V13 整档**（G925 MC12，含天玑 9400 / 9500S）均可正常进入 GNOME 并使用。
+- 2026-12-28 短视频平台用户反馈：天玑 9000S（Mali-G710 / v10）、天玑 9200（Mali-G715 / v11）与天玑 9500（Mali v14 / v14）已跑通。
 - 9500S PanProbe 为 `41 pass / 0 fail`。早期旧构建记录已被 universal 新驱动与宿主 AHB 呈现链路取代，不属于当前版本状态。
-- 当前没有成功实测样本的是 G710（v10）、G715（天玑 9200 / v11）与 v14；G710 只是尚未完成测试，不判定为跑不通。
+- 当前尚未实测的是 v6/v7 Helio；9000S（G710 / v10）、9200（G715 / v11）与 9500（Mali v14 / v14）的原始六台阶日志未归档，支持结论来自短视频平台用户反馈。
 - 用户侧端到端验收作为支持结论；原始六阶段日志、帧率与 30 分钟长跑曲线未归档，属于后续可选工程取证。
 - 权威探针的 `source=kbase / authority=authoritative_arch` 只对 arch 负责；`source=vk_name / authority=fallback_name` 仅用于诊断，**不参与 ICD 选择**。`--vk` 只记录候选驱动能否枚举，失败时仍保留 universal 并写入明确 reason。
 - LinuxHub App 在权威探针确认 `arch >= 10` 后，本地 SurfaceView 复用远程呈现的宿主线性 AHB 环：guest 写入 AHB，宿主 lock / cache sync 后用 GL 上传并由 `eglSwapBuffers` 输出；GLES3 直接按 gralloc stride 上传，GLES2 保留逐行打包兜底。桌面分辨率与 `desktopFps` 仍取设置页。高通、旧 v9 与远程编码器 ES2 路径不变。

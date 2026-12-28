@@ -195,6 +195,9 @@ internal object GuestAppSession {
     private fun nextLegacySessionId(): Long = ++legacySessionSeq
 
     /** 返回该任务自己的 WD 运行时；主桌面不会使用这里的对象。 */
+    /** 只读取已存在的会话运行时；不会顺手创建新会话（用于窗口焦点回捞剪贴板）。 */
+    fun runtimeIfExists(taskId: Int): WdRuntime? = synchronized(lock) { sessions[taskId]?.runtime }
+
     fun runtimeFor(context: Context, taskId: Int): WdRuntime {
         synchronized(lock) {
             sessions[taskId]?.let { return it.runtime }
@@ -316,6 +319,7 @@ internal object GuestAppSession {
             task.process = null
             task.startedAt = 0
             task.compositorReady = false
+            runCatching { AndroidBridgeServer.stop() }
             task.maximizedSent = false
             task.stoppedByUser = true
             runCatching { LinuxContainerManager(context).killStaleGuestProcesses(onlySessionId = task.sessionKey) }

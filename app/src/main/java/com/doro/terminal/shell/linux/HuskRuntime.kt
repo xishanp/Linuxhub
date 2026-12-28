@@ -62,8 +62,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.49"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261226-r217"
+        const val VERSION = "0.0.55"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261228-r225"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -83,7 +83,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2"
+        const val LOADER_SHA256 = "a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
@@ -130,7 +130,7 @@ class HuskRuntime(
          */
         private val maliVkFiles = listOf(
             Triple("libvulkan_panfrost_husk.so", "usr/lib/aarch64-linux-gnu",
-                "5e06324783ec7947d48782441fd1cac23953c90bd0b31663f98f08b22344c1c3"),
+                "1e4bce8849f6a78528273645bada7e6ca69364fc170e6bf5ac4896ba6fcca4b8"),
             Triple("husk_panvk_guest.json", "usr/share/vulkan/icd.d",
                 "25f6ccd9662ada7072b43d87aaa45dcf9413519918a30d55679b60042afd0eae"),
         )
@@ -400,7 +400,7 @@ class HuskRuntime(
             installLdconfigWrapper()
             installShadowTools()
             // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
-            // Husk 0.0.49 digests. The plugin is only replaced when the rootfs
+            // Husk 0.0.55 digests. The plugin is only replaced when the rootfs
             // already carries the distro plugin (mirrors install-husk.sh).
             val v4l2Bridge = File(rootfsDir, "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so")
             installVerifiedTool(V4L2_BRIDGE_ASSET, v4l2Bridge, V4L2_BRIDGE_SHA256)

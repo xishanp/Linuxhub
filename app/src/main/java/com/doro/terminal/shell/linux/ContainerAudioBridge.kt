@@ -2,6 +2,7 @@ package com.doro.terminal.shell.linux
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
@@ -30,8 +31,19 @@ internal class ContainerAudioBridge(
     @Volatile private var generation = 0L
     private var worker: Thread? = null
     private val logLock = Any()
-    /** Kernel pipe capacity we managed to reserve (0 = default 64 KiB). */
+    /** Kernel pipe capacity we managed to reserve (0 = kernel default 64 KiB). */
     @Volatile private var pipeCapacityBytes = 0
+    /**
+     * Keeps the FIFO's pipe object alive for this bridge's lifetime.
+     *
+     * Linux destroys a FIFO's pipe buffer (and with it the capacity set by
+     * F_SETPIPE_SZ) as soon as the last fd closes. The old code opened the
+     * FIFO read-only, resized it and closed it again, so the resize was gone
+     * before PulseAudio's module-pipe-sink opened it. Holding this fd makes
+     * the size stick; module-pipe-sink reads it via F_GETPIPE_SZ at load time
+     * and reports that exact buffer as its sink latency.
+     */
+    private var pipeAnchorFd: FileDescriptor? = null
 
     @Synchronized
     fun start() {
@@ -45,7 +57,7 @@ internal class ContainerAudioBridge(
         } catch (error: ErrnoException) {
             if (error.errno != OsConstants.EEXIST) throw error
         }
-        enlargePipe()
+        configurePipe()
         val workerGeneration = ++generation
         worker = Thread({ playLoop(workerGeneration) }, "doro-container-audio").apply {
             isDaemon = true
@@ -60,29 +72,39 @@ internal class ContainerAudioBridge(
         wakeBlockedReader()
         worker?.join(1_500L)
         worker = null
+        pipeAnchorFd?.let { runCatching { Os.close(it) } }
+        pipeAnchorFd = null
     }
 
     /**
-     * A 64 KiB FIFO holds 371 ms at 44.1 kHz stereo. That is the whole jitter
-     * budget between the guest's PulseAudio clock and AudioTrack: when the guest
-     * writes faster it blocks (a stall the listener hears as a hitch), when it
-     * falls behind the track starves. A bigger pipe costs nothing — PulseAudio
-     * still only queues what its own sink buffer holds — and gives the reader
-     * seconds of headroom. The kernel clamps to /proc/sys/fs/pipe-max-size.
+     * PulseAudio's module-pipe-sink uses the FIFO capacity as its own buffer:
+     * at 48 kHz stereo S16 a 16 KiB pipe is 85 ms of sink latency instead of
+     * the 371 ms a default 64 KiB pipe produces. Keep it small and *anchored*
+     * (see [pipeAnchorFd]) so the value is already in place when PulseAudio
+     * starts and reads it.
      */
-    private fun enlargePipe() {
-        val requested = 512 * 1024
+    private fun configurePipe() {
         var fd: FileDescriptor? = null
         try {
-            fd = Os.open(pipe.path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK, 0)
-            val granted = Os.fcntlInt(fd, F_SETPIPE_SZ, requested)
-            if (granted > 0) {
-                pipeCapacityBytes = granted
-                appendLog("pipe capacity requested=$requested granted=$granted")
+            fd = Os.open(pipe.path, OsConstants.O_RDWR or OsConstants.O_NONBLOCK, 0)
+            val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    Os.fcntlInt(fd, F_SETPIPE_SZ, FIFO_CAPACITY_BYTES)
+                } catch (failure: ErrnoException) {
+                    appendLog("pipe capacity change failed: errno=${failure.errno}")
+                    0
+                }
+            } else {
+                // Os.fcntlInt 是 API 30 才加的；Android 11 以下保留内核默认 64 KiB
+                // 管道容量，音频仍能工作，只多了几十毫秒延迟，不能因此崩进程。
+                appendLog("pipe capacity change skipped: API ${Build.VERSION.SDK_INT} < 30")
+                0
             }
+            pipeCapacityBytes = if (granted > 0) granted else 0
+            pipeAnchorFd = fd
+            appendLog("pipe capacity requested=$FIFO_CAPACITY_BYTES granted=$pipeCapacityBytes")
         } catch (failure: ErrnoException) {
-            appendLog("pipe capacity change failed: errno=${failure.errno}")
-        } finally {
+            appendLog("pipe anchor open failed: errno=${failure.errno}")
             fd?.let { runCatching { Os.close(it) } }
         }
     }
@@ -102,33 +124,32 @@ internal class ContainerAudioBridge(
         // 这条线程跟桌面里的播放器共用一个时钟：读得越碎，PulseAudio 的写阻塞就越平滑，
         // 播放器拿到的音频时钟才稳，视频才不会「一开声音就一阵一阵」。
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
-        val sampleRate = 44100
+        val sampleRate = ContainerAudioOutput.SAMPLE_RATE
         try {
             val minimum = AudioTrack.getMinBufferSize(
                 sampleRate,
                 AudioFormat.CHANNEL_OUT_STEREO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(sampleRate)
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .build()
-                )
-                .setBufferSizeInBytes(minimum)   // ~0.25 s：够稳，又不至于把延迟堆到 1 秒
-                .setTransferMode(AudioTrack.MODE_STREAM)
+            ).let { if (it > 0) it else sampleRate / 5 }
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
-            // 一次只搬 ~23 ms（1024 帧立体声）：整块 0.25 s 地搬会让 FIFO 忽满忽空，
-            // pulsesink 的时钟跟着跳。AudioTrack 自己的缓冲仍然给到 0.25 s 以上。
-            val chunkBytes = 4096
+            val format = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .build()
+            var built = buildTrack(attributes, format, TRACK_BUFFER_BYTES)
+            var trackBufferBytes = TRACK_BUFFER_BYTES
+            if (built == null) {
+                built = buildTrack(attributes, format, minimum)
+                trackBufferBytes = minimum
+            }
+            val track = checkNotNull(built) { "AudioTrack 初始化失败" }
+            // 一次只搬 ~11 ms（512 帧 @48 kHz）：小步写，AudioTrack 的缓冲只需
+            // 容纳调度抖动，不会把几百毫秒的缓冲藏在 PulseAudio 看不见的地方。
+            val chunkBytes = CHUNK_BYTES
             val buffer = ByteArray(chunkBytes)
             var localPlaying = false
             var statReads = 0L
@@ -136,8 +157,10 @@ internal class ContainerAudioBridge(
             var statMaxGapMs = 0L
             var statLastReadAt = 0L
             var statReportedAt = SystemClock.elapsedRealtime()
+            var writtenFrames = 0L
             appendLog(
-                "start rate=$sampleRate buffer=$minimum bytes chunk=$chunkBytes " +
+                "start rate=$sampleRate trackFrames=${track.bufferSizeInFrames} " +
+                    "trackBytes=$trackBufferBytes minBytes=$minimum chunk=$chunkBytes " +
                     "pipe=$pipeCapacityBytes"
             )
             try {
@@ -164,9 +187,13 @@ internal class ContainerAudioBridge(
                                     } else {
                                         -1
                                     }
+                                    val latencyMs = runCatching {
+                                        measureLatencyMs(track, writtenFrames, sampleRate)
+                                    }.getOrDefault(-1L)
                                     appendLog(
                                         "stats reads=$statReads bytes=$statBytes " +
-                                            "max_gap_ms=$statMaxGapMs underruns=$underruns"
+                                            "max_gap_ms=$statMaxGapMs underruns=$underruns " +
+                                            "latency_ms=$latencyMs"
                                     )
                                     statMaxGapMs = 0L
                                 }
@@ -188,6 +215,7 @@ internal class ContainerAudioBridge(
                                     while (offset < count && isCurrent(workerGeneration)) {
                                         val written = track.write(buffer, offset, count - offset, AudioTrack.WRITE_BLOCKING)
                                         if (written <= 0) break
+                                        writtenFrames += written / BYTES_PER_FRAME
                                         offset += written
                                     }
                                 }
@@ -212,6 +240,47 @@ internal class ContainerAudioBridge(
                 Log.e(TAG, "Audio bridge stopped without killing the app process", failure)
             }
         }
+    }
+
+    private fun buildTrack(
+        attributes: AudioAttributes,
+        format: AudioFormat,
+        bufferBytes: Int,
+    ): AudioTrack? {
+        var track: AudioTrack? = null
+        try {
+            track = AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .build()
+            if (track.state == AudioTrack.STATE_INITIALIZED) return track
+            track.release()
+        } catch (failure: Throwable) {
+            runCatching { track?.release() }
+            Log.w(TAG, "AudioTrack(${bufferBytes}B) build failed", failure)
+        }
+        return null
+    }
+
+    /**
+     * How far the audio actually is from audible output: frames already handed
+     * to AudioTrack minus the frame the fast mixer reports as currently
+     * playing. PulseAudio does not know this number, so the log prints it for
+     * diagnostics and the value is written to [LATENCY_FILE] for the guest sync
+     * layer.
+     */
+    private fun measureLatencyMs(track: AudioTrack, writtenFrames: Long, sampleRate: Int): Long {
+        if (writtenFrames <= 0) return 0L
+        val timestamp = AudioTimestamp()
+        if (!track.getTimestamp(timestamp)) return -1L
+        val elapsedNanos = System.nanoTime() - timestamp.nanoTime
+        val playingFrame = timestamp.framePosition + (elapsedNanos / 1_000_000_000.0 * sampleRate).toLong()
+        val behind = writtenFrames - playingFrame
+        if (behind <= 0) return 0L
+        return behind * 1000L / sampleRate
     }
 
     private fun openPipeUntilReady(workerGeneration: Long): Boolean {
@@ -260,6 +329,12 @@ internal class ContainerAudioBridge(
         private const val RETRY_DELAY_MS = 250L
         /** `F_SETPIPE_SZ` from linux/fcntl.h (same value on arm64). */
         private const val F_SETPIPE_SZ = 1031
+        private const val BYTES_PER_FRAME = 4
+        /** 16 KiB @48 kHz stereo S16 = 85.3 ms of PulseAudio sink latency. */
+        private const val FIFO_CAPACITY_BYTES = 16 * 1024
+        /** 1024 frames = 21.3 ms of AudioTrack buffer; device fast mixer adds ~42 ms. */
+        private const val TRACK_BUFFER_BYTES = 4096
+        private const val CHUNK_BYTES = 2048
         private const val REPORT_INTERVAL_MS = 5_000L
         private const val MAX_LOG_BYTES = 512L * 1024L
     }

@@ -84,6 +84,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,11 +158,11 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 // No external X11 activity launch dependencies.
 
-private val Accent = AppleInk
-private val PageBackground = AppleCanvas
-private val MainText = AppleInk
+private val Accent: Color get() = AppleInk
+private val PageBackground: Color get() = AppleCanvas
+private val MainText: Color get() = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_STAGE_MANAGER, LAB_ISLAND }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -218,6 +219,11 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onDestroy() {
+        com.doro.terminal.shell.linux.SystemControlBridge.detachActivity(this)
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -234,6 +240,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun updateDesktopWindowState(visible: Boolean, allowPip: Boolean) {
+        com.doro.terminal.shell.linux.SystemControlBridge.updateDesktopVisibility(this, visible)
         com.doro.terminal.shell.wd.WdKeyRouter.desktopVisible = visible
         val visibilityChanged = desktopVisible != visible
         desktopVisible = visible
@@ -380,6 +387,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.doro.terminal.shell.linux.SystemControlBridge.attachActivity(this)
         intent?.getStringExtra(GuestAppActivity.EXTRA_GUEST_APP)?.let { source ->
             GuestAppActivity.launch(this, source)
             finish()
@@ -628,6 +636,17 @@ private fun SetupApp(
     // 每次切页都换一份新的 overlap state：新页首帧从“无重叠”开始，
     // 旧页在 AnimatedContent 退场动画里写到它自己的 detached state，绝不污染新页。
     val scrollOverlapState = remember(page) { LinuxHubScrollOverlapState() }
+    // 暗壁纸自动切浅色系统栏图标；裁剪页整体是深色遮罩，也强制浅色图标。
+    val useLightSystemBarIcons = AppPalette.darkBackdrop || page == SetupPage.APPEARANCE_CROP
+    val hostActivity = remember(context) { context.findActivity() }
+    SideEffect {
+        hostActivity?.window?.let { hostWindow ->
+            androidx.core.view.WindowCompat.getInsetsController(hostWindow, hostWindow.decorView).apply {
+                isAppearanceLightStatusBars = !useLightSystemBarIcons
+                isAppearanceLightNavigationBars = !useLightSystemBarIcons
+            }
+        }
+    }
     LaunchedEffect(desktopRequestToken) {
         if (desktopRequestToken > 0 && initialized) {
             page = SetupPage.LOCAL_DESKTOP
@@ -812,11 +831,14 @@ private fun SetupApp(
     BackHandler(
         enabled = page == SetupPage.UPDATE_COMPLETE ||
             page == SetupPage.SETTINGS ||
+            page == SetupPage.APPEARANCE ||
+            page == SetupPage.APPEARANCE_CROP ||
             page == SetupPage.LABS ||
             page == SetupPage.LAB_NATIVE_APPS ||
             page == SetupPage.LAB_NATIVE_APP_PICKER ||
             page == SetupPage.LAB_GUEST_APPS ||
             page == SetupPage.LAB_GUEST_APP_PICKER ||
+            page == SetupPage.LAB_ANDROID_BRIDGE ||
             page == SetupPage.LAB_STAGE_MANAGER ||
             page == SetupPage.LAB_ISLAND ||
             page == SetupPage.TERMINAL ||
@@ -831,9 +853,15 @@ private fun SetupApp(
             SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
             SetupPage.LAB_GUEST_APP_PICKER -> SetupPage.LAB_GUEST_APPS
             SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
+            SetupPage.LAB_ANDROID_BRIDGE -> SetupPage.LAB_GUEST_APPS
             SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
             SetupPage.LAB_ISLAND -> SetupPage.LABS
             SetupPage.LABS -> SetupPage.SETTINGS
+            SetupPage.APPEARANCE -> SetupPage.SETTINGS
+            SetupPage.APPEARANCE_CROP -> {
+                AppearanceCropSession.clear()
+                SetupPage.APPEARANCE
+            }
             else -> SetupPage.HOME
         }
     }
@@ -1026,7 +1054,40 @@ private fun SetupApp(
                 altLocked = terminalAltLocked,
             )
             SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) {
-                TerminalSettingsPage(onOpenLabs = { page = SetupPage.LABS })
+                TerminalSettingsPage(
+                    onOpenLabs = { page = SetupPage.LABS },
+                    onOpenAppearance = { page = SetupPage.APPEARANCE },
+                )
+            }
+            SetupPage.APPEARANCE -> SwipeBack(onBack = { page = SetupPage.SETTINGS }) {
+                AppearancePage(
+                    onBack = { page = SetupPage.SETTINGS },
+                    onOpenCrop = { page = SetupPage.APPEARANCE_CROP },
+                )
+            }
+            SetupPage.APPEARANCE_CROP -> {
+                val request = remember(current) { AppearanceCropSession.current }
+                if (request == null) {
+                    LaunchedEffect(Unit) { page = SetupPage.APPEARANCE }
+                } else {
+                    SwipeBack(onBack = {
+                        AppearanceCropSession.clear()
+                        page = SetupPage.APPEARANCE
+                    }) {
+                        AppearanceCropPage(
+                            kind = request.kind,
+                            bitmap = request.bitmap,
+                            onCancel = {
+                                AppearanceCropSession.clear()
+                                page = SetupPage.APPEARANCE
+                            },
+                            onDone = {
+                                AppearanceCropSession.clear()
+                                page = SetupPage.APPEARANCE
+                            },
+                        )
+                    }
+                }
             }
             SetupPage.LABS -> SwipeBack(onBack = { page = SetupPage.SETTINGS }) {
                 LabsPage(
@@ -1050,10 +1111,16 @@ private fun SetupApp(
                 LabsGuestAppsPage(
                     onBack = { page = SetupPage.LABS },
                     onOpenPicker = { page = SetupPage.LAB_GUEST_APP_PICKER },
+                    onOpenAndroidBridge = { page = SetupPage.LAB_ANDROID_BRIDGE },
                 )
             }
             SetupPage.LAB_GUEST_APP_PICKER -> SwipeBack(onBack = { page = SetupPage.LAB_GUEST_APPS }) {
                 LabsGuestAppPickerPage(
+                    onBack = { page = SetupPage.LAB_GUEST_APPS },
+                )
+            }
+            SetupPage.LAB_ANDROID_BRIDGE -> SwipeBack(onBack = { page = SetupPage.LAB_GUEST_APPS }) {
+                LabsAndroidBridgePage(
                     onBack = { page = SetupPage.LAB_GUEST_APPS },
                 )
             }
@@ -1095,9 +1162,12 @@ private fun SetupApp(
                 page == SetupPage.LAB_NATIVE_APP_PICKER ||
                 page == SetupPage.LAB_GUEST_APPS ||
                 page == SetupPage.LAB_GUEST_APP_PICKER ||
+                page == SetupPage.LAB_ANDROID_BRIDGE ||
                 page == SetupPage.LAB_STAGE_MANAGER ||
                 page == SetupPage.LAB_ISLAND ||
-                page == SetupPage.SETTINGS
+                page == SetupPage.SETTINGS ||
+                page == SetupPage.APPEARANCE ||
+                page == SetupPage.APPEARANCE_CROP
             ) {
                 if (page == SetupPage.HOME) {
                     LinuxHubPageHeaderOverlay(
@@ -1125,9 +1195,15 @@ private fun SetupApp(
                         SetupPage.LAB_NATIVE_APP_PICKER -> "选择应用"
                         SetupPage.LAB_GUEST_APPS -> "独立应用模式"
                         SetupPage.LAB_GUEST_APP_PICKER -> "选择应用"
+                        SetupPage.LAB_ANDROID_BRIDGE -> "安卓直通"
                         SetupPage.LAB_STAGE_MANAGER -> "台前调度"
                         SetupPage.LAB_ISLAND -> "上岛"
                         SetupPage.SETTINGS -> "LinuxHub 设置"
+                        SetupPage.APPEARANCE -> "外观"
+                        SetupPage.APPEARANCE_CROP -> {
+                            val cropKind = remember(page) { AppearanceCropSession.current?.kind }
+                            if (cropKind == AppearanceCropKind.AVATAR) "裁剪头像" else "裁剪壁纸"
+                        }
                         else -> ""
                     },
                     onBack = when (page) {
@@ -1140,10 +1216,16 @@ private fun SetupApp(
                                     SetupPage.LAB_NATIVE_APP_PICKER -> SetupPage.LAB_NATIVE_APPS
                                     SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
                                     SetupPage.LAB_GUEST_APP_PICKER -> SetupPage.LAB_GUEST_APPS
+                                    SetupPage.LAB_ANDROID_BRIDGE -> SetupPage.LAB_GUEST_APPS
                                     SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
                                     SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
                                     SetupPage.LAB_ISLAND -> SetupPage.LABS
                                     SetupPage.LABS -> SetupPage.SETTINGS
+                                    SetupPage.APPEARANCE -> SetupPage.SETTINGS
+                                    SetupPage.APPEARANCE_CROP -> {
+                                        AppearanceCropSession.clear()
+                                        SetupPage.APPEARANCE
+                                    }
                                     else -> SetupPage.HOME
                                 }
                             }
@@ -1695,9 +1777,9 @@ private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
 @Composable
 private fun EnvCheckPage(onPassed: () -> Unit) {
     val context = LocalContext.current
-    val passColor = Color(0xFF34A853)
-    val warnColor = Color(0xFFB26A00)
-    val failColor = Color(0xFFD93025)
+    val passColor = AppPalette.statusGood
+    val warnColor = AppPalette.statusWarning
+    val failColor = AppPalette.statusDanger
     var items by remember {
         mutableStateOf(
             listOf("husk 载入器", "可用空间", "内存").map {
@@ -1996,7 +2078,7 @@ private fun InstallingPage(
             )
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("看门狗：运行中", color = Color(0xFF2E7D32), fontSize = 15.sp)
+                Text("看门狗：运行中", color = AppPalette.statusGood, fontSize = 15.sp)
                 Spacer(Modifier.weight(1f))
                 Text(recentActivityText, color = MainText.copy(alpha = 0.7f), fontSize = 14.sp)
             }
@@ -2026,9 +2108,9 @@ private fun InstallationTaskRow(task: InstallationTaskProgress) {
     val statusColor = when (task.status) {
         InstallationTaskStatus.PENDING -> MainText.copy(alpha = 0.4f)
         InstallationTaskStatus.RUNNING -> Accent
-        InstallationTaskStatus.SUCCESS -> Color(0xFF2E7D32)
-        InstallationTaskStatus.FAILED -> Color(0xFFC62828)
-        InstallationTaskStatus.TIMEOUT -> Color(0xFFB26A00)
+        InstallationTaskStatus.SUCCESS -> AppPalette.statusGood
+        InstallationTaskStatus.FAILED -> AppPalette.statusDanger
+        InstallationTaskStatus.TIMEOUT -> AppPalette.statusWarning
     }
     val statusMark = when (task.status) {
         InstallationTaskStatus.PENDING -> "○"
@@ -2062,7 +2144,7 @@ private fun InstallationTaskRow(task: InstallationTaskProgress) {
             Text(
                 task.detail.lineSequence().lastOrNull { it.isNotBlank() }.orEmpty(),
                 modifier = Modifier.padding(start = 24.dp, top = 2.dp, end = 54.dp),
-                color = if (task.status == InstallationTaskStatus.FAILED) Color(0xFFC62828) else MainText.copy(alpha = 0.62f),
+                color = if (task.status == InstallationTaskStatus.FAILED) AppPalette.statusDanger else MainText.copy(alpha = 0.62f),
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 maxLines = if (task.status == InstallationTaskStatus.FAILED || task.status == InstallationTaskStatus.TIMEOUT) 3 else 1,
@@ -2557,6 +2639,32 @@ private fun pageDepth(page: SetupPage): Int = when (page) {
     SetupPage.COMPLETE,
     SetupPage.HOME,
     -> 0
+
+    // 一级页（主页直接打开）
+    SetupPage.SETTINGS,
+    SetupPage.ABOUT,
+    SetupPage.FILE_TRANSFER,
+    SetupPage.USB_DESKTOP,
+    SetupPage.LAN_DESKTOP,
+    SetupPage.REPAIR,
+    SetupPage.TERMINAL,
+    -> 1
+
+    // 设置 → 外观 → 裁剪页
+    SetupPage.APPEARANCE -> 2
+    SetupPage.APPEARANCE_CROP -> 3
+
+    // 实验室 → 各功能二级页 → 选择应用 / 安卓直通
+    SetupPage.LABS -> 2
+    SetupPage.LAB_NATIVE_APPS,
+    SetupPage.LAB_GUEST_APPS,
+    SetupPage.LAB_STAGE_MANAGER,
+    SetupPage.LAB_ISLAND,
+    -> 3
+    SetupPage.LAB_NATIVE_APP_PICKER,
+    SetupPage.LAB_GUEST_APP_PICKER,
+    SetupPage.LAB_ANDROID_BRIDGE,
+    -> 4
 
     else -> 1
 }

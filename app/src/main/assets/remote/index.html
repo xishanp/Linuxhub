@@ -283,6 +283,7 @@ button:active{transform:scale(.96)}
     }
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
   }
+  let audioSampleRate = 44100;
   function startAudio(){
     resumeAudio();
     if (!audioContext || !code) return;
@@ -293,7 +294,13 @@ button:active{transform:scale(.96)}
     audioSocket.binaryType = 'arraybuffer';
     audioSocket.onopen = () => { resumeAudio(); nextAudioAt = 0; };
     audioSocket.onmessage = ev => {
-      if (typeof ev.data === 'string') return; // audio-format control
+      if (typeof ev.data === 'string') {
+        try {
+          const fmt = JSON.parse(ev.data);
+          if (fmt && fmt.type === 'audio-format' && fmt.sampleRate) audioSampleRate = fmt.sampleRate;
+        } catch (_) {}
+        return; // audio-format control
+      }
       playPcm(ev.data);
     };
     audioSocket.onclose = () => {
@@ -314,7 +321,7 @@ button:active{transform:scale(.96)}
     const pcm = new Int16Array(data);
     const frames = Math.floor(pcm.length / 2);
     if (!frames) return;
-    const buffer = audioContext.createBuffer(2, frames, 44100);
+    const buffer = audioContext.createBuffer(2, frames, audioSampleRate);
     const left = buffer.getChannelData(0);
     const right = buffer.getChannelData(1);
     for (let i = 0, j = 0; i < frames; i++, j += 2) {

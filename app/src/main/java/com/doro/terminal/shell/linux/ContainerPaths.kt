@@ -24,7 +24,7 @@ class ContainerPaths(context: Context) {
     /** 内置 CodeBuddy Code CLI（官方 npm 包，安装在 /opt/codebuddy-code）的完成标记。 */
     val codeBuddyReadyMarker = File(rootfsDir, ".doro-codebuddy-code-ready")
     val trustedCertificatesReadyMarker = File(rootfsDir, ".doro-ca-certificates-ready")
-    val mesaGpuReadyMarker = File(rootfsDir, ".doro-mesa-gpu-27.0.0-devel-20261025-r2-ready")
+    val mesaGpuReadyMarker = File(rootfsDir, ".doro-mesa-gpu-27.0.0-devel-20261025-r3-ready")
     val desktopProfileMarker = File(rootfsDir, "var/lib/doro/desktop-profile.version")
     /** APK 内置容器资源的最后一次成功同步指纹。 */
     val containerAssetsMarker = File(rootfsDir, ".doro-container-assets-revision")
@@ -38,4 +38,6 @@ class ContainerPaths(context: Context) {
      */
     val audioDir = File(rootfsDir, "run/doro-audio")
     val audioPipe = File(audioDir, "pulse-output.pcm")
+    /** GNOME 控制中心与 Android 宿主之间的音量/亮度控制文件。 */
+    val systemControlDir = File(rootfsDir, "run/linuxhub-system-control")
 }

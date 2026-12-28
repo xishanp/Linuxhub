@@ -11,7 +11,7 @@
 <p align="center">
   原生 glibc 用户态（native glibc on Android） · 手机本地原生渲染 · 以 GNOME 窗口视图运行安卓应用（Shizuku）<br>
   相机 / 麦克风 / 传感器 / 定位 / 电池硬件桥 · USB / 局域网远程桌面<br>
-  天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v13 已实机验证；同时支持高通 Adreno Turnip 本地 GPU
+  天玑 Mali GPU 深度适配（全网覆盖最广）：universal PanVK 覆盖 Mali arch v6–v14，v9–v14 已获实机/用户反馈确认；v6/v7 Helio 尚未实测；同时支持高通 Adreno Turnip 本地 GPU
 </p>
 
 <p align="center">
@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-apollo"><img alt="Release: Myth-Apollo" src="https://img.shields.io/badge/release-Myth-Apollo-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 207" src="https://img.shields.io/badge/versionCode-207-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus"><img alt="Release: Myth-Cronus" src="https://img.shields.io/badge/release-Myth-Cronus-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 208" src="https://img.shields.io/badge/versionCode-208-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.49 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.49%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.55 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.55%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.49 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.55 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Apollo | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `207` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Cronus | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `208` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -161,7 +161,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.49）
+### 运行时机制（Husk 0.0.55）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -226,7 +226,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.49 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.55 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -318,12 +318,12 @@ flowchart TB
 | v6 / v7 | Helio P60/P30、Helio G70/G80/G85 | 现役旧驱动 | 尚无成功实测样本 |
 | v9 | G77 MC9（天玑 700 系） | 现役旧驱动 | ✅ 已实机跑通 |
 | v10 | G610（天玑 8200） | universal 新驱动 | ✅ 已实机跑通 |
-| v10 | G710（天玑 9000S 用户报） | universal 新驱动 | 🟡 尚无成功实测样本，不判定为跑不通 |
+| v10 | G710（天玑 9000S 用户反馈） | universal 新驱动 | ✅ 短视频平台用户反馈已跑通（原始日志未归档） |
 | v11 | G615（天玑 8300 系） | universal 新驱动 | ✅ 已实机跑通 |
-| v11 | G715（天玑 9200） | universal 新驱动 | 🟡 尚无成功实测样本 |
+| v11 | G715（天玑 9200 用户反馈） | universal 新驱动 | ✅ 短视频平台用户反馈已跑通（原始日志未归档） |
 | v12 | G720 MC12（天玑 9300 / 9300+ / 9400E） | universal 新驱动 | ✅ 整档实机确认 |
 | v13 | G925 MC12（天玑 9400 / 9500S） | universal 新驱动 | ✅ 整档实机确认 |
-| v14 | G1-Ultra（天玑 9500 / 9500 Pro） | universal 新驱动 | 🟡 尚无成功实测样本 |
+| v14 | G1-Ultra（天玑 9500 / 9500 Pro 用户反馈） | universal 新驱动 | ✅ 短视频平台用户反馈已跑通（原始日志未归档） |
 
 驱动选路读取内核 kbase 的 `GPU_ID`：
 
@@ -345,10 +345,10 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - 新代 Mali（权威 `arch >= 10`）的本地呈现复用远程呈现已有的宿主 AHB 环：guest 写入宿主分配的线性 AHB，宿主先锁存并同步 cache，再用 GL 上传并通过 `eglSwapBuffers` 产生 Android 显示 fence。GLES3 用 `GL_UNPACK_ROW_LENGTH` 直接消费 gralloc stride，GLES2 保留逐行打包兜底；本地帧率使用设置页 `desktopFps`，桌面尺寸继续使用 `native / scaled / exact / custom` 计算值。该路径只在新代 Mali 命中，高通 Turnip、旧 Mali v9 与远程编码器的 ES2 路径不变。
 - 旧档自动补 `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` 与 `MESA_VK_IGNORE_CONFORMANCE_WARNING=1`（与上游 panvk CI 同款）。不按 SoC 白名单猜，是因为同一颗芯片的不同机型、不同内核都可能落不同 arch，名单一定会漏。
 - 2026-12-14 全新初始化实测（RMX3357 / MT6893 / Mali-G77）：探针读到 `arch=9`，WD 首次 attach 记录 `hostPresentNewgen=false authority=authoritative_arch waitedForProbe=true`，最终选路为 `icd=husk_panvk_guest.json reason=kbase_oldgen`、显示后端 `direct`，GNOME 成功进桌面。
-- 2026-12-14 用户实机确认：v12 整档与 v13 整档均可正常使用；9500S 驱动侧 PanProbe 41 项全过。早先 v12 小窗 139 / 白横线问题不再作为阻塞项。
+- 2026-12-14 用户实机确认：v12 整档与 v13 整档均可正常使用；9500S 驱动侧 PanProbe 41 项全过。2026-12-28 短视频平台用户反馈：天玑 9000S（Mali-G710 / v10）、天玑 9200（Mali-G715 / v11）与天玑 9500（Mali v14 / v14）已跑通；原始六台阶日志未归档。早先 v12 小窗 139 / 白横线问题不再作为阻塞项。
 - 探针原始输出写入 `/tmp/doro-gpu-probe.log`，Vulkan 诊断写入 `/tmp/doro-gpu-vk-probe.log`，最终选路写入 `/tmp/doro-gpu-selection.log`，记录 `reason / vk_rc / vk_reason / dep`。诊断结果包括 `kbase_newgen_vk_enumerated`、`newgen_vk_unavailable_default_newgen`、`not_authoritative_kbase_default_newgen`、`missing_newgen_runtime_libs_default_newgen`；这些状态都不会把新版静默降级为旧版。universal ICD 依赖随资产安装的 `libSPIRV-Tools.so`、Wayland 1.24 和 libxcb 1.17 运行库。
 
-**参考机（均已实测可起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页，12 GB / 512 GB）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB），以及天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、v12 整档（G720 MC12）和 v13 整档（G925 MC12）的用户实机。页大小是厂商内核的编译选项（`CONFIG_ARM64_PAGE_SHIFT`），不是 SoC 属性；16 KiB / 64 KiB 仍按真机兼容为准。
+**参考机（已由实机或用户反馈确认可起 GNOME 46 + Wayland）**：RMX3357（天玑 / Mali-G77，kernel 4.19，4 KiB 页）、PLE110（SM8735 / Android 16）、iQOO Neo 11（骁龙 8 至尊 / Oryon 1，Adreno 830v1，kernel 6.6.127-android15，f2fs，3168×1440，4 KiB 页，12 GB / 512 GB）、vivo S20（V2429A / 第三代骁龙 7，Adreno，Android 16，12 GB / 512 GB），以及天玑 8200（G610 / v10）、天玑 8300 系（G615 / v11）、v12 整档（G720 MC12）和 v13 整档（G925 MC12）的用户实机，还有天玑 9000S（G710 / v10）、天玑 9200（G715 / v11）、天玑 9500（Mali v14 / v14）的短视频平台用户反馈。页大小是厂商内核的编译选项（`CONFIG_ARM64_PAGE_SHIFT`），不是 SoC 属性；16 KiB / 64 KiB 仍按真机兼容为准。
 
 ## 初始化、升级与系统集成
 
@@ -417,23 +417,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Apollo`
-- 包名 `com.linuxhub.myth`，versionCode `207`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,937,024,983 字节（约 1.80 GiB）
-- APK SHA-256：5b78c118ceb5e4ff4e4f4abd9a5b051af9b9240ce01bc89e148ae7672e2afe64
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Cronus`
+- 包名 `com.linuxhub.myth`，versionCode `208`，仅 ARM64
+- APK Signature Scheme v3 签名，安装包大小 1,886,878,022 字节（约 1.76 GiB）
+- APK SHA-256：6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.49（资产修订 husk-runtime-0.0.49-20261226-r217）
-Husk loader SHA-256  20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2
+Husk 运行时          0.0.55（资产修订 husk-runtime-0.0.55-20261228-r225）
+Husk loader SHA-256  a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.49；安装或覆盖后由 APK 运行时层写入 0.0.49，不把未重打的根镜像伪写成 0.0.49。
+> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.55；安装或覆盖后由 APK 运行时层写入 0.0.55，不把未重打的根镜像伪写成 0.0.55。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.49) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.55) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
@@ -459,6 +459,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Apollo</strong><br>
+  <strong>LinuxHub · Myth-Cronus</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>

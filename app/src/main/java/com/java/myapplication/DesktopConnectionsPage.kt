@@ -63,9 +63,9 @@ private enum class UsbHostPlatform {
     WINDOWS,
 }
 
-private val ConnectionReady = Color(0xFF2E9D57)
-private val ConnectionWarning = Color(0xFFB25000)
-private val ConnectionDanger = Color(0xFFD70015)
+private val ConnectionReady: Color get() = AppPalette.statusGood
+private val ConnectionWarning: Color get() = AppPalette.statusWarning
+private val ConnectionDanger: Color get() = AppPalette.statusDanger
 
 private data class RemoteResources(
     val availableMemory: Long = 0L,
@@ -334,14 +334,14 @@ private fun AudioRouteButton(
     ) {
         Box(
             modifier = Modifier.fillMaxSize().background(
-                if (selected) AppleInk else AppleSurface.copy(alpha = 0.72f),
+                if (selected) AppleSelectionFill else AppleSurface.copy(alpha = 0.72f),
                 continuousRoundedShape(14.dp),
             ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 label,
-                color = if (selected) Color.White else AppleInk,
+                color = if (selected) AppleSelectionText else AppleInk,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -406,14 +406,14 @@ private fun UsbPlatformOption(
     ) {
         Box(
             modifier = Modifier.fillMaxSize().background(
-                if (selected) AppleInk else AppleSurface.copy(alpha = 0.72f),
+                if (selected) AppleSelectionFill else AppleSurface.copy(alpha = 0.72f),
                 continuousRoundedShape(14.dp),
             ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 label,
-                color = if (selected) AppleCanvas else AppleInk,
+                color = if (selected) AppleSelectionText else AppleInk,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )

@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-Apollo",
-  "version_code": 207,
+  "release": "Myth-Cronus",
+  "version_code": 208,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
-  "sha256": "ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9",
-  "size": 1583614616,
-  "uncompressed_size": 4482119680,
-  "archive_entries": 115825,
+  "sha256": "af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767",
+  "size": 1532213364,
+  "uncompressed_size": 4417317888,
+  "archive_entries": 115365,
   "apt_suites": [
     "noble",
     "noble-updates",
@@ -54,6 +54,12 @@
     "./var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_main_binary-arm64_Packages",
     "./var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_restricted_binary-arm64_Packages",
     "./var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_universe_binary-arm64_Packages",
-    "./var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages"
+    "./var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.Clocks.png",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.clocks.png",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.Gedit.png",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.gedit.png",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.Tweaks.png",
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.tweaks.png"
   ]
 }

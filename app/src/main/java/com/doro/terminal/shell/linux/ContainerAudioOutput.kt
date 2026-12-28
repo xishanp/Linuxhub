@@ -11,7 +11,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * remote server receives the same S16LE stereo PCM through this object.
  */
 internal object ContainerAudioOutput {
-    const val SAMPLE_RATE = 44_100
+    const val SAMPLE_RATE = 48_000
     const val CHANNELS = 2
 
     fun interface Listener {

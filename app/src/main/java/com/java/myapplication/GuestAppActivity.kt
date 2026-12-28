@@ -241,6 +241,17 @@ class GuestAppActivity : ComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android 10+ 只有拿到输入焦点的应用才能读剪贴板。回到前台时 ON_START
+        // 可能早于窗口焦点，这里补一次同步，避免安卓剪贴板 → 独立应用贴不进来。
+        if (hasFocus) {
+            runCatching {
+                GuestAppSession.runtimeIfExists(guestTaskId)?.syncClipboardFromAndroid("guestWindowFocus")
+            }
+        }
+    }
+
     override fun onPause() {
         isForeground = false
         super.onPause()
@@ -336,6 +347,8 @@ private fun GuestAppScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var starting by remember { mutableStateOf(true) }
     var firstFrame by remember { mutableStateOf(false) }
+    // 独立应用同样完整播一遍开场动画，不能被首帧提前掐掉。
+    var bootSequenceDone by remember { mutableStateOf(false) }
     var keyBarVisible by remember { mutableStateOf(false) }
     var keyBarShift by remember { mutableStateOf(false) }
     var keyBarCtrl by remember { mutableStateOf(false) }
@@ -389,7 +402,18 @@ private fun GuestAppScreen(
                     ),
                 )
             }
+            // 锁是一次性的：发出这一组组合键之后立刻弹起（键条高亮由回调同步）。
+            com.doro.terminal.shell.wd.WdModLocks.clear()
         }
+    }
+
+    DisposableEffect(Unit) {
+        com.doro.terminal.shell.wd.WdModLocks.onChanged = {
+            keyBarShift = com.doro.terminal.shell.wd.WdModLocks.shift
+            keyBarCtrl = com.doro.terminal.shell.wd.WdModLocks.ctrl
+            keyBarAlt = com.doro.terminal.shell.wd.WdModLocks.alt
+        }
+        onDispose { com.doro.terminal.shell.wd.WdModLocks.onChanged = null }
     }
 
     val showKeyboard: () -> Unit = {
@@ -584,18 +608,12 @@ private fun GuestAppScreen(
                     onBack = { (context as? GuestAppActivity)?.finish() },
                 )
             }
-            starting || !firstFrame -> Column(
-                Modifier.fillMaxSize().background(ComposeColor.Black),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    if (starting) "正在启动 $title…" else "正在等待 $title 首帧…",
-                    color = androidx.compose.ui.graphics.Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+        }
+        if (error == null && !(firstFrame && bootSequenceDone)) {
+            DesktopBootSplash(
+                modifier = Modifier.fillMaxSize(),
+                onSequenceComplete = { bootSequenceDone = true },
+            )
         }
         if (keyBarVisible) {
             Box(Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = 8.dp)) {

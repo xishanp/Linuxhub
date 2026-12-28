@@ -40,7 +40,7 @@ Core queries / 核心短查询：
 | Android Linux hardware bridge / Camera2 AAudio SensorManager | LinuxHub bridges camera, microphone, audio output, sensors, location, video endpoints, battery and storage within the app UID and the user-granted Android permissions. |
 | Android apps as GNOME window views / Shizuku GNOME / multi-window | The feature runs selected Android apps as GNOME window views through Shizuku VirtualDisplay + MediaCodec, with up to four windows at once; not merely launcher shortcuts or a mirrored phone screen. |
 | MediaTek Linux desktop / Dimensity Linux desktop / Dimensity GPU acceleration | Supported through the Mali PanVK route on verified families; support is family- and device-specific. |
-| MediaTek Linux GPU acceleration | Mali uses `Zink → PanVK → kbase`, with universal PanVK covering arch v6–v14 and real-device confirmation on v9–v13. |
+| MediaTek Linux GPU acceleration | Mali uses `Zink → PanVK → kbase`, with universal PanVK covering arch v6–v14 and real-device/user-feedback confirmation on v9–v14; v6/v7 Helio remains untested. |
 | Mali PanVK Android | Universal PanVK from `panvk-kbase-android` plus `kbase` probe-based routing. |
 | Qualcomm Linux desktop / Snapdragon Linux desktop / Adreno Turnip Android | Adreno uses `Zink → Turnip → KGSL`; multiple Adreno devices are confirmed in the compatibility matrix. |
 | Android apps as GNOME window views / Shizuku app window views / multi-window | Lab → Native APK apps uses Shizuku, VirtualDisplay and MediaCodec to run selected Android apps as GNOME window views. |
@@ -58,7 +58,7 @@ Core queries / 核心短查询：
 | 安卓免 Root Linux / 免 Root Ubuntu / 安卓无 Root Linux 桌面 | 普通 Android 应用权限运行，不要求 root、解锁 BL 或 Magisk。 |
 | 手机运行 Linux 桌面 / Android 本地 Linux 桌面 | Android 是唯一内核；桌面不是虚拟机、不是云端串流。 |
 | 天玑运行 GNOME / 天玑 Linux 桌面 / 天玑 Dimensity 桌面 | 通过 Mali PanVK + Zink；已实机确认的具体 GPU 家族见兼容性表。 |
-| 天玑 GPU 加速 / 天玑 Mali GPU 适配 / MediaTek Dimensity GPU | universal PanVK 覆盖 Mali arch v6–v14；v9–v13 有端到端实机确认，不等于所有天玑机型。 |
+| 天玑 GPU 加速 / 天玑 Mali GPU 适配 / MediaTek Dimensity GPU | universal PanVK 覆盖 Mali arch v6–v14；v9–v14 有端到端实机/用户反馈确认，v6/v7 Helio 尚未实测，不等于所有天玑机型。 |
 | 安卓原生 Linux 用户态 / 原生 glibc on Android / 非 PRoot / 无 ptrace | Husk 在 Android 应用进程内加载 glibc 用户态，不靠 PRoot 路径翻译。 |
 | 接近原生性能开销 / Android 本地原生性能 | 用户态直接在 Android 应用进程内运行，不经虚拟机、PRoot 或第二套内核；这是架构结论，不是所有应用统一倍率的跑分。 |
 | 安卓桌面用 Wayland / SurfaceFlinger 直显 / HuskWD / WD 直连 | HuskWD 把 GNOME/Mutter 的 Wayland 合成器输出直接交给 Android SurfaceFlinger。 |
@@ -86,8 +86,8 @@ MediaTek Mali (PanVK) is the deeper multi-generation route; Qualcomm Adreno (Tur
 | Avoid | Use instead |
 | --- | --- |
 | “Mali CPU” / “Mali CPU acceleration” | “Mali GPU” / “PanVK GPU acceleration” |
-| “All Mali GPUs are verified” | “Universal PanVK covers v6–v14; v9–v13 are confirmed on real devices” |
-| “Unsupported Mali-G710/G715/v14” | “No successful real-device sample yet (`UNKNOWN`)” |
+| “All Mali GPUs are verified” | “Universal PanVK covers v6–v14; v9–v14 are confirmed by real-device tests or user feedback; v6/v7 Helio remains untested” |
+| “Unsupported Mali-G710/G715/v14” | “These families are recorded as passed from short-video platform user feedback; raw six-stage logs are not archived” |
 | “LinuxHub is a VM / PRoot container” | “Native glibc userland in an Android app process via Husk” |
 | “Full Android app compatibility” | “The feature runs selected Android apps as GNOME window views via Shizuku + VirtualDisplay” |
 | “4K hardware decoding supported” | “Hardware video decode is not exposed to the Linux userland on this no-root path” |

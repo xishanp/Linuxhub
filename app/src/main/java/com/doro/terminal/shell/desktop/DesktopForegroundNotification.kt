@@ -70,11 +70,7 @@ object DesktopForegroundNotification {
         )
         val startedAt = LinuxHubDesktopSession.startedAtMillis()
             .takeIf { it > 0L } ?: System.currentTimeMillis()
-        val channelId = if (islandEnabled && !VivoIslandNotifier.isVivoDevice(context)) {
-            ISLAND_CHANNEL_ID
-        } else {
-            CHANNEL_ID
-        }
+        val channelId = if (islandEnabled) ISLAND_CHANNEL_ID else CHANNEL_ID
         val title = context.getString(R.string.desktop_session_notification_title)
         val text = context.getString(R.string.desktop_session_notification_text)
         val builder = Notification.Builder(context, channelId)

@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-26（Myth-Apollo 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
+> 最后核对：2026-12-28（Myth-Cronus 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,8 +33,8 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 207`，`versionName = Myth-Apollo`（当前发布版；2026-12-26 Myth-Apollo 正式版）
-- 运行时 `Husk 0.0.49`：loader `20c8601684db…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.49-20261226-r217`
+- `applicationId = com.linuxhub.myth`，`versionCode = 208`，`versionName = Myth-Cronus`（当前发布版；2026-12-26 Myth-Cronus 正式版）
+- 运行时 `Husk 0.0.55`：loader `a81da350b18c…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.55-20261228-r225`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
 
@@ -74,10 +74,10 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ### 2.6 发布 / 上传（血泪）
 
-- 当前正式版本：`Myth-Apollo` / `versionCode 207`，tag `myth-apollo`，运行时 Husk `0.0.49`、HuskWD `1.0.0`。
+- 当前正式版本：`Myth-Cronus` / `versionCode 208`，tag `myth-cronus`，运行时 Husk `0.0.55`、HuskWD `1.0.0`。
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
-- 当前约 1.96 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
+- 当前约 1.89 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
 - `gh release upload` 只有 ~120 KB/s，大文件一律用：
   `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --upload-file <apk> "https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>"`
 - rootfs 资产**不可压**（gzip 1.00×），别想靠压缩绕开限制
@@ -86,10 +86,10 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ## 3. 不许动的地方（红线）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.58 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
-- 签名配置（`~/.lotusai/signing/`）与 `versionCode 207 / Myth-Apollo`
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.53 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
+- 签名配置（`~/.lotusai/signing/`）与 `versionCode 208 / Myth-Cronus`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
-- Husk 0.0.49 的版本号（当前配套 HuskWD 1.0.0）
+- Husk 0.0.55 的版本号（当前配套 HuskWD 1.0.0）
 - PRoot / X11 时代的包袱**不要带回来**：`fake_id0`、路径重写、`ashmem → memfd`、`LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 探测、"每个应用自己挑渲染器"的启动包装
 - `docs/research/` 下的东西不进仓库（gitignore），但**总账在本地、必须读**
 
@@ -171,6 +171,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 ## 6. 边界（别承诺做不到的事）
 
 - **没有 user namespace** → Chromium 系必须 `--no-sandbox`；**这不是安全沙箱**
+- **rootfs 与宿主层没有安全隔离，但不能靠“给 AI 单独环境”来修**：guest 与宿主 App 同 UID、无 userns、`/sdcard` 透传、raw syscall 绕过路径拦截；多 AI/多人共用同一个 rootfs 时互相可见，误伤属于已知限制。不要给 WorkBuddy / CodeBuddy / opencode 改独立 `HOME` / `TMPDIR` / `XDG_*`，也不要让它们走 `husk-agent`——`husk-agent` 保留宿主 UID（`NR_FAKE_ROOT=0`），WorkBuddy / CodeBuddy 的 `uv_os_get_passwd` 会查到 10517，容器 `/etc/passwd` 没有该 UID，直接启动失败（以前踩过）。真隔离只能另立独立 Android 应用/UID 或 VM，除非用户明确要求，不要动。
 - **glibc 静态程序不可用**（`rc=159`）
 - **USB 直连另一部手机做不到**：`untrusted_app` 打不开 `/dev/bus/usb/*`。可行路径是 Wi-Fi adb（guest 与宿主**共享网络命名空间**，`adb connect` 不需要任何端口映射）；要 USB 就得在 App 内实现 adb server over `UsbDeviceConnection`（1–2 周）
 - **Linux 单窗口进 Android 最近任务做不到**（当前是单张 Surface）；中间档：单窗口单独输出（1–3 天）、桌面进分屏（现成）

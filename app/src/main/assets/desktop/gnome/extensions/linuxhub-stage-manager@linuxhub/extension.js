@@ -14,6 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {StageManagerController} from './stage-runtime.js';
 import {StageSidebar} from './stage-sidebar.js';
+import {SystemControlItems} from './system-control.js';
 
 const CARD_TITLE = '台前调度';
 const CARD_ICON = 'view-grid-symbolic';
@@ -78,6 +79,8 @@ export default class LinuxHubStageManagerExtension extends Extension {
         this._controller.start(restoredState);
         this._sidebar = new StageSidebar(this._controller);
         this._sidebar.start();
+        this._systemControls = new SystemControlItems();
+        this._systemControls.start();
 
         this._toggle = new StageManagerToggle(this._controller);
         this._settings = null;
@@ -109,6 +112,10 @@ export default class LinuxHubStageManagerExtension extends Extension {
         if (this._sessionModeSignal) {
             Main.sessionMode.disconnect(this._sessionModeSignal);
             this._sessionModeSignal = 0;
+        }
+        if (this._systemControls) {
+            this._systemControls.stop();
+            this._systemControls = null;
         }
         if (this._toggle) {
             const parent = this._toggle.get_parent();

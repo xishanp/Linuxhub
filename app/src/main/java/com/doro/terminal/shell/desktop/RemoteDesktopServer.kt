@@ -1188,7 +1188,15 @@ class RemoteDesktopServer private constructor(context: Context) {
             decode(key) to decode(value)
         }
 
-    private fun decode(value: String): String = java.net.URLDecoder.decode(value, StandardCharsets.UTF_8)
+    /**
+     * URL 参数解码。
+     *
+     * 不能用 `URLDecoder.decode(String, Charset)`：那个重载是 Android 13（API 33）才加的，
+     * minSdk 28 的机器（Android 9–12）会直接 NoSuchMethodError 崩进程（issue #25）。
+     * `decode(String, String)` 从 API 1 就有；UTF-8 是标准字符集，不会抛 UnsupportedEncodingException。
+     */
+    private fun decode(value: String): String =
+        java.net.URLDecoder.decode(value, StandardCharsets.UTF_8.name())
 
     private fun lanAddress(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()

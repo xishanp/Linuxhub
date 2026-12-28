@@ -4,7 +4,7 @@
 
 ## 中文兼容性摘要
 
-- **天玑 / MediaTek Dimensity Mali：** 走 `Mali → Zink → PanVK → kbase`。内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 对应的 Mali-G77、G610、G615、G720 MC12、G925 MC12 已实机确认可进 GNOME 桌面。G710、G715（天玑 9200）和 v14 尚无成功实机样本，状态是 `UNKNOWN`，不能写成跑不通，也不能写成全系通过。
+- **天玑 / MediaTek Dimensity Mali：** 走 `Mali → Zink → PanVK → kbase`。内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v14 对应的 Mali-G77、G610/G710、G615/G715、G720 MC12、G925 MC12 与 Mali v14 均已获实机或用户反馈确认可进 GNOME 桌面。天玑 9000S（G710 / v10）、9200（G715 / v11）与 9500（Mali v14 / v14）来自短视频平台用户反馈，原始六台阶日志未归档；v6/v7 Helio 仍未实测。
 - **高通 Adreno：** 也支持，走 `Adreno → Zink → Turnip → KGSL`；天玑路线覆盖代际更多、适配更深，但高通同样是正式支持的本地 GPU 路线。
 - **无root 前提：** Android 9+、ARM64；无需 root、解锁 BL 或 Magisk。受普通 Android 应用权限限制，Linux 用户态没有 Android 硬件视频解码/DRM 节点，也不能把 Vulkan 设备枚举当成桌面必然可用。
 - **本地显示：** 完整 GNOME 46 / Mutter 46 / Wayland 桌面，由 HuskWD 直连 SurfaceFlinger；不是 X11/Xorg 或 VNC 桌面，远程桌面是可选项。
@@ -22,7 +22,7 @@ MediaTek Mali is the deeper multi-generation GPU route; Qualcomm Adreno is also 
 
 ## Mali / Dimensity status
 
-Current evidence summary (matrix updated 2026-12-15):
+Current evidence summary (matrix updated 2026-12-28):
 
 | GPU family | Arch | Driver route | Current status |
 | --- | --- | --- | --- |
@@ -31,16 +31,16 @@ Current evidence summary (matrix updated 2026-12-15):
 | Mali-G615 (Dimensity 8300 family) | v11 | Universal PanVK | **Verified** — user end-to-end desktop confirmation |
 | Mali-G720 MC12 (Dimensity 9300 / 9300+ / 9400E) | v12 | Universal PanVK | **Verified** — user confirms the V12 family works |
 | Mali-G925 MC12 (Dimensity 9400 / 9500S) | v13 | Universal PanVK | **Verified** — user confirms the V13 family works; 9500S PanProbe is 41/41 |
-| Mali-G710 | v10 | Universal PanVK | **UNKNOWN** — no successful real-device sample; not declared unsupported |
-| Mali-G715 (Dimensity 9200) | v11 | Universal PanVK | **UNKNOWN** — no successful real-device sample |
-| Mali v14 | v14 | Universal PanVK | **UNKNOWN** — awaiting real-device evidence |
+| Mali-G710 (Dimensity 9000S) | v10 | Universal PanVK | **Verified — short-video platform user feedback** (raw six-stage logs not archived) |
+| Mali-G715 (Dimensity 9200) | v11 | Universal PanVK | **Verified — short-video platform user feedback** (raw six-stage logs not archived) |
+| Mali v14 (Dimensity 9500) | v14 | Universal PanVK | **Verified — short-video platform user feedback** (raw six-stage logs not archived) |
 
 Important boundaries:
 
-- “v6–v14 driver coverage” describes the driver's supported architecture range, not a claim that every architecture has been verified end to end.
-- “v9–v13 verified” means the listed GPU families have real-device end-to-end confirmation; it does not mean every Dimensity model is verified.
+- “v6–v14 driver coverage” describes the driver's supported architecture range; v9–v14 have real-device or user-feedback end-to-end confirmation, while v6/v7 Helio remains untested.
+- “v9–v14 confirmed” means the listed GPU families have real-device or user-feedback end-to-end confirmation; it does not mean every Dimensity model is verified.
 - The merged `Mali-G725/G925` device name in the new driver is expected. The legacy driver lacks a G925 entry and is only a fallback for `arch <= 9`.
-- v12/v13 user confirmations are end-to-end desktop-use reports; raw six-stage logs and 30-minute traces have not all been archived. Do not invent per-stage numbers for those families.
+- The G710 / G715 / Mali v14 confirmations are short-video platform user end-to-end feedback; raw six-stage logs and 30-minute traces have not been archived. v12/v13 confirmations likewise do not all have raw logs. Do not invent per-stage numbers for those families.
 
 ## Qualcomm / Adreno status
 

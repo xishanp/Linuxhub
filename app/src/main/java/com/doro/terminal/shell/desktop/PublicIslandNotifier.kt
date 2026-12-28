@@ -6,14 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 
 /**
  * Android 公开的 Live Updates / promoted ongoing 入口。
  *
- * 非 vivo 设备直接复用桌面前台通知，不额外创建一条普通通知；系统支持时
- * 会将其提升为流体云 / 超级岛，不支持时自然退化为普通前台通知。
- * vivo / iQOO 的私有原子岛由 [VivoIslandNotifier] 单独处理。
+ * 复用桌面前台通知，不额外创建一条普通通知；系统支持时会将其提升为
+ * 流体云 / 超级岛 / 原子岛，不支持时自然退化为普通前台通知。
+ *
+ * 与玄戒工具箱一致：Android 16 (API 36) 也通过
+ * `android.requestPromotedOngoing=true` 这个 extra 请求上岛；
+ * API 37 才有公开的 `setRequestPromotedOngoing()` 方法。
  */
 internal object PublicIslandNotifier {
     /** 系统是否允许本应用发布 promoted ongoing / 流体云通知。 */
@@ -49,19 +53,24 @@ internal object PublicIslandNotifier {
     }
 
     fun apply(context: Context, builder: Notification.Builder) {
-        if (VivoIslandNotifier.isVivoDevice(context)) return
         builder
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-        // HyperOS 3 会把 promoted ongoing 画成普通 Android 岛，反而盖掉小米
-        // 超级岛模板；检测到协议可用时只走 miui.focus.param。
-        if (XiaomiIslandNotifier.isHyperOsIslandSupported(context)) return
         if (Build.VERSION.SDK_INT >= 36) {
             runCatching { builder.setShortCriticalText("运行中") }
+            // Android 16 没有 setRequestPromotedOngoing()，但系统识别这个公开 extra；
+            // 不写它，API 36 的小米/vivo 设备只会得到普通通知。
+            runCatching {
+                builder.addExtras(
+                    Bundle().apply {
+                        putBoolean("android.requestPromotedOngoing", true)
+                    },
+                )
+            }
         }
-        // API 36.1 才公开 setRequestPromotedOngoing；反射调用避免 36.0 直接链接失败。
+        // API 37 才有公开方法；保留反射兼容，旧系统没有该方法时忽略。
         runCatching {
             val method = Notification.Builder::class.java.getMethod(
                 "setRequestPromotedOngoing",

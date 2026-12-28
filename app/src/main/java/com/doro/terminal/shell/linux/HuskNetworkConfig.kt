@@ -8,6 +8,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.RouteInfo
+import android.os.Build
 import java.io.File
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -165,7 +166,14 @@ internal object HuskNetworkConfig {
         }
 
         for (route in lp?.routes.orEmpty()) {
-            if (route.type != RouteInfo.RTN_UNICAST) continue
+            // RouteInfo.getType() 是 API 33（Android 13）才公开的方法；Android 12 及以下
+            // 调用会 NoSuchMethodError。旧系统 LinkProperties.routes 暴露的就是单播路由。
+            val unicast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                route.type == RouteInfo.RTN_UNICAST
+            } else {
+                true
+            }
+            if (!unicast) continue
             val destination: IpPrefix = route.destination
             val destBytes = destination.address.address
             val family = when (destBytes.size) {

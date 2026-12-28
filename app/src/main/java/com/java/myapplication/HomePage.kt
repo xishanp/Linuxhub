@@ -73,9 +73,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 
-internal val HomeReady = Color(0xFF2E9D57)
-internal val HomeWarning = Color(0xFFB25000)
-private val HomeHairline = AppleHairline.copy(alpha = 0.58f)
+internal val HomeReady: Color get() = AppPalette.statusGood
+internal val HomeWarning: Color get() = AppPalette.statusWarning
+private val HomeHairline: Color get() = AppleHairline.copy(alpha = 0.58f)
 
 @Immutable
 private data class HomeLiveState(

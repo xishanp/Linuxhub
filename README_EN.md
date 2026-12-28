@@ -11,7 +11,7 @@
 <p align="center">
   Native glibc on Android · local on-device rendering · Run Android apps (Shizuku) as GNOME window views<br>
   Camera / microphone / sensors / location / battery hardware bridges · USB / LAN remote desktop<br>
-  Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v13 verified on real devices; Qualcomm Adreno Turnip local GPU is also supported
+  Broadest Dimensity Mali GPU support in the ecosystem: built-in universal PanVK covers Mali arch v6–v14, with v9–v14 confirmed by real-device tests or user feedback; v6/v7 Helio remains untested; Qualcomm Adreno Turnip local GPU is also supported
 </p>
 
 <p align="center">
@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-apollo"><img alt="Release: Myth-Apollo" src="https://img.shields.io/badge/release-Myth-Apollo-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 207" src="https://img.shields.io/badge/versionCode-207-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus"><img alt="Release: Myth-Cronus" src="https://img.shields.io/badge/release-Myth-Cronus-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 208" src="https://img.shields.io/badge/versionCode-208-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.49 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.49%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.55 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.55%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.49 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.55 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Apollo | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `207` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Cronus | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `208` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -161,7 +161,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.49)
+### Runtime mechanisms (Husk 0.0.55)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -226,7 +226,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.49 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.55 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -318,12 +318,12 @@ Dimensity GPU capability is routed by **Mali architecture (arch)**, not by SoC m
 | v6 / v7 | Helio P60/P30, Helio G70/G80/G85 | Legacy driver | No successful real-device sample yet |
 | v9 | G77 MC9 (Dimensity 700 series) | Legacy driver | ✅ Verified on a real device |
 | v10 | G610 (Dimensity 8200) | Universal new driver | ✅ Verified on a real device |
-| v10 | G710 (Dimensity 9000S user report) | Universal new driver | 🟡 No successful real-device sample; not known-broken |
+| v10 | G710 (Dimensity 9000S user feedback) | Universal new driver | ✅ Short-video platform user feedback says it runs; raw logs not archived |
 | v11 | G615 (Dimensity 8300 family) | Universal new driver | ✅ Verified on a real device |
-| v11 | G715 (Dimensity 9200) | Universal new driver | 🟡 No successful real-device sample |
+| v11 | G715 (Dimensity 9200 user feedback) | Universal new driver | ✅ Short-video platform user feedback says it runs; raw logs not archived |
 | v12 | G720 MC12 (Dimensity 9300 / 9300+ / 9400E) | Universal new driver | ✅ Whole family confirmed on real devices |
 | v13 | G925 MC12 (Dimensity 9400 / 9500S) | Universal new driver | ✅ Whole family confirmed on real devices |
-| v14 | G1-Ultra (Dimensity 9500 / 9500 Pro) | Universal new driver | 🟡 No successful real-device sample |
+| v14 | G1-Ultra (Dimensity 9500 / 9500 Pro user feedback) | Universal new driver | ✅ Short-video platform user feedback says it runs; raw logs not archived |
 
 Driver routing reads `RAW_GPU_ID` through kbase:
 
@@ -345,10 +345,10 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - For authoritative Mali `arch >= 10`, the local presenter reuses the remote-presenter AHB ring: the guest renders into host-owned linear buffers, the host locks and cache-syncs them, uploads through GLES (direct stride upload in GLES3, row packing fallback in GLES2), and publishes with `eglSwapBuffers`. Settings still control desktop resolution and `desktopFps`; Qualcomm, legacy v9 Mali and the remote encoder ES2 path are unchanged.
 - Legacy routing also adds `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `MESA_VK_IGNORE_CONFORMANCE_WARNING=1` (same as upstream panvk CI). SoC whitelists are not used because the same chip in different models or kernels can land on different arch values.
 - A fresh initialisation test on 2026-12-14 (RMX3357 / MT6893 / Mali-G77) reported `arch=9`; WD's first attach logged `hostPresentNewgen=false authority=authoritative_arch waitedForProbe=true`, final selection was `icd=husk_panvk_guest.json reason=kbase_oldgen` with backend `direct`, and GNOME reached the desktop.
-- On 2026-12-14, users confirmed both the whole v12 and v13 families end to end; the 9500S driver probe reports 41 pass / 0 fail. Earlier v12 window exit-139 and white-scanline reports are no longer blockers.
+- On 2026-12-14, users confirmed both the whole v12 and v13 families end to end; the 9500S driver probe reports 41 pass / 0 fail. On 2026-12-28, short-video platform user feedback reported that Dimensity 9000S (Mali-G710 / v10), Dimensity 9200 (Mali-G715 / v11) and Dimensity 9500 (Mali v14 / v14) work; raw six-stage logs are not archived. Earlier v12 window exit-139 and white-scanline reports are no longer blockers.
 - Probe output is written to `/tmp/doro-gpu-probe.log`, Vulkan diagnostics to `/tmp/doro-gpu-vk-probe.log`, and the final selection to `/tmp/doro-gpu-selection.log`, recording `reason / vk_rc / vk_reason / dep`. Diagnostic reasons include `kbase_newgen_vk_enumerated`, `newgen_vk_unavailable_default_newgen`, `not_authoritative_kbase_default_newgen` and `missing_newgen_runtime_libs_default_newgen`; none silently downgrades the universal driver. Universal ICD dependencies (`libSPIRV-Tools.so`, Wayland 1.24 and libxcb 1.17 libraries) ship with the assets.
 
-**Reference devices (all verified to start GNOME 46 + Wayland):** RMX3357 (Dimensity / Mali-G77, kernel 4.19, 4 KiB pages), PLE110 (SM8735 / Android 16), iQOO Neo 11 (Snapdragon 8 Elite / Oryon 1, Adreno 830v1, kernel 6.6.127-android15, f2fs, 3168×1440, 4 KiB pages, 12 GB / 512 GB), vivo S20 (V2429A / Snapdragon 7 Gen 3, Adreno, Android 16, 12 GB / 512 GB), plus user devices on Dimensity 8200 (G610 / v10), the Dimensity 8300 family (G615 / v11), the v12 family (G720 MC12) and the v13 family (G925 MC12). Page size is a vendor kernel build option (`CONFIG_ARM64_PAGE_SHIFT`), not a SoC property; 16 KiB / 64 KiB devices remain device-dependent.
+**Reference devices (all confirmed by real-device tests or user feedback to start GNOME 46 + Wayland):** RMX3357 (Dimensity / Mali-G77, kernel 4.19, 4 KiB pages), PLE110 (SM8735 / Android 16), iQOO Neo 11 (Snapdragon 8 Elite / Oryon 1, Adreno 830v1, kernel 6.6.127-android15, f2fs, 3168×1440, 4 KiB pages, 12 GB / 512 GB), vivo S20 (V2429A / Snapdragon 7 Gen 3, Adreno, Android 16, 12 GB / 512 GB), plus user devices on Dimensity 8200 (G610 / v10), the Dimensity 8300 family (G615 / v11), the v12 family (G720 MC12) and the v13 family (G925 MC12), and short-video platform user feedback for Dimensity 9000S (G710 / v10), Dimensity 9200 (G715 / v11) and Dimensity 9500 (Mali v14 / v14). Page size is a vendor kernel build option (`CONFIG_ARM64_PAGE_SHIFT`), not a SoC property; 16 KiB / 64 KiB devices remain device-dependent.
 
 ## Initialisation, upgrades and system integration
 
@@ -417,23 +417,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Apollo`
-- Package `com.linuxhub.myth`, versionCode `207`, ARM64 only
-- APK Signature Scheme v3, installer size 1,937,024,983 bytes (about 1.80 GiB)
-- APK SHA-256: 5b78c118ceb5e4ff4e4f4abd9a5b051af9b9240ce01bc89e148ae7672e2afe64
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Cronus`
+- Package `com.linuxhub.myth`, versionCode `208`, ARM64 only
+- APK Signature Scheme v3, installer size 1,886,878,022 bytes (about 1.76 GiB)
+- APK SHA-256: 6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.49 (asset revision husk-runtime-0.0.49-20261226-r217)
-Husk loader SHA-256  20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2
+Husk runtime         0.0.55 (asset revision husk-runtime-0.0.55-20261228-r225)
+Husk loader SHA-256  a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.49. The untouched base image is not mislabeled as 0.0.49.
+> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55. The untouched base image is not mislabeled as 0.0.55.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.49).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.55).
 
 ## More documentation
 
@@ -459,6 +459,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Apollo</strong><br>
+  <strong>LinuxHub · Myth-Cronus</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

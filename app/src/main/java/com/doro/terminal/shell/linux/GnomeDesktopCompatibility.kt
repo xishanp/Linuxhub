@@ -21,10 +21,11 @@ internal object GnomeDesktopCompatibility {
 
     /** 镜像里确实存在的桌面项；dock 默认收藏只用这些，避免空白格。 */
     private val DOCK_FAVORITES = listOf(
-        "org.gnome.Nautilus.desktop",
-        "org.gnome.Terminal.desktop",
         "firefox.desktop",
+        "org.gnome.Terminal.desktop",
+        "org.gnome.Nautilus.desktop",
         "org.gnome.TextEditor.desktop",
+        "libreoffice-startcenter.desktop",
         "org.gnome.Settings.desktop",
     )
 
@@ -165,11 +166,18 @@ internal object GnomeDesktopCompatibility {
                 DESKTOP_FREEZE + "unset DISPLAY; " +
                     "export TMPDIR=${quote(agentTmpDir)}; mkdir -p \"${'$'}TMPDIR\"; " +
                     "export HUSK_WD_SOCKET=${com.doro.terminal.shell.wd.WdBridge.GUEST_SOCKET}; " +
+                    "export MOZ_ENABLE_WAYLAND=1; " +
                     "X11F=; [ -f /etc/husk/disable-xwayland ] && X11F=--no-x11; " +
                     "exec /usr/bin/gnome-shell --wayland \$X11F --mode=$SHELL_MODE",
             )
             .replace("XDG_SESSION_TYPE=x11", "XDG_SESSION_TYPE=wayland")
             .replace("GDK_BACKEND=x11 CLUTTER_BACKEND=x11", "GDK_BACKEND=wayland CLUTTER_BACKEND=wayland")
+            // Rust 会话脚本仍在导出旧 X11 输入法变量。Wayland 下没有 XIM，
+            // GTK3/Firefox 会因加载 xim 失败而不注册 Wayland text-input。
+            .replace(
+                "export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim;",
+                "unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE;",
+            )
     }
 
     private fun legacySessionScript(
@@ -208,7 +216,10 @@ internal object GnomeDesktopCompatibility {
             "export GDK_BACKEND=x11 CLUTTER_BACKEND=x11 MUTTER_DEBUG_FORCE_KMS_MODE=0 MESA_NO_ERROR=1; " +
             "export G_RESOURCE_OVERLAYS=${quote("/org/gnome/shell=$OVERLAY_RESOURCE_ROOT")}; " +
             GpuRuntimeEnvironment.gnomeSessionShell(gpuMode) +
-            "export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim; " +
+            // Wayland 原生输入法：旧的 xim/fcitx 变量会让 GTK3/Firefox 找不到
+            // XIM（XWayland 已关），从而完全不注册 text-input，桌面里所有
+            // GTK3 应用都失去输入法焦点。交给 GTK/Qt 默认的 Wayland IM。
+            "unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE; " +
             "unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID; " +
             "export doro_session_bus_abstract=${quote(sessionBusAbstract)}; " +
             "export DBUS_SESSION_BUS_ADDRESS=${quote("unix:abstract=$sessionBusAbstract")}; " +

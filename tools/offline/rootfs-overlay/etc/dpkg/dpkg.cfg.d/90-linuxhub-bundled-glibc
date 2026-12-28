@@ -1,0 +1,6 @@
+# LinuxHub: WPS Office ships an old glibc 2.31 libm.so.6 under
+# office6/addons/cef and puts that directory on RPATH. The old libm then
+# shadows the guest's glibc 2.39 and CEF cannot start (WPS login stays at 1002).
+# After any dpkg install/remove, move that bundled copy aside so the system
+# libm.so.6 is used instead. This runs automatically for future WPS installs.
+post-invoke "if [ -e /opt/kingsoft/wps-office/office6/addons/cef/libm.so.6 ]; then mv -f /opt/kingsoft/wps-office/office6/addons/cef/libm.so.6 /opt/kingsoft/wps-office/office6/addons/cef/libm.so.6.husk-bak; fi"

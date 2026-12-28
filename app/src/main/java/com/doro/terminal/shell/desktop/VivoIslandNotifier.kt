@@ -92,6 +92,9 @@ internal object VivoIslandNotifier {
             end(context)
             return
         }
+        // Android 16+ 已公开 Live Updates 时走 PublicIslandNotifier，避免和私有协议
+        // 同时上岛产生两条通知。
+        if (Build.VERSION.SDK_INT >= 36 && PublicIslandNotifier.canPostPromoted(context)) return
         runCatching {
             grantScenes(context)
             ensureChannel(context)

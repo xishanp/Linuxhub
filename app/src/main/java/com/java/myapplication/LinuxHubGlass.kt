@@ -93,8 +93,12 @@ internal object GlassStyle {
     /** 旧调用兼容位；新材质不再绘制霜面渐变。 */
     const val veil = 1f
 
-    /** 上游玻璃面：5% 黑，给玻璃一点厚度；采样层仍然直接透出背景。 */
-    val surfaceTint: Color = Color.Black.copy(alpha = 0.05f)
+    /**
+     * 上游玻璃面：浅色背景是 5% 黑；壁纸偏暗时加深到 14%，让卡片和文字有稳定对比度。
+     * 采样层仍然直接透出背景，不能变成一块不透明底。
+     */
+    val surfaceTint: Color
+        get() = Color.Black.copy(alpha = if (AppPalette.darkBackdrop) 0.14f else 0.05f)
 
     /** 常规卡片圆角。 */
     val cardShape: Shape = continuousRoundedShape(26.dp)

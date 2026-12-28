@@ -26,6 +26,10 @@
          这需要系统级 WRITE_SECURE_SETTINGS（adb grant 一次，重启保留）。 -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- 可选：用户在系统设置里授予“修改系统设置”后，亮度滑条直接写系统亮度；
+         未授权时自动降级为当前桌面窗口亮度覆盖，不影响使用。 -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- 兼容标准 Android 桌面：请求固定桌面快捷方式。ColorOS 另有自定义
          oplus.permission.PIN_SHORTCUT 门禁，由系统 Launcher 自己弹窗，不能绕过。 -->
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />

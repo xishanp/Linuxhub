@@ -39,11 +39,28 @@ internal object WdModLocks {
 
     val any: Boolean get() = shift || ctrl || alt
 
-    /** 收起键条 / 离开桌面时必须清掉，否则修饰键会一直粘在后面的输入上。 */
+    /**
+     * 键条选中态的同步回调。
+     *
+     * 修饰键锁现在是一次性的：发出一次组合键（键条按键或输入法文本）后锁自动
+     * 弹起。输入法那条路在后台线程，所以回调里切主线程再更新 Compose 状态。
+     */
+    @Volatile
+    var onChanged: (() -> Unit)? = null
+
+    /** 收起键条 / 离开桌面 / 组合键发完后清掉，否则修饰键会一直粘在后面的输入上。 */
     fun clear() {
+        val wasLatched = any
         shift = false
         ctrl = false
         alt = false
+        if (!wasLatched) return
+        val callback = onChanged ?: return
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            callback()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post(callback)
+        }
     }
 
     /**

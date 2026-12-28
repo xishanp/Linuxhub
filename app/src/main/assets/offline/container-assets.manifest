@@ -1,6 +1,9 @@
 # linuxhub-container-assets-v1
-revision	2026-12-26-ding-touch-rootcoords-v2
+revision	2026-12-28-fcitx5-glibc-lock-v1
+file	etc/apt/preferences.d/90-linuxhub-bundled-glibc	0644	35991eb962db426bc5a975d1bfa6f551d707b514294521820d5a6c1b5c70c767
+file	etc/apt/preferences.d/90-linuxhub-no-fcitx5	0644	a89988d757f0b055a750f8c11d9bd51866e32aeedc161cd8e82969cd4b0cd6a2
 file	etc/apt/sources.list	0644	e7b1ed84ab173c99fa37f3263aa1345eb72a66ff1ec23cad126a6223144ac38f
+file	etc/dpkg/dpkg.cfg.d/90-linuxhub-bundled-glibc	0644	6dc23de5d3d194bf8c330344e1e392db1af5d628ec86fe5e39b9abc7e4bfc53e
 file	etc/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
 file	etc/hostname	0644	6fe4b374e2cd483bd49df0060b5352ffa8673ed8c52937771d74428937e46944
 file	etc/hosts	0644	10c09f9663115f0d6409ce507b2981010916edb43300438d7fc28537851d3cf4
@@ -28,6 +31,129 @@ file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js	0644	fd8497464802bfbc2a65044023ec8eb9c7837004ba4f001b60b97f417ff123f1
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopManager.js	0644	4e5f52969b3323ef074a95e885762265886a9a070c1ebba57825958cd492d1c2
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/stackItem.js	0644	3571d2cc858fc5218d3b82440fa4d67a897f3fb3d0695285eb7d55b29c661ae7
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Clocks.png	0644	dd848d3682b59e58414b8806ba83e0a99d8b4ce7be942503ef7d38a9d21696da
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Gedit.png	0644	33c03bf93189f8c2707647995746ecfce8de229b9a64ec142042ded48cc464c6
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Tweaks.png	0644	50420ab4ee3de0a0f66fef83a2ec9392b918d085532e0d4fffd1fc373a305dab
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Gedit.png	0644	cd4e52ec57e6c593c73334b2bca4c745a710eba8062a427811d010aba7627191
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Tweaks.png	0644	1cbaf24281b636e72403d335b2e9c646142f23611e69ef3e779f26876d940528
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.clocks.png	0644	a0c2b4a38893a2208fe68699a6ce9c344817d2dbfcbb63d8cc9ecb90a89e2666
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.Clocks.png	0644	1ceaf2fc55ae524e662f78058e13ec1ef7417f2bd027fbf2bf0f131fe0bc1c8f
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.gedit.png	0644	d4d8e09561af35091e5ce9c55044b14f9e325b32d3eb8b84a10d267aea79267d
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.tweaks.png	0644	799a2c71fe5d10cf6684f68b9c5f90f9afebfa952cfd413a6d475079c5485582
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.Clocks.png	0644	fb84905fcd533a8eaed572b952b23950d8181f280336d51c74d6c51cdb6812c3
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.gedit.png	0644	b8d85342988e5643250d4a1654e697ed40263a9d6df57495695c2bbb51c0145f
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.tweaks.png	0644	e31302c9fbd4a15379b5ed20170b88175812c96ba8903bc4b0c12317579a3d8a
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.Tweaks.png	0644	4228af8cae9f6383579e6fa4afff0b4ad3439a539ac16c42f2045bf2fcc83c7c
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.clocks.png	0644	81a9dae2dd86eb47436d2302b718428b7b72627a10389cd759bbd1300991e738
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.gedit.png	0644	8f289f598fd1b22dc8f0b433c5420b010156cc1ff0e10eba2f20969b42135251
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Clocks.png	0644	9f0f0c6dc0b14c94f0d427d5c06186d3f7e76191b1a71e5dcd23d82eb0bae80b
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Tweaks.png	0644	6586feb2abed90b77611927b9a13001a618e4cb209720adfe3de398bc5678e22
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.gedit.png	0644	29c5a2bae7084e13f049a579dd029dbd65d798d170ea027c925e6068ac58607d
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.Clocks.png	0644	df6d53c2ad5133da04a63ac51f517275207561c2fb4defaec3b81f9a5cc7f9e1
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.Gedit.png	0644	064bdf881f7214c3266456037162fb093c85a6fd53794beffc2173817174e808
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.tweaks.png	0644	818d9eb6cc9c6b704e819d7714bd4475c375f79e8044fc88aef4e9e2aec896cb
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Clocks.png	0644	9d0693689a00756d70725f9f1963aa29e996ddd1ea4609787cf552cb594c547a
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Gedit.png	0644	7953de5a5b26c75bee1a3ff3aa3dd978fad9fd22b90ddc789c95dd4da77db5f5
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Tweaks.png	0644	476dede189bd34a3d8825ae4b2a11f108a7080c901d9fb25b6c3d85c3d4f9a6f
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.Clocks.png	0644	265418664f67507714c06c69037ad721da8e4fc5fafc8ed3d4833f0f0d4297fd
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.gedit.png	0644	798ea411b1db7a896ddffd2051042454c82df3d77863bb48232e47a508bf2d24
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.tweaks.png	0644	8bde5e577e30efbd6686dbe0c27948fc946d93d50670016cc2554a71d59fffd0
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Gedit.png	0644	b53f5a1b4b441e725ad715b3057ec399ccd429a64d8ec91da07cbd423fafafe0
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Tweaks.png	0644	6ac4ef5975e27d9093e44f9dfe027aad7ad1c3e89c91d436d2aa0be8325e3695
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.clocks.png	0644	df9970f0c5c29d89c1d222a1c3ea064e5b0023721bc267db6d2b1448fafff8f5
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.Tweaks-symbolic.svg	0644	17c9c538ed6a6dadce8243d62185bd9f1dfb75d8d0ff8bd49ed737fbf244474f
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.clocks-symbolic.svg	0644	bbd5424c2ce45a155b55eb17ad1a2efbe70a76a7ab9913e2d3935b3efe6012d3
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.gedit-symbolic.svg	0644	b408b17add96ecbacd2d02eead525286c7b5d9f3c700d9ff56adebf5c43534d0
+file	usr/share/icons/Yaru-bark/16x16/apps/org.gnome.Tweaks.png	0644	cf7e424a788adefd6c75309e1f861c6fa0d0a1971cbc5f2bbfdbc4f957955dee
+file	usr/share/icons/Yaru-bark/16x16@2x/apps/org.gnome.Tweaks.png	0644	475fd2a42ed2d15241f25ca904655711c80fead7607c1c8cedee4727a00b54b8
+file	usr/share/icons/Yaru-bark/24x24/apps/org.gnome.Tweaks.png	0644	e244e82ffb860646f769a06ebbeb3b30ad9617ddeab9017bc91fcc71c4a23d20
+file	usr/share/icons/Yaru-bark/24x24@2x/apps/org.gnome.Tweaks.png	0644	9113447ced12bd5c71512fa6e3399d1f8f02387cfa7bb0e3ddbeaeda8dbc5d7c
+file	usr/share/icons/Yaru-bark/256x256/apps/org.gnome.Tweaks.png	0644	1067ed2afbfc69b08686e18dd5384c69730ddd26e1c96c52dd7971527cc53940
+file	usr/share/icons/Yaru-bark/256x256@2x/apps/org.gnome.Tweaks.png	0644	c6b8db80679ed6c8a9fc98d122214bfff6cbc6ac59428ed9325e6b40b9458ab3
+file	usr/share/icons/Yaru-bark/32x32/apps/org.gnome.Tweaks.png	0644	981555db54d1605da8baf000bb442e039d5f6d0a5ad3228e01ff5ae8a0df856e
+file	usr/share/icons/Yaru-bark/32x32@2x/apps/org.gnome.Tweaks.png	0644	6c903bdf446bb9fc9d8c7aaef1e6e1823e2fbf7cba1e23cda6299c211f7d86a0
+file	usr/share/icons/Yaru-bark/48x48/apps/org.gnome.Tweaks.png	0644	add5c4c9dff7ad9d3623e7c86c9818986f7f85080b249e9ddde0f2e49f4f7dfb
+file	usr/share/icons/Yaru-bark/48x48@2x/apps/org.gnome.Tweaks.png	0644	0ec4db4b32b16133b723372420beb546ba5bf1b352b00f08b3e68376376c0a01
+file	usr/share/icons/Yaru-blue/16x16/apps/org.gnome.Tweaks.png	0644	3d40a468c70116d83dafe5572dee2038b0b269883558c30280715bca68c7a5ec
+file	usr/share/icons/Yaru-blue/16x16@2x/apps/org.gnome.Tweaks.png	0644	a1bfae00749da82ed726b84d261bfa45da85b8d494ab552c1ae1e49fe7e82aa3
+file	usr/share/icons/Yaru-blue/24x24/apps/org.gnome.Tweaks.png	0644	ecb0ae5b18ba8c32aa9d3f7ef00c9c8d1be866cfdd6c95a9241545c94cef8a6e
+file	usr/share/icons/Yaru-blue/24x24@2x/apps/org.gnome.Tweaks.png	0644	9402b3622ff7562471fe04562fccff9bf9e5671982d30da5241bd2afc8d29df5
+file	usr/share/icons/Yaru-blue/256x256/apps/org.gnome.Tweaks.png	0644	a77254a6cd7975b7c57a3b4f6973d9b2a87437d3dcac985820c4d837fea0b750
+file	usr/share/icons/Yaru-blue/256x256@2x/apps/org.gnome.Tweaks.png	0644	3e45d6aeed534a92871f449dd5f03f154cf626d19e929dd0e40b1e45756270c9
+file	usr/share/icons/Yaru-blue/32x32/apps/org.gnome.Tweaks.png	0644	914d74a7207f2fc7ee2c87f67589d9b3dcd341d28754313e9154e117f24b502f
+file	usr/share/icons/Yaru-blue/32x32@2x/apps/org.gnome.Tweaks.png	0644	410a16f4093f8815066b7e5ff73789656d096ccd09bc5e9b818b0cba63040226
+file	usr/share/icons/Yaru-blue/48x48/apps/org.gnome.Tweaks.png	0644	53f9a12370d302f3faf8d07d463a21c116597da7aca1867cfeb5c23c14721a22
+file	usr/share/icons/Yaru-blue/48x48@2x/apps/org.gnome.Tweaks.png	0644	5f257248c5eb8471a48da2c9646c62d93af5eae91a177bb6dba07242cd016ff4
+file	usr/share/icons/Yaru-magenta/16x16/apps/org.gnome.Tweaks.png	0644	3033d3798cb3d373689f99b4d41f9b98b5789e510fc5b5f8d4d2cc20bb196c69
+file	usr/share/icons/Yaru-magenta/16x16@2x/apps/org.gnome.Tweaks.png	0644	c4e71de8a18c17f3a30ac6b1ee19d3cb295a8491e965dfe00647c70d754ee954
+file	usr/share/icons/Yaru-magenta/24x24/apps/org.gnome.Tweaks.png	0644	8ba4e2ecce6b8460bd0fdfa66ea9e776801bcc1dca92e374ace58a7040b6b292
+file	usr/share/icons/Yaru-magenta/24x24@2x/apps/org.gnome.Tweaks.png	0644	5301c8ca1c4585f5e117b2f7f971d728194a632e0b7c94200a1ebeebbad4f1db
+file	usr/share/icons/Yaru-magenta/256x256/apps/org.gnome.Tweaks.png	0644	0a5b375d45511a5ed6fe9c6ff0619f1b36284d8053ba5e6a00c1186747bae679
+file	usr/share/icons/Yaru-magenta/256x256@2x/apps/org.gnome.Tweaks.png	0644	c3a12695742d7f1f9a1f9f57ed3b08631fc5cbaf707202ab561465f3c67934f3
+file	usr/share/icons/Yaru-magenta/32x32/apps/org.gnome.Tweaks.png	0644	9c96f2143c0db15c85e25af8350d81032b4d75b67cf5a94bf993d1f53451ab41
+file	usr/share/icons/Yaru-magenta/32x32@2x/apps/org.gnome.Tweaks.png	0644	96b31d4b0765df03a4f59c4b2e85d0507a82f488b64de13972426bd28cfb94c9
+file	usr/share/icons/Yaru-magenta/48x48/apps/org.gnome.Tweaks.png	0644	155def546c5bc175d365d703f53f8f5072a6a949f9510e26f2b458c913cf41cd
+file	usr/share/icons/Yaru-magenta/48x48@2x/apps/org.gnome.Tweaks.png	0644	d1859662601ca36ca4e4df4234810808c810e9029bd388287e801b3924d5016f
+file	usr/share/icons/Yaru-olive/16x16/apps/org.gnome.Tweaks.png	0644	4d25bf389aa1126e1f93454e50d05372542a893f38b707c2f68af14535238194
+file	usr/share/icons/Yaru-olive/16x16@2x/apps/org.gnome.Tweaks.png	0644	76ebeac3d5288fb1255a49a1340b8d75cd52137c28463ea4ec97e79461c2e0b9
+file	usr/share/icons/Yaru-olive/24x24/apps/org.gnome.Tweaks.png	0644	c60a18398b63a7c909aea5a9a42689000a4bc5e2ac3fb0016e9f6c833832df03
+file	usr/share/icons/Yaru-olive/24x24@2x/apps/org.gnome.Tweaks.png	0644	eee9ad6812ca9b97357aa26ba88884c1731b8d338c7796ada79c89e2f8163764
+file	usr/share/icons/Yaru-olive/256x256/apps/org.gnome.Tweaks.png	0644	2217c31d999c9dbb3c059b536f368489798e8b19ffcbbd9e10aae2cad9edef52
+file	usr/share/icons/Yaru-olive/256x256@2x/apps/org.gnome.Tweaks.png	0644	68f80db500d5314f66a9ccd911947ffd963ca585d07deb18000090eabbfba490
+file	usr/share/icons/Yaru-olive/32x32/apps/org.gnome.Tweaks.png	0644	22f684529d3b08451980e872f70c2f54d75c0f406756b09b892c6b63ef19df3b
+file	usr/share/icons/Yaru-olive/32x32@2x/apps/org.gnome.Tweaks.png	0644	633d20d652fe76df82e0294da09a61aaf283b9528633582d9e97c727ef24162d
+file	usr/share/icons/Yaru-olive/48x48/apps/org.gnome.Tweaks.png	0644	2cc4e0424c892222e8353328d2202f99cdedecbc5e7942d7ccfb964327dc05b7
+file	usr/share/icons/Yaru-olive/48x48@2x/apps/org.gnome.Tweaks.png	0644	2620cd650a797ca01c6a32ec67e191f4108520c902fa0d14f659c989e85337c4
+file	usr/share/icons/Yaru-prussiangreen/16x16/apps/org.gnome.Tweaks.png	0644	f6dcdc4f7af3e0391b572fb6b79ca31c05516ea8b28b8cdab3544a8f645a63cd
+file	usr/share/icons/Yaru-prussiangreen/16x16@2x/apps/org.gnome.Tweaks.png	0644	1ebef48b4483e293aac87a4c72646d22a12a648034214f0e91091c33a73e2219
+file	usr/share/icons/Yaru-prussiangreen/24x24/apps/org.gnome.Tweaks.png	0644	6c66dfb45ca8fe57986013d37ca09cdce5e8fd154890ac8bcf55cca3cfdbe9f6
+file	usr/share/icons/Yaru-prussiangreen/24x24@2x/apps/org.gnome.Tweaks.png	0644	56370d47fca07bc3547cf196027024f56773c85b13558e6b2e18fd75bea0257e
+file	usr/share/icons/Yaru-prussiangreen/256x256/apps/org.gnome.Tweaks.png	0644	e3b5b64c706ce69b983a0824a6526c50ad4d3cb13aa244aa798d10a473d1f716
+file	usr/share/icons/Yaru-prussiangreen/256x256@2x/apps/org.gnome.Tweaks.png	0644	39676ed42f4c8fbb21281d02301014d896756809607a7235a7eeb2b06d3702bf
+file	usr/share/icons/Yaru-prussiangreen/32x32/apps/org.gnome.Tweaks.png	0644	0ff9e4b5d679acac500752ef9cf96b1ce3c289389b35cf177a892294a88bf8fb
+file	usr/share/icons/Yaru-prussiangreen/32x32@2x/apps/org.gnome.Tweaks.png	0644	9075198e247460fea944d02ca8af3bb333b795b3d60ae5e4e56c6801520c23d4
+file	usr/share/icons/Yaru-prussiangreen/48x48/apps/org.gnome.Tweaks.png	0644	039a0032765f72f88446ef6b21ac53c5c9927c6392e682c8ee7c95f7a56a3373
+file	usr/share/icons/Yaru-prussiangreen/48x48@2x/apps/org.gnome.Tweaks.png	0644	a55ff65ae4ece2f9576c8634e853c44c2f085a3077b7f2f1a480a8984013e543
+file	usr/share/icons/Yaru-purple/16x16/apps/org.gnome.Tweaks.png	0644	e4a086df26e4a1a47a53a5a01d4b73d44b92e54a96fac62479931d908d105a2a
+file	usr/share/icons/Yaru-purple/16x16@2x/apps/org.gnome.Tweaks.png	0644	a06fdf53c614271a44300ca64e5cf067af1d5b49e4dd750fae2e4e0a1f82744a
+file	usr/share/icons/Yaru-purple/24x24/apps/org.gnome.Tweaks.png	0644	1bfdbccfb2c6a68a1ef1f97dd9aac921c09bbcdbcc3eea998e69f91b7348fb41
+file	usr/share/icons/Yaru-purple/24x24@2x/apps/org.gnome.Tweaks.png	0644	fef0ebb1ebce03db7cb79b2304012c937cdfa8684b890bac80b1074c5c4865a6
+file	usr/share/icons/Yaru-purple/256x256/apps/org.gnome.Tweaks.png	0644	5759b88202dd7daff0dccb31a083716d2eaa95ad781492d86f054e636950a477
+file	usr/share/icons/Yaru-purple/256x256@2x/apps/org.gnome.Tweaks.png	0644	5df71f82a35ab212ec0d8d13209f3b273303f0c7573093f4c7685ae040286c87
+file	usr/share/icons/Yaru-purple/32x32/apps/org.gnome.Tweaks.png	0644	1960ceedc65c641b832b22950c13616c6171595a68fc87166db440eac16ed4c1
+file	usr/share/icons/Yaru-purple/32x32@2x/apps/org.gnome.Tweaks.png	0644	e138bdfde750e473e6aadd00e641c8d1dfda3931f952c91832db199ed3f4a4e3
+file	usr/share/icons/Yaru-purple/48x48/apps/org.gnome.Tweaks.png	0644	e1ae1e4d9052910df3f7a9f42e7b2bd101c7f1e1627e1c2da7b73a5aa725ef87
+file	usr/share/icons/Yaru-purple/48x48@2x/apps/org.gnome.Tweaks.png	0644	c197a40926f9e6fb985fed166eac917fa583fb8f557018ecf424d0b26c219424
+file	usr/share/icons/Yaru-red/16x16/apps/org.gnome.Tweaks.png	0644	d38d3885e415ee9ef042f1fbb80dc235950befc6e3cad7bfbc4d7c108d62e5b0
+file	usr/share/icons/Yaru-red/16x16@2x/apps/org.gnome.Tweaks.png	0644	0c9b4e97431932aae80161a7ee3e560f7dba8bb47f22a8236f5b51bf42f90a29
+file	usr/share/icons/Yaru-red/24x24/apps/org.gnome.Tweaks.png	0644	392544b81c2f26db10fdb198b35daa3529125e5aaabfb63c883da61582a9e6d6
+file	usr/share/icons/Yaru-red/24x24@2x/apps/org.gnome.Tweaks.png	0644	0b4ea2174469ef86c06cf2f9ac7b976f6c4d70319512f4c45abf3e885f7df040
+file	usr/share/icons/Yaru-red/256x256/apps/org.gnome.Tweaks.png	0644	5328d82a1dc6c38196127c5065ad08aa60cf47400a090bed3f226351d25519d7
+file	usr/share/icons/Yaru-red/256x256@2x/apps/org.gnome.Tweaks.png	0644	04740d93fed04b9baed2d51db4999635a3489f0dcffc630f6d62887fbf7a2b34
+file	usr/share/icons/Yaru-red/32x32/apps/org.gnome.Tweaks.png	0644	8e37bcd7677308ab0c71c54268d6ba77d71926b53beb07e0d35e0ca58ede0e2e
+file	usr/share/icons/Yaru-red/32x32@2x/apps/org.gnome.Tweaks.png	0644	6281cddafdabc156a376aed88d34aab12aaa62aaecc60b55ea39c60aeba59527
+file	usr/share/icons/Yaru-red/48x48/apps/org.gnome.Tweaks.png	0644	9b39ca4d12b6a256a9999b1732c842017bec62542b5a157c5cc23b38a31ca7a6
+file	usr/share/icons/Yaru-red/48x48@2x/apps/org.gnome.Tweaks.png	0644	eac4dab92667e442764837f43f738b55fb2d7d006c75ef15f10d003fb5b61464
+file	usr/share/icons/Yaru-sage/16x16/apps/org.gnome.Tweaks.png	0644	d70084804c3eb6734f2ab245bdb7b242aba2a1b59a9bf7f3ddcdf5d1e9ca897e
+file	usr/share/icons/Yaru-sage/16x16@2x/apps/org.gnome.Tweaks.png	0644	50d27b7d5c40039f026f3964169101f565867e1b7c9413cca3184119cc61336d
+file	usr/share/icons/Yaru-sage/24x24/apps/org.gnome.Tweaks.png	0644	58dc641768e9617146cb5a658b2f21740d2fc8256d4e724d0dce05cf1c7df838
+file	usr/share/icons/Yaru-sage/24x24@2x/apps/org.gnome.Tweaks.png	0644	2f0131a8450f9d8071da983417e181f0e2eb1d46ab2ab83315b60000c0f87815
+file	usr/share/icons/Yaru-sage/256x256/apps/org.gnome.Tweaks.png	0644	5c32973c8a70607c3dd7194006c82584b4d17261b256d47362976c3f4e52f670
+file	usr/share/icons/Yaru-sage/256x256@2x/apps/org.gnome.Tweaks.png	0644	297032a72e8a68a08694628551911d6eb6db2789cd2448bfd93a17b6ea089e12
+file	usr/share/icons/Yaru-sage/32x32/apps/org.gnome.Tweaks.png	0644	afcf08ace390149169091ec457fdd0b7a5a972c8b1c95579d01199f9952eebdc
+file	usr/share/icons/Yaru-sage/32x32@2x/apps/org.gnome.Tweaks.png	0644	6b9ed379ac13b395c0c2a21970a42eba4c9d6b4623e1089c3af0425c36109802
+file	usr/share/icons/Yaru-sage/48x48/apps/org.gnome.Tweaks.png	0644	6fcda22c63ee8acf8ddc601591b1ac93dac0c455e2c36ea12f35e824254b8750
+file	usr/share/icons/Yaru-sage/48x48@2x/apps/org.gnome.Tweaks.png	0644	d995cc174761f9709d4e3fe8e000a454b47c2afcd48637e410a68f746ac5b84b
+file	usr/share/icons/Yaru-viridian/16x16/apps/org.gnome.Tweaks.png	0644	253f0d22a65aadfb03e8c9bc813fb7fbdf3454831f7d660d45f36dff67222e31
+file	usr/share/icons/Yaru-viridian/16x16@2x/apps/org.gnome.Tweaks.png	0644	e56049c89c45a3c2aff61a469429920ae4270c7013b9b9bb1d3034f48b7ca76e
+file	usr/share/icons/Yaru-viridian/24x24/apps/org.gnome.Tweaks.png	0644	2da24ac8f1dae554f8b8bb8743edf8ca0840c382408bbb96201e3b077ddcad2f
+file	usr/share/icons/Yaru-viridian/24x24@2x/apps/org.gnome.Tweaks.png	0644	4b24b3500e15c509ef88cfed9bb71e50f0a02b489f9c131081d7cfccae0edee9
+file	usr/share/icons/Yaru-viridian/256x256/apps/org.gnome.Tweaks.png	0644	76bd2473b46bef8a2d6aee4bec03a6776b5b5911ab3d3630ecf8c096b5120f83
+file	usr/share/icons/Yaru-viridian/256x256@2x/apps/org.gnome.Tweaks.png	0644	8c9c79aed7754b89f556dfeb23a38df0200f7e71759a9f5f2ef323c4cfae6e24
+file	usr/share/icons/Yaru-viridian/32x32/apps/org.gnome.Tweaks.png	0644	8e10bc0c85bfa5458b3e7f588f1d9c0107f5f13190badde1c5f01476e66d4ab9
+file	usr/share/icons/Yaru-viridian/32x32@2x/apps/org.gnome.Tweaks.png	0644	3c9c22d71c157236baf0d3ee76fd327f09a220a1b114fd6af7003f6876839574
+file	usr/share/icons/Yaru-viridian/48x48/apps/org.gnome.Tweaks.png	0644	5f1ad9124194e6a7034818e4007ec04326c5df515d93fb8d43bdefb08f0a5f77
+file	usr/share/icons/Yaru-viridian/48x48@2x/apps/org.gnome.Tweaks.png	0644	bde253c5149087e9d975b66e9a5c3d9c0d8645441cf8cc52579f4db5ef134894
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_InRelease	0644	36f1aef93e23f340616aa13d86a4cd6927cd74213e2b0dcd7fb6238140d314b7
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_main_binary-arm64_Packages	0644	0cd332ea62018b423d421c09732fad2daf358cfdd34e08a32e19b75a5124c1f1
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages	0644	fa8e1bf1238b3d4b0e9eb11dddfe67eae6751761c53b2b890f90bd69667fb29a
@@ -48,3 +174,486 @@ file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_main_binary-
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_multiverse_binary-arm64_Packages	0644	8366aff857c36873ea82b5569ed3ec0278c8c73fb78c81cead476666ddf0760c
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_restricted_binary-arm64_Packages	0644	6672845e00c74d21cbe84478a57c5eba1826bf96d9f14a0f759d3b7f5fd7b287
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_universe_binary-arm64_Packages	0644	adb1c01115c3b11d2a5cde43b17ce3c53fa7cc48f834b930f63910d2c7dc74f5
+delete	etc/xdg/Xwayland-session.d/20-fcitx-x11
+delete	home/@HOME@/.config/fcitx/cached_layouts
+delete	home/@HOME@/.config/fcitx5/conf/cached_layouts
+delete	home/@HOME@/.config/fcitx5/config
+delete	home/@HOME@/.config/fcitx5/profile
+delete	opt/kingsoft/wps-office/office6/addons/cef/libm.so.6
+delete	usr/bin/fcitx5
+delete	usr/bin/fcitx5-configtool
+delete	usr/bin/fcitx5-diagnose
+delete	usr/bin/fcitx5-gtk3-immodule-probing
+delete	usr/bin/fcitx5-gtk4-immodule-probing
+delete	usr/bin/fcitx5-remote
+delete	usr/bin/scel2org5
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libclassicui.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libclipboard.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libdbus.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libdbusfrontend.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libemoji.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libexec/comp-spell-dict
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libfcitx4frontend.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libibusfrontend.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libimselector.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libkimpanel.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libnotificationitem.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libnotifications.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libpinyin.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libpinyinhelper.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libpunctuation.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libquickphrase.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libspell.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libtable.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libtestfrontend.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libtestim.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libtestui.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libunicode.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libvirtualkeyboard.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libwayland.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libwaylandim.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libxcb.so
+delete	usr/lib/aarch64-linux-gnu/fcitx5/libxim.so
+delete	usr/lib/aarch64-linux-gnu/gtk-3.0/3.0.0/immodules/im-fcitx5.so
+delete	usr/lib/aarch64-linux-gnu/gtk-4.0/4.0.0/immodules/libim-fcitx5.so
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Config.so.5.1.7
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Config.so.6
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Core.so.5.1.7
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Core.so.7
+delete	usr/lib/aarch64-linux-gnu/libFcitx5GClient.so.2
+delete	usr/lib/aarch64-linux-gnu/libFcitx5GClient.so.5.1.1
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Utils.so.2
+delete	usr/lib/aarch64-linux-gnu/libFcitx5Utils.so.5.1.7
+delete	usr/lib/aarch64-linux-gnu/libIMECore.so.0
+delete	usr/lib/aarch64-linux-gnu/libIMECore.so.1.1.5
+delete	usr/lib/aarch64-linux-gnu/libIMEPinyin.so.0
+delete	usr/lib/aarch64-linux-gnu/libIMEPinyin.so.1.1.5
+delete	usr/lib/aarch64-linux-gnu/libIMETable.so.0
+delete	usr/lib/aarch64-linux-gnu/libIMETable.so.1.1.5
+delete	usr/lib/aarch64-linux-gnu/libime/zh_CN.lm
+delete	usr/lib/aarch64-linux-gnu/libime/zh_CN.lm.predict
+delete	usr/libexec/fcitx5-wayland-launcher
+delete	usr/share/applications/fcitx5-configtool.desktop
+delete	usr/share/applications/fcitx5-wayland-launcher.desktop
+delete	usr/share/applications/org.fcitx.Fcitx5.desktop
+delete	usr/share/bug/fcitx5
+delete	usr/share/dbus-1/services/org.fcitx.Fcitx5.service
+delete	usr/share/doc/fcitx5-chinese-addons-bin/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-chinese-addons-bin/copyright
+delete	usr/share/doc/fcitx5-chinese-addons-data/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-chinese-addons-data/copyright
+delete	usr/share/doc/fcitx5-chinese-addons/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-chinese-addons/copyright
+delete	usr/share/doc/fcitx5-data/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-data/copyright
+delete	usr/share/doc/fcitx5-frontend-gtk3/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-frontend-gtk3/copyright
+delete	usr/share/doc/fcitx5-frontend-gtk4/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-frontend-gtk4/copyright
+delete	usr/share/doc/fcitx5-module-pinyinhelper/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-module-pinyinhelper/copyright
+delete	usr/share/doc/fcitx5-module-punctuation/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-module-punctuation/copyright
+delete	usr/share/doc/fcitx5-modules/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-modules/copyright
+delete	usr/share/doc/fcitx5-pinyin/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-pinyin/copyright
+delete	usr/share/doc/fcitx5-table/changelog.Debian.gz
+delete	usr/share/doc/fcitx5-table/copyright
+delete	usr/share/doc/fcitx5/changelog.Debian.gz
+delete	usr/share/doc/fcitx5/copyright
+delete	usr/share/doc/libfcitx5config6/changelog.Debian.gz
+delete	usr/share/doc/libfcitx5config6/copyright
+delete	usr/share/doc/libfcitx5core7/changelog.Debian.gz
+delete	usr/share/doc/libfcitx5core7/copyright
+delete	usr/share/doc/libfcitx5gclient2/changelog.Debian.gz
+delete	usr/share/doc/libfcitx5gclient2/copyright
+delete	usr/share/doc/libfcitx5utils2/changelog.Debian.gz
+delete	usr/share/doc/libfcitx5utils2/copyright
+delete	usr/share/doc/libime-data-language-model/changelog.Debian.gz
+delete	usr/share/doc/libime-data-language-model/copyright
+delete	usr/share/doc/libime-data/changelog.Debian.gz
+delete	usr/share/doc/libime-data/copyright
+delete	usr/share/doc/libimecore0/changelog.Debian.gz
+delete	usr/share/doc/libimecore0/copyright
+delete	usr/share/doc/libimepinyin0/changelog.Debian.gz
+delete	usr/share/doc/libimepinyin0/copyright
+delete	usr/share/doc/libimetable0/changelog.Debian.gz
+delete	usr/share/doc/libimetable0/copyright
+delete	usr/share/fcitx5/addon/classicui.conf
+delete	usr/share/fcitx5/addon/clipboard.conf
+delete	usr/share/fcitx5/addon/dbus.conf
+delete	usr/share/fcitx5/addon/dbusfrontend.conf
+delete	usr/share/fcitx5/addon/emoji.conf
+delete	usr/share/fcitx5/addon/fcitx4frontend.conf
+delete	usr/share/fcitx5/addon/ibusfrontend.conf
+delete	usr/share/fcitx5/addon/imselector.conf
+delete	usr/share/fcitx5/addon/keyboard.conf
+delete	usr/share/fcitx5/addon/kimpanel.conf
+delete	usr/share/fcitx5/addon/notificationitem.conf
+delete	usr/share/fcitx5/addon/notifications.conf
+delete	usr/share/fcitx5/addon/pinyin.conf
+delete	usr/share/fcitx5/addon/pinyinhelper.conf
+delete	usr/share/fcitx5/addon/punctuation.conf
+delete	usr/share/fcitx5/addon/quickphrase.conf
+delete	usr/share/fcitx5/addon/spell.conf
+delete	usr/share/fcitx5/addon/table.conf
+delete	usr/share/fcitx5/addon/unicode.conf
+delete	usr/share/fcitx5/addon/virtualkeyboard.conf
+delete	usr/share/fcitx5/addon/wayland.conf
+delete	usr/share/fcitx5/addon/waylandim.conf
+delete	usr/share/fcitx5/addon/xcb.conf
+delete	usr/share/fcitx5/addon/xim.conf
+delete	usr/share/fcitx5/data/quickphrase.d/emoji-eac.mb
+delete	usr/share/fcitx5/data/quickphrase.d/emoji.mb
+delete	usr/share/fcitx5/data/quickphrase.d/latex.mb
+delete	usr/share/fcitx5/default/ar_DZ
+delete	usr/share/fcitx5/default/as_IN
+delete	usr/share/fcitx5/default/ast_ES
+delete	usr/share/fcitx5/default/az_AZ
+delete	usr/share/fcitx5/default/be_BY
+delete	usr/share/fcitx5/default/bg_BG
+delete	usr/share/fcitx5/default/bn_IN
+delete	usr/share/fcitx5/default/cat_ES
+delete	usr/share/fcitx5/default/cs_CZ
+delete	usr/share/fcitx5/default/de_CH
+delete	usr/share/fcitx5/default/de_DE
+delete	usr/share/fcitx5/default/el_CY
+delete	usr/share/fcitx5/default/el_GR
+delete	usr/share/fcitx5/default/en_GB
+delete	usr/share/fcitx5/default/en_US
+delete	usr/share/fcitx5/default/en_ZA
+delete	usr/share/fcitx5/default/es_ES
+delete	usr/share/fcitx5/default/es_GT
+delete	usr/share/fcitx5/default/es_MX
+delete	usr/share/fcitx5/default/fr_BE
+delete	usr/share/fcitx5/default/fr_CH
+delete	usr/share/fcitx5/default/fr_FR
+delete	usr/share/fcitx5/default/gl_ES
+delete	usr/share/fcitx5/default/gu_IN
+delete	usr/share/fcitx5/default/he_IL
+delete	usr/share/fcitx5/default/hi_IN
+delete	usr/share/fcitx5/default/id_ID
+delete	usr/share/fcitx5/default/it_IT
+delete	usr/share/fcitx5/default/ja_JP
+delete	usr/share/fcitx5/default/kn_IN
+delete	usr/share/fcitx5/default/ko_KR
+delete	usr/share/fcitx5/default/mai_IN
+delete	usr/share/fcitx5/default/ml_IN
+delete	usr/share/fcitx5/default/mr_IN
+delete	usr/share/fcitx5/default/nl_NL
+delete	usr/share/fcitx5/default/or_IN
+delete	usr/share/fcitx5/default/pa_IN
+delete	usr/share/fcitx5/default/pl_PL
+delete	usr/share/fcitx5/default/pt_BR
+delete	usr/share/fcitx5/default/pt_PT
+delete	usr/share/fcitx5/default/ru_RU
+delete	usr/share/fcitx5/default/sd_IN
+delete	usr/share/fcitx5/default/sk_SK
+delete	usr/share/fcitx5/default/ta_IN
+delete	usr/share/fcitx5/default/te_IN
+delete	usr/share/fcitx5/default/ur_IN
+delete	usr/share/fcitx5/default/zh_CN
+delete	usr/share/fcitx5/default/zh_HK
+delete	usr/share/fcitx5/default/zh_TW
+delete	usr/share/fcitx5/emoji/data/af.dict
+delete	usr/share/fcitx5/emoji/data/am.dict
+delete	usr/share/fcitx5/emoji/data/ar.dict
+delete	usr/share/fcitx5/emoji/data/ar_SA.dict
+delete	usr/share/fcitx5/emoji/data/as.dict
+delete	usr/share/fcitx5/emoji/data/ast.dict
+delete	usr/share/fcitx5/emoji/data/az.dict
+delete	usr/share/fcitx5/emoji/data/be.dict
+delete	usr/share/fcitx5/emoji/data/bg.dict
+delete	usr/share/fcitx5/emoji/data/bn.dict
+delete	usr/share/fcitx5/emoji/data/br.dict
+delete	usr/share/fcitx5/emoji/data/bs.dict
+delete	usr/share/fcitx5/emoji/data/ca.dict
+delete	usr/share/fcitx5/emoji/data/ccp.dict
+delete	usr/share/fcitx5/emoji/data/ceb.dict
+delete	usr/share/fcitx5/emoji/data/chr.dict
+delete	usr/share/fcitx5/emoji/data/ckb.dict
+delete	usr/share/fcitx5/emoji/data/cs.dict
+delete	usr/share/fcitx5/emoji/data/cy.dict
+delete	usr/share/fcitx5/emoji/data/da.dict
+delete	usr/share/fcitx5/emoji/data/de.dict
+delete	usr/share/fcitx5/emoji/data/de_CH.dict
+delete	usr/share/fcitx5/emoji/data/dsb.dict
+delete	usr/share/fcitx5/emoji/data/el.dict
+delete	usr/share/fcitx5/emoji/data/en.dict
+delete	usr/share/fcitx5/emoji/data/en_001.dict
+delete	usr/share/fcitx5/emoji/data/en_AU.dict
+delete	usr/share/fcitx5/emoji/data/en_CA.dict
+delete	usr/share/fcitx5/emoji/data/en_GB.dict
+delete	usr/share/fcitx5/emoji/data/es.dict
+delete	usr/share/fcitx5/emoji/data/es_419.dict
+delete	usr/share/fcitx5/emoji/data/es_MX.dict
+delete	usr/share/fcitx5/emoji/data/es_US.dict
+delete	usr/share/fcitx5/emoji/data/et.dict
+delete	usr/share/fcitx5/emoji/data/eu.dict
+delete	usr/share/fcitx5/emoji/data/fa.dict
+delete	usr/share/fcitx5/emoji/data/fi.dict
+delete	usr/share/fcitx5/emoji/data/fil.dict
+delete	usr/share/fcitx5/emoji/data/fo.dict
+delete	usr/share/fcitx5/emoji/data/fr.dict
+delete	usr/share/fcitx5/emoji/data/fr_CA.dict
+delete	usr/share/fcitx5/emoji/data/ga.dict
+delete	usr/share/fcitx5/emoji/data/gd.dict
+delete	usr/share/fcitx5/emoji/data/gl.dict
+delete	usr/share/fcitx5/emoji/data/gu.dict
+delete	usr/share/fcitx5/emoji/data/ha.dict
+delete	usr/share/fcitx5/emoji/data/he.dict
+delete	usr/share/fcitx5/emoji/data/hi.dict
+delete	usr/share/fcitx5/emoji/data/hi_Latn.dict
+delete	usr/share/fcitx5/emoji/data/hr.dict
+delete	usr/share/fcitx5/emoji/data/hsb.dict
+delete	usr/share/fcitx5/emoji/data/hu.dict
+delete	usr/share/fcitx5/emoji/data/hy.dict
+delete	usr/share/fcitx5/emoji/data/ia.dict
+delete	usr/share/fcitx5/emoji/data/id.dict
+delete	usr/share/fcitx5/emoji/data/ig.dict
+delete	usr/share/fcitx5/emoji/data/is.dict
+delete	usr/share/fcitx5/emoji/data/it.dict
+delete	usr/share/fcitx5/emoji/data/ja.dict
+delete	usr/share/fcitx5/emoji/data/jv.dict
+delete	usr/share/fcitx5/emoji/data/ka.dict
+delete	usr/share/fcitx5/emoji/data/kab.dict
+delete	usr/share/fcitx5/emoji/data/kk.dict
+delete	usr/share/fcitx5/emoji/data/kl.dict
+delete	usr/share/fcitx5/emoji/data/km.dict
+delete	usr/share/fcitx5/emoji/data/kn.dict
+delete	usr/share/fcitx5/emoji/data/ko.dict
+delete	usr/share/fcitx5/emoji/data/kok.dict
+delete	usr/share/fcitx5/emoji/data/ky.dict
+delete	usr/share/fcitx5/emoji/data/lb.dict
+delete	usr/share/fcitx5/emoji/data/lo.dict
+delete	usr/share/fcitx5/emoji/data/lt.dict
+delete	usr/share/fcitx5/emoji/data/lv.dict
+delete	usr/share/fcitx5/emoji/data/mi.dict
+delete	usr/share/fcitx5/emoji/data/mk.dict
+delete	usr/share/fcitx5/emoji/data/ml.dict
+delete	usr/share/fcitx5/emoji/data/mn.dict
+delete	usr/share/fcitx5/emoji/data/mni.dict
+delete	usr/share/fcitx5/emoji/data/mr.dict
+delete	usr/share/fcitx5/emoji/data/ms.dict
+delete	usr/share/fcitx5/emoji/data/mt.dict
+delete	usr/share/fcitx5/emoji/data/my.dict
+delete	usr/share/fcitx5/emoji/data/ne.dict
+delete	usr/share/fcitx5/emoji/data/nl.dict
+delete	usr/share/fcitx5/emoji/data/nn.dict
+delete	usr/share/fcitx5/emoji/data/no.dict
+delete	usr/share/fcitx5/emoji/data/or.dict
+delete	usr/share/fcitx5/emoji/data/pa.dict
+delete	usr/share/fcitx5/emoji/data/pa_Arab.dict
+delete	usr/share/fcitx5/emoji/data/pcm.dict
+delete	usr/share/fcitx5/emoji/data/pl.dict
+delete	usr/share/fcitx5/emoji/data/ps.dict
+delete	usr/share/fcitx5/emoji/data/pt.dict
+delete	usr/share/fcitx5/emoji/data/pt_PT.dict
+delete	usr/share/fcitx5/emoji/data/qu.dict
+delete	usr/share/fcitx5/emoji/data/rm.dict
+delete	usr/share/fcitx5/emoji/data/ro.dict
+delete	usr/share/fcitx5/emoji/data/ru.dict
+delete	usr/share/fcitx5/emoji/data/rw.dict
+delete	usr/share/fcitx5/emoji/data/sc.dict
+delete	usr/share/fcitx5/emoji/data/sd.dict
+delete	usr/share/fcitx5/emoji/data/si.dict
+delete	usr/share/fcitx5/emoji/data/sk.dict
+delete	usr/share/fcitx5/emoji/data/sl.dict
+delete	usr/share/fcitx5/emoji/data/so.dict
+delete	usr/share/fcitx5/emoji/data/sq.dict
+delete	usr/share/fcitx5/emoji/data/sr.dict
+delete	usr/share/fcitx5/emoji/data/sr_Cyrl_BA.dict
+delete	usr/share/fcitx5/emoji/data/sr_Latn.dict
+delete	usr/share/fcitx5/emoji/data/sr_Latn_BA.dict
+delete	usr/share/fcitx5/emoji/data/sv.dict
+delete	usr/share/fcitx5/emoji/data/sw.dict
+delete	usr/share/fcitx5/emoji/data/sw_KE.dict
+delete	usr/share/fcitx5/emoji/data/ta.dict
+delete	usr/share/fcitx5/emoji/data/te.dict
+delete	usr/share/fcitx5/emoji/data/tg.dict
+delete	usr/share/fcitx5/emoji/data/th.dict
+delete	usr/share/fcitx5/emoji/data/ti.dict
+delete	usr/share/fcitx5/emoji/data/tk.dict
+delete	usr/share/fcitx5/emoji/data/to.dict
+delete	usr/share/fcitx5/emoji/data/tr.dict
+delete	usr/share/fcitx5/emoji/data/ug.dict
+delete	usr/share/fcitx5/emoji/data/uk.dict
+delete	usr/share/fcitx5/emoji/data/ur.dict
+delete	usr/share/fcitx5/emoji/data/uz.dict
+delete	usr/share/fcitx5/emoji/data/vi.dict
+delete	usr/share/fcitx5/emoji/data/wo.dict
+delete	usr/share/fcitx5/emoji/data/xh.dict
+delete	usr/share/fcitx5/emoji/data/yo.dict
+delete	usr/share/fcitx5/emoji/data/yo_BJ.dict
+delete	usr/share/fcitx5/emoji/data/yue.dict
+delete	usr/share/fcitx5/emoji/data/yue_Hans.dict
+delete	usr/share/fcitx5/emoji/data/zh.dict
+delete	usr/share/fcitx5/emoji/data/zh_Hant.dict
+delete	usr/share/fcitx5/emoji/data/zh_Hant_HK.dict
+delete	usr/share/fcitx5/emoji/data/zu.dict
+delete	usr/share/fcitx5/inputmethod/cangjie.conf
+delete	usr/share/fcitx5/inputmethod/db.conf
+delete	usr/share/fcitx5/inputmethod/erbi.conf
+delete	usr/share/fcitx5/inputmethod/pinyin.conf
+delete	usr/share/fcitx5/inputmethod/qxm.conf
+delete	usr/share/fcitx5/inputmethod/shuangpin.conf
+delete	usr/share/fcitx5/inputmethod/wanfeng.conf
+delete	usr/share/fcitx5/inputmethod/wbpy.conf
+delete	usr/share/fcitx5/inputmethod/wbx.conf
+delete	usr/share/fcitx5/inputmethod/zrm.conf
+delete	usr/share/fcitx5/lua/imeapi/extensions/pinyin.lua
+delete	usr/share/fcitx5/pinyin/chaizi.dict
+delete	usr/share/fcitx5/pinyin/emoji.dict
+delete	usr/share/fcitx5/pinyinhelper/py_stroke.mb
+delete	usr/share/fcitx5/pinyinhelper/py_table.mb
+delete	usr/share/fcitx5/punctuation/punc.mb.zh_CN
+delete	usr/share/fcitx5/punctuation/punc.mb.zh_HK
+delete	usr/share/fcitx5/punctuation/punc.mb.zh_TW
+delete	usr/share/fcitx5/spell/en_dict.fscd
+delete	usr/share/fcitx5/testing/addon/testfrontend.conf
+delete	usr/share/fcitx5/testing/addon/testim.conf
+delete	usr/share/fcitx5/testing/addon/testui.conf
+delete	usr/share/fcitx5/themes/default-dark/arrow.png
+delete	usr/share/fcitx5/themes/default-dark/next.png
+delete	usr/share/fcitx5/themes/default-dark/prev.png
+delete	usr/share/fcitx5/themes/default-dark/radio.png
+delete	usr/share/fcitx5/themes/default-dark/theme.conf
+delete	usr/share/fcitx5/themes/default/arrow.png
+delete	usr/share/fcitx5/themes/default/next.png
+delete	usr/share/fcitx5/themes/default/prev.png
+delete	usr/share/fcitx5/themes/default/radio.png
+delete	usr/share/fcitx5/themes/default/theme.conf
+delete	usr/share/fcitx5/unicode/charselectdata
+delete	usr/share/icons/hicolor/128x128/apps/fcitx.png
+delete	usr/share/icons/hicolor/128x128/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-cangjie.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-chn.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-erbi.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-pinyin.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-punc-active.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-remind-active.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-wbpy.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-wubi.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx-ziranma.png
+delete	usr/share/icons/hicolor/16x16/apps/fcitx.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-cangjie.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-chn.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-erbi.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-pinyin.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-punc-active.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-remind-active.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-wbpy.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-wubi.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.fcitx-ziranma.png
+delete	usr/share/icons/hicolor/16x16/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-cangjie.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-chn.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-erbi.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-pinyin.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-punc-active.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-remind-active.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-wbpy.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-wubi.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx-ziranma.png
+delete	usr/share/icons/hicolor/22x22/apps/fcitx.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-cangjie.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-chn.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-erbi.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-pinyin.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-punc-active.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-remind-active.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-wbpy.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-wubi.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.fcitx-ziranma.png
+delete	usr/share/icons/hicolor/22x22/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-cangjie.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-chn.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-erbi.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-pinyin.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-punc-active.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-remind-active.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-wbpy.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-wubi.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx-ziranma.png
+delete	usr/share/icons/hicolor/24x24/apps/fcitx.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-cangjie.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-chn.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-erbi.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-pinyin.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-punc-active.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-remind-active.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-wbpy.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-wubi.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.fcitx-ziranma.png
+delete	usr/share/icons/hicolor/24x24/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/32x32/apps/fcitx.png
+delete	usr/share/icons/hicolor/32x32/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-cangjie.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-chn.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-erbi.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-pinyin.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-punc-active.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-remind-active.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-wbpy.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-wubi.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx-ziranma.png
+delete	usr/share/icons/hicolor/48x48/apps/fcitx.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-cangjie.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-chn.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-erbi.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-pinyin.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-punc-active.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-punc-inactive.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-remind-active.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-remind-inactive.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-shuangpin.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-wbpy.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-wubi.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.fcitx-ziranma.png
+delete	usr/share/icons/hicolor/48x48/apps/org.fcitx.Fcitx5.png
+delete	usr/share/icons/hicolor/scalable/apps/fcitx-punc-active-symbolic.svg
+delete	usr/share/icons/hicolor/scalable/apps/fcitx-punc-active.svg
+delete	usr/share/icons/hicolor/scalable/apps/fcitx-punc-inactive-symbolic.svg
+delete	usr/share/icons/hicolor/scalable/apps/fcitx-punc-inactive.svg
+delete	usr/share/icons/hicolor/scalable/apps/fcitx.svg
+delete	usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-punc-active-symbolic.svg
+delete	usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-punc-active.svg
+delete	usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-punc-inactive-symbolic.svg
+delete	usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.fcitx-punc-inactive.svg
+delete	usr/share/icons/hicolor/scalable/apps/org.fcitx.Fcitx5.svg
+delete	usr/share/libime/cj.main.dict
+delete	usr/share/libime/db.main.dict
+delete	usr/share/libime/erbi.main.dict
+delete	usr/share/libime/extb.dict
+delete	usr/share/libime/qxm.main.dict
+delete	usr/share/libime/sc.dict
+delete	usr/share/libime/wanfeng.main.dict
+delete	usr/share/libime/wbpy.main.dict
+delete	usr/share/libime/wbx.main.dict
+delete	usr/share/libime/zrm.main.dict
+delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5-chinese-addons.mo
+delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5.mo
+delete	usr/share/metainfo/org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml
+delete	usr/share/metainfo/org.fcitx.Fcitx5.metainfo.xml

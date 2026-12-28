@@ -44,6 +44,13 @@ class WdTouchInput(
      * 已经分清单指/双指的地方判断。
      */
     private val onPinch: (() -> Unit)? = null,
+    /**
+     * 直接触摸模式下“单指轻点”回调。
+     *
+     * 只负责报告“点了一下”，是否弹软键盘由调用方根据桌面当前是否有
+     * 文本输入焦点决定（见 SystemControlBridge.isTextInputFocused）。
+     */
+    private val onTextInputTap: (() -> Unit)? = null,
 ) : View.OnTouchListener {
 
     companion object {
@@ -626,7 +633,10 @@ class WdTouchInput(
             scrolling -> Unit
             quick && maxPointers >= 3 -> click(WdBridge.Input.BTN_MIDDLE)
             quick && maxPointers == 2 -> click(WdBridge.Input.BTN_RIGHT)
-            quick && !moved -> tapLeft()
+            quick && !moved -> {
+                tapLeft()
+                onTextInputTap?.invoke()
+            }
         }
         moved = false
         longPress = false
@@ -694,6 +704,13 @@ class WdTouchInput(
     private var rawPinchFired = false
     private var rawSuppressAfterPinch = false
 
+    /** 直接触摸的轻点识别：单指、无位移、短按，且期间没有捏合。 */
+    private var rawTapDownTime = 0L
+    private var rawTapDownX = 0f
+    private var rawTapDownY = 0f
+    private var rawTapMoved = false
+    private var rawTapMultiTouch = false
+
     private fun rawMapX(x: Float): Float {
         val max = desktopW.toInt().coerceAtLeast(0)
         if (viewW <= 0f || max <= 0) return 0f
@@ -760,6 +777,11 @@ class WdTouchInput(
         if (action == MotionEvent.ACTION_DOWN) {
             refreshGeometry()
             resetRawPinchState()
+            rawTapDownTime = e.eventTime
+            rawTapDownX = e.getX(0)
+            rawTapDownY = e.getY(0)
+            rawTapMoved = false
+            rawTapMultiTouch = false
             // 上一次手势如果因 Android 丢 UP 而残留，先按最后坐标收掉，避免复用的 slot 卡死。
             if (activeIds.isNotEmpty()) {
                 endRawTouches()
@@ -777,6 +799,12 @@ class WdTouchInput(
         }
 
         if (action == MotionEvent.ACTION_MOVE) {
+            if (e.pointerCount > 1) rawTapMultiTouch = true
+            if (!rawTapMoved) {
+                val dx = e.getX(0) - rawTapDownX
+                val dy = e.getY(0) - rawTapDownY
+                if (dx * dx + dy * dy > touchSlop * touchSlop) rawTapMoved = true
+            }
             if (rawPinchDetected(e)) {
                 val current = HashMap<Int, FloatArray>(e.pointerCount)
                 for (i in 0 until e.pointerCount) {
@@ -823,6 +851,7 @@ class WdTouchInput(
             when (action) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                        rawTapMultiTouch = true
                         if (e.pointerCount == 2) {
                             rawPinchStartSpan = spanBetween(e)
                             rawPinchStartX0 = e.getX(0)
@@ -864,6 +893,12 @@ class WdTouchInput(
         }
 
         rawFlushFrame()
+        if (action == MotionEvent.ACTION_UP &&
+            !rawTapMoved && !rawTapMultiTouch && !rawPinchFired &&
+            e.eventTime - rawTapDownTime in 0..450L
+        ) {
+            onTextInputTap?.invoke()
+        }
         return true
     }
 }

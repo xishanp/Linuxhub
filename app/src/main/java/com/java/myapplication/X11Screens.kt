@@ -25,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -85,11 +87,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.DesktopForegroundNotification
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.desktop.PublicIslandNotifier
-import com.doro.terminal.shell.desktop.XiaomiIslandNotifier
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.DeviceGpuProbe
 import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
 import com.doro.terminal.shell.apps.AndroidAppsToDesktop
+import com.doro.terminal.shell.apps.AndroidBridgeAuth
+import com.doro.terminal.shell.apps.AndroidBridgeSettings
 import com.doro.terminal.shell.apps.GuestGuiApps
 import com.doro.terminal.shell.apps.GuestAppShortcuts
 import com.doro.terminal.shell.linux.ContainerPaths
@@ -114,12 +117,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal val XAccent = AppleInk
-internal val XBackground = AppleCanvas
-internal val XText = AppleInk
+internal val XAccent: Color get() = AppleInk
+internal val XBackground: Color get() = AppleCanvas
+internal val XText: Color get() = AppleInk
 
 @Composable
-fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
+fun TerminalSettingsPage(
+    onOpenLabs: () -> Unit,
+    onOpenAppearance: () -> Unit = {},
+) {
     val context = LocalContext.current
     val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
     val displayMode = rememberStringPreference(prefs, "displayResolutionMode", "native")
@@ -160,23 +166,8 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
         ) {
             LinuxHubContentTopProbe()
             SettingSection("外观")
-            val scope = rememberCoroutineScope()
-            val pickWallpaper = rememberLauncherForActivityResult(
-                ActivityResultContracts.GetContent()
-            ) { uri ->
-                if (uri != null) {
-                    scope.launch { AppWallpaper.importFrom(context, uri) }
-                }
-            }
             SettingGlassGroup {
-                ActionSetting(
-                    "背景壁纸",
-                    if (AppWallpaper.path != null) "已自定义" else "默认渐变",
-                ) { pickWallpaper.launch("image/*") }
-                if (AppWallpaper.path != null) {
-                    SettingDivider()
-                    ActionSetting("恢复默认背景", "清除") { AppWallpaper.clear(context) }
-                }
+                ActionSetting("壁纸与头像", "进入") { onOpenAppearance() }
             }
 
             SettingSection("实验室")
@@ -233,8 +224,6 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
                  * 同时也要求编码器和 Wi-Fi 跟得上，所以放在显示输出里，改完重启桌面生效。 */
                 SettingDivider()
                 ChoiceSetting("桌面帧率", "desktopFps", listOf("60 帧" to "60", "90 帧" to "90", "120 帧" to "120", "不限" to "0"), prefs)
-                SettingDivider()
-                SwitchSetting("全屏", "fullscreen", true, prefs)
                 // 自动方向（SCREEN_ORIENTATION_UNSPECIFIED）在 WD 路径上必死：桌面尺寸在建环时
                 // 固定，转屏只是把同一份画面贴到新 Surface 上，mutter 侧直接崩。只留能用的两档。
                 SettingDivider()
@@ -281,7 +270,7 @@ fun TerminalSettingsPage(onOpenLabs: () -> Unit) {
 }
 
 @Composable
-private fun ActionSetting(title: String, value: String, onClick: () -> Unit) {
+internal fun ActionSetting(title: String, value: String, onClick: () -> Unit) {
     LinuxHubPressable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
@@ -530,7 +519,7 @@ internal fun LabsPage(
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                "Android 原生 Live Updates · vivo 私有原子岛",
+                                "Android 16+ 实况通知 · 流体云 / 超级岛 / 原子岛",
                                 color = XText.copy(alpha = 0.56f),
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
@@ -615,15 +604,6 @@ internal fun LabsStageManagerPage(onBack: () -> Unit) {
     }
 }
 
-private fun VivoIslandPrivate(context: Context): Boolean {
-    val maker = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
-    if (maker.contains("vivo") || maker.contains("iqoo")) return true
-    return runCatching {
-        context.packageManager.getPackageInfo("com.vivo.systemuiplugin", 0)
-        true
-    }.getOrDefault(false)
-}
-
 @Composable
 internal fun LabsIslandPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -633,19 +613,16 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     BackHandler(onBack = onBack)
 
-    fun privateIslandAvailable(): Boolean =
-        VivoIslandPrivate(context) || XiaomiIslandNotifier.isHyperOsIslandSupported(context)
-
     fun refreshPromotionState() {
         promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
-        if (enabled && (promotionAllowed || privateIslandAvailable())) {
+        if (enabled && promotionAllowed) {
             permissionNote = null
             if (LinuxHubDesktopSession.status(context).running) {
                 DesktopSessionService.start(context)
             }
             DesktopForegroundNotification.refresh(context)
         } else if (enabled && !promotionAllowed) {
-            permissionNote = "系统尚未允许本应用发布优先通知，请在系统设置中开启后返回。"
+            permissionNote = "系统尚未允许 LinuxHub 发布实况通知，请在系统设置中开启后返回。"
         }
     }
 
@@ -661,8 +638,8 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
         IslandSettings.setEnabled(context, enabled)
         if (enabled) {
             promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
-            if (!promotionAllowed && !privateIslandAvailable()) {
-                permissionNote = "请在系统上岛设置中允许 LinuxHub，返回后自动生效。"
+            if (!promotionAllowed) {
+                permissionNote = "请在系统设置中允许 LinuxHub 的实况通知，返回后自动生效。"
                 PublicIslandNotifier.openPromotionSettings(context)
                 return
             }
@@ -719,7 +696,7 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
                             }
                         }
                     }
-                    if (enabled && !promotionAllowed && !privateIslandAvailable()) {
+                    if (enabled && !promotionAllowed) {
                         Spacer(Modifier.height(10.dp))
                         LinuxHubPressable(
                             onClick = {
@@ -757,7 +734,7 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "桌面启动后通过 Android 原生 Live Updates（流体云 / 超级岛）显示运行状态和时长；vivo / iQOO 使用私有原子岛协议，小米 HyperOS 3 使用焦点通知 / 超级岛模板。点击卡片进入桌面。",
+                        "桌面启动后通过 Android 16+ 公开的 Live Updates 显示运行状态和时长，系统支持时会显示为流体云 / 超级岛 / 原子岛；需在系统设置中允许 LinuxHub 的实况通知。OPPO 已实测，其他机型取决于系统对该公开接口的实现。点击卡片进入桌面。",
                         color = XText.copy(alpha = 0.62f),
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -1020,7 +997,7 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
                     error?.let {
                         Text(
                             it,
-                            color = Color(0xFFB91C1C),
+                            color = AppPalette.statusDanger,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
@@ -1191,7 +1168,7 @@ private fun rememberStringPreference(
 }
 
 @Composable
-private fun SettingGlassGroup(content: @Composable () -> Unit) {
+internal fun SettingGlassGroup(content: @Composable () -> Unit) {
     GlassPane(
         modifier = Modifier.fillMaxWidth(),
         shape = continuousRoundedShape(24.dp),
@@ -1205,7 +1182,7 @@ private fun SettingGlassGroup(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingDivider() {
+internal fun SettingDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1216,7 +1193,7 @@ private fun SettingDivider() {
 }
 
 @Composable
-private fun SettingSection(title: String) {
+internal fun SettingSection(title: String) {
     Spacer(Modifier.height(20.dp))
     Text(title, color = XAccent, fontSize = 19.sp)
     Spacer(Modifier.height(6.dp))
@@ -1401,6 +1378,202 @@ private fun awaitDesktopProcess(process: Process): Pair<Int, String> {
 }
 
 /**
+ * 实验室 · 独立应用模式 → 安卓直通（第三级页面）。
+ *
+ * 授权支持 Root 或 Shizuku；授权后启用，再进入 [LabsGuestAppPickerPage]
+ * 勾选哪些 Linux 应用走安卓直通。只有被勾选的应用在独立窗口里运行时才接桥。
+ */
+@Composable
+internal fun LabsAndroidBridgePage(
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var shizuku by remember { mutableStateOf(ShizukuBridge.state(context)) }
+    var rootOk by remember { mutableStateOf(AndroidBridgeAuth.rootState()) }
+    var authMode by remember { mutableStateOf(AndroidBridgeSettings.authMode(context)) }
+    var enabled by remember { mutableStateOf(AndroidBridgeSettings.enabled(context)) }
+    var selected by remember { mutableStateOf(AndroidBridgeSettings.selected(context)) }
+    var independent by remember { mutableStateOf(GuestGuiApps.selected(context)) }
+    var apps by remember { mutableStateOf<List<GuestGuiApps.Entry>?>(null) }
+    BackHandler(onBack = onBack)
+
+    LaunchedEffect(Unit) {
+        if (rootOk == null) {
+            rootOk = withContext(Dispatchers.IO) { AndroidBridgeAuth.checkRoot() }
+        }
+        apps = withContext(Dispatchers.IO) {
+            runCatching { GuestGuiApps.list(context) }.getOrNull()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                shizuku = ShizukuBridge.state(context)
+                authMode = AndroidBridgeSettings.authMode(context)
+                enabled = AndroidBridgeSettings.enabled(context)
+                selected = AndroidBridgeSettings.selected(context)
+                independent = GuestGuiApps.selected(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val rootAuthorized = rootOk == true
+    val shizukuAuthorized = shizuku == ShizukuBridge.State.READY
+    val authorized = if (authMode == AndroidBridgeSettings.AUTH_ROOT) rootAuthorized else shizukuAuthorized
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+        ) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                    .padding(top = linuxHubPageContentTopPadding())
+            ) {
+                LinuxHubContentTopProbe()
+                SettingSection("① 授权")
+                SettingGlassGroup {
+                    ActionSetting(
+                        "Root 授权",
+                        when {
+                            rootOk == null -> "检测中…"
+                            rootOk == true && authMode == AndroidBridgeSettings.AUTH_ROOT -> "已授权 · 已选择"
+                            rootOk == true -> "已授权 · 点击使用"
+                            else -> "未授权 · 点击授权"
+                        },
+                    ) {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { AndroidBridgeAuth.checkRoot() }
+                            rootOk = ok
+                            if (ok) {
+                                authMode = AndroidBridgeSettings.AUTH_ROOT
+                                AndroidBridgeSettings.setAuthMode(context, authMode)
+                            }
+                        }
+                    }
+                    SettingDivider()
+                    ActionSetting(
+                        "Shizuku 授权",
+                        when (shizuku) {
+                            ShizukuBridge.State.READY ->
+                                if (authMode == AndroidBridgeSettings.AUTH_SHIZUKU) "已授权 · 已选择"
+                                else "已授权 · 点击使用"
+                            ShizukuBridge.State.NO_PERMISSION -> "申请授权"
+                            else -> shizukuText(shizuku)
+                        },
+                    ) {
+                        if (shizuku == ShizukuBridge.State.READY) {
+                            authMode = AndroidBridgeSettings.AUTH_SHIZUKU
+                            AndroidBridgeSettings.setAuthMode(context, authMode)
+                        } else {
+                            ShizukuBridge.request()
+                            shizuku = ShizukuBridge.state(context)
+                        }
+                    }
+                }
+
+                SettingSection("② 启用")
+                SettingGlassGroup {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(enabled = authorized) {
+                                if (authorized) {
+                                    enabled = !enabled
+                                    AndroidBridgeSettings.setEnabled(context, enabled)
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = enabled && authorized,
+                            enabled = authorized,
+                            onCheckedChange = {
+                                if (authorized) {
+                                    enabled = it
+                                    AndroidBridgeSettings.setEnabled(context, it)
+                                }
+                            },
+                        )
+                        Column(Modifier.padding(start = 4.dp)) {
+                            Text(
+                                "启用安卓直通",
+                                color = if (authorized) XText else XText.copy(alpha = 0.4f),
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                when {
+                                    !authorized -> "先在①完成 Root 或 Shizuku 授权"
+                                    enabled -> "已启用"
+                                    else -> "未启用"
+                                },
+                                color = if (authorized) XAccent else XText.copy(alpha = 0.4f),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+
+                SettingSection("③ 选择应用")
+                SettingGlassGroup {
+                    val known = apps
+                    val visible = known?.filter { it.source in independent }.orEmpty()
+                    when {
+                        independent.isEmpty() -> NoteSetting("应用", "先在独立应用模式选择应用")
+                        known == null -> NoteSetting("应用", "正在读取…")
+                        visible.isEmpty() -> NoteSetting("应用", "独立应用列表为空")
+                        else -> {
+                            NoteSetting("已选择", "${selected.count { it in independent }} 个应用")
+                            visible.forEach { entry ->
+                                SettingDivider()
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clickable {
+                                            selected = AndroidBridgeSettings.setSelected(
+                                                context, entry.source, entry.source !in selected,
+                                            )
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = entry.source in selected,
+                                        onCheckedChange = { choose ->
+                                            selected = AndroidBridgeSettings.setSelected(
+                                                context, entry.source, choose,
+                                            )
+                                        },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = XAccent,
+                                            uncheckedColor = XText.copy(alpha = 0.32f),
+                                        ),
+                                    )
+                                    Column(Modifier.padding(start = 4.dp)) {
+                                        Text(
+                                            GuestGuiApps.displayName(context, entry),
+                                            color = XText, fontSize = 15.sp,
+                                        )
+                                        Text(
+                                            entry.source,
+                                            color = XText.copy(alpha = 0.45f), fontSize = 11.sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * 实验室 · 独立应用模式（二级页面）。
  *
  * 对齐「原生 APK 应用」的分层：这里只保留入口和选项，完整应用列表与搜索
@@ -1411,22 +1584,38 @@ private fun awaitDesktopProcess(process: Process): Pair<Int, String> {
 internal fun LabsGuestAppsPage(
     onBack: () -> Unit,
     onOpenPicker: () -> Unit,
+    onOpenAndroidBridge: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { android.preference.PreferenceManager.getDefaultSharedPreferences(context) }
     var selected by remember { mutableStateOf(GuestGuiApps.selected(context)) }
     val selectedCount = selected.size
     val lifecycleOwner = LocalLifecycleOwner.current
+    var bridgeAuthorized by remember { mutableStateOf(AndroidBridgeAuth.authorized(context)) }
+    var bridgeEnabled by remember { mutableStateOf(AndroidBridgeSettings.enabled(context)) }
+    var bridgeCount by remember { mutableStateOf(AndroidBridgeSettings.selected(context).size) }
 
     // 从三级选择页返回时，选择状态必须立即反映到本页；不能只在“清空”时刷新。
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 selected = GuestGuiApps.selected(context)
+                bridgeAuthorized = AndroidBridgeAuth.authorized(context)
+                bridgeEnabled = AndroidBridgeSettings.enabled(context)
+                bridgeCount = AndroidBridgeSettings.selected(context).size
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (AndroidBridgeSettings.authMode(context) == AndroidBridgeSettings.AUTH_ROOT &&
+            AndroidBridgeAuth.rootState() == null
+        ) {
+            withContext(Dispatchers.IO) { AndroidBridgeAuth.checkRoot() }
+            bridgeAuthorized = AndroidBridgeAuth.authorized(context)
+        }
     }
 
     BackHandler(onBack = onBack)
@@ -1486,6 +1675,19 @@ internal fun LabsGuestAppsPage(
                     )
                 }
 
+                SettingSection("④ 安卓直通")
+                SettingGlassGroup {
+                    ActionSetting(
+                        "安卓直通",
+                        when {
+                            bridgeEnabled && bridgeCount > 0 -> "已启用 · $bridgeCount 个应用"
+                            !bridgeAuthorized -> "需要 Root / Shizuku 授权"
+                            bridgeEnabled -> "已启用 · 未选择应用"
+                            else -> "未启用"
+                        },
+                    ) { onOpenAndroidBridge() }
+                }
+
                 Spacer(Modifier.height(26.dp))
                 LinuxHubPressable(
                     onClick = { onOpenPicker() },
@@ -1533,7 +1735,9 @@ internal fun LabsGuestAppPickerPage(
     val pickerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(pickerLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) selected = GuestGuiApps.selected(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                selected = GuestGuiApps.selected(context)
+            }
         }
         pickerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { pickerLifecycleOwner.lifecycle.removeObserver(observer) }
@@ -1602,6 +1806,10 @@ internal fun LabsGuestAppPickerPage(
     val toggleEntry: (GuestGuiApps.Entry, Boolean) -> Unit = { entry, choose ->
         GuestGuiApps.setSelected(context, entry, choose)
         selected = GuestGuiApps.selected(context)
+        // 取消独立应用时，同时取消它的安卓直通，避免留下看不见的旧勾选。
+        if (!choose) {
+            AndroidBridgeSettings.setSelected(context, entry.source, false)
+        }
     }
 
     val pinEntry: (GuestGuiApps.Entry) -> Unit = { entry ->
@@ -1749,6 +1957,7 @@ internal fun LabsGuestAppPickerPage(
                             LinuxHubPressable(
                                 onClick = {
                                     GuestGuiApps.clearSelected(context)
+                                    AndroidBridgeSettings.clearSelected(context)
                                     selected = emptySet()
                                 },
                                 pressedScale = 0.94f,
@@ -1809,7 +2018,7 @@ internal fun LabsGuestAppPickerPage(
                         }
                     }
                     error?.let {
-                        Text(it, color = Color(0xFFB91C1C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                        Text(it, color = AppPalette.statusDanger, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                     }
                     pinNote?.let {
                         Text(it, color = XAccent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
@@ -1995,6 +2204,8 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
     var desktopRunning by remember { mutableStateOf(initialDesktopStatus.running) }
     var desktopStarting by remember { mutableStateOf(false) }
     var desktopFrameReady by remember { mutableStateOf(initialDesktopStatus.firstFrameReady) }
+    // 开场动画必须完整播完才允许撤掉加载页，防止桌面首帧提前回来时画面突然消失。
+    var bootSequenceDone by remember { mutableStateOf(initialDesktopStatus.firstFrameReady) }
     var serverReady by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val desktopScope = rememberCoroutineScope()
@@ -2025,7 +2236,18 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                     ),
                 )
             }
+            // 组合键发完即弹起锁（与输入法路径共用同一份状态），并把键条高亮同步回去。
+            com.doro.terminal.shell.wd.WdModLocks.clear()
         }
+    }
+
+    DisposableEffect(Unit) {
+        com.doro.terminal.shell.wd.WdModLocks.onChanged = {
+            keyBarShift = com.doro.terminal.shell.wd.WdModLocks.shift
+            keyBarCtrl = com.doro.terminal.shell.wd.WdModLocks.ctrl
+            keyBarAlt = com.doro.terminal.shell.wd.WdModLocks.alt
+        }
+        onDispose { com.doro.terminal.shell.wd.WdModLocks.onChanged = null }
     }
 
     val launchDesktopSession = {
@@ -2126,7 +2348,8 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                     else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
                 }
             }
-            val fullscreen = prefs.getBoolean("fullscreen", true)
+            // 设置里不再提供「全屏」开关：桌面固定全屏沉浸，避免隐藏开关残留 false 导致系统栏常驻。
+            val fullscreen = true
             if (window != null) {
                 WindowCompat.setDecorFitsSystemWindows(window, !fullscreen)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -2160,8 +2383,8 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     show(WindowInsetsCompat.Type.systemBars())
-                    isAppearanceLightStatusBars = true
-                    isAppearanceLightNavigationBars = true
+                    isAppearanceLightStatusBars = !AppPalette.darkBackdrop
+                    isAppearanceLightNavigationBars = !AppPalette.darkBackdrop
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -2195,25 +2418,29 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                     onBack = onBack,
                 )
             }
-            !serverReady -> Column(
-                Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // 桌面还没就绪时不创建桌面视图；加载动画由外层单独叠在上面，
+            // 这样 serverReady 翻转时视频不会重建或重播。
+            !serverReady -> Unit
+            !desktopFrameReady && transport.backend != com.doro.terminal.shell.wd.WdRuntime.BACKEND -> Unit
+            else -> BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                contentAlignment = Alignment.Center,
             ) {
-                Text("正在启动 GNOME 桌面…", color = Color.White, fontSize = 17.sp)
-            }
-            !desktopFrameReady && transport.backend != com.doro.terminal.shell.wd.WdRuntime.BACKEND -> Column(
-                Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    if (desktopStarting) "正在启动 GNOME 桌面…" else "正在等待 GNOME 首帧…",
-                    color = Color.White,
-                    fontSize = 17.sp,
+                // 桌面缓冲按设置分辨率出图；SurfaceView 本身只占等比视口，
+                // 余下区域由父 Box 的黑底填充。这样 direct 路径（旧 Mali / 高通）
+                // 也能真正按 exact/custom/scaled 出图并保持比例，而不是被拉满。
+                val viewportDensity = LocalDensity.current
+                val parentPxW = constraints.maxWidth
+                val parentPxH = constraints.maxHeight
+                val (deskPxW, deskPxH) = com.doro.terminal.shell.wd.WdGeometry.desktopSize(
+                    prefs, parentPxW, parentPxH,
                 )
-            }
-            else -> AndroidView(
+                val vp = com.doro.terminal.shell.wd.WdGeometry.viewportRect(
+                    prefs, parentPxW, parentPxH, deskPxW, deskPxH,
+                )
+                val surfaceW = (vp[2] - vp[0]).coerceAtLeast(1)
+                val surfaceH = (vp[3] - vp[1]).coerceAtLeast(1)
+                AndroidView(
                 factory = { ctx ->
                     LorieView(ctx).also { view ->
                         lorieView = view
@@ -2322,6 +2549,26 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                             val input = com.doro.terminal.shell.wd.WdTouchInput(
                                                 wd, view, prefs,
                                                 onPinch = { keyBarVisible = !keyBarVisible },
+                                                onTextInputTap = {
+                                                    // 直接触摸模式下点一下输入框：等 Wayland 客户端完成
+                                                    // focus-in、扩展把状态写出来后再弹系统输入法。
+                                                    // 两次检查覆盖 120ms 轮询写文件的最坏延迟。
+                                                    val hostView = view
+                                                    val ctx = hostView.context
+                                                    var shown = false
+                                                    val tryShow = {
+                                                        if (!shown && hostView.isAttachedToWindow &&
+                                                            com.doro.terminal.shell.linux.SystemControlBridge
+                                                                .isTextInputFocused(ctx) &&
+                                                            !com.doro.terminal.shell.wd.WdIme.imeVisible()
+                                                        ) {
+                                                            shown = true
+                                                            showPhoneKeyboard()
+                                                        }
+                                                    }
+                                                    hostView.postDelayed({ tryShow() }, 140L)
+                                                    hostView.postDelayed({ tryShow() }, 380L)
+                                                },
                                             )
                                             view.setOnTouchListener { v, e ->
                                                 if (e.action == android.view.MotionEvent.ACTION_DOWN)
@@ -2370,7 +2617,19 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                         }
                     }
                 },
+                modifier = Modifier.size(
+                    with(viewportDensity) { surfaceW.toDp() },
+                    with(viewportDensity) { surfaceH.toDp() },
+                ),
+            )
+            }
+        }
+        // 打开桌面后的横屏加载页：视频播一遍 → 图标缩小上移 → 进度圈 + Ubuntu 标识，
+        // 直到 GNOME 首帧真正出来才撤掉。放在 when 外面，切换阶段不会重建重播。
+        if (error == null && !(desktopFrameReady && bootSequenceDone)) {
+            DesktopBootSplash(
                 modifier = Modifier.fillMaxSize(),
+                onSequenceComplete = { bootSequenceDone = true },
             )
         }
         if (keyBarVisible) {

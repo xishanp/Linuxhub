@@ -1,19 +1,19 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 当前主线（Myth-Apollo / versionCode 207）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
+LinuxHub 2.0 当前主线（Myth-Cronus / versionCode 208）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
-> 当前发布口径：整包镜像约 **1.58 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
+> 当前发布口径：整包镜像约 **1.53 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
 ## 当前随包系统镜像 / Current shipping image
 
 | 项目 | 当前值 |
 | --- | --- |
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
-| 大小 / Size | `1,583,614,616` B（约 1.58 GB） |
-| SHA-256 | `ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9` |
-| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.49 |
+| 大小 / Size | `1,532,213,364` B（约 1.53 GB） |
+| SHA-256 | `af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767` |
+| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.55 |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
-| 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库 |
+| 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库（不含 Linux 侧 fcitx5 输入法） |
 | 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |
 | 初始化空间 / Free space | 至少约 6 GB 可用空间（由 `HuskPreflight` 检查） |
 
@@ -23,7 +23,7 @@ LinuxHub 2.0 当前主线（Myth-Apollo / versionCode 207）从一份压缩系�
 
 | 资源 / Asset | 用途 / Purpose |
 | --- | --- |
-| `mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar` | Mesa 27 图形运行库（Zink / Turnip / PanVK / llvmpipe 等） |
+| `mesa-for-android-container_27.0.0-devel-20261025-r3_ubuntu_noble_arm64.tar` | Mesa 27 图形运行库（Zink / Turnip / PanVK / softpipe 等，含 Wayland dma-buf Kopper 修复） |
 | `node/node22-linux-arm64.tgz` | Node.js 22 ARM64 离线运行时 |
 | `babel/husk-babel-node-offline.tgz` | Babel 离线依赖包 |
 | `codebuddy/codebuddy-npm-2.191.3.tgz` | CodeBuddy Code CLI `2.191.3` 官方 npm 包（初始化安装到 `/opt/codebuddy-code`，复用容器 Node.js 22） |

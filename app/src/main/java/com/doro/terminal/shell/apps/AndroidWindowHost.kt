@@ -12,11 +12,10 @@ import java.io.BufferedReader
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
-import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,7 +33,8 @@ internal object AndroidWindowHost {
     private const val TAG = "HuskAndroidWindow"
     private const val SOCKET_NAME = "com.linuxhub.myth.husk-android-window"
     private const val HELPER_ASSET = "husk/window/husk-window-host.dex"
-    private const val HELPER_NAME = "husk-window-host.dex"
+    private const val HELPER_DIR = "/data/local/tmp"
+    private const val HELPER_PREFIX = "com.linuxhub.myth-husk-window"
     private const val FRAME_VIDEO = 1
     private const val FRAME_EVENT = 2
     private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
@@ -122,24 +122,33 @@ internal object AndroidWindowHost {
         runCatching { client.close() }
     }
 
-    private fun prepareHelperDex(context: Context): File {
+    /**
+     * 把窗口 helper 放到 shell（uid 2000）一定能读的位置，返回它的路径。
+     *
+     * 不能放 /storage/emulated/0/Android/data/<pkg>/...：Android 11+ 的 FUSE
+     * 按调用者 uid 判权限，部分 ROM（如 HyperOS 3）直接拒绝 shell 进入
+     * Android/data，app_process 读不到 dex → 找不到 WindowHost → SIGABRT。
+     * 改为经 Shizuku 的 stdin 管道把 dex 字节交给 shell，由 shell 原子写入
+     * /data/local/tmp（shell 自己的目录，只要 Shizuku 能跑就一定可读），
+     * 不依赖外部存储策略。文件名带 dex 哈希，内容变了自然换新文件。
+     */
+    private fun prepareHelperDex(context: Context): String {
+        val bytes = context.assets.open(HELPER_ASSET).use { it.readBytes() }
+        val tag = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .take(6).joinToString("") { "%02x".format(it) }
+        val path = "$HELPER_DIR/$HELPER_PREFIX-$tag.dex"
         synchronized(dexLock) {
-            val dir = context.getExternalFilesDir("husk-window")
-                ?: error("外部文件目录不可用，Shizuku 读不到窗口 helper")
-            dir.mkdirs()
-            val target = File(dir, HELPER_NAME)
-            val temp = File(dir, ".$HELPER_NAME.tmp")
-            context.assets.open(HELPER_ASSET).use { input ->
-                FileOutputStream(temp).use { output -> input.copyTo(output) }
+            val quoted = shellQuote(path)
+            val write = "cat > $quoted.tmp.\$\$ && chmod 644 $quoted.tmp.\$\$ && mv -f $quoted.tmp.\$\$ $quoted"
+            if (!ShizukuBridge.writeShellFile(write, bytes)) {
+                error("Shizuku 无法写入窗口 helper：$path")
             }
-            if (target.exists()) target.delete()
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
+            val check = ShizukuBridge.shell("test -r $quoted && test -s $quoted && echo HUSK_READY")
+            if (check?.trim() != "HUSK_READY") {
+                error("Shizuku 读不到窗口 helper：$path")
             }
-            runCatching { target.setReadable(true, false) }
-            return target
         }
+        return path
     }
 
     private fun appLabel(context: Context, component: String): String {
@@ -208,14 +217,14 @@ internal object AndroidWindowHost {
                     return
                 }
 
-                val dex = prepareHelperDex(context)
+                val dexPath = prepareHelperDex(context)
                 val fps = WdRuntime.refreshHzOf(context).let {
                     if (it <= 0) 60 else it.coerceIn(15, 60)
                 }
-                val command = "CLASSPATH=${shellQuote(dex.absolutePath)} " +
+                val command = "CLASSPATH=${shellQuote(dexPath)} " +
                     "exec app_process /system/bin $HELPER_MAIN " +
                     "$width $height $dpi ${shellQuote(component)} $fps $HELPER_BITRATE"
-                Log.i(TAG, "start $component ${width}x$height dpi=$dpi fps=$fps dex=${dex.absolutePath}")
+                Log.i(TAG, "start $component ${width}x$height dpi=$dpi fps=$fps dex=$dexPath")
                 val helper = ShizukuBridge.openProcess(command)
                 if (helper == null) {
                     sendError("Shizuku 无法启动 Android 窗口进程")

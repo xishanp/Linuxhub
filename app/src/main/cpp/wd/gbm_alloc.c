@@ -93,15 +93,19 @@ static int pixel_fd_of(const husk_native_handle_t *h) {
   return h->data[0];
 }
 
+static lock_planes_fn g_lock_planes;
+static unlock_fn g_unlock;
+static pthread_once_t g_planes_once = PTHREAD_ONCE_INIT;
+
+static void resolve_planes_fns(void) {
+  g_lock_planes = (lock_planes_fn)dlsym(RTLD_DEFAULT, "AHardwareBuffer_lockPlanes");
+  g_unlock = (unlock_fn)dlsym(RTLD_DEFAULT, "AHardwareBuffer_unlock");
+}
+
 static uint32_t stride_of(AHardwareBuffer *ahb, uint32_t width) {
-  static lock_planes_fn lock_planes;
-  static unlock_fn unlock;
-  static int resolved;
-  if (!resolved) {
-    lock_planes = (lock_planes_fn)dlsym(RTLD_DEFAULT, "AHardwareBuffer_lockPlanes");
-    unlock = (unlock_fn)dlsym(RTLD_DEFAULT, "AHardwareBuffer_unlock");
-    resolved = 1;
-  }
+  pthread_once(&g_planes_once, resolve_planes_fns);
+  lock_planes_fn lock_planes = g_lock_planes;
+  unlock_fn unlock = g_unlock;
   if (lock_planes && unlock) {
     husk_ahb_planes planes;
     memset(&planes, 0, sizeof planes);
@@ -222,6 +226,14 @@ static void serve_client(int sock) {
   LOGI("client gone, released %d buffers", nbufs);
 }
 
+/* 每个连接一条独立线程：panvk 会同时持有多条到 @linuxhub-gbm 的连接，
+ * 串行 serve_client 会让后来的连接一直排队，recvmsg 永久阻塞。 */
+static void *client_thread(void *arg) {
+  int sock = (int)(intptr_t)arg;
+  serve_client(sock);
+  return NULL;
+}
+
 static void *server_thread(void *arg) {
   (void)arg;
   int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -254,7 +266,13 @@ static void *server_thread(void *arg) {
       break;
     }
     LOGI("guest connected");
-    serve_client(c);
+    pthread_t ct;
+    if (pthread_create(&ct, NULL, client_thread, (void *)(intptr_t)c) != 0) {
+      LOGE("client thread failed: %s", strerror(errno));
+      close(c);
+      continue;
+    }
+    pthread_detach(ct);
   }
   close(s);
   return NULL;

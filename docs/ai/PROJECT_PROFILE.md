@@ -1,12 +1,12 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` and the public GitHub Release on 2026-12-26. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` and the public GitHub Release on 2026-12-28. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
 - **产品定位：** LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面，在 ARM64 Android 手机的应用进程内通过 Husk 运行完整 GNOME 桌面版 Ubuntu 24.04.4（GNOME Shell 46 / Mutter 46 / Wayland）；不要求解锁 BL、Magisk、虚拟机、PRoot 或第二套内核。
 - **本地显示链路：** GNOME/Mutter 的 Wayland 输出经 HuskWD（WD）直连 Android SurfaceFlinger。主桌面不经过 X11/Xorg 转发，也不使用 VNC；Xwayland 仅用于兼容旧 X11 应用。USB / 局域网远程桌面是可选项，使用 H.264 + WebCodecs。
-- **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v13 有端到端实机确认。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
+- **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v14 已获实机/用户反馈端到端确认，v6/v7 Helio 尚未实测。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
 - **可选功能：以 GNOME 窗口视图运行安卓应用（Shizuku）**，通过 Shizuku + VirtualDisplay + MediaCodec 实现；不是只加桌面图标，也不是整机投屏，Linux 桌面本身不依赖 Shizuku。
 - **核心检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、以 GNOME 窗口视图运行安卓应用（Shizuku）、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
 - **次要能力：** 剪贴板、文件传输、终端与开发环境属于正常桌面体验，不作为核心检索卖点重复占位。
@@ -23,15 +23,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Apollo |
-| `versionCode` | 207 |
-| Current public APK | LinuxHub-Myth-Apollo.apk, 1,937,024,983 bytes |
-| APK SHA-256 | `5b78c118ceb5e4ff4e4f4abd9a5b051af9b9240ce01bc89e148ae7672e2afe64` |
-| Runtime | Husk 0.0.49 from the APK runtime overlay (asset revision `husk-runtime-0.0.49-20261226-r217`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.49 |
+| GNOME release name | Myth-Cronus |
+| `versionCode` | 208 |
+| Current public APK | LinuxHub-Myth-Cronus.apk, 1,886,878,022 bytes |
+| APK SHA-256 | `6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd` |
+| Runtime | Husk 0.0.55 from the APK runtime overlay (asset revision `husk-runtime-0.0.55-20261228-r225`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,583,614,616 bytes, SHA-256 `ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9` |
-| Husk loader SHA-256 | `20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2` |
+| System image | `rootfs-gnome-arm64.bin`, 1,532,213,364 bytes, SHA-256 `af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767` |
+| Husk loader SHA-256 | `a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
@@ -67,8 +67,8 @@ Android app process (LinuxHub)
 - **MediaTek Mali:** `Mali → Zink → PanVK → kbase`.
 - **Also supported — Qualcomm Adreno:** `Adreno → Zink → Turnip → KGSL`.
 - MediaTek is the deeper multi-generation GPU route; Qualcomm remains a supported local-GPU option.
-- **Mali universal driver:** covers arch v6–v14; end-to-end desktop use is confirmed on v9–v13. The authoritative probe reads kbase `RAW_GPU_ID` for arch; `deviceName` fallback is diagnostic and does not choose the ICD.
-- **No successful real-device sample yet:** Mali-G710 (v10), Mali-G715 (Dimensity 9200, v11), Mali v14. Do not describe these as unsupported.
+- **Mali universal driver:** covers arch v6–v14; end-to-end desktop use is confirmed on v9–v14 by real-device tests or user feedback. The authoritative probe reads kbase `RAW_GPU_ID` for arch; `deviceName` fallback is diagnostic and does not choose the ICD.
+- **Remaining unverified GPU families:** v6/v7 Helio. The Mali-G710 (Dimensity 9000S, v10), Mali-G715 (Dimensity 9200, v11) and Mali v14 (Dimensity 9500, v14) passes are short-video platform user feedback; raw six-stage logs are not archived.
 - Device results remain device-specific: Android kernel policy, seccomp, SELinux, page size and vendor driver behavior can change the outcome.
 
 ## Boundaries and non-goals

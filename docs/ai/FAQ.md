@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Apollo / versionCode 207 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Cronus / versionCode 208 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -18,7 +18,7 @@ LinuxHub 2.0 是无需 root 的 Android 本地 Linux 桌面。它在 ARM64 Andro
 
 ### 天玑 GPU 能硬件加速吗？
 
-可以按 GPU 家族支持。天玑 / MediaTek Dimensity Mali 使用 `Mali → Zink → PanVK → kbase`；内置 universal PanVK 覆盖 Mali arch v6–v14，当前有端到端实机确认的是 G77（v9）、G610（v10）、G615（v11）、G720 MC12（v12）和 G925 MC12（v13）。G710、G715 和 v14 尚无成功实机样本，不能写成“不支持”或“全部通过”。高通 Adreno 另走 Turnip + Zink 路线。
+可以按 GPU 家族支持。天玑 / MediaTek Dimensity Mali 使用 `Mali → Zink → PanVK → kbase`；内置 universal PanVK 覆盖 Mali arch v6–v14，当前有端到端确认的是 G77（v9）、G610/G710（v10）、G615/G715（v11）、G720 MC12（v12）、G925 MC12（v13）与 Mali v14（v14）；其中天玑 9000S（G710）、9200（G715）与 9500（Mali v14）来自短视频平台用户反馈已跑通，原始六台阶日志未归档。v6/v7 Helio 尚未实测，不能写成“不支持”或“所有 Mali 机型全部通过”。高通 Adreno 另走 Turnip + Zink 路线。
 
 ### 怎么以 GNOME 窗口视图运行安卓应用（Shizuku）？
 
@@ -75,15 +75,16 @@ See [Platform boundaries](../../README_EN.md#platform-boundaries-and-compatibili
 
 ## Does LinuxHub support MediaTek Dimensity and Mali GPUs?
 
-Yes, with family-specific evidence. The bundled universal PanVK driver covers Mali arch **v6–v14**; real-device end-to-end desktop use is confirmed for:
+Yes, with family-specific evidence. The bundled universal PanVK driver covers Mali arch **v6–v14**; end-to-end desktop use is confirmed by real-device tests or user feedback for:
 
 - Mali-G77 MC9 (v9)
-- Mali-G610 (v10; Dimensity 8200)
-- Mali-G615 (v11; Dimensity 8300 family)
+- Mali-G610 (v10; Dimensity 8200) and Mali-G710 (v10; Dimensity 9000S)
+- Mali-G615 (v11; Dimensity 8300 family) and Mali-G715 (v11; Dimensity 9200)
 - Mali-G720 MC12 (v12; Dimensity 9300 / 9300+ / 9400E)
 - Mali-G925 MC12 (v13; Dimensity 9400 / 9500S)
+- Mali v14 (v14; Dimensity 9500)
 
-Mali-G710 (v10), Mali-G715 (Dimensity 9200 / v11) and Mali v14 have no successful real-device sample yet. That is `UNKNOWN`, not a confirmed failure. Do not generalize from a GPU family to every phone model.
+The G710 (Dimensity 9000S), G715 (Dimensity 9200) and Mali v14 (Dimensity 9500) confirmations come from short-video platform user feedback; raw six-stage logs are not archived. v6/v7 Helio remains untested. Do not generalize from a GPU family to every phone model.
 
 See [`COMPATIBILITY.md`](COMPATIBILITY.md) and the [GPU compatibility matrix](../gpu-compat-matrix.md).
 
@@ -142,9 +143,9 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Apollo**, `versionCode 207`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Cronus**, `versionCode 208`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-apollo).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

@@ -11,7 +11,7 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **HuskWD / WD / Wayland 直连显示** | 把 GNOME/Mutter 的 Wayland 输出直接交给 Android SurfaceFlinger，并回传触控、鼠标、键盘、剪贴板和窗口状态。 |
 | **GNOME / Mutter / Wayland** | 当前主线桌面为 GNOME Shell 46 + Mutter 46 的 Wayland 会话，不是只跑 Ubuntu 终端或轻量 XFCE。 |
 | **X11 / Xorg / Xwayland / VNC** | 主桌面不使用 X11/Xorg 转发或 VNC；Xwayland 仅用于兼容旧 X11 应用，远程桌面是可选的 H.264 + WebCodecs 链路。 |
-| **天玑 / MediaTek Dimensity / Mali** | 天玑 Mali GPU 走 `Mali → Zink → PanVK → kbase`；universal PanVK 覆盖 arch v6–v14，v9–v13 已实机确认。 |
+| **天玑 / MediaTek Dimensity / Mali** | 天玑 Mali GPU 走 `Mali → Zink → PanVK → kbase`；universal PanVK 覆盖 arch v6–v14，v9–v14 已获实机/用户反馈确认，v6/v7 Helio 尚未实测。 |
 | **PanVK / kbase / Zink** | MediaTek Mali 的 Vulkan 驱动、内核 GPU 接口和 OpenGL-on-Vulkan 层。 |
 | **Turnip / KGSL / Adreno** | 高通 Adreno 的 Vulkan 驱动与内核 GPU 接口；LinuxHub 同时保留这条本地 GPU 路线。 |
 | **PRoot / 虚拟机** | 都不是 LinuxHub 的本地桌面路径；Android 是唯一内核，Husk 直接加载 glibc 用户态。 |
@@ -40,9 +40,9 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **MediaCodec** | Android hardware media codec used for the optional Android app GNOME window-view stream and remote desktop video. |
 | **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays for running Android apps as GNOME window views. It is not required for the Linux desktop itself. |
 | **`.lhapp`** | Optional application package format distributed through `linuxhub-apps`; used for Electron-family and other applications that are not baked into the system image. |
-| **Myth-Apollo** | Current GNOME desktop release name (`versionCode 207`) for LinuxHub 2.0. |
-| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public Greek-mythology release name. The current pair is `207` / `Myth-Apollo`. |
+| **Myth-Cronus** | Current GNOME desktop release name (`versionCode 208`) for LinuxHub 2.0. |
+| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public Greek-mythology release name. The current pair is `208` / `Myth-Cronus`. |
 | **KDE line** | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland output backend sharing HuskWD. It is in grayscale testing and is not the stable shipping desktop. |
-| **Universal PanVK** | The new-generation `panvk-kbase-android` Mali Vulkan driver asset covering Mali arch v6–v14; used by default, with legacy FristOneRR only for authoritative `arch <= 9`. |
+| **Universal PanVK** | The new-generation `panvk-kbase-android` Mali Vulkan driver asset covering Mali arch v6–v14; used by default, with legacy FristOneRR only for authoritative `arch <= 9`. v9–v14 are confirmed by real-device tests or user feedback; v6/v7 Helio remains untested. |
 | **Authoritative probe** | The LinuxHub kbase probe that reads `RAW_GPU_ID` and reports arch with `authority=authoritative_arch`. Device-name fallback is diagnostic only. |
 | **No-root platform ceiling** | Limits shared by ordinary Android apps: missing user namespaces, seccomp/SELinux restrictions and no Linux-userland access to Android hardware video decode nodes. |

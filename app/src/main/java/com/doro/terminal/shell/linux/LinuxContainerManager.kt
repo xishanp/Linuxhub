@@ -1775,6 +1775,7 @@ class LinuxContainerManager(private val context: Context) {
 
     fun stopDesktopServices() {
         // 只关闭完整桌面自己的服务；独立应用会话各自有隔离的音频桥。
+        SystemControlBridge.stop()
         audioBridge.close()
         virglServer.close()
     }
@@ -1954,6 +1955,8 @@ class LinuxContainerManager(private val context: Context) {
         installDesktopBridges()
         patchApplicationLaunchers(File(paths.rootfsDir, "home/${config.username}"))
         ensureGnomeSessionAssets(config.username)
+        runCatching { SystemControlBridge.start(context, paths.systemControlDir) }
+            .onFailure { appendLog("WARN system control bridge unavailable: ${it.message}") }
         // The desktop and its hardware endpoints must share one app-owned
         // helper lifecycle. Starting here also covers resumed sessions where
         // onCreate ran before the rootfs was available.
@@ -2019,6 +2022,14 @@ class LinuxContainerManager(private val context: Context) {
     ): Process {
         val clean = targets.distinctBy { it.desktopId }
         require(clean.isNotEmpty()) { "没有要启动的独立应用" }
+        // 安卓直通：只有被勾选且总开关打开的应用才在这里接桥；别的会话不受影响。
+        val bridgeTargets = clean.map { it.desktopId }
+            .filter { com.doro.terminal.shell.apps.AndroidBridgeSettings.activeFor(context, "$it.desktop") }
+            .toSet()
+        if (bridgeTargets.isNotEmpty()) {
+            com.doro.terminal.shell.apps.AndroidBridgeServer.start(context)
+            appendLog("ANDROID_BRIDGE enabled targets=$bridgeTargets")
+        }
         appendLog("GUEST_APP_STAGE begin targets=${clean.map { it.desktopId }} session=${sessionId ?: "-"}")
         // 只清理本会话自己上一次遗留的进程；不能全局清掉其它独立应用会话。
         killStaleGuestProcesses(onlySessionId = sessionId)
@@ -2038,6 +2049,21 @@ class LinuxContainerManager(private val context: Context) {
         // 直接继承；这里只准备本任务自己的 runtime 目录和 session bus 模板。
         val effectiveRuntimeDir = runtimeDir.ifBlank { "/tmp/runtime-${config.username}" }
         val runtimeDirFile = File(paths.rootfsDir, effectiveRuntimeDir.removePrefix("/"))
+        if (bridgeTargets.isNotEmpty()) {
+            // 桥客户端不能放在 XDG_RUNTIME_DIR 里：会话脚本会把该目录 chmod 700，
+            // 且主机侧创建的目录在部分设备上按 Android 应用 UID 记账，guest 用户
+            // 无法穿越/执行，GNOME Terminal 只能回退到 /bin/bash。放到独立的
+            // /tmp/runtime-*-android 并显式放开 0755，不依赖属主映射。
+            val bridgeRoot = File(paths.rootfsDir, "$effectiveRuntimeDir-android".removePrefix("/"))
+            val bin = File(bridgeRoot, "bin").apply { mkdirs() }
+            runCatching { Os.chmod(bridgeRoot.path, 493) }
+            runCatching { Os.chmod(bin.path, 493) }
+            val client = File(bin, "android-shell")
+            if (!client.isFile || client.readText() != ANDROID_SHELL_SCRIPT) {
+                client.writeText(ANDROID_SHELL_SCRIPT)
+            }
+            runCatching { Os.chmod(client.path, 493) }
+        }
         File(runtimeDirFile, "pulse").mkdirs()
         File(runtimeDirFile, "husk-media").mkdirs()
         runCatching { guestAudioBridge(effectiveRuntimeDir).start() }
@@ -2046,6 +2072,7 @@ class LinuxContainerManager(private val context: Context) {
         val script = guestAppSessionScript(
             username = config.username,
             targets = clean,
+            bridgeTargets = bridgeTargets,
             gpuMode = gpuMode,
             busScope = context.packageName.substringAfterLast('.'),
             sessionId = sessionId,
@@ -2140,6 +2167,7 @@ class LinuxContainerManager(private val context: Context) {
     private fun guestAppSessionScript(
         username: String,
         targets: List<com.doro.terminal.shell.apps.GuestAppSession.Target>,
+        bridgeTargets: Set<String> = emptySet(),
         gpuMode: GpuRenderMode,
         busScope: String?,
         sessionId: String? = null,
@@ -2154,7 +2182,7 @@ class LinuxContainerManager(private val context: Context) {
         val q = { v: String -> "'" + v.replace("'", "'\\''") + "'" }
         val marker = if (sessionId.isNullOrBlank()) "linuxhub-guest-session-$username"
             else "linuxhub-guest-session-$username-$sessionId"
-        val launchBlock = buildLaunchBlock(targets, q)
+        val launchBlock = buildLaunchBlock(targets, q, bridgeTargets, "$runtimeDir-android/bin")
         val gpuShell = GpuRuntimeEnvironment.inheritedGuestSessionShell(gpuMode)
         val shell = """
             export LH_GUEST_SESSION_MARKER=${q(marker)}
@@ -2204,7 +2232,8 @@ class LinuxContainerManager(private val context: Context) {
             # 独立应用最小 Mutter 与完整桌面共用同一套 GPU 选择结果，
             # 只继承 /etc/husk/gpu-env 的硬件导出，不再清掉 Zink/PanVK 变量，
             # 也不在 shell 里另写第二套 GPU 策略。
-            export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim
+            unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE
+            export MOZ_ENABLE_WAYLAND=1
             export NO_AT_BRIDGE=1 GTK_A11Y=none
             unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
             export DBUS_SESSION_BUS_ADDRESS=${q("unix:abstract=$sessionBusAbstract")}
@@ -2487,20 +2516,27 @@ class LinuxContainerManager(private val context: Context) {
     private fun buildLaunchBlock(
         targets: List<com.doro.terminal.shell.apps.GuestAppSession.Target>,
         q: (String) -> String,
+        bridgeTargets: Set<String> = emptySet(),
+        bridgeBinDir: String = "",
     ): String {
         val blocks = targets.mapIndexed { index, target ->
             val execLine = target.exec
                 .replace(Regex("""\s*%[fFuUdDnNickvm]"""), "")
                 .trim()
             val launchCommand = fullscreenWrappedExec(execLine)
+            // 安卓直通只改这一个窗口里这一个应用的启动环境：SHELL 指向桥客户端，
+            // PATH 前置只属于本会话的 bin 目录；其它应用、桌面会话拿不到。
+            val envPrefix = if (target.desktopId in bridgeTargets) {
+                "SHELL=${q("$bridgeBinDir/android-shell")} PATH=${q(bridgeBinDir)}:\"\u00a7PATH\" LINUXHUB_ANDROID_BRIDGE=1 "
+            } else ""
             """
             printf 'stage=guest-app-launch target=%s\n' ${q(target.desktopId)} >&2
             doro_app_pid_$index=0
             if command -v setsid >/dev/null 2>&1; then
-              setsid /bin/sh -c ${q(launchCommand)} 2>&1 &
+              ${envPrefix}setsid /bin/sh -c ${q(launchCommand)} 2>&1 &
               doro_app_pid_$index=§!
             else
-              /bin/sh -c ${q(launchCommand)} 2>&1 &
+              ${envPrefix}/bin/sh -c ${q(launchCommand)} 2>&1 &
               doro_app_pid_$index=§!
             fi
             printf 'stage=guest-app-started target=%s pid=%s\n' ${q(target.desktopId)} "§doro_app_pid_$index" >&2
@@ -2560,7 +2596,8 @@ class LinuxContainerManager(private val context: Context) {
             export PULSE_RUNTIME_PATH="§XDG_RUNTIME_DIR/pulse"
             # 只继承 /etc/husk/gpu-env 的原生硬件选择，不另写一套 GPU 策略，
             # 也不清掉硬件 Zink/PanVK 导出。
-            export XMODIFIERS=@im=fcitx GTK_IM_MODULE=xim QT_IM_MODULE=xim
+            unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE
+            export MOZ_ENABLE_WAYLAND=1
             export NO_AT_BRIDGE=1 GTK_A11Y=none
             export DBUS_SESSION_BUS_ADDRESS=${q("unix:abstract=$sessionBusAbstract")}
             doro_wl_try=0
@@ -3531,9 +3568,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1583614616L
+        private const val SYSTEM_IMAGE_SIZE = 1532213364L
         private const val SYSTEM_IMAGE_SHA256 =
-            "ebd7203ce872b49be5bfe0f477ec361441b901eae40557d71e36400dd0a256c9"
+            "af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3573,9 +3610,9 @@ val reader = Thread {
         private const val SUDO_ACCESS_MARKER_VERSION = "standard-setuid-v1"
         private const val DEB_INSTALLER_ASSETS_VERSION = "deb-installer-assets-v2"
         private const val USER_DIRECTORIES_VERSION = "linuxhub-user-directories-v1"
-        private const val MESA_GPU_ASSET = "offline/mesa-for-android-container_27.0.0-devel-20261025-r2_ubuntu_noble_arm64.tar"
-        private const val MESA_GPU_SHA256 = "6c456733fe9d3ef7a7a2d6c5519a42d55023f634842c16b48a8b9a817927f846"
-        private const val MESA_GPU_ASSET_SIZE = 12172063L
+        private const val MESA_GPU_ASSET = "offline/mesa-for-android-container_27.0.0-devel-20261025-r3_ubuntu_noble_arm64.tar"
+        private const val MESA_GPU_SHA256 = "d73e7c5c3d44f1c884fd84e29518fb512d44609b1d3d8bf11dd147b7d941c0ec"
+        private const val MESA_GPU_ASSET_SIZE = 10154634L
         private const val DESKTOP_WALLPAPER_ASSET = "desktop/ubuntu-wallpaper.png"
         private const val DESKTOP_WALLPAPER_SHA256 =
             "eccfc7e35f4fd517e101021453d8a044f05ecde550ebe8b13f85c3ced33a0c7a"
@@ -3653,3 +3690,174 @@ val reader = Thread {
         )
     }
 }
+
+/** 独立应用窗口里的安卓 shell 客户端：连宿主桥，把字节对拷给 Shizuku 起的 /system/bin/sh。 */
+private val ANDROID_SHELL_SCRIPT = """
+#!/usr/bin/python3
+import codecs, os, select, socket, sys, unicodedata
+
+SOCK = "\0linuxhub-android-bridge"
+
+def main():
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(SOCK)
+    except OSError as e:
+        sys.stderr.write("android-shell: %s\n" % e)
+        return 1
+    s.sendall(b"shell\n")
+    stdin_fd = sys.stdin.fileno()
+    stdout_fd = sys.stdout.fileno()
+    saved = None
+    if os.isatty(stdin_fd):
+        try:
+            import termios
+            saved = termios.tcgetattr(stdin_fd)
+            attrs = termios.tcgetattr(stdin_fd)
+            # 输入按 raw 处理（自己回显），但保留输出处理 OPOST|ONLCR：
+            # Android 程序输出的 \n 必须被终端翻译成 CRLF，否则整屏输出会阶梯状斜着走。
+            attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK |
+                          termios.ISTRIP | termios.INLCR | termios.IGNCR |
+                          termios.ICRNL | termios.IXON)
+            attrs[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON |
+                          termios.ISIG | termios.IEXTEN)
+            attrs[2] &= ~(termios.CSIZE | termios.PARENB)
+            attrs[2] |= termios.CS8
+            attrs[6][termios.VMIN] = 1
+            attrs[6][termios.VTIME] = 0
+            termios.tcsetattr(stdin_fd, termios.TCSADRAIN, attrs)
+        except Exception:
+            saved = None
+
+    def out(data):
+        try:
+            os.write(stdout_fd, data)
+        except OSError:
+            pass
+
+    def width_of(bs):
+        total = 0
+        for ch in codecs.decode(bs, "utf-8", "replace"):
+            total += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        return total
+
+    def erase(bs):
+        w = width_of(bs)
+        if w > 0:
+            out(b"\b \b" * w)
+
+    line = bytearray()
+    history = []
+    hpos = 0
+    esc = 0
+    last_cr = False
+
+    def set_line(newline):
+        nonlocal line, hpos
+        erase(bytes(line))
+        line = bytearray(newline)
+        out(bytes(line))
+
+    while True:
+        try:
+            r, _, _ = select.select([stdin_fd, s], [], [])
+        except Exception:
+            break
+        if s in r:
+            try:
+                data = s.recv(65536)
+            except OSError:
+                break
+            if not data:
+                break
+            out(data)
+        if stdin_fd in r:
+            try:
+                data = os.read(stdin_fd, 65536)
+            except OSError:
+                break
+            if not data:
+                break
+            for b in data:
+                if esc == 1:
+                    if b in (0x5b, 0x4f):
+                        esc = 2
+                    else:
+                        esc = 0
+                    continue
+                if esc == 2:
+                    esc = 0
+                    if b == 0x41 and history:
+                        hpos = max(0, hpos - 1)
+                        set_line(history[hpos])
+                    elif b == 0x42:
+                        if hpos < len(history) - 1:
+                            hpos += 1
+                            set_line(history[hpos])
+                        elif hpos == len(history) - 1:
+                            hpos = len(history)
+                            set_line(b"")
+                    continue
+                if b == 0x1b:
+                    esc = 1
+                    continue
+                if b in (0x0d, 0x0a):
+                    if b == 0x0a and last_cr:
+                        last_cr = False
+                        continue
+                    last_cr = b == 0x0d
+                    out(b"\r\n")
+                    cmd = bytes(line)
+                    line = bytearray()
+                    if cmd.strip():
+                        history.append(cmd)
+                    hpos = len(history)
+                    try:
+                        s.sendall(cmd + b"\n")
+                    except OSError:
+                        return 0
+                    continue
+                last_cr = False
+                if b in (0x7f, 0x08):
+                    if line:
+                        j = len(line) - 1
+                        while j > 0 and (line[j] & 0xc0) == 0x80:
+                            j -= 1
+                        tail = bytes(line[j:])
+                        del line[j:]
+                        erase(tail)
+                    continue
+                if b == 0x03:
+                    out(b"^C\r\n")
+                    line = bytearray()
+                    hpos = len(history)
+                    continue
+                if b == 0x15:
+                    erase(bytes(line))
+                    line = bytearray()
+                    hpos = len(history)
+                    continue
+                if b == 0x04:
+                    if not line:
+                        break
+                    continue
+                if b == 0x0c:
+                    out(b"\x1b[2J\x1b[H")
+                    out(bytes(line))
+                    continue
+                if b == 0x09:
+                    continue
+                if b < 0x20:
+                    continue
+                line.append(b)
+                out(bytes((b,)))
+    if saved is not None:
+        try:
+            import termios
+            termios.tcsetattr(stdin_fd, termios.TCSADRAIN, saved)
+        except Exception:
+            pass
+    return 0
+
+sys.exit(main())
+""".trimIndent() + "\n"

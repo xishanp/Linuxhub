@@ -188,6 +188,12 @@ internal object WdBridge {
         }
     }
 
+    /** 设置桌面渲染分辨率（与 SurfaceView 显示尺寸解耦，显示由视口等比缩放）。 */
+    fun setDesktopSize(width: Int, height: Int, sessionId: Long = 0) {
+        if (loadResult.isFailure) return
+        runCatching { nativeSetDesktopSize(width, height, sessionId) }
+    }
+
     /** 只更新视口矩形（Surface 坐标系），不拆层、不重连。 */
     fun setViewport(left: Int, top: Int, right: Int, bottom: Int, sessionId: Long = 0) {
         if (loadResult.isFailure) return
@@ -259,6 +265,8 @@ internal object WdBridge {
     private external fun nativePointerAxis(axis: Int, value: Float, discrete: Int, sessionId: Long): Int
 
     private external fun nativeSetViewport(left: Int, top: Int, right: Int, bottom: Int, sessionId: Long): Boolean
+
+    private external fun nativeSetDesktopSize(width: Int, height: Int, sessionId: Long)
 
     private external fun nativeTouch(action: Int, x: Float, y: Float, pointerId: Int, sessionId: Long): Int
 

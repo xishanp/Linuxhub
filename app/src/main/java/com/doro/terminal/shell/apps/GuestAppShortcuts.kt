@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -21,9 +22,10 @@ import java.security.MessageDigest
  * 三件事，各管一段：
  * 1. **找图标**：`.desktop` 里只有 `Icon=<名字>`，不是路径。按 hicolor/Adwaita 的常见
  *    尺寸逐个试 `apps/<名字>.{png,svg}`，最后试 `usr/share/pixmaps`。
- * 2. **出 192×192 带角标的图**：Android 解不了 SVG，所以 SVG 交给 guest 里已经装着的
- *    librsvg（`rsvg-convert`）转成 PNG；角标（我们自己的图标）由 App 侧画到右下角，
- *    烧进位图，不指望桌面帮我们叠。
+ * 2. **出 192×192 的图**：Android 解不了 SVG，所以 SVG 交给 guest 里已经装着的
+ *    librsvg（`rsvg-convert`）转成 PNG。Android 13 桌面不给快捷方式叠角标，由 App
+ *    侧把 LinuxHub 图标烧到右下角；Android 17（API 37+）桌面自己会叠系统快捷方式
+ *    角标，再烧一枚就会叠成两个角标，所以 37+ 不再自绘。
  * 3. **请求固定到桌面**：我们不是 launcher，唯一合规做法是
  *    `ShortcutManagerCompat.requestPinShortcut()` —— 系统会弹一次确认，用户点了才落。
  *
@@ -92,11 +94,12 @@ internal object GuestAppShortcuts {
             val customFile = File(custom)
             if (customFile.isFile) {
                 val outDir = File(context.filesDir, "shortcuts").apply { mkdirs() }
-                val target = File(outDir, "${id(entry)}-custom.png")
+                val variant = if (systemDrawsShortcutBadge()) "-nobadge" else ""
+                val target = File(outDir, "${id(entry)}-custom$variant.png")
                 if (!target.isFile || target.lastModified() < customFile.lastModified()) {
                     runCatching {
                         val base = BitmapFactory.decodeFile(customFile.path) ?: return@runCatching
-                        badge(context, base).compress(Bitmap.CompressFormat.PNG, 100, target.outputStream())
+                        composeIcon(context, base).compress(Bitmap.CompressFormat.PNG, 100, target.outputStream())
                     }
                 }
                 if (target.isFile && target.length() > 0) return target
@@ -108,7 +111,8 @@ internal object GuestAppShortcuts {
         // SVG 转换失败、缓存里落的是「默认图标」，之后即使修好转换也一直命中
         // 旧缓存，桌面永远显示 LinuxHub 默认图标。
         val stamp = "${source.name}-${source.length()}"
-        val target = File(outDir, "${id(entry)}-$stamp.png")
+        val variant = if (systemDrawsShortcutBadge()) "-nobadge" else ""
+        val target = File(outDir, "${id(entry)}-$stamp$variant.png")
         if (target.isFile && target.length() > 0 &&
             target.lastModified() >= source.lastModified()
         ) {
@@ -124,7 +128,7 @@ internal object GuestAppShortcuts {
             }
             else -> return null
         }
-        val composed = badge(context, base)
+        val composed = composeIcon(context, base)
         runCatching {
             target.outputStream().use { stream ->
                 composed.compress(Bitmap.CompressFormat.PNG, 100, stream)
@@ -133,8 +137,15 @@ internal object GuestAppShortcuts {
         return target.takeIf { it.length() > 0 }
     }
 
-    /** 缩放到 192×192 方图，右下角叠我们的图标（34%），外圈补一道白底。 */
-    private fun badge(context: Context, base: Bitmap): Bitmap {
+    /**
+     * Android 17（API 37+）的 ColorOS 桌面会自己给固定快捷方式叠系统角标；
+     * 我们再烧一枚 LinuxHub 圆标就会变成两个（真机截图确认）。
+     * Android 13 桌面不叠，仍由我们自己补，保持原来的样子。
+     */
+    private fun systemDrawsShortcutBadge(): Boolean = Build.VERSION.SDK_INT >= 37
+
+    /** 缩放到 192×192 方图；仅在系统不叠角标的版本上补我们的图标（34%）。 */
+    private fun composeIcon(context: Context, base: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
@@ -148,6 +159,9 @@ internal object GuestAppShortcuts {
             RectF((ICON_PX - w) / 2f, (ICON_PX - h) / 2f, (ICON_PX + w) / 2f, (ICON_PX + h) / 2f),
             paint,
         )
+
+        // 系统桌面自己会叠快捷方式角标，别叠第二枚。
+        if (systemDrawsShortcutBadge()) return out
 
         val badgeSize = (ICON_PX * 0.34f).toInt()
         // 我们的图标：直接从 applicationInfo 取，避免两处图标不同步

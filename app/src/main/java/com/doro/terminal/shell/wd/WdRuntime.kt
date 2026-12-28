@@ -1,6 +1,7 @@
 package com.doro.terminal.shell.wd
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -355,6 +356,16 @@ class WdRuntime(
             this.width = width
             this.height = height
         }
+        /* 把桌面缓冲分辨率同步给 native：SurfaceView 在非 native 模式下已被
+         * Compose 按视口缩放成显示矩形，direct 路径的 BufferQueue 仍须按设置
+         * 分辨率出图，SurfaceFlinger 再缩放到显示矩形。 */
+        val desktopW = if (this.width > 0) this.width else width
+        val desktopH = if (this.height > 0) this.height else height
+        if (desktopW > 0 && desktopH > 0) {
+            this.width = desktopW
+            this.height = desktopH
+            WdBridge.setDesktopSize(desktopW, desktopH, sessionId)
+        }
         Log.i(
             TAG,
             "GPU selection attach: hostPresentNewgen=$hostPresentNewgen " +
@@ -589,10 +600,13 @@ class WdRuntime(
         if (!ensureListening()) return false
         /* 向系统申请这个刷新率：SurfaceFlinger 才会把显示切到 90/120Hz 去合成
          * 我们这层。只给 FIXED_SOURCE 的"来源帧率"，不强制切换显示模式。 */
-        runCatching {
-            /* 「不限」= 不写死来源帧率，让系统按内容自适应；其余情况按设置申请。 */
-            if (refreshHz > 0) {
-                target.setFrameRate(refreshHz.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        /* setFrameRate 是 API 30 才加的：Android 11 以下不能调用，显示照常工作。 */
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                /* 「不限」= 不写死来源帧率，让系统按内容自适应；其余情况按设置申请。 */
+                if (refreshHz > 0) {
+                    target.setFrameRate(refreshHz.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+                }
             }
         }
         return WdBridge.attach(

@@ -2,6 +2,38 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 12 月 28 日 · Myth-Cronus（versionCode 208）
+
+本轮为 **Myth-Cronus 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.55**，呈现层保持 **HuskWD 1.0.0**，loader 为 `a81da350b18c…`（SHA-256 `a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e`），资产修订 `husk-runtime-0.0.55-20261228-r225`。
+
+### 一、运行时（Husk 0.0.53 → 0.0.55）
+
+- QQ 在 Wayland 下自动走 XWayland：`execpolicy` 按 guest 可执行路径匹配，不改 QQ 包。
+- WPS / CEF / Chromium 进程在 exec 层屏蔽 panvk 专用 GPU 变量，修复 WPS CEF GPU 进程崩溃与登录 1002；GNOME / Mutter 的 zink + PanVK 路线保持不变。
+- Bun（含 `bun build --compile` 单文件与 opencode）启用真实路径视图：`getcwd` / `readlink` / `realpath`、`HOME` / `XDG_*` / `TMPDIR` 与 argv 路径按 rootfs 真实路径返回，修复 `could not read the current directory` 与 `/tmp` ENOENT。
+- 宿主新增系统控制桥（`SystemControlBridge` + GNOME 控制中心扩展）：桌面内音量与亮度滑条直接控制真实 Android 媒体音量与屏幕亮度，并回写状态保持同步。
+
+### 二、容器、GPU 与包管理
+
+- GPU 兼容矩阵更新：Mali v9–v14 已获实机或用户反馈确认可进桌面，v6/v7 Helio 尚未实测。
+- Mesa 图形运行库升级为 `mesa-for-android-container_27.0.0-devel-20261025-r3`（Wayland dma-buf Kopper 修复），移除 r2。
+- 重打 `rootfs-gnome-arm64.bin`（1,532,213,364 字节，115,365 个条目，SHA-256 `af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767`）；容器 delta 修订 `2026-12-28-fcitx5-glibc-lock-v1`（174 个 payload，483 条删除项）：
+  - 从镜像中剔除 fcitx5，并加 apt pin 阻止其被重新安装；
+  - 用 apt preference 与 dpkg 配置锁定随包 glibc / libc-bin，避免 `apt-get upgrade` 覆盖 Husk 补丁版 libc 与 ldconfig；
+  - 移除 WPS 自带旧 `addons/cef/libm.so.6`。
+
+### 三、界面与体验
+
+- 桌面启动加载页改为横屏开机动画：视频播完后图标上移并衔接加载转圈与 Ubuntu 官方商标，持续到桌面首帧；支持自定义圆形头像（默认 LinuxHub 头像）。
+- 设置新增二级「外观」页：壁纸与头像统一管理，选择壁纸后进入裁剪，深浅色下文字自动适配，修复换壁纸后文字与背景糊在一起的问题。
+- 文件传输页修复添加 / 删除不生效、桌面看不到新文件的问题；补齐「显示应用」抽屉缺失的时钟图标（Yaru 大小写别名图标）。
+- 统一 `WdIme` 输入通道，修复浏览器等应用点击输入框不弹软键盘、Ctrl+Space 后终端无法输入的问题；音频桥（`ContainerAudioBridge`）改为固定小容量 FIFO 并锚定 pipe，降低延迟、改善音画同步。
+
+### 四、验证
+
+- 已构建 `versionCode 208` 并用真机（天玑 RMX3357）覆盖安装验证；APK 大小与 SHA-256 见 README。
+- 本版本改动尚未推送 GitHub Release 与 `myth-cronus` tag。
+
 ## 12 月 26 日 · Myth-Apollo（versionCode 207）
 
 本轮为 **Myth-Apollo 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.49**，呈现层升级到 **HuskWD 1.0.0**，loader 为 `20c8601684db…`（SHA-256 `20c8601684db01f9423ee118204f34304fe1aceb5395c6e81ad438eb4cd885c2`），资产修订 `husk-runtime-0.0.49-20261226-r217`。

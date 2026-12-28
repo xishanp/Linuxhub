@@ -65,6 +65,23 @@ internal object ShizukuBridge {
         Log.w(TAG, "启动远程进程失败：${it.message}")
     }.getOrNull()
 
+    /**
+     * 以 shell（uid 2000）身份把字节写进一个 shell 可读的文件。
+     *
+     * 字节走 `newProcess` 的 stdin 管道，不经过 /storage/emulated/0 的 FUSE，
+     * 因此不受 ROM 对 Android/data 的读取限制影响。命令负责写临时文件并
+     * 原子改名；返回 true 仅表示 shell 命令退出码为 0。
+     */
+    fun writeShellFile(command: String, bytes: ByteArray): Boolean = runCatching {
+        val process = openProcess(command) ?: return false
+        try {
+            process.outputStream.use { it.write(bytes) }
+            process.waitFor() == 0
+        } finally {
+            runCatching { process.destroy() }
+        }
+    }.getOrDefault(false)
+
     /** 一次性命令，保留给诊断和清理用；长生命周期窗口不要走这里。 */
     fun shell(command: String): String? = runCatching {
         val process = openProcess(command) ?: return null

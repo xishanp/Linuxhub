@@ -66,12 +66,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.sin
 
-internal val AppleCanvas = Color(0xFFF5F5F7)
-internal val AppleSurface = Color(0xFFFFFFFF)
-internal val AppleInk = Color(0xFF1D1D1F)
-internal val AppleSecondary = Color(0xFF6E6E73)
-internal val AppleHairline = Color(0xFFD2D2D7)
-internal val AppleTerminal = Color(0xFF111112)
+// 颜色都来自 AppPalette 的动态 getter：默认（无自定义壁纸）保持原浅色观感，
+// 用户设置暗色壁纸后全应用文字、图标和表面色自动切到高对比版本。
 
 internal enum class AppleDockDestination {
     HOME,
@@ -98,7 +94,10 @@ internal fun AppleLiquidGlassScene(
     val context = LocalContext.current
     val glassGlow = remember { GlassGlowCoordinator() }
     val gravityAngle = rememberGravityAngle()
-    LaunchedEffect(Unit) { AppWallpaper.load(context) }
+    LaunchedEffect(Unit) {
+        AppWallpaper.load(context)
+        AppAvatar.load(context)
+    }
     CompositionLocalProvider(
         LocalGlassGlowCoordinator provides glassGlow,
         LocalGravityAngle provides gravityAngle,
@@ -106,7 +105,7 @@ internal fun AppleLiquidGlassScene(
     AppleGlassScene(
         background = {
             Box(Modifier.fillMaxSize().background(AppleCanvas)) {
-                val wallpaper = rememberWallpaperBitmap(AppWallpaper.path)
+                val wallpaper = rememberWallpaperBitmap(AppWallpaper.path, AppWallpaper.revision)
                 if (wallpaper != null) {
                     Image(
                         bitmap = wallpaper,

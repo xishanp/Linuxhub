@@ -30,10 +30,10 @@ LOADER=$(sha_of "$LOADER_F")
 LIBC=$(sha_of "$LIBC_F")
 LOADER12=$(printf '%s' "$LOADER" | cut -c1-12)
 LIBC12=$(printf '%s' "$LIBC" | cut -c1-12)
-APK_SIZE='1,937,024,983'
-APK_SHA='5b78c118ceb5e4ff4e4f4abd9a5b051af9b9240ce01bc89e148ae7672e2afe64'
-BASELINE_ZH='镜像基线 0.0.45，APK 运行时覆盖为 0.0.49'
-BASELINE_EN='rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.49'
+APK_SIZE='1,886,878,022'
+APK_SHA='6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd'
+BASELINE_ZH='镜像基线 0.0.45，APK 运行时覆盖为 0.0.55'
+BASELINE_EN='rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55'
 
 printf '== 源 ==\n'
 printf '  applicationId=%s versionCode=%s versionName=%s tag=%s\n' "$AID" "$VC" "$VN" "$TAG"
@@ -77,12 +77,12 @@ for f in README.md README_EN.md docs/ai/PROJECT_PROFILE.md; do
         || bad "$f 的 APK 大小或 SHA-256 不是当前值"
 done
 for f in README.md OFFLINE_ASSETS.md; do
-    grep -qF "$BASELINE_ZH" "$f" && ok "$f 标明镜像基线 0.0.45 / APK 覆盖 0.0.49" \
-        || bad "$f 缺镜像基线 0.0.45 / APK 覆盖 0.0.49 说明"
+    grep -qF "$BASELINE_ZH" "$f" && ok "$f 标明镜像基线 0.0.45 / APK 覆盖 0.0.55" \
+        || bad "$f 缺镜像基线 0.0.45 / APK 覆盖 0.0.55 说明"
 done
 for f in README_EN.md docs/ai/PROJECT_PROFILE.md; do
-    grep -qF "$BASELINE_EN" "$f" && ok "$f 标明 rootfs 基线 0.0.45 / APK 覆盖 0.0.49" \
-        || bad "$f 缺 rootfs 基线 0.0.45 / APK 覆盖 0.0.49 说明"
+    grep -qF "$BASELINE_EN" "$f" && ok "$f 标明 rootfs 基线 0.0.45 / APK 覆盖 0.0.55" \
+        || bad "$f 缺 rootfs 基线 0.0.45 / APK 覆盖 0.0.55 说明"
 done
 PLACEHOLDER_RE='待本次正式包构建后回填|to be filled after the release APK is built|pending release build'
 if grep -nE "$PLACEHOLDER_RE" $STALE_FILES 2>/dev/null | head -1 | grep -q .; then
