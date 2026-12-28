@@ -30,8 +30,8 @@ LOADER=$(sha_of "$LOADER_F")
 LIBC=$(sha_of "$LIBC_F")
 LOADER12=$(printf '%s' "$LOADER" | cut -c1-12)
 LIBC12=$(printf '%s' "$LIBC" | cut -c1-12)
-APK_SIZE='1,886,878,022'
-APK_SHA='6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd'
+APK_SIZE='1,886,877,962'
+APK_SHA='df54c967f5bb4347f088900b3981204853e17c54affbe9ab5cb208c1ad8641ad'
 BASELINE_ZH='镜像基线 0.0.45，APK 运行时覆盖为 0.0.55'
 BASELINE_EN='rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55'
 

@@ -25,8 +25,8 @@
 | --- | --- |
 | GNOME release name | Myth-Cronus |
 | `versionCode` | 208 |
-| Current public APK | LinuxHub-Myth-Cronus.apk, 1,886,878,022 bytes |
-| APK SHA-256 | `6ed608d2616f694dcf906d3cb87e215bb8ff5a6ee1d10fc08fa8a8fdea4221bd` |
+| Current public APK | LinuxHub-Myth-Cronus.apk, 1,886,877,962 bytes |
+| APK SHA-256 | `df54c967f5bb4347f088900b3981204853e17c54affbe9ab5cb208c1ad8641ad` |
 | Runtime | Husk 0.0.55 from the APK runtime overlay (asset revision `husk-runtime-0.0.55-20261228-r225`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
