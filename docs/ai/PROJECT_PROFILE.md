@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` and the public GitHub Release on 2026-12-28. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` on 2026-12-29. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -25,12 +25,12 @@
 | --- | --- |
 | GNOME release name | Myth-Cronus |
 | `versionCode` | 208 |
-| Current public APK | LinuxHub-Myth-Cronus.apk, 1,886,877,962 bytes |
-| APK SHA-256 | `df54c967f5bb4347f088900b3981204853e17c54affbe9ab5cb208c1ad8641ad` |
+| Current public APK | LinuxHub-Myth-Cronus.apk, 1,886,881,875 bytes |
+| APK SHA-256 | `291b9e7fc65677d16b3010d07bef85ebc3be41ca61c7bd7a020dc3956bc05bfa` |
 | Runtime | Husk 0.0.55 from the APK runtime overlay (asset revision `husk-runtime-0.0.55-20261228-r225`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,532,213,364 bytes, SHA-256 `af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767` |
+| System image | `rootfs-gnome-arm64.bin`, 1,532,213,562 bytes, SHA-256 `b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9` |
 | Husk loader SHA-256 | `a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |

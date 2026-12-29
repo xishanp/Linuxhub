@@ -5,10 +5,10 @@
 
 ## 一、当前状态（Myth-Cronus 208）
 
-- 发布：GitHub Release tag `myth-cronus`，versionName **Myth-Cronus**，versionCode **208**
+- 待发布：GitHub Release tag `myth-cronus`（尚未推送），versionName **Myth-Cronus**，versionCode **208**
 - 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.55**，呈现 **HuskWD 1.0.0**
 - 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
-- 当前正式 APK 与 SHA-256 以 [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus) 和 [README.md](README.md) 为准
+- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-cronus` 为准
 - 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 

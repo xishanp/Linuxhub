@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-28（Myth-Cronus 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
+> 最后核对：2026-12-29（Myth-Cronus 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,7 +33,7 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 208`，`versionName = Myth-Cronus`（当前发布版；2026-12-26 Myth-Cronus 正式版）
+- `applicationId = com.linuxhub.myth`，`versionCode = 208`，`versionName = Myth-Cronus`（当前发布版；2026-12-28 Myth-Cronus 正式版）
 - 运行时 `Husk 0.0.55`：loader `a81da350b18c…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.55-20261228-r225`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
@@ -160,7 +160,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 - Electron（VS Code / Claude Desktop）与 Chromium 系可启动出窗口
 
 **未验证 / 未修**
-- `/etc/husk/runtime-identity` 是烘焙镜像残留（`0.0.37` / `loader 5a28f920…` / `mode=upgrade`）——运行时无读者，只让 device-test 23/26 假失败。**UNVERIFIED 修复方案**
+- `/etc/husk/runtime-identity` 的镜像基线为 `0.0.45`；运行时层由 APK overlay 写入 `0.0.55`，不再按 `0.0.37` 旧残留描述
 - 16 KiB / 64 KiB 页设备（只在 QEMU 验证过）
 - 5.1×（2026-12-03 的历史数字）**同机未复现**
 - guest 里 apt 版 `adb` 连**宿主 adbd** 握手失败（原因未查清）

@@ -85,7 +85,7 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - Multiple windows, workspaces, app grid, desktop icons, drag and drop, two-way clipboard and back gesture.
 - Terminal tabs; tapping anywhere in the terminal raises the keyboard; the tab bar follows the current window. Tab names come first, the close button follows immediately, and the last close button sits next to the plus button; the whole terminal bar animates in and out. The `doro-fetch` welcome card is adapted to narrow phone screens and falls back to plain text when fastfetch is unavailable.
 - File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh; open files with a system app, real image thumbnails, two-pane actions and overlay-glass dialogs.
-- The system layer ships a ~1.58 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
+- The system layer ships a ~1.53 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
 ### Run Android apps (Shizuku) as GNOME window views
 
@@ -355,7 +355,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - Graphical setup for permissions, Linux user name and password; container creation starts only after the device environment check passes.
 - Six checklist items (system image unpack / desktop environment and apps / login account / CodeBuddy Code CLI / admin rights / GPU path), each showing done, failed, timed out or why; the unpack item reports "unpacked N% · M s elapsed" live.
 - Overall timeout plus a "no output for too long" process watchdog; cancelled or failed installs leave a recoverable state.
-- First initialisation needs about 6 GB free (≈1.58 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
+- First initialisation needs about 6 GB free (≈1.53 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
 - APK in-place installs keep the rootfs, home directories and existing configuration; runtime assets refresh by loader SHA-256 and asset revision without re-initialisation.
 - APK overwrites also apply a **container delta asset update**: the manifest hash drives only the added / updated / removed entries, without re-unpacking the whole image or re-initialising the rootfs; the completion page shows the number of added, updated and removed entries.
 - First initialisation still unpacks the whole image. The cache warm-up marker is keyed by `ASSET_REVISION`, so a new Husk loader generation goes through the cold-cache first-start notice again.
@@ -419,8 +419,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Cronus`
 - Package `com.linuxhub.myth`, versionCode `208`, ARM64 only
-- APK Signature Scheme v3, installer size 1,886,877,962 bytes (about 1.76 GiB)
-- APK SHA-256: df54c967f5bb4347f088900b3981204853e17c54affbe9ab5cb208c1ad8641ad
+- APK Signature Scheme v3, installer size 1,886,881,875 bytes (about 1.76 GiB)
+- APK SHA-256: 291b9e7fc65677d16b3010d07bef85ebc3be41ca61c7bd7a020dc3956bc05bfa
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text

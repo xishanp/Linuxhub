@@ -75,7 +75,7 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 ```
 
 - 产物：`app/build/outputs/apk/release/app-release.apk`，签名证书 `CN=Lotus AI`。
-- 装机前确认包名 `com.linuxhub.myth`、`versionCode 207` —— 同签名才能覆盖安装；versionCode 递增也照装。
+- 装机前确认包名 `com.linuxhub.myth`、`versionCode 208` —— 同签名才能覆盖安装；versionCode 递增也照装。
 - 真机：天玑 RMX3357（`adb -s UKHMMB8PYTGECMNV`）。
   高通一线通常没有设备在手，只能做代码路径核对 —— **没跑过就写"未验证"，不要写成已验收**。
 - 发布：**换了版本名就开新 tag**（例如 `myth-hades` → 当前 `myth-cronus`；Hades 203 是上一代，不是当前版本），只有同一版本名内的补丁才替换该 tag 的资产。

@@ -85,7 +85,7 @@
 - 多窗口、工作区、应用网格、桌面图标、拖放、双向剪贴板和返回手势。
 - 终端支持多标签，点终端任意位置即可唤出键盘，标签栏跟随当前窗口；标签名称在前、关闭叉号紧跟其后，最后一个叉号紧贴加号，终端栏进出使用整体动画。终端欢迎卡 `doro-fetch` 适配手机窄屏，fastfetch 不可用时自动回退纯文本。
 - 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新；支持用系统应用打开文件、真图缩略图、双栏操作和 overlay 玻璃弹窗。
-- 系统层随 APK 提供约 1.58 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
+- 系统层随 APK 提供约 1.53 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
 
 ### 以 GNOME 窗口视图运行安卓应用（Shizuku）
 
@@ -355,7 +355,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - 图形化配置权限、Linux 用户名和密码；设备环境检查通过后才开始创建容器。
 - 初始化清单 6 项（系统镜像解包 / 桌面环境与桌面应用 / 登录账户 / CodeBuddy Code CLI / 管理员权限 / GPU 线路），逐项显示完成、失败、超时及具体原因；解包项实时显示「已解包 N% · 已用 M 秒」。
 - 总超时和“长时间无输出”进程看门狗；安装取消或失败后保留可恢复状态。
-- 首次初始化需要约 6 GB 可用空间（约 1.58 GB 镜像随 APK 落地 + 解压后约 4.3 GB；清空旧容器后会先释放原 rootfs）。
+- 首次初始化需要约 6 GB 可用空间（约 1.53 GB 镜像随 APK 落地 + 解压后约 4.3 GB；清空旧容器后会先释放原 rootfs）。
 - APK 覆盖安装保留 rootfs、用户目录和已有配置；运行资源按 loader 的 SHA-256 与资产版本刷新，不要求重新初始化。
 - 新增覆盖安装后的**容器差异资产更新**：按清单哈希只应用新增 / 更新 / 删除项，不重解整包镜像，也不重新初始化 rootfs；完成后在更新页显示新增、更新、移除项数。
 - 首次初始化仍解压整包镜像；缓存预热标记按 `ASSET_REVISION` 失效，Husk loader 换代后会重新走一次冷缓存首启提示。
@@ -419,8 +419,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Cronus`
 - 包名 `com.linuxhub.myth`，versionCode `208`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,886,877,962 字节（约 1.76 GiB）
-- APK SHA-256：df54c967f5bb4347f088900b3981204853e17c54affbe9ab5cb208c1ad8641ad
+- APK Signature Scheme v3 签名，安装包大小 1,886,881,875 字节（约 1.76 GiB）
+- APK SHA-256：291b9e7fc65677d16b3010d07bef85ebc3be41ca61c7bd7a020dc3956bc05bfa
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
