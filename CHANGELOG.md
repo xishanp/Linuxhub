@@ -6,24 +6,36 @@
 
 本轮为 **Myth-Cronus 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.55**，呈现层保持 **HuskWD 1.0.0**，loader 为 `a81da350b18c…`（SHA-256 `a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e`），资产修订 `husk-runtime-0.0.55-20261228-r225`。
 
-### 一、运行时（Husk 0.0.53 → 0.0.55）
+### 一、GPU 渲染链路补完整（零拷贝 dma-buf 上屏）
 
-- QQ 在 Wayland 下自动走 XWayland：`execpolicy` 按 guest 可执行路径匹配，不改 QQ 包。
-- WPS / CEF / Chromium 进程在 exec 层屏蔽 panvk 专用 GPU 变量，修复 WPS CEF GPU 进程崩溃与登录 1002；GNOME / Mutter 的 zink + PanVK 路线保持不变。
-- Bun（含 `bun build --compile` 单文件与 opencode）启用真实路径视图：`getcwd` / `readlink` / `realpath`、`HOME` / `XDG_*` / `TMPDIR` 与 argv 路径按 rootfs 真实路径返回，修复 `could not read the current directory` 与 `/tmp` ENOENT。
+- 修复标准 Wayland + EGL/GLES 客户端（`glmark2-es2-wayland`、WebKitGTK 等）能跑出分数但窗口黑屏 / 花屏 / 闪旧帧的问题，把 GPU 渲染 → 合成器上屏这段补完整：
+  - Mesa 27 r2 的 `libEGL_mesa` 没有 KopperFallback；无 DRM render node 时 EGL 退回 swrast → `wl_shm`，Zink / PanVK 的 dma-buf WSI 根本没有被调用。源码重编为 `mesa-for-android-container_27.0.0-devel-20261025-r3`（10,154,634 B，SHA-256 `d73e7c5c3d44f1c884fd84e29518fb512d44609b1d3d8bf11dd147b7d941c0ec`），移除 r2；Wayland GL 客户端改走 Zink → PanVK / Turnip 零拷贝 dma-buf（`zwp_linux_buffer_params_v1`），不再落 `wl_shm`。
+  - PanVK 在 kbase 上原先选 CPU / 软件 WSI；重编 `libvulkan_panfrost_husk.so`（16,128,472 B，SHA-256 `1e4bce8849f6a78528273645bada7e6ca69364fc170e6bf5ac4896ba6fcca4b8`）：默认启用 dma-buf WSI（`PANVK_KBASE_DRI3=0` 可关），接入宿主 `@linuxhub-gbm` 的 AHardwareBuffer dma-buf 分配（`PANVK_KBASE_GRALLOC`，带 ION / dma-heap 回退与 import flags 阶梯），JM 固定 2 秒 warmup 改为 `PANVK_KBASE_WARMUP_MS` 可选（默认 0）。
+  - 宿主 `gbm_alloc.c` 的 `@linuxhub-gbm` 分配器由单连接串行改为每连接独立线程，`AHardwareBuffer_lockPlanes` / `unlock` 的 dlsym 改为 `pthread_once`，修复 panvk 多连接在 `recvmsg` 永久阻塞。
+  - 重编 PanVK 时保留 H57 单全屏三角形 + scissor 的 `vk_meta_draw_volume` 修复（`vk_meta_draw_rects.c`），避免 Mali v9 / G77 JM 的缩放 `vkCmdBlitImage` 与 GNOME 概览缩略图黑三角回归。
+- 实测（RMX3357 / Mali-G77）：`glmark2-es2-wayland --validate` 27 Success / 0 Failed；Wayland 走 `zwp_linux_buffer_params_v1` dma-buf、无 `wl_shm_pool`；截图正常，FPS 60 / Score 59；GNOME 概览缩略图无黑三角（H57 未回归）。高通未在新包复测；Chromium / Electron 仍按 Husk `execpolicy` 软件渲染，不在本项范围。
+
+### 二、运行时（Husk 0.0.49 → 0.0.55）与系统集成
+
+- **Husk 0.0.50**：`dlclose()` 后递增 `REPATCH_GENERATION` / `nr_repatch_invalidate()` 清空 `REPATCH_SEEN` 并重扫 link_map，修复 glibc 复用 load bias 导致新映射对象漏打 GOT 补丁；恢复 `libvulkan.so.1` / EGL 重载后的 ICD 路径翻译，`dlmopen()` 非 base namespace 同步覆盖。
+- **Husk 0.0.51**：`/proc/self/exe`、`/proc/thread-self/exe`、数字 pid 与 `task/<tid>` 在 `readlink`、`stat` / `statx`、`open`（非 `O_NOFOLLOW`）、`access`、`realpath`、`execve` 上统一返回 guest 程序路径，修复 WPS 读取 `/proc/<pid>/exe` 落到宿主 `libld.so` 后退出 255。
+- **Husk 0.0.52**：新增 `procview.rs` 统一 `/proc` 视图；`{exe,cwd,root}` magic link 按 guest 语义解析；补齐 `/proc/<pid>/{status,mounts,mountinfo}`、`/proc/<pid>/net/*`、`/proc/sysvipc/*`、`/proc/sys/fs/inotify/*`；`access()`、`xattr`、`statfs` / `statvfs`、`pathconf` 统一接入，非 guest 进程继续保持拒绝。
+- **Husk 0.0.53**：QQ 仅在 `/opt/QQ/qq` 路径注入 `--ozone-platform=x11`，修复 QQ NT 3.2.x 带 `login.enc` 快捷登录时第二次启动没有窗口；不重置账号数据，其他 Chromium / Electron 应用继续 Wayland。
+- **Husk 0.0.54**：WPS 在 XWayland 下注入 `GDK_BACKEND=x11`；仅对 WPS CEF 子进程移除继承的 `VK_ICD_FILENAMES` / `VK_DRIVER_FILES`、阻止 `gpu-env` 填回设备级 PanVK ICD，并改用 WPS 自带 `addons/cef/vk_swiftshader_icd.json`；WPS 主进程、GNOME / Mutter 与其他应用继续使用设备级 PanVK。修复登录页白屏、超时 `-1002` 与 CEF GPU `FATAL`。
+- **Husk 0.0.55**：通过 ELF 头 512 KiB 内 `BUN_1.` 符号版本串识别 Bun（含 `bun build --compile` 单文件）；命中进程 `getcwd` / `readlink(at)` / `realpath` 返回 rootfs 真实路径，exec 层改写 `HOME` / `XDG_*` / `TMPDIR` 与 argv 中 guest 存在的绝对路径（含 `--outfile /tmp/...` 目标）；`/sdcard`、`/storage/emulated/0`、`/proc`、`/dev`、`/sys` 不动。修复 `bun` / `opencode` 的 `could not read the current directory` 与 `/tmp` ENOENT。
 - 宿主新增系统控制桥（`SystemControlBridge` + GNOME 控制中心扩展）：桌面内音量与亮度滑条直接控制真实 Android 媒体音量与屏幕亮度，并回写状态保持同步。
 
-### 二、容器、GPU 与包管理
+### 三、容器、GPU 与包管理
 
-- GPU 兼容矩阵更新：Mali v9–v14 已获实机或用户反馈确认可进桌面，v6/v7 Helio 尚未实测。
-- Mesa 图形运行库升级为 `mesa-for-android-container_27.0.0-devel-20261025-r3`（Wayland dma-buf Kopper 修复），移除 r2。
+- GPU 兼容矩阵更新：Mali v9–v14 已获实机或用户反馈确认可进桌面，v6/v7 Helio 尚未实测；G710 / G715 / v14 来自平台用户反馈，原始六台阶日志与 30 分钟曲线未归档。
+- 图形运行库升级为 `mesa-for-android-container_27.0.0-devel-20261025-r3`（详见第一节），移除 r2。
 - 重打 `rootfs-gnome-arm64.bin`（1,532,213,562 字节，115,364 个条目，SHA-256 `b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9`）；容器 delta 修订 `2026-12-29-dock-defaults-v1`（174 个 payload，484 条删除项）：
   - 从镜像中剔除 fcitx5，并加 apt pin 阻止其被重新安装；
   - 用 apt preference 与 dpkg 配置锁定随包 glibc / libc-bin，避免 `apt-get upgrade` 覆盖 Husk 补丁版 libc 与 ldconfig；
   - 移除 WPS 自带旧 `addons/cef/libm.so.6`；
   - 在镜像内 `10_gnome-shell.gschema.override` 固定 dock 默认收藏（火狐 / 终端 / 文件 / 文本编辑器 / LibreOffice / 设置）并重编 `gschemas.compiled`，删除旧 `apply-ubuntu-defaults.sh` 与运行时修复逻辑。
 
-### 三、界面与体验
+### 四、界面与体验
 
 - 桌面启动加载页改为横屏开机动画：视频播完后图标上移并衔接加载转圈与 Ubuntu 官方商标，持续到桌面首帧；支持自定义圆形头像（默认 LinuxHub 头像）。
 - 设置新增二级「外观」页：壁纸与头像统一管理，选择壁纸后进入裁剪，深浅色下文字自动适配，修复换壁纸后文字与背景糊在一起的问题。
@@ -33,9 +45,10 @@
 - 独立应用（`GuestAppActivity`）补接 `WdTouchInput.onTextInputTap` 与 `showKeyboard()`，轻点输入框即可拉起系统输入法（软键盘 / 语音输入）；`WdIme.imeVisible()` 改为查询所有存活画布，修复独立应用与完整桌面并存时问错窗口、误判键盘未显示的问题。
 - 桌面 SurfaceView 改为全屏承载 + 原生视口渲染：新增 `WdDesktopLayout`，不再用 Compose 旧约束缩放居中，修复进入桌面时 View 被摆到 660,-660 的错位；`WdTouchInput` 复用与渲染同一个 `WdGeometry.viewportRect`，先减偏移再缩放，黑边不吃点，触摸板模式整屏可用。
 
-### 四、验证
+### 五、验证
 
 - 已构建 `versionCode 208`（1,886,911,435 字节，SHA-256 `5fde7232397ef4592e16b57289f0abdc1ac7a52c01fbda4d307a24be43b59f2b`）并用真机 RMX3357（MT6893 / Mali-G77，Android 13，2400×1080）覆盖安装验证；最终包已由维护者实机验收通过。
+- GPU 实测（RMX3357）：`glmark2-es2-wayland --validate` 27 Success / 0 Failed；Wayland 走 `zwp_linux_buffer_params_v1` dma-buf、无 `wl_shm_pool`；截图正常，FPS 60 / Score 59；GNOME 概览缩略图无黑三角（H57 未回归）。高通未在新包复测。
 - 桌面实测：横屏 native `0,0-2400,1080`；custom 1280×800 居中 `336,0-2064,1080`；竖屏 `0,862-1080,1537`；点黑边不会产生触摸事件，点 dock 可正常启动 Firefox；触摸模式 1/2/3 均跑过，mode 3 点击实测成功。本机走 direct 路径，host-AHB 路径未在该机触发，仅完成代码路径核对。
 - Dock 实测：`favorite-apps` 为 6 项，顺序为火狐 / 终端 / 文件 / 文本编辑器 / LibreOffice / 设置（+回收站），旧脚本不存在。
 - 本版本已推送 GitHub Release（`myth-cronus` tag），主 APK 与两款配套权限应用均已上传。
