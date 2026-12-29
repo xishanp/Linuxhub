@@ -120,7 +120,6 @@ internal class WdIme(
         /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
         private const val EVDEV_FORWARD_DEL = 111
-        private const val EVDEV_ENTER = 28
     }
 
     private val context: Context = host.context
@@ -218,10 +217,37 @@ internal class WdIme(
 
     private fun mirrorToGuest(del: Int, add: String) {
         if (del <= 0 && add.isEmpty()) return
+        if (WdEnterText.hasEnter(add)) {
+            // 兜底：任何没被上面 InputConnection 分支挡住的换行，也只能发回车键，
+            // 绝不能把 '\n' 当文字送进 guest（网页表单和 TUI 不认文本换行）。
+            var pendingBackspaces = del
+            for (segment in WdEnterText.split(add)) {
+                if (segment.enter) {
+                    if (pendingBackspaces > 0) {
+                        sendTextPayload("\b".repeat(pendingBackspaces))
+                        pendingBackspaces = 0
+                    }
+                    Log.i(TAG_IME, "mirror newline -> enter evdev=28")
+                    WdKeyInput.sendEnter(runtime)
+                } else {
+                    val text = segment.text.orEmpty()
+                    val prefix = if (pendingBackspaces > 0) "\b".repeat(pendingBackspaces) else ""
+                    pendingBackspaces = 0
+                    sendTextPayload(prefix + text)
+                }
+            }
+            if (pendingBackspaces > 0) sendTextPayload("\b".repeat(pendingBackspaces))
+            return
+        }
         val payload = buildString(del + add.length) {
             repeat(del) { append('\b') }
             append(add)
         }
+        sendTextPayload(payload)
+    }
+
+    private fun sendTextPayload(payload: String) {
+        if (payload.isEmpty()) return
         val rc = WdBridge.textInput(
             payload.toByteArray(Charsets.UTF_8),
             runtime.sessionId,
@@ -406,6 +432,80 @@ internal class WdIme(
         }
 
         /**
+         * 回车前若还有输入法组字没结束，先把已显示在锚点里的内容按文字同步掉，
+         * 再把组字状态清掉。否则回车要么被组字吃掉，要么跟在未提交的拼音后面。
+         */
+        private fun finishCompositionForEnter(source: String) {
+            if (isEditableComposing()) {
+                withInternalEdit { super.finishComposingText() }
+            }
+            WdIme.composing = false
+            syncMirrored("enter-$source")
+        }
+
+        /** 软键盘回车的唯一出口：无视组字/文本 diff，固定发 Linux Enter。 */
+        private fun sendEnter(source: String) {
+            Log.i(TAG_IME, "$source -> enter evdev=28")
+            WdKeyInput.sendEnter(runtime)
+        }
+
+        /** 输入法把回车塞进一段文字（如 "\\n" 或 "a\\nb"）时按顺序拆成文字 + 回车。 */
+        private fun commitTextWithEnter(text: String, newCursorPosition: Int): Boolean {
+            var ok = true
+            for (segment in WdEnterText.split(text)) {
+                if (segment.enter) {
+                    finishCompositionForEnter("commit")
+                    sendEnter("commit-newline")
+                    continue
+                }
+                val chunk = segment.text.orEmpty()
+                if (chunk.isEmpty()) continue
+                if (WdModLocks.any) {
+                    WdIme.composing = false
+                    deliver(delta(chunk), "commit")
+                    releaseLock()
+                } else {
+                    ok = withInternalEdit {
+                        super.commitText(chunk, newCursorPosition)
+                    } && ok
+                    settle("commit-text")
+                }
+            }
+            return ok
+        }
+
+        private fun replaceTextWithEnter(
+            start: Int,
+            end: Int,
+            text: CharSequence,
+            newCursorPosition: Int,
+            textAttribute: TextAttribute?,
+        ): Boolean {
+            var ok = true
+            var firstReplacement = true
+            for (segment in WdEnterText.split(text.toString())) {
+                if (segment.enter) {
+                    finishCompositionForEnter("replace")
+                    sendEnter("replace-newline")
+                    firstReplacement = false
+                    continue
+                }
+                val chunk = segment.text.orEmpty()
+                if (chunk.isEmpty()) continue
+                ok = if (firstReplacement) {
+                    withInternalEdit {
+                        super.replaceText(start, end, chunk, newCursorPosition, textAttribute)
+                    } && ok
+                } else {
+                    withInternalEdit { super.commitText(chunk, newCursorPosition) } && ok
+                }
+                firstReplacement = false
+                settle("replace")
+            }
+            return ok
+        }
+
+        /**
          * 输入法看到的 buffer 必须是锚点自己的 Editable。
          * 默认实现给的是 BaseInputConnection 内部那个空壳 mEditable——输入法问
          * 「光标前面有什么字」永远拿到空，语音/手写整理文字就全废。
@@ -415,6 +515,9 @@ internal class WdIme(
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
             val next = text?.toString().orEmpty()
             Log.i(TAG_IME, "commitText=\"${next.take(32)}\" len=${next.length} lock=${WdModLocks.any}")
+            if (WdEnterText.hasEnter(next)) {
+                return commitTextWithEnter(next, newCursorPosition)
+            }
             if (WdModLocks.any) {
                 WdIme.composing = false
                 deliver(delta(next), "commit")
@@ -431,6 +534,9 @@ internal class WdIme(
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
             val next = text?.toString().orEmpty()
             Log.i(TAG_IME, "setComposing=\"${next.take(32)}\" lock=${WdModLocks.any}")
+            if (WdEnterText.hasEnter(next)) {
+                return commitTextWithEnter(next, newCursorPosition)
+            }
             if (WdModLocks.any) {
                 WdIme.composing = false
                 deliver(delta(next), "composing")
@@ -488,6 +594,9 @@ internal class WdIme(
             newCursorPosition: Int,
             textAttribute: TextAttribute?,
         ): Boolean {
+            if (WdEnterText.hasEnter(text)) {
+                return replaceTextWithEnter(start, end, text, newCursorPosition, textAttribute)
+            }
             val ok = withInternalEdit {
                 super.replaceText(start, end, text, newCursorPosition, textAttribute)
             }
@@ -522,9 +631,9 @@ internal class WdIme(
 
         override fun performEditorAction(editorAction: Int): Boolean {
             // 软键盘上的"回车 / 搜索 / 完成"
-            // 必须走串行队列：down/up 同毫秒会被 guest 当一批吞掉（TUI 回车无效）。
-            WdKeyInput.sendRawSequenced(runtime, EVDEV_ENTER, true)
-            WdKeyInput.sendRawSequenced(runtime, EVDEV_ENTER, false)
+            // 不经过文本/组字判断，固定走 Linux Enter 键事件。
+            finishCompositionForEnter("editorAction")
+            sendEnter("editorAction=$editorAction")
             return true
         }
 
@@ -541,6 +650,16 @@ internal class WdIme(
                     "meta=${event.metaState} lock=${WdModLocks.any}",
             )
             if ((event.flags and KeyEvent.FLAG_CANCELED) != 0) return true
+            if (event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            ) {
+                // 只把 DOWN 合成一对 down/up；不少输入法紧接着还会送 UP，不能重复发。
+                if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_MULTIPLE) {
+                    finishCompositionForEnter("keyEvent")
+                    sendEnter("keyEvent")
+                }
+                return true
+            }
             if (event.action == KeyEvent.ACTION_MULTIPLE) {
                 event.characters?.let { deliver(it, "multiple") }
                 if (WdModLocks.any) releaseLock()
@@ -591,6 +710,22 @@ internal class WdIme(
         /** 统一出口：有锁 → 组合键（evdev）；无锁 → 文本通道（中文靠它）。 */
         private fun deliver(text: String, source: String) {
             if (text.isEmpty()) return
+            if (WdEnterText.hasEnter(text)) {
+                for (segment in WdEnterText.split(text)) {
+                    if (segment.enter) {
+                        finishCompositionForEnter(source)
+                        sendEnter(source)
+                    } else {
+                        deliverPlain(segment.text.orEmpty(), source)
+                    }
+                }
+                return
+            }
+            deliverPlain(text, source)
+        }
+
+        private fun deliverPlain(text: String, source: String) {
+            if (text.isEmpty()) return
             if (WdModLocks.any) {
                 val strokes = WdModLocks.strokes(text)
                 Log.i(
@@ -610,7 +745,7 @@ internal class WdIme(
 
         private fun sendText(text: String) {
             if (text.isEmpty()) return
-            WdBridge.textInput(text.toByteArray(Charsets.UTF_8), runtime.sessionId)
+            sendTextPayload(text)
         }
     }
 }

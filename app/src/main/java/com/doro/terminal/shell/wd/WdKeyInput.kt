@@ -224,6 +224,18 @@ internal object WdKeyInput {
         )
     }
 
+    /**
+     * 软键盘 / 输入法的回车统一出口。
+     *
+     * 固定发 Linux `KEY_ENTER`（evdev 28）的完整 down/up，不经过
+     * [WdIme.composing]、文本 diff 或 `commitText("\\n")` 那条文本通道：
+     * 那些路径会把回车吞成组字结束或文字换行，TUI 菜单和网页表单收不到键事件。
+     */
+    fun sendEnter(runtime: WdRuntime) {
+        sendRawSequenced(runtime, 28, true)
+        sendRawSequenced(runtime, 28, false)
+    }
+
     /* ── 按键串行 + down→up 最小间隔 ─────────────────────────────────────
      *
      * 实测（完整桌面，TUI 探针）：硬件/ADB 回车 down→up 有 4–5ms 间隔，pty 收到 0d；
