@@ -29,14 +29,16 @@
 - 设置新增二级「外观」页：壁纸与头像统一管理，选择壁纸后进入裁剪，深浅色下文字自动适配，修复换壁纸后文字与背景糊在一起的问题。
 - 文件传输页修复添加 / 删除不生效、桌面看不到新文件的问题；补齐「显示应用」抽屉缺失的时钟图标（Yaru 大小写别名图标）。
 - 统一 `WdIme` 输入通道，修复浏览器等应用点击输入框不弹软键盘、Ctrl+Space 后终端无法输入的问题；音频桥（`ContainerAudioBridge`）改为固定小容量 FIFO 并锚定 pipe，降低延迟、改善音画同步。
+- 独立应用（`GuestAppActivity`）补接 `WdTouchInput.onTextInputTap` 与 `showKeyboard()`，轻点输入框即可拉起系统输入法（软键盘 / 语音输入）；`WdIme.imeVisible()` 改为查询所有存活画布，修复独立应用与完整桌面并存时问错窗口、误判键盘未显示的问题。
 - 桌面 SurfaceView 改为全屏承载 + 原生视口渲染：新增 `WdDesktopLayout`，不再用 Compose 旧约束缩放居中，修复进入桌面时 View 被摆到 660,-660 的错位；`WdTouchInput` 复用与渲染同一个 `WdGeometry.viewportRect`，先减偏移再缩放，黑边不吃点，触摸板模式整屏可用。
 
 ### 四、验证
 
-- 已构建 `versionCode 208`（1,886,881,875 字节，SHA-256 `291b9e7fc65677d16b3010d07bef85ebc3be41ca61c7bd7a020dc3956bc05bfa`）并用真机 RMX3357（MT6893 / Mali-G77，Android 13，2400×1080）覆盖安装验证。
+- 已构建 `versionCode 208`（1,886,878,923 字节，SHA-256 `378ab7d99a30f47f6f80932a302fa70c7cc8fc62a2c3c83a3f95b11d84ebe2ca`）并用真机 RMX3357（MT6893 / Mali-G77，Android 13，2400×1080）覆盖安装验证。
 - 桌面实测：横屏 native `0,0-2400,1080`；custom 1280×800 居中 `336,0-2064,1080`；竖屏 `0,862-1080,1537`；点黑边不会产生触摸事件，点 dock 可正常启动 Firefox；触摸模式 1/2/3 均跑过，mode 3 点击实测成功。本机走 direct 路径，host-AHB 路径未在该机触发，仅完成代码路径核对。
 - Dock 实测：`favorite-apps` 为 6 项，顺序为火狐 / 终端 / 文件 / 文本编辑器 / LibreOffice / 设置（+回收站），旧脚本不存在。
-- 本版本改动尚未推送 GitHub Release 与 `myth-cronus` tag。
+- 本版本已推送 GitHub Release（`myth-cronus` tag），主 APK 与两款配套权限应用均已上传。
+- 独立应用输入法修复：构建 `versionCode 208` 新包（1,886,878,923 字节，SHA-256 `378ab7d99a30f47f6f80932a302fa70c7cc8fc62a2c3c83a3f95b11d84ebe2ca`）并覆盖安装到真机；`:app:testDebugUnitTest` + `:app:assembleRelease` 通过。
 
 ## 12 月 26 日 · Myth-Apollo（versionCode 207）
 

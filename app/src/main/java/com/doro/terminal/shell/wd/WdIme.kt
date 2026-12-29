@@ -72,10 +72,6 @@ internal class WdIme(
                 Thread(r, "wd-key-emit")
             }
 
-        /** 宿主画布。用来问系统「软键盘这会儿是不是真的在显示」。 */
-        @Volatile
-        private var hostView: View? = null
-
         /** 每个画布对应自己的 1x1 输入法锚点，避免多任务之间共用脱离窗口的旧锚点。 */
         private val instances =
             java.util.WeakHashMap<View, java.lang.ref.WeakReference<WdIme>>()
@@ -107,13 +103,18 @@ internal class WdIme(
          * 交给输入法、然后无声消失。反过来，只有输入法真的举起来时它才会组字。
          */
         fun imeVisible(): Boolean {
-            val v = hostView ?: return false
             // WindowInsets.Type / isVisible 是 API 30 才加的；Android 11 及以下没有
             // 这个查询接口，按未显示处理，硬件键走 evdev 直通、软键盘仍走文本通道。
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-            return runCatching {
-                v.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
-            }.getOrDefault(false)
+            // 独立应用和完整桌面可能同时持有各自的画布与锚点：只盯最后创建的那个
+            // 会问错窗口（另一个窗口的 IME 明明在显示却报 false）。这里问所有还活着
+            // 的画布，任一窗口显示系统输入法就算显示。
+            val hosts = synchronized(instances) { instances.keys.toList() }
+            return hosts.any { v ->
+                runCatching {
+                    v.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+                }.getOrDefault(false)
+            }
         }
 
         /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
@@ -162,7 +163,6 @@ internal class WdIme(
         hiddenInput.isFocusableInTouchMode = true
         hiddenInput.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         hiddenInput.setOnFocusChangeListener { _, hasFocus -> anchorFocused = hasFocus }
-        hostView = host
         // 硬件键盘在 IME 可见时会由 EditText 自己直接改 Editable，不经过
         // InputConnection 回调。以前这里少了监听，硬件字母会积压在隐藏输入框里，
         // 直到下一次软键盘 commit 才被一起冲出去（issue #23）。

@@ -544,6 +544,17 @@ private fun GuestAppScreen(
                         val input = WdTouchInput(
                             wd, view, prefs,
                             onPinch = { keyBarVisible = !keyBarVisible },
+                            onTextInputTap = {
+                                // 与完整桌面同一条 208 输入通道：轻点（直接触摸 / 模拟触摸）
+                                // 后拉起系统输入法，软键盘和语音输入才能用起来。
+                                // 独立应用是纯 Mutter 最小会话，没有 GNOME Shell 扩展写
+                                // /run/linuxhub-system-control/text-input.state，拿不到桌面
+                                // 那套文本焦点状态，所以这里不再等焦点标记，轻点即弹；
+                                // 软键盘已经在显示就交给系统自己处理，不重复请求。
+                                if (!com.doro.terminal.shell.wd.WdIme.imeVisible()) {
+                                    showKeyboard()
+                                }
+                            },
                         )
                         view.setOnTouchListener { v, e ->
                             if (e.action == MotionEvent.ACTION_DOWN) v.requestUnbufferedDispatch(e)
