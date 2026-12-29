@@ -117,7 +117,8 @@ class GnomeDesktopCompatibilityTest {
     fun startsNativeInputAndDesktopHelpersThatCanSurviveProot() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)
         assertTrue(script.contains("fcitx5 -d --disable dbus >/tmp/doro-fcitx5.log"))
-        assertTrue(script.contains("GTK_IM_MODULE=xim QT_IM_MODULE=xim"))
+        assertTrue(script.contains("unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE"))
+        assertFalse(script.contains("GTK_IM_MODULE=xim"))
         assertTrue(script.contains("/usr/libexec/gsd-media-keys >/tmp/doro-gsd-media-keys.log"))
         assertTrue(script.contains("/usr/libexec/gsd-color >/tmp/doro-gsd-color.log"))
         assertTrue(script.contains("/usr/libexec/gsd-xsettings >/tmp/doro-gsd-xsettings.log"))
