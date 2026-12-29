@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.desktop
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -52,7 +54,7 @@ internal object AvcPacketizer {
     }
 
     fun codecString(config: ByteArray): String {
-        require(config.size >= 4) { "avcC 配置过短" }
+        require(config.size >= 4) { tr(R.string.apps_avcc_config_too_short) }
         return "avc1." + config.copyOfRange(1, 4).joinToString("") {
             (it.toInt() and 0xFF).toString(16).padStart(2, '0').uppercase()
         }

@@ -4,11 +4,13 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import android.util.Log
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.linux.ContainerAudioOutput
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.wd.WdBridge
 import com.doro.terminal.shell.x11.X11RuntimeManager
+import com.doro.terminal.shell.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -202,15 +204,18 @@ class RemoteDesktopServer private constructor(context: Context) {
         val tlsSocket = runCatching {
             bindTlsFirstAvailable(lanAddress())
         }.onFailure { failure ->
-            lastError = "HTTPS 启动失败：${failure.message}"
+            lastError = tr(R.string.remote_https_start_failed, failure.message.orEmpty())
             appendLog(lastError!!)
         }.getOrNull()
         httpsServerSocket = tlsSocket
         running.set(true)
         appendLog(
-            "服务已启动 HTTP:${socket.localPort}" +
-                (tlsSocket?.let { " HTTPS:${it.localPort}" } ?: "") +
-                "，配对码 $pairingCode",
+            tr(
+                R.string.remote_service_started,
+                socket.localPort,
+                tlsSocket?.let { " HTTPS:${it.localPort}" } ?: "",
+                pairingCode.orEmpty(),
+            ),
         )
         acceptThread = Thread({ acceptLoop(socket) }, "linuxhub-remote-accept").apply {
             isDaemon = true
@@ -241,7 +246,7 @@ class RemoteDesktopServer private constructor(context: Context) {
     fun stop() {
         synchronized(lock) {
             if (!running.getAndSet(false)) return
-            appendLog("服务已停止")
+            appendLog(tr(R.string.remote_service_stopped))
             runCatching { serverSocket?.close() }
             serverSocket = null
             runCatching { httpsServerSocket?.close() }
@@ -284,7 +289,10 @@ class RemoteDesktopServer private constructor(context: Context) {
     fun setAudioOnComputer(enabled: Boolean) {
         audioOnComputer = enabled
         ContainerAudioOutput.routeToRemote(enabled)
-        appendLog(if (enabled) "音频输出：电脑扬声器" else "音频输出：手机扬声器")
+        appendLog(
+            if (enabled) tr(R.string.remote_audio_output_computer)
+            else tr(R.string.remote_audio_output_phone),
+        )
     }
 
     fun logTail(): String = synchronized(logLines) {
@@ -299,10 +307,10 @@ class RemoteDesktopServer private constructor(context: Context) {
                     bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port))
                 }
             } catch (failure: Exception) {
-                appendLog("端口 $port 不可用：${failure.message}")
+                appendLog(tr(R.string.remote_port_unavailable, port, failure.message.orEmpty()))
             }
         }
-        throw IllegalStateException("8080-8089 端口都被占用")
+        throw IllegalStateException(tr(R.string.remote_ports_busy))
     }
 
     private fun bindTlsFirstAvailable(host: String?): ServerSocket {
@@ -313,10 +321,12 @@ class RemoteDesktopServer private constructor(context: Context) {
                     reuseAddress = true
                 }
             } catch (failure: Exception) {
-                appendLog("HTTPS 端口 $port 不可用：${failure.message}")
+                appendLog(
+                    tr(R.string.remote_https_port_unavailable, port, failure.message.orEmpty()),
+                )
             }
         }
-        throw IllegalStateException("8443-8452 端口都被占用")
+        throw IllegalStateException(tr(R.string.remote_https_ports_busy))
     }
 
     private fun acceptLoop(socket: ServerSocket) {
@@ -324,7 +334,9 @@ class RemoteDesktopServer private constructor(context: Context) {
             val client = try {
                 socket.accept()
             } catch (failure: Exception) {
-                if (running.get()) appendLog("接受连接失败：${failure.message}")
+                if (running.get()) {
+                    appendLog(tr(R.string.remote_accept_failed, failure.message.orEmpty()))
+                }
                 break
             }
             /* Nagle 会把首帧和后续小片攒到 40ms 再发一个包，直接吃掉我们所有
@@ -350,31 +362,39 @@ class RemoteDesktopServer private constructor(context: Context) {
         if (!running.get()) return
         if (videoSubscribers.isEmpty()) return
         val current = videoEncoder ?: return
-        appendLog("本地桌面接管过输出环，重新接管远程呈现")
+        appendLog(tr(R.string.remote_local_takeover))
         runCatching { current.stop() }
     }
 
     private fun videoLoop() {
-        appendLog("videoLoop 已进入")
+        appendLog(tr(R.string.remote_videoloop_entered))
         while (running.get()) {
             var encoder: RemoteH264Encoder? = null
             var restartImmediately = false
             try {
-                appendLog("videoLoop 等待客户端")
+                appendLog(tr(R.string.remote_videoloop_waiting))
                 synchronized(videoDemandLock) {
                     while (running.get() && videoSubscribers.isEmpty()) {
                         videoDemandLock.wait(250)
                     }
                 }
                 if (!running.get()) break
-                appendLog("videoLoop 已收到客户端，subscriber=${videoSubscribers.size}")
+                appendLog(tr(R.string.remote_videoloop_client, videoSubscribers.size))
                 /* 网页 onopen 后马上会发第一份 viewport。等它最多 350ms，避免先按
                  * 手机桌面尺寸起一套编码器、随后又因为窗口尺寸不同整套重建。 */
                 awaitInitialViewport(350L)
                 val setupGeneration = resizeGeneration.get()
                 val desktop = LinuxHubDesktopSession.status(appContext)
                 val (width, height) = pickVideoSize(desktop.width, desktop.height)
-                appendLog("videoLoop 桌面状态=${desktop.width}x${desktop.height} 编码尺寸=${width}x$height")
+                appendLog(
+                    tr(
+                        R.string.remote_videoloop_state,
+                        desktop.width,
+                        desktop.height,
+                        width,
+                        height,
+                    ),
+                )
                 /* 帧率跟设置页同一个 key（desktopFps）：桌面、远程一套口径。 */
                 val preferredFps = android.preference.PreferenceManager
                     .getDefaultSharedPreferences(appContext)
@@ -398,12 +418,12 @@ class RemoteDesktopServer private constructor(context: Context) {
                         appendLog(it)
                     },
                 )
-                appendLog("videoLoop 启动编码器 ${width}x$height")
+                appendLog(tr(R.string.remote_videoloop_start_encoder, width, height))
                 val surface = encoder.start()
                 /* 启动期间若窗口尺寸变了，stop() 可能因为 running 还没置位而落空。
                  * 这里用代次补一刀：过期编码器直接丢掉，下一轮按新尺寸重建。 */
                 if (resizeGeneration.get() != setupGeneration) {
-                    appendLog("启动期间窗口尺寸已变化，丢弃 ${width}x$height 的过期编码器")
+                    appendLog(tr(R.string.remote_stale_encoder_discarded, width, height))
                     restartImmediately = true
                     continue
                 }
@@ -411,7 +431,7 @@ class RemoteDesktopServer private constructor(context: Context) {
                 /* WD 枚举编码器 buffer 池时会喂探测帧。先让 codec 丢弃输入并在
                  * Kotlin 侧静音输出，探测帧就绝不会进入浏览器码流（花屏/绿块）。 */
                 encoder.beginBootstrap()
-                appendLog("videoLoop 编码器已启动，准备接管 Surface")
+                appendLog(tr(R.string.remote_videoloop_encoder_started))
                 runtime.ensureHeadlessSize(width, height)
                 ringWidth = width
                 ringHeight = height
@@ -421,23 +441,33 @@ class RemoteDesktopServer private constructor(context: Context) {
                 com.doro.terminal.shell.wd.WdBridge.setRemoteTargetFps(profile.frameRate)
                 runtime.attachRemoteSurface(surface, width, height)
                 if (resizeGeneration.get() != setupGeneration) {
-                    appendLog("接管 Surface 期间窗口尺寸已变化，重建 ${width}x$height 编码器")
+                    appendLog(tr(R.string.remote_encoder_stale_reattach, width, height))
                     restartImmediately = true
                     continue
                 }
-                appendLog("videoLoop 远程 Surface 接管调用返回")
+                appendLog(tr(R.string.remote_videoloop_surface_attached))
                 reassertPointer()
                 encoder.setStreamingActive(videoSubscribers.isNotEmpty())
                 encoder.endBootstrap()
                 requestKeyFrame(force = true)
                 nudgeGuestRepaint()
-                appendLog("H.264 硬编已就绪 ${width}x$height，${profile.bitRateLabel} / ${profile.frameRate} FPS / CBR")
+                appendLog(
+                    tr(
+                        R.string.remote_encoder_ready,
+                        width,
+                        height,
+                        profile.bitRateLabel,
+                        profile.frameRate,
+                    ),
+                )
                 encoder.await()
-                if (running.get()) appendLog("H.264 编码器已退出，准备重启")
+                if (running.get()) appendLog(tr(R.string.remote_encoder_exited))
             } catch (failure: Throwable) {
                 if (running.get()) {
                     lastError = failure.message ?: failure.javaClass.simpleName
-                    appendLog("H.264 编码启动失败：${failure.message}")
+                    appendLog(
+                        tr(R.string.remote_encoder_start_failed, failure.message.orEmpty()),
+                    )
                 }
             } finally {
                 frameReady = false
@@ -476,7 +506,9 @@ class RemoteDesktopServer private constructor(context: Context) {
 
     private fun publishVideoConfig(config: RemoteVideoConfig) {
         videoConfig = config
-        appendLog("WebCodecs 配置 ${config.codec} ${config.width}x${config.height}")
+        appendLog(
+            tr(R.string.remote_webcodecs_config, config.codec, config.width, config.height),
+        )
         val message = config.toMessage()
         videoSubscribers.forEach { it.offerControl(message) }
     }
@@ -487,7 +519,9 @@ class RemoteDesktopServer private constructor(context: Context) {
         if (packet.keyFrame) latestKeyFrame = packet
         if (!frameReady) {
             frameReady = true
-            appendLog("H.264 首帧已编码 ${packet.data.size} 字节，关键帧=${packet.keyFrame}")
+            appendLog(
+                tr(R.string.remote_first_frame_encoded, packet.data.size, packet.keyFrame),
+            )
         }
         val message = packet.toMessage()
         var dropped = false
@@ -510,7 +544,7 @@ class RemoteDesktopServer private constructor(context: Context) {
                     .filter { now - it.value > WRITE_STALL_TIMEOUT_MS }
                     .forEach { entry ->
                         writeStartedAt.remove(entry.key)
-                        appendLog("远程推送卡住 ${now - entry.value}ms，断开该客户端（页面会自动重连）")
+                        appendLog(tr(R.string.remote_write_stuck, now - entry.value))
                         runCatching { entry.key.close() }
                     }
             } catch (_: InterruptedException) {
@@ -525,7 +559,7 @@ class RemoteDesktopServer private constructor(context: Context) {
          * 远程变成只能看不能点。现在事件在宿主侧直接投进 anland 的 ABS/BTN/KEY
          * 通道（[RemoteWdInput]），所以这里只需要维护 inputReady 这个状态位。 */
         inputReady = true
-        appendLog("远程输入：宿主侧直连 WD 输入通道")
+        appendLog(tr(R.string.remote_input_host_channel))
         while (running.get()) {
             Thread.sleep(500)
         }
@@ -597,14 +631,24 @@ class RemoteDesktopServer private constructor(context: Context) {
                 }
                 method == "GET" && path == "/stream" && isWebSocket(headers) -> {
                     if (!pairingMatches(query["code"])) {
-                        writeHttp(output, 401, "text/plain; charset=utf-8", "配对码错误".toByteArray())
+                        writeHttp(
+                            output,
+                            401,
+                            "text/plain; charset=utf-8",
+                            tr(R.string.remote_bad_pairing_code).toByteArray(),
+                        )
                         return
                     }
                     openWebSocket(client, input, output, headers)
                 }
                 method == "GET" && path == "/audio" && isWebSocket(headers) -> {
                     if (!pairingMatches(query["code"])) {
-                        writeHttp(output, 401, "text/plain; charset=utf-8", "配对码错误".toByteArray())
+                        writeHttp(
+                            output,
+                            401,
+                            "text/plain; charset=utf-8",
+                            tr(R.string.remote_bad_pairing_code).toByteArray(),
+                        )
                         return
                     }
                     openAudioWebSocket(client, input, output, headers)
@@ -614,14 +658,21 @@ class RemoteDesktopServer private constructor(context: Context) {
                         output,
                         410,
                         "text/plain; charset=utf-8",
-                        "PNG 抓屏已移除，请使用 WebSocket /stream 的 H.264 流".toByteArray(),
+                        tr(R.string.remote_png_capture_removed).toByteArray(),
                     )
                 }
                 method == "POST" && path == "/input" -> {
                     requirePairing(query, output) ?: return
                     val body = readBody(input, headers)
                     val message = runCatching { JSONObject(body) }.getOrNull()
-                    if (message == null) writeHttp(output, 400, "text/plain; charset=utf-8", "JSON 无效".toByteArray())
+                    if (message == null) {
+                        writeHttp(
+                            output,
+                            400,
+                            "text/plain; charset=utf-8",
+                            tr(R.string.remote_invalid_json).toByteArray(),
+                        )
+                    }
                     else {
                         forwardInput(message)
                         writeHttp(output, 204, "text/plain; charset=utf-8", ByteArray(0))
@@ -631,7 +682,9 @@ class RemoteDesktopServer private constructor(context: Context) {
             }
             output.flush()
         } catch (failure: Exception) {
-            if (running.get()) appendLog("客户端错误：${failure.message}")
+            if (running.get()) {
+                appendLog(tr(R.string.remote_client_error, failure.message.orEmpty()))
+            }
         } finally {
             clients.remove(client)
             runCatching { client.close() }
@@ -675,9 +728,9 @@ class RemoteDesktopServer private constructor(context: Context) {
         if (cachedConfig == null || cachedKeyFrame == null) requestKeyFrame()
         appendLog(
             if (cachedConfig != null && cachedKeyFrame != null) {
-                "网页已连接，发送缓存 H.264 首帧 ${cachedKeyFrame.data.size} 字节"
+                tr(R.string.remote_page_connected_cached, cachedKeyFrame.data.size)
             } else {
-                "网页已连接，等待 H.264 关键帧"
+                tr(R.string.remote_page_connected_waiting)
             },
         )
 
@@ -707,7 +760,9 @@ class RemoteDesktopServer private constructor(context: Context) {
             } catch (_: InterruptedException) {
                 // A closed browser tab interrupts this thread. That is normal.
             } catch (failure: Exception) {
-                if (running.get()) appendLog("H.264 推送断开：${failure.message}")
+                if (running.get()) {
+                    appendLog(tr(R.string.remote_h264_disconnected, failure.message.orEmpty()))
+                }
             } finally {
                 closed.set(true)
                 videoSubscribers.remove(subscriber)
@@ -802,7 +857,9 @@ class RemoteDesktopServer private constructor(context: Context) {
                     synchronized(clientWriteLock) { writeWebSocketFrame(output, 0x2, pcm) }
                 }
             } catch (failure: Exception) {
-                if (running.get()) appendLog("音频推送断开：${failure.message}")
+                if (running.get()) {
+                    appendLog(tr(R.string.remote_audio_disconnected, failure.message.orEmpty()))
+                }
             } finally {
                 closed.set(true)
                 runCatching { client.close() }
@@ -852,7 +909,7 @@ class RemoteDesktopServer private constructor(context: Context) {
             lastKeyFrameRequestAt.set(now)
         }
         val encoder = videoEncoder ?: return
-        appendLog("请求 H.264 关键帧")
+        appendLog(tr(R.string.remote_request_key_frame))
         encoder.requestKeyFrame()
     }
 
@@ -875,19 +932,19 @@ class RemoteDesktopServer private constructor(context: Context) {
                 val client = message.optString("page")
                 val stamp = pageStamp()
                 if (client == "__PAGE_STAMP__") {
-                    appendLog("网页脚本不带版本戳（旧包页面），需要手动刷新一次")
+                    appendLog(tr(R.string.remote_page_no_stamp))
                 } else if (client != stamp) {
-                    appendLog("网页脚本是旧版（客户端 $client / 服务端 $stamp），通知刷新")
+                    appendLog(tr(R.string.remote_page_old_script, client, stamp))
                     sendToAll(JSONObject().put("type", "reload").toString())
                 } else {
-                    appendLog("网页脚本版本一致 $stamp")
+                    appendLog(tr(R.string.remote_page_script_same, stamp))
                 }
                 return
             }
             "needkey" -> {
                 /* 网页解码器报错（小窗口重配、掉了一帧关键帧）之后主动来要一份
                  * 配置+关键帧。以前没有这条路，一次解码失败就永久黑屏。 */
-                appendLog("网页请求重新发送配置和关键帧")
+                appendLog(tr(R.string.remote_page_need_key))
                 videoConfig?.let { config ->
                     val bytes = config.toMessage()
                     if (subscriber != null) {
@@ -944,7 +1001,7 @@ class RemoteDesktopServer private constructor(context: Context) {
             }
             return
         }
-        appendLog("输入事件无法映射：${message.optString("type")}")
+        appendLog(tr(R.string.remote_input_unmapped, message.optString("type")))
     }
 
     /**
@@ -994,7 +1051,7 @@ class RemoteDesktopServer private constructor(context: Context) {
         if (sourceWidth < 320 || sourceHeight < 240) {
             /* 网页会把画面等比缩进窗口，所以这里不换编码尺寸也不会变形；
              * 只记一行，免得以后当成"窗口变小没反应"。 */
-            appendLog("网页窗口 ${sourceWidth}x$sourceHeight 小于远端最小尺寸，保持当前编码尺寸")
+            appendLog(tr(R.string.remote_window_too_small, sourceWidth, sourceHeight))
             return
         }
         val capW = RemoteVideoProfilePolicy.MAX_WIDTH
@@ -1022,14 +1079,22 @@ class RemoteDesktopServer private constructor(context: Context) {
             if (kotlin.math.abs(targetWidth - curW) <= tolW &&
                 kotlin.math.abs(targetHeight - curH) <= tolH) return
         }
-        applyRemoteSize(targetWidth, targetHeight, "网页窗口 ${sourceWidth}x$sourceHeight")
+        applyRemoteSize(
+            targetWidth,
+            targetHeight,
+            tr(R.string.remote_page_window_label, sourceWidth, sourceHeight),
+        )
     }
 
     private fun requestQuality(width: Int, height: Int) {
         if (width < 320 || height < 240) return
         val targetWidth = (width and -2).coerceIn(320, RemoteVideoProfilePolicy.MAX_WIDTH)
         val targetHeight = (height and -2).coerceIn(240, RemoteVideoProfilePolicy.MAX_HEIGHT)
-        applyRemoteSize(targetWidth, targetHeight, "网页窗口 ${width}x$height")
+        applyRemoteSize(
+            targetWidth,
+            targetHeight,
+            tr(R.string.remote_page_window_label, width, height),
+        )
     }
 
     /**
@@ -1051,14 +1116,21 @@ class RemoteDesktopServer private constructor(context: Context) {
             changed = true
         }
         if (changed) {
-            appendLog("$source，切换远端画面 ${targetWidth}x$targetHeight")
+            appendLog(
+                tr(R.string.remote_switch_remote_view, source, targetWidth, targetHeight),
+            )
             runCatching { videoEncoder?.stop() }
         }
     }
 
     private fun requirePairing(query: Map<String, String>, output: OutputStream): Boolean? {
         if (pairingMatches(query["code"])) return true
-        writeHttp(output, 401, "text/plain; charset=utf-8", "配对码错误".toByteArray())
+        writeHttp(
+            output,
+            401,
+            "text/plain; charset=utf-8",
+            tr(R.string.remote_bad_pairing_code).toByteArray(),
+        )
         return null
     }
 
@@ -1104,7 +1176,9 @@ class RemoteDesktopServer private constructor(context: Context) {
                 return result.removeSuffix("\r")
             }
             bytes.write(current)
-            if (bytes.size() > 16 * 1024) throw IllegalStateException("HTTP 请求头过长")
+            if (bytes.size() > 16 * 1024) {
+                throw IllegalStateException(tr(R.string.remote_http_header_too_long))
+            }
         }
     }
 
@@ -1145,7 +1219,9 @@ class RemoteDesktopServer private constructor(context: Context) {
         else if (length == 127) {
             var value = 0L
             repeat(8) { value = (value shl 8) or input.read().toLong() }
-            require(value <= 32L * 1024 * 1024) { "WebSocket 帧过大" }
+            require(value <= 32L * 1024 * 1024) {
+                tr(R.string.remote_websocket_frame_too_large)
+            }
             length = value.toInt()
         }
         val mask = if (masked) ByteArray(4).also { input.readFully(it) } else null
@@ -1244,9 +1320,17 @@ class RemoteDesktopServer private constructor(context: Context) {
                 if (present != lastPresent || encOut != lastEnc || vloop != lastLoop) {
                     if (lastPresent >= 0) {
                         appendLog(
-                            "线程态 present=$lastPresent→$present encOut=$lastEnc→$encOut" +
-                                " videoLoop=$lastLoop→$vloop threads=${names.size}" +
-                                " flow=${videoEncoder?.statusLine() ?: "-"}",
+                            tr(
+                                R.string.remote_thread_state,
+                                lastPresent,
+                                present,
+                                lastEnc,
+                                encOut,
+                                lastLoop,
+                                vloop,
+                                names.size,
+                                videoEncoder?.statusLine() ?: "-",
+                            ),
                         )
                     }
                     lastPresent = present

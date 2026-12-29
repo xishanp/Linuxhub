@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.util.Log
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.wd.WdRuntime
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -88,7 +90,7 @@ internal object AndroidWindowHost {
                     continue
                 }
                 if (sessions.size >= MAX_WINDOWS) {
-                    sendErrorAndClose(client, "同时打开的 Android 窗口太多（上限 $MAX_WINDOWS 个）")
+                    sendErrorAndClose(client, tr(R.string.input_window_limit_reached, MAX_WINDOWS))
                     continue
                 }
                 val session = Session(context, client)
@@ -141,11 +143,11 @@ internal object AndroidWindowHost {
             val quoted = shellQuote(path)
             val write = "cat > $quoted.tmp.\$\$ && chmod 644 $quoted.tmp.\$\$ && mv -f $quoted.tmp.\$\$ $quoted"
             if (!ShizukuBridge.writeShellFile(write, bytes)) {
-                error("Shizuku 无法写入窗口 helper：$path")
+                error(tr(R.string.input_window_helper_write_failed, path))
             }
             val check = ShizukuBridge.shell("test -r $quoted && test -s $quoted && echo HUSK_READY")
             if (check?.trim() != "HUSK_READY") {
-                error("Shizuku 读不到窗口 helper：$path")
+                error(tr(R.string.input_window_helper_unreadable, path))
             }
         }
         return path
@@ -164,10 +166,10 @@ internal object AndroidWindowHost {
         "'" + value.replace("'", "'\\''") + "'"
 
     private fun stateMessage(state: ShizukuBridge.State): String = when (state) {
-        ShizukuBridge.State.NOT_INSTALLED -> "未安装 Shizuku"
-        ShizukuBridge.State.NOT_RUNNING -> "Shizuku 服务未运行"
-        ShizukuBridge.State.NO_PERMISSION -> "Shizuku 未授权"
-        ShizukuBridge.State.READY -> "Shizuku 已就绪"
+        ShizukuBridge.State.NOT_INSTALLED -> tr(R.string.input_shizuku_not_installed)
+        ShizukuBridge.State.NOT_RUNNING -> tr(R.string.input_shizuku_not_running)
+        ShizukuBridge.State.NO_PERMISSION -> tr(R.string.input_shizuku_no_permission)
+        ShizukuBridge.State.READY -> tr(R.string.input_shizuku_ready)
     }
 
     private class Session(
@@ -191,13 +193,13 @@ internal object AndroidWindowHost {
                     InputStreamReader(socket.inputStream, StandardCharsets.UTF_8),
                 )
                 val hello = guestInput.readLine()
-                    ?: error("窗口客户端没有发送启动信息")
+                    ?: error(tr(R.string.input_window_missing_hello))
                 socket.soTimeout = 0
                 guestOutput = DataOutputStream(socket.outputStream)
                 val request = JSONObject(hello)
                 val component = request.optString("component").trim()
                 if (!component.contains("/")) {
-                    sendError("无效的 Android 组件：$component")
+                    sendError(tr(R.string.input_window_invalid_component, component))
                     return
                 }
                 val width = request.optInt("width", 720).coerceIn(240, 1920)
@@ -213,7 +215,7 @@ internal object AndroidWindowHost {
 
                 val state = ShizukuBridge.state(context)
                 if (state != ShizukuBridge.State.READY) {
-                    sendError("需要先启动并授权 Shizuku：${stateMessage(state)}")
+                    sendError(tr(R.string.input_window_shizuku_required, stateMessage(state)))
                     return
                 }
 
@@ -227,7 +229,7 @@ internal object AndroidWindowHost {
                 Log.i(TAG, "start $component ${width}x$height dpi=$dpi fps=$fps dex=$dexPath")
                 val helper = ShizukuBridge.openProcess(command)
                 if (helper == null) {
-                    sendError("Shizuku 无法启动 Android 窗口进程")
+                    sendError(tr(R.string.input_window_shizuku_start_failed))
                     return
                 }
                 process = helper
@@ -239,7 +241,7 @@ internal object AndroidWindowHost {
                     val line = guestInput.readLine() ?: break
                     if (line.isBlank()) continue
                     if (line.length > 64 * 1024) {
-                        sendError("控制命令过长")
+                        sendError(tr(R.string.input_window_command_too_long))
                         break
                     }
                     val commandName = line.trim().substringBefore(' ')
@@ -259,7 +261,7 @@ internal object AndroidWindowHost {
             } catch (failure: Throwable) {
                 if (!closed.get()) {
                     Log.w(TAG, "session failed: ${failure.message}")
-                    sendError("Android 窗口连接失败：${failure.message ?: failure.javaClass.simpleName}")
+                    sendError(tr(R.string.input_window_connection_failed, failure.message ?: failure.javaClass.simpleName))
                 }
             } finally {
                 close()
@@ -294,7 +296,7 @@ internal object AndroidWindowHost {
                         val length = input.readInt()
                         val type = input.readInt()
                         if (length < 0 || length > MAX_FRAME_BYTES) {
-                            error("helper 发来非法帧长度 $length")
+                            error(tr(R.string.input_window_invalid_frame_length, length))
                         }
                         val payload = ByteArray(length)
                         if (length > 0) input.readFully(payload)
@@ -306,15 +308,15 @@ internal object AndroidWindowHost {
                         if (forwardedFrames == 0) {
                             val tail = synchronized(stderrLock) { stderrTail.joinToString(" | ") }
                             sendError(
-                                if (tail.isBlank()) "Android 窗口进程已退出"
-                                else "Android 窗口启动失败：$tail",
+                                if (tail.isBlank()) tr(R.string.input_window_process_exited)
+                                else tr(R.string.input_window_start_failed, tail),
                             )
                         }
                     }
                 } catch (failure: Throwable) {
                     if (!closed.get()) {
                         Log.w(TAG, "helper stream ended: ${failure.message}")
-                        sendError("Android 视频流中断：${failure.message ?: failure.javaClass.simpleName}")
+                        sendError(tr(R.string.input_window_video_stream_interrupted, failure.message ?: failure.javaClass.simpleName))
                     }
                 } finally {
                     if (!closed.get()) {

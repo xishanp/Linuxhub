@@ -8,11 +8,19 @@ logo=/usr/local/share/linuxhub/fastfetch-logo.txt
 # terminal. Desktop GNOME Terminal uses the full 29-module config instead.
 structure='Title:Separator:OS:Kernel:Uptime:Packages:Shell:Terminal:CPU:GPU:Memory:Colors'
 
+locale=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+case "$locale" in
+    ru*) ready_message='Контейнер готов · Введите команду, чтобы начать' ;;
+    zh*) ready_message='容器已就绪 · 输入命令开始工作' ;;
+    '') ready_message='容器已就绪 · 输入命令开始工作' ;;
+    *) ready_message='Container ready · Type a command to get started' ;;
+esac
+
 fallback() {
     user=$(id -un 2>/dev/null)
     [ -n "$user" ] || user=${USER:-user}
     printf 'LinuxHub  |  %s@Linuxhub\n' "$user"
-    printf '容器已就绪 · 输入命令开始工作\n'
+    printf '%s\n' "$ready_message"
 }
 
 if ! command -v fastfetch >/dev/null 2>&1; then

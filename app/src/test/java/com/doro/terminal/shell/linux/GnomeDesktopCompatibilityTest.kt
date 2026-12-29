@@ -1,5 +1,6 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.GuestLocale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,6 +8,26 @@ import org.junit.Test
 import java.io.File
 
 class GnomeDesktopCompatibilityTest {
+    @Test
+    fun localizesGuestSessionLocale() {
+        val ru = GnomeDesktopCompatibility.sessionScript(
+            ":0", "doro", GpuRenderMode.SOFTWARE, guestLocale = GuestLocale.RU,
+        )
+        assertTrue(ru.contains("export LANG=ru_RU.UTF-8 LC_ALL=ru_RU.UTF-8 LANGUAGE=ru_RU:ru:en"))
+        assertFalse(ru.contains("zh_CN.UTF-8"))
+
+        val en = GnomeDesktopCompatibility.sessionScript(
+            ":0", "doro", GpuRenderMode.SOFTWARE, guestLocale = GuestLocale.EN,
+        )
+        assertTrue(en.contains("export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en_US:en"))
+        assertFalse(en.contains("zh_CN.UTF-8"))
+
+        val zh = GnomeDesktopCompatibility.sessionScript(
+            ":0", "doro", GpuRenderMode.SOFTWARE, guestLocale = GuestLocale.ZH,
+        )
+        assertTrue(zh.contains("export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh"))
+    }
+
     @Test
     fun usesAnlandWaylandCompositor() {
         val script = GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE)

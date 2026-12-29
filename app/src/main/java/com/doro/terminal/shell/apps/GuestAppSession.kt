@@ -2,8 +2,10 @@ package com.doro.terminal.shell.apps
 
 import android.content.Context
 import android.util.Log
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.linux.ContainerPaths
 import com.doro.terminal.shell.linux.LinuxContainerManager
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.wd.WdRuntime
 import java.io.File
 
@@ -107,10 +109,10 @@ internal object GuestAppSession {
         requestedHeight: Int,
     ): Status {
         val clean = requested.distinctBy { it.desktopId }
-        require(clean.size == 1) { "一个独立应用任务只能启动一个应用" }
+        require(clean.size == 1) { tr(R.string.apps_single_app_task_limit) }
         val appContext = context.applicationContext
         val manager = LinuxContainerManager(appContext)
-        require(manager.isInitialized()) { "Ubuntu 尚未初始化" }
+        require(manager.isInitialized()) { tr(R.string.apps_ubuntu_not_initialized) }
 
         val target = clean.first()
         val task = synchronized(lock) {
@@ -156,7 +158,7 @@ internal object GuestAppSession {
                 val actualSize = actualDisplaySize(appContext, task.runtime, requestedWidth, requestedHeight)
                 task.runtime.start()
                 task.runtime.connectHeadless(actualSize.first, actualSize.second)
-                check(task.runtime.restartForGuestSession()) { "WD 传输层没有监听成功" }
+                check(task.runtime.restartForGuestSession()) { tr(R.string.apps_wd_transport_not_listening) }
 
                 val launched = manager.startGuestAppSession(
                     display = task.runtime.display,
@@ -268,7 +270,7 @@ internal object GuestAppSession {
                 task.output.toString().lineSequence().filter { it.isNotBlank() }.toList().takeLast(6)
             }
             task.lastError = buildString {
-                append("独立应用会话已退出，退出码 $code")
+                append(tr(R.string.apps_session_exited, code))
                 if (details.isNotEmpty()) append("\n").append(details.joinToString("\n"))
             }
             task.lastErrorTaskId = taskId

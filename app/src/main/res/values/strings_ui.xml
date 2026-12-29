@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FailurePanel -->
+    <string name="ui_failure_exit_label_1">1 · General failure (EX_SOFTWARE level; see above for details)</string>
+    <string name="ui_failure_exit_label_2">2 · Usage error</string>
+    <string name="ui_failure_exit_label_69">69 · EX_UNAVAILABLE (runtime requirements not met)</string>
+    <string name="ui_failure_exit_label_124">124 · Timeout (terminated by watchdog)</string>
+    <string name="ui_failure_exit_label_126">126 · File exists but is not executable</string>
+    <string name="ui_failure_exit_label_127">127 · Command not found</string>
+    <string name="ui_failure_exit_label_130">130 · Interrupted by Ctrl-C</string>
+    <string name="ui_failure_exit_label_133">133 · Sandbox check failed (SIGTRAP)</string>
+    <string name="ui_failure_exit_label_134">134 · Assertion failed (SIGABRT)</string>
+    <string name="ui_failure_exit_label_137">137 · Force-killed by SIGKILL</string>
+    <string name="ui_failure_exit_label_139">139 · Segmentation fault (SIGSEGV)</string>
+    <string name="ui_failure_exit_label_143">143 · Terminated by SIGTERM</string>
+    <string name="ui_failure_exit_label_159">159 · Hit app seccomp (SIGSYS, bad system call)</string>
+    <string name="ui_failure_needs_69">This machine\'s kernel / security policy does not meet the Husk runtime requirements</string>
+    <string name="ui_failure_needs_133">Chromium-based apps need --no-sandbox; if it still fails, the exec policy is disabled by NR_EXEC_POLICY_OFF</string>
+    <string name="ui_failure_needs_137">Probably out of memory, or the session was reclaimed by the system</string>
+    <string name="ui_failure_needs_139">The guest program crashed; the log usually contains a stack trace</string>
+    <string name="ui_failure_needs_159">The program bypassed the loader and ran a real ELF, hitting app seccomp</string>
+    <string name="ui_failure_default_headline">Something went wrong</string>
+    <string name="ui_failure_plain_needs">\u0020\u0020Needs: %1$s</string>
+    <string name="ui_failure_plain_exit_code">\u0020\u0020Exit code %1$s</string>
+    <string name="ui_failure_plain_log">\u0020\u0020Log: %1$s</string>
+    <string name="ui_failure_needs">Needs: %1$s</string>
+    <string name="ui_failure_exit_code">Exit code %1$s</string>
+    <string name="ui_failure_log">Log %1$s</string>
+    <string name="ui_failure_copy_diagnostics">Copy diagnostics</string>
+    <string name="ui_failure_retry">Retry</string>
+    <string name="ui_failure_back">Back</string>
+    <string name="ui_failure_clip_label">LinuxHub error diagnostics</string>
+
+    <!-- AboutPage -->
+    <string name="ui_about_support_code_filename">LinuxHub-appreciation-code.png</string>
+    <string name="ui_about_saved_toast">Appreciation code saved to gallery</string>
+    <string name="ui_about_save_failed">Failed to save the appreciation code</string>
+    <string name="ui_about_save_no_permission">Storage permission was not granted; the appreciation code cannot be saved</string>
+    <string name="ui_about_version">Version</string>
+    <string name="ui_about_huskwd_version">HuskWD version</string>
+    <string name="ui_about_project_github">GitHub project</string>
+    <string name="ui_about_author">Author</string>
+    <string name="ui_about_feedback">Feedback</string>
+    <string name="ui_about_support_author">Support &amp; tip the author</string>
+    <string name="ui_about_open_source_deps">Open-source dependencies</string>
+    <string name="ui_about_support_body">LinuxHub will remain free and open source.\nIf it has genuinely helped you, you are welcome to tip the author voluntarily; not tipping does not affect features or updates in any way.\n\nYour attention, feedback and sharing also help the project keep going.</string>
+    <string name="ui_about_tip">Tip</string>
+    <string name="ui_about_bilibili">Bilibili</string>
+    <string name="ui_about_error_gallery_entry">Cannot create gallery entry</string>
+    <string name="ui_about_error_gallery_write">Cannot write to the gallery</string>
+    <string name="ui_about_error_gallery_finish">Cannot finish writing to the gallery</string>
+    <string name="ui_about_error_gallery_dir">Cannot create the gallery directory</string>
+    <string name="ui_about_feedback_subject">LinuxHub feedback</string>
+
+    <!-- Key bars (desktop and terminal) -->
+    <string name="ui_key_send_escape">Send Escape</string>
+    <string name="ui_key_send_tab">Send Tab</string>
+    <string name="ui_key_shift_description">Toggle the Shift modifier (lock it to send the next key with Shift)</string>
+    <string name="ui_key_send_home">Send Home</string>
+    <string name="ui_key_dpad_up_repeat">Up arrow, hold to repeat</string>
+    <string name="ui_key_send_end">Send End</string>
+    <string name="ui_key_send_pgup_repeat">Send PageUp, hold to repeat</string>
+    <string name="ui_key_show_keyboard">Open the phone soft keyboard (this key bar stays open)</string>
+    <string name="ui_key_alt_description">Toggle the Alt modifier</string>
+    <string name="ui_key_ctrl_description">Toggle the Ctrl modifier</string>
+    <string name="ui_key_send_delete">Send Delete</string>
+    <string name="ui_key_dpad_left_repeat">Left arrow, hold to repeat</string>
+    <string name="ui_key_dpad_down_repeat">Down arrow, hold to repeat</string>
+    <string name="ui_key_dpad_right_repeat">Right arrow, hold to repeat</string>
+    <string name="ui_key_send_pgdn_repeat">Send PageDown, hold to repeat</string>
+    <string name="ui_key_bar_close">Hide key bar</string>
+    <string name="ui_key_locked">Locked</string>
+    <string name="ui_key_unlocked">Unlocked</string>
+    <string name="ui_terminal_copy_selection">Copy selected terminal text</string>
+    <string name="ui_terminal_paste">Paste clipboard contents</string>
+    <string name="ui_terminal_pgup_repeat">Scroll the terminal up, hold to repeat</string>
+    <string name="ui_terminal_home">Jump to the start of the terminal line</string>
+    <string name="ui_terminal_up_repeat">Terminal up arrow, hold to repeat</string>
+    <string name="ui_terminal_end">Jump to the end of the terminal line</string>
+    <string name="ui_terminal_toggle_clipboard">Show copy and paste</string>
+    <string name="ui_terminal_pgdn_repeat">Scroll the terminal down, hold to repeat</string>
+    <string name="ui_terminal_left_repeat">Terminal left arrow, hold to repeat</string>
+    <string name="ui_terminal_down_repeat">Terminal down arrow, hold to repeat</string>
+    <string name="ui_terminal_right_repeat">Terminal right arrow, hold to repeat</string>
+    <string name="ui_terminal_show_keyboard">Open the terminal soft keyboard</string>
+
+    <!-- GuestAppActivity -->
+    <string name="ui_guest_app_fallback_title">Standalone app</string>
+    <string name="ui_guest_app_no_source">No standalone app to launch</string>
+    <string name="ui_guest_app_none_received">No Linux app to launch was provided</string>
+    <string name="ui_guest_app_not_found">Installed Linux app not found: %1$s</string>
+    <string name="ui_guest_app_no_exec">The .desktop file for %1$s has no Exec; cannot launch</string>
+    <string name="ui_guest_app_launch_failed">Standalone app mode could not start</string>
+    <string name="ui_guest_app_starting">Starting %1$s…</string>
+    <string name="ui_guest_app_waiting_first_frame">Waiting for the first frame of %1$s…</string>
+
+    <!-- DiagnosticsActivity -->
+    <string name="ui_diag_init_complete">Initialization complete</string>
+    <string name="ui_diag_guest_no_desktop">Cannot find .desktop: %1$s (%2$d available)</string>
+    <string name="ui_diag_guest_no_exec">%1$s has no Exec</string>
+    <string name="ui_about_checking">Checking…</string>
+    <string name="ui_about_up_to_date">Up to date</string>
+    <string name="ui_about_check_failed">Check failed. Check your network connection</string>
+    <string name="update_dialog_title">New version available</string>
+    <string name="update_dialog_mute">Don’t remind again</string>
+    <string name="update_dialog_download">Go to download</string>
+    <string name="diag_network_title">LinuxHub network diagnostics</string>
+    <string name="diag_network_file_prefix">LinuxHub-network-diagnostics-%1$s.txt</string>
+    <string name="m3_style_section">Interface style</string>
+    <string name="m3_style_liquid">Liquid Glass</string>
+    <string name="m3_style_material">Material 3</string>
+    <string name="m3_style_hint_m3">Both styles share all features and switch instantly; the avatar settings below stay unchanged.</string>
+    <string name="m3_style_hint_liquid">Switching to Material 3 replaces the UI with Google Material 3 components and hides the wallpaper.</string>
+    <string name="m3_theme_section">Material 3 theme</string>
+    <string name="m3_theme_preview">Theme preview</string>
+    <string name="m3_theme_summary">%1$s theme · %2$s</string>
+    <string name="m3_dark">Dark</string>
+    <string name="m3_light">Light</string>
+    <string name="m3_button_primary">Primary button</string>
+    <string name="m3_button_secondary">Secondary button</string>
+    <string name="m3_section_mode">Light/dark mode</string>
+    <string name="m3_section_color">Theme color</string>
+    <string name="m3_color_hint">Dynamic color follows the system wallpaper palette (Android 12+; older versions fall back to purple); the other colors are fixed M3 seed colors.</string>
+    <string name="m3_color_dynamic">Dynamic</string>
+    <string name="m3_color_purple">Purple</string>
+    <string name="m3_color_blue">Blue</string>
+    <string name="m3_color_green">Green</string>
+    <string name="m3_color_teal">Teal</string>
+    <string name="m3_color_orange">Orange</string>
+    <string name="m3_color_pink">Pink</string>
+    <string name="m3_tab_home">Home</string>
+    <string name="m3_tab_terminal">Terminal</string>
+    <string name="m3_tab_transfer">Transfer</string>
+    <string name="m3_tab_settings">Settings</string>
+    <string name="m3_mode_system">Follow system</string>
+</resources>

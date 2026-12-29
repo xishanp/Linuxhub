@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_x11_service_not_connected">X11服务未连接</string>
+    <string name="input_x11_service_process_exited">X11服务进程已退出</string>
+    <string name="input_x11_service_call_failed">X11服务通信失败</string>
+    <string name="input_x11_service_crashed_on_start">X11服务启动时崩溃，请查看 X11ServerService 日志</string>
+    <string name="input_x11_service_communication_error">X11服务通信异常</string>
+    <string name="input_x11_starting">X11正在启动</string>
+    <string name="input_x11_bind_failed">无法绑定X11服务</string>
+    <string name="input_x11_service_connect_timeout">X11服务连接超时</string>
+    <string name="input_x11_server_start_failed">X11 Server启动失败</string>
+    <string name="input_x11_visible_transport_not_ready">X11画面未就绪: state=%1$s server=%2$s renderer=%3$s surface=%4$s input=%5$s</string>
+    <string name="input_x11_first_frame_timeout">GNOME 桌面首帧超时：画面仍未出现（可见像素 %1$d‰）</string>
+    <string name="input_x11_server_connection_timeout">X11服务端未完成连接（%1$s），flags=%2$d</string>
+    <string name="input_x11_headless_view_timeout">无头X11视图启动超时</string>
+    <string name="input_x11_connection_timeout">X11连接等待超时</string>
+    <string name="input_x11_connection_establish_timeout">X11连接建立超时</string>
+    <string name="input_x11_headless_client_connect_failed">无头X11客户端连接失败</string>
+    <string name="input_x11_remote_encode_size_out_of_range">远程编码尺寸超出范围</string>
+    <string name="input_x11_remote_surface_bind_timeout">远程编码 Surface 绑定超时</string>
+    <string name="input_x11_not_running_remote_surface">X11 尚未运行，无法绑定远程编码 Surface</string>
+    <string name="input_x11_remote_desktop_size_out_of_range">远端桌面尺寸超出范围</string>
+    <string name="input_x11_main_thread_failed">X11主线程操作失败</string>
+    <string name="input_x11_no_running_frame">X11没有可截取的运行帧（state=%1$s）</string>
+    <string name="input_x11_capture_main_thread_timeout">X11帧捕获主线程超时</string>
+    <string name="input_x11_view_not_created">X11视图尚未创建</string>
+    <string name="input_x11_root_frame_invalid_size">X11根帧尺寸无效: %1$dx%2$d</string>
+    <string name="input_x11_native_framebuffer_read_failed">X11 native 帧缓冲读取失败</string>
+    <string name="input_x11_frame_capture_failed">X11帧捕获失败</string>
+    <string name="input_x11_not_running_bind_view">X11没有运行，无法绑定画面</string>
+    <string name="input_x11_surface_view_not_bound">X11 SurfaceView尚未绑定</string>
+    <string name="input_x11_visible_connect_timeout">X11可见连接建立超时</string>
+    <string name="input_x11_client_connect_failed">X11客户端连接失败</string>
+    <string name="input_x11_surface_bind_timeout">X11 Surface绑定超时</string>
+    <string name="input_x11_isolated_process_still_running">X11隔离进程未在2秒内退出，拒绝复用可能损坏的原生X server状态</string>
+    <string name="input_window_limit_reached">同时打开的 Android 窗口太多（上限 %1$d 个）</string>
+    <string name="input_window_external_storage_unavailable">外部文件目录不可用，Shizuku 读不到窗口 helper</string>
+    <string name="input_window_helper_write_failed">Shizuku 无法写入窗口 helper：%1$s</string>
+    <string name="input_window_helper_unreadable">Shizuku 读不到窗口 helper：%1$s</string>
+    <string name="input_shizuku_not_installed">未安装 Shizuku</string>
+    <string name="input_shizuku_not_running">Shizuku 服务未运行</string>
+    <string name="input_shizuku_no_permission">Shizuku 未授权</string>
+    <string name="input_shizuku_ready">Shizuku 已就绪</string>
+    <string name="input_window_missing_hello">窗口客户端没有发送启动信息</string>
+    <string name="input_window_invalid_component">无效的 Android 组件：%1$s</string>
+    <string name="input_window_shizuku_required">需要先启动并授权 Shizuku：%1$s</string>
+    <string name="input_window_shizuku_start_failed">Shizuku 无法启动 Android 窗口进程</string>
+    <string name="input_window_command_too_long">控制命令过长</string>
+    <string name="input_window_connection_failed">Android 窗口连接失败：%1$s</string>
+    <string name="input_window_invalid_frame_length">helper 发来非法帧长度 %1$d</string>
+    <string name="input_window_process_exited">Android 窗口进程已退出</string>
+    <string name="input_window_start_failed">Android 窗口启动失败：%1$s</string>
+    <string name="input_window_video_stream_interrupted">Android 视频流中断：%1$s</string>
+    <string name="input_wd_native_library_unavailable">WD 原生库不可用</string>
+    <string name="input_wd_first_frame_timeout">WD 首帧超时（%1$dms）：running=%2$s connected=%3$s buffers=%4$d</string>
+    <string name="input_x11_socket_dir_unavailable">X11 socket目录不可用：%1$s</string>
+    <string name="input_xkb_complete">XKB完整: %1$s</string>
+    <string name="input_xkb_missing_repair">XKB缺少 %1$s，从APK资源修复</string>
+    <string name="input_x11_share_dir_missing">无法定位X11共享目录</string>
+    <string name="input_xkb_repair_failed">X11键盘配置修复失败，缺少：%1$s</string>
+    <string name="input_xkb_repair_complete">XKB修复完成</string>
+    <string name="input_virgl_process_manager_unavailable">VirGL Native 进程管理器不可用</string>
+    <string name="input_virgl_process_create_failed">VirGL Native 进程创建失败</string>
+    <string name="input_virgl_server_exited">VirGL 服务端异常退出</string>
+    <string name="input_virgl_server_start_timeout">VirGL 服务端启动超时或连接探测失败</string>
+    <string name="input_virgl_server_not_executable">VirGL 服务端不可执行</string>
+</resources>

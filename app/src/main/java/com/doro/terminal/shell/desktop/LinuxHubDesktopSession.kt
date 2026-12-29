@@ -6,8 +6,10 @@ import android.os.Build
 import android.preference.PreferenceManager
 import android.util.Log
 import android.view.WindowManager
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.display.DesktopTransport
 import com.doro.terminal.shell.linux.LinuxContainerManager
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.x11.X11RuntimeManager
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -67,7 +69,7 @@ object LinuxHubDesktopSession {
         val (targetWidth, targetHeight) = DesktopSizePolicy.fit(modeW, modeH)
         synchronized(lock) {
             val manager = LinuxContainerManager(context)
-            require(manager.isInitialized()) { "Ubuntu 尚未初始化" }
+            require(manager.isInitialized()) { tr(R.string.manager_error_not_initialized) }
             // 设置页的「软件渲染」开关已移除：桌面固定走硬件加速（Husk 自身的
             // GPU 能力探测与回退照旧，那是设备不支持时的兜底，不是用户选项）。
             val gpuAcceleration = true
@@ -89,7 +91,7 @@ object LinuxHubDesktopSession {
                 // WD：首帧要等 UI 把 Surface 挂上来（缓冲由宿主提供），这里不等。
                 return status(context)
             }
-            check(!starting.get()) { "桌面正在启动" }
+            check(!starting.get()) { tr(R.string.manager_error_desktop_starting) }
             starting.set(true)
             try {
                 width = targetWidth
@@ -178,7 +180,7 @@ object LinuxHubDesktopSession {
             val code = runCatching { managed.exitValue() }.getOrDefault(-1)
             val details = desktopFailureDetails(context)
             lastError = buildString {
-                append("GNOME 已退出，退出码 $code")
+                append(tr(R.string.manager_desktop_gnome_exited, code))
                 if (details.isNotEmpty()) {
                     append('\n')
                     append(details.joinToString("\n"))
@@ -222,7 +224,9 @@ object LinuxHubDesktopSession {
         val shell = tail("/tmp/doro-gnome-shell.log", 4)
         return buildList {
             if (selection.isNotEmpty()) add("GPU: ${selection.joinToString(" | ")}")
-            probeError.firstOrNull { it.startsWith("status=err") }?.let { add("探针: $it") }
+            probeError.firstOrNull { it.startsWith("status=err") }?.let {
+                add(tr(R.string.manager_desktop_probe_detail, it))
+            }
             shell.forEach { add("GNOME: $it") }
         }
     }
@@ -322,7 +326,9 @@ object LinuxHubDesktopSession {
             physicalWidth = size.x
             physicalHeight = size.y
         }
-        check(physicalWidth > 0 && physicalHeight > 0) { "无法读取设备桌面尺寸" }
+        check(physicalWidth > 0 && physicalHeight > 0) {
+            tr(R.string.manager_error_desktop_size_unavailable)
+        }
         return physicalWidth to physicalHeight
     }
 }

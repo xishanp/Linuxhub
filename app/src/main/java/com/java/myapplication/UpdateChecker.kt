@@ -1,5 +1,8 @@
 package com.java.myapplication
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -245,7 +248,7 @@ internal fun LinuxHubUpdateDialog(
         blurRadius = GlassStyle.elevatedBlurRadius,
     ) {
         Text(
-            text = "发现新版本",
+            text = tr(R.string.update_dialog_title),
             color = AppleInk,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
@@ -276,8 +279,8 @@ internal fun LinuxHubUpdateDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            UpdateGlassAction("不再提醒", Modifier.weight(1f)) { onMute(info) }
-            UpdateGlassAction("前往下载", Modifier.weight(1f)) { onDownload(info) }
+            UpdateGlassAction(tr(R.string.update_dialog_mute), Modifier.weight(1f)) { onMute(info) }
+            UpdateGlassAction(tr(R.string.update_dialog_download), Modifier.weight(1f)) { onDownload(info) }
         }
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -341,7 +342,7 @@ private fun LiquidDisplayButton(
                 onClick = onClick,
             )
             .semantics {
-                contentDescription = "打开桌面"
+                contentDescription = tr(R.string.final_dock_open_desktop)
                 role = Role.Button
             },
         contentAlignment = Alignment.Center,

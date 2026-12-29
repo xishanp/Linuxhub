@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_https_start_failed">HTTPS failed to start: %1$s</string>
+    <string name="remote_service_started">Service started on HTTP:%1$d%2$s, pairing code %3$s</string>
+    <string name="remote_service_stopped">Service stopped</string>
+    <string name="remote_audio_output_computer">Audio output: computer speakers</string>
+    <string name="remote_audio_output_phone">Audio output: phone speakers</string>
+    <string name="remote_port_unavailable">Port %1$d is unavailable: %2$s</string>
+    <string name="remote_ports_busy">All ports 8080-8089 are in use</string>
+    <string name="remote_https_port_unavailable">HTTPS port %1$d is unavailable: %2$s</string>
+    <string name="remote_https_ports_busy">All ports 8443-8452 are in use</string>
+    <string name="remote_accept_failed">Failed to accept connection: %1$s</string>
+    <string name="remote_local_takeover">Local desktop took over the output ring; reattaching remote presentation</string>
+    <string name="remote_videoloop_entered">videoLoop entered</string>
+    <string name="remote_videoloop_waiting">videoLoop waiting for client</string>
+    <string name="remote_videoloop_client">videoLoop got a client, subscriber=%1$d</string>
+    <string name="remote_videoloop_state">videoLoop desktop state=%1$dx%2$d encode size=%3$dx%4$d</string>
+    <string name="remote_videoloop_start_encoder">videoLoop starting encoder %1$dx%2$d</string>
+    <string name="remote_stale_encoder_discarded">Window size changed during startup; discarding stale %1$dx%2$d encoder</string>
+    <string name="remote_videoloop_encoder_started">videoLoop encoder started; taking over Surface</string>
+    <string name="remote_encoder_stale_reattach">Window size changed while attaching Surface; rebuilding %1$dx%2$d encoder</string>
+    <string name="remote_videoloop_surface_attached">videoLoop remote Surface attach call returned</string>
+    <string name="remote_encoder_ready">H.264 hardware encoder ready %1$dx%2$d, %3$s / %4$d FPS / CBR</string>
+    <string name="remote_encoder_exited">H.264 encoder exited; restarting</string>
+    <string name="remote_encoder_start_failed">H.264 encoder failed to start: %1$s</string>
+    <string name="remote_webcodecs_config">WebCodecs config %1$s %2$dx%3$d</string>
+    <string name="remote_first_frame_encoded">Encoded first H.264 frame: %1$d bytes, keyframe=%2$s</string>
+    <string name="remote_write_stuck">Remote stream stalled for %1$d ms; disconnecting client (page reconnects automatically)</string>
+    <string name="remote_input_host_channel">Remote input: host connects directly to WD input channel</string>
+    <string name="remote_bad_pairing_code">Invalid pairing code</string>
+    <string name="remote_png_capture_removed">PNG screen capture was removed; use the H.264 stream over WebSocket /stream</string>
+    <string name="remote_invalid_json">Invalid JSON</string>
+    <string name="remote_client_error">Client error: %1$s</string>
+    <string name="remote_page_connected_cached">Page connected; sending cached first H.264 frame (%1$d bytes)</string>
+    <string name="remote_page_connected_waiting">Page connected; waiting for H.264 keyframe</string>
+    <string name="remote_h264_disconnected">H.264 stream disconnected: %1$s</string>
+    <string name="remote_audio_disconnected">Audio stream disconnected: %1$s</string>
+    <string name="remote_request_key_frame">Requesting H.264 keyframe</string>
+    <string name="remote_page_no_stamp">Page script has no version stamp (old bundle); refresh manually once</string>
+    <string name="remote_page_old_script">Page script is outdated (client %1$s / server %2$s); requesting reload</string>
+    <string name="remote_page_script_same">Page script version matches %1$s</string>
+    <string name="remote_page_need_key">Page requested config and keyframe resend</string>
+    <string name="remote_input_unmapped">Unmapped input event: %1$s</string>
+    <string name="remote_window_too_small">Page window %1$dx%2$d is below the minimum remote size; keeping current encode size</string>
+    <string name="remote_page_window_label">Page window %1$dx%2$d</string>
+    <string name="remote_switch_remote_view">%1$s; switching remote view to %2$dx%3$d</string>
+    <string name="remote_http_header_too_long">HTTP request header too long</string>
+    <string name="remote_websocket_frame_too_large">WebSocket frame too large</string>
+    <string name="remote_thread_state">Thread state present=%1$d→%2$d encOut=%3$d→%4$d videoLoop=%5$d→%6$d threads=%7$d flow=%8$s</string>
+    <string name="remote_encoder_already_started">Encoder already started</string>
+    <string name="remote_key_frame_failed">Failed to request keyframe: %1$s</string>
+    <string name="remote_h264_encode_failed">H.264 encoding failed: %1$s</string>
+    <string name="remote_drop_input_unsupported">Encoder does not support drop-input-frames: %1$s</string>
+    <string name="remote_bitrate_failed">Failed to adjust bitrate dynamically: %1$d</string>
+</resources>

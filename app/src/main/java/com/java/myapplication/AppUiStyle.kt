@@ -2,6 +2,8 @@ package com.java.myapplication
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,10 +17,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 enum class AppUiStyle(
     val storageValue: String,
-    val label: String,
 ) {
-    LiquidGlass("liquid_glass", "液态玻璃"),
-    Material3("material3", "Material 3");
+    LiquidGlass("liquid_glass"),
+    Material3("material3");
+
+    val label: String get() = tr(
+        when (this) {
+            LiquidGlass -> R.string.m3_style_liquid
+            Material3 -> R.string.m3_style_material
+        },
+    )
 
     companion object {
         fun fromValue(value: String?): AppUiStyle =
@@ -28,11 +36,18 @@ enum class AppUiStyle(
 
 enum class AppThemeMode(
     val storageValue: String,
-    val label: String,
 ) {
-    System("system", "跟随系统"),
-    Light("light", "浅色"),
-    Dark("dark", "深色");
+    System("system"),
+    Light("light"),
+    Dark("dark");
+
+    val label: String get() = tr(
+        when (this) {
+            System -> R.string.m3_mode_system
+            Light -> R.string.m3_light
+            Dark -> R.string.m3_dark
+        },
+    )
 
     companion object {
         fun fromValue(value: String?): AppThemeMode =
@@ -43,16 +58,27 @@ enum class AppThemeMode(
 /** M3 的主题色来源；Dynamic = Android 12+ 系统取色，老系统回退到紫色基线。 */
 enum class AppThemeColor(
     val storageValue: String,
-    val label: String,
     val seedArgb: Long,
 ) {
-    Dynamic("dynamic", "动态", 0xFF6750A4),
-    Purple("purple", "紫", 0xFF6750A4),
-    Blue("blue", "蓝", 0xFF0B57D0),
-    Green("green", "绿", 0xFF2E7D32),
-    Teal("teal", "青", 0xFF006A6A),
-    Orange("orange", "橙", 0xFFB26A00),
-    Pink("pink", "粉", 0xFFA83E6B);
+    Dynamic("dynamic", 0xFF6750A4),
+    Purple("purple", 0xFF6750A4),
+    Blue("blue", 0xFF0B57D0),
+    Green("green", 0xFF2E7D32),
+    Teal("teal", 0xFF006A6A),
+    Orange("orange", 0xFFB26A00),
+    Pink("pink", 0xFFA83E6B);
+
+    val label: String get() = tr(
+        when (this) {
+            Dynamic -> R.string.m3_color_dynamic
+            Purple -> R.string.m3_color_purple
+            Blue -> R.string.m3_color_blue
+            Green -> R.string.m3_color_green
+            Teal -> R.string.m3_color_teal
+            Orange -> R.string.m3_color_orange
+            Pink -> R.string.m3_color_pink
+        },
+    )
 
     companion object {
         fun fromValue(value: String?): AppThemeColor =

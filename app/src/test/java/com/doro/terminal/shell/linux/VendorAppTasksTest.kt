@@ -2,9 +2,22 @@ package com.doro.terminal.shell.linux
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import com.doro.terminal.shell.TestL10n
 
 class VendorAppTasksTest {
+    @Before
+    fun setUpL10n() {
+        TestL10n.install()
+    }
+
+    @After
+    fun tearDownL10n() {
+        TestL10n.uninstall()
+    }
+
     @Test
     fun parsesOneVisibleTaskPerApplication() {
         val tasks = VendorAppTasks.parse(

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -64,7 +65,7 @@ private const val AuthorUrl = "https://github.com/xishanp"
 private const val SupportBilibiliUrl = "https://b23.tv/tZFGwJS"
 private const val FeedbackEmail = "g15013815279@outlook.com"
 private const val SupportCodeAsset = "about/linuxhub-appreciation-code.png"
-private const val SupportCodeDisplayName = "LinuxHub-赞赏码.png"
+private val SupportCodeDisplayName get() = tr(R.string.ui_about_support_code_filename)
 
 // 两棵树各自发版，跟 App 的 versionName 无关，所以单独标出来；升级时同步改这两个常量。
 private const val HuskCoreVersion = "0.0.65"
@@ -90,12 +91,12 @@ internal fun LinuxHubAboutPage(
             val saved = saveAppreciationCode(context)
             Toast.makeText(
                 context,
-                if (saved) "赞赏码已保存到相册" else "保存赞赏码失败",
+                if (saved) tr(R.string.ui_about_saved_toast) else tr(R.string.ui_about_save_failed),
                 Toast.LENGTH_SHORT,
             ).show()
             if (saved) supportDialogOpen = false
         } else {
-            Toast.makeText(context, "未授予存储权限，无法保存赞赏码", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr(R.string.ui_about_save_no_permission), Toast.LENGTH_SHORT).show()
         }
     }
     val saveSupportCode: () -> Unit = {
@@ -108,7 +109,7 @@ internal fun LinuxHubAboutPage(
             val saved = saveAppreciationCode(context)
             Toast.makeText(
                 context,
-                if (saved) "赞赏码已保存到相册" else "保存赞赏码失败",
+                if (saved) tr(R.string.ui_about_saved_toast) else tr(R.string.ui_about_save_failed),
                 Toast.LENGTH_SHORT,
             ).show()
             if (saved) supportDialogOpen = false
@@ -148,8 +149,8 @@ internal fun LinuxHubAboutPage(
                 AboutGroup {
                     // 版本号这一行点一下就是「检查更新」，不再单独加一行。
                     AboutRow(
-                        label = "版本",
-                        value = if (checkingUpdate) "检查中…" else versionName,
+                        label = tr(R.string.ui_about_version),
+                        value = if (checkingUpdate) tr(R.string.ui_about_checking) else versionName,
                         onClick = {
                             if (!checkingUpdate) {
                                 checkingUpdate = true
@@ -157,9 +158,9 @@ internal fun LinuxHubAboutPage(
                                     when (val result = UpdateCenter.check(context, respectMute = false)) {
                                         is UpdateCheckResult.Available -> updateFound = result.info
                                         UpdateCheckResult.UpToDate ->
-                                            Toast.makeText(context, "已是最新版本", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, tr(R.string.ui_about_up_to_date), Toast.LENGTH_SHORT).show()
                                         UpdateCheckResult.Failed ->
-                                            Toast.makeText(context, "检查失败，请检查网络", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, tr(R.string.ui_about_check_failed), Toast.LENGTH_SHORT).show()
                                     }
                                     checkingUpdate = false
                                 }
@@ -174,25 +175,25 @@ internal fun LinuxHubAboutPage(
                     )
                     AboutDivider()
                     AboutRow(
-                        label = "HuskWD 版本",
+                        label = tr(R.string.ui_about_huskwd_version),
                         value = HuskWdVersion,
                         onClick = { openUri(context, HuskWdRepoUrl) },
                     )
                     AboutDivider()
                     AboutRow(
-                        label = "项目 GitHub",
+                        label = tr(R.string.ui_about_project_github),
                         value = "xishanp/Linuxhub",
                         onClick = { openUri(context, LinuxHubRepoUrl) },
                     )
                     AboutDivider()
                     AboutRow(
-                        label = "作者",
+                        label = tr(R.string.ui_about_author),
                         value = "xishanp",
                         onClick = { openUri(context, AuthorUrl) },
                     )
                     AboutDivider()
                     AboutRow(
-                        label = "反馈",
+                        label = tr(R.string.ui_about_feedback),
                         value = FeedbackEmail,
                         onClick = { sendFeedback(context) },
                     )
@@ -201,7 +202,7 @@ internal fun LinuxHubAboutPage(
             item {
                 AboutGroup {
                     AboutLinkRow(
-                        label = "支持 & 打赏作者",
+                        label = tr(R.string.ui_about_support_author),
                         onClick = { supportDialogOpen = true },
                     )
                 }
@@ -215,7 +216,7 @@ internal fun LinuxHubAboutPage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "开源依赖",
+                text = tr(R.string.ui_about_open_source_deps),
                 color = AppleSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -345,16 +346,14 @@ private fun AboutSupportDialog(
         blurRadius = GlassStyle.elevatedBlurRadius,
     ) {
         Text(
-            text = "支持 & 打赏作者",
+            text = tr(R.string.ui_about_support_author),
             color = AppleInk,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "LinuxHub 会继续保持免费、开源。\n" +
-                "如果它确实帮到了你，欢迎自愿赞赏作者；不打赏也完全不影响功能和更新。\n\n" +
-                "你的关注、反馈和分享，同样是在支持项目继续做下去。",
+            text = tr(R.string.ui_about_support_body),
             color = AppleSecondary,
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -364,8 +363,8 @@ private fun AboutSupportDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            AboutGlassAction("打赏", Modifier.weight(1f), onClick = onDonate)
-            AboutGlassAction("B站官网", Modifier.weight(1f), onClick = onMoreSupport)
+            AboutGlassAction(tr(R.string.ui_about_tip), Modifier.weight(1f), onClick = onDonate)
+            AboutGlassAction(tr(R.string.ui_about_bilibili), Modifier.weight(1f), onClick = onMoreSupport)
         }
     }
 }
@@ -404,15 +403,15 @@ private fun saveAppreciationCode(context: Context): Boolean = runCatching {
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: error("无法创建相册条目")
+            ?: error(tr(R.string.ui_about_error_gallery_entry))
         try {
             context.assets.open(SupportCodeAsset).use { input ->
                 resolver.openOutputStream(uri)?.use { output -> input.copyTo(output) }
-                    ?: error("无法写入相册")
+                    ?: error(tr(R.string.ui_about_error_gallery_write))
             }
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            check(resolver.update(uri, values, null, null) > 0) { "无法完成相册写入" }
+            check(resolver.update(uri, values, null, null) > 0) { tr(R.string.ui_about_error_gallery_finish) }
         } catch (failure: Throwable) {
             resolver.delete(uri, null, null)
             throw failure
@@ -422,7 +421,7 @@ private fun saveAppreciationCode(context: Context): Boolean = runCatching {
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
             "LinuxHub",
         )
-        if (!directory.exists() && !directory.mkdirs()) error("无法创建相册目录")
+        if (!directory.exists() && !directory.mkdirs()) error(tr(R.string.ui_about_error_gallery_dir))
         val destination = File(directory, SupportCodeDisplayName)
         context.assets.open(SupportCodeAsset).use { input ->
             destination.outputStream().use { output -> input.copyTo(output) }
@@ -447,7 +446,7 @@ private fun sendFeedback(context: Context) {
         context.startActivity(
             Intent(Intent.ACTION_SENDTO).apply {
                 data = Uri.parse("mailto:$FeedbackEmail")
-                putExtra(Intent.EXTRA_SUBJECT, "LinuxHub 反馈")
+                putExtra(Intent.EXTRA_SUBJECT, tr(R.string.ui_about_feedback_subject))
             }
         )
     }

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import org.json.JSONObject
 
 /**
@@ -93,8 +94,8 @@ internal object XiaomiIslandNotifier {
                 "textInfo",
                 JSONObject()
                     .put("frontTitle", "LinuxHub")
-                    .put("title", "运行中")
-                    .put("content", "Ubuntu 桌面")
+                    .put("title", tr(R.string.apps_island_running_short))
+                    .put("content", tr(R.string.apps_island_ubuntu_desktop))
                     .put("useHighLight", false),
             )
         val paramIsland = JSONObject()
@@ -105,7 +106,7 @@ internal object XiaomiIslandNotifier {
                 "bigIslandArea",
                 JSONObject()
                     .put("imageTextInfoLeft", imageTextInfoLeft)
-                    .put("textInfo", JSONObject().put("title", "运行中")),
+                    .put("textInfo", JSONObject().put("title", tr(R.string.apps_island_running_short))),
             )
             .put("smallIslandArea", JSONObject().put("picInfo", picInfo))
         val paramV2 = JSONObject()
@@ -116,9 +117,9 @@ internal object XiaomiIslandNotifier {
             .put("isShowNotification", true)
             .put("reopen", "reopen")
             .put("sequence", System.currentTimeMillis())
-            .put("ticker", "LinuxHub 运行中")
+            .put("ticker", tr(R.string.apps_island_running_ticker))
             .put("tickerPic", PIC_KEY)
-            .put("aodTitle", "LinuxHub 运行中")
+            .put("aodTitle", tr(R.string.apps_island_running_ticker))
             .put("aodPic", PIC_KEY)
             .put("islandFirstFloat", false)
             .put("param_island", paramIsland)

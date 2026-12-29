@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_x11_service_not_connected">X11 service is not connected</string>
+    <string name="input_x11_service_process_exited">X11 service process has exited</string>
+    <string name="input_x11_service_call_failed">X11 service communication failed</string>
+    <string name="input_x11_service_crashed_on_start">X11 service crashed during startup; check the X11ServerService log</string>
+    <string name="input_x11_service_communication_error">X11 service communication error</string>
+    <string name="input_x11_starting">X11 is starting</string>
+    <string name="input_x11_bind_failed">Unable to bind the X11 service</string>
+    <string name="input_x11_service_connect_timeout">X11 service connection timed out</string>
+    <string name="input_x11_server_start_failed">X11 Server failed to start</string>
+    <string name="input_x11_visible_transport_not_ready">X11 display not ready: state=%1$s server=%2$s renderer=%3$s surface=%4$s input=%5$s</string>
+    <string name="input_x11_first_frame_timeout">GNOME desktop first frame timed out: still no visible image (%1$d‰ of pixels visible)</string>
+    <string name="input_x11_server_connection_timeout">X11 server did not finish connecting (%1$s), flags=%2$d</string>
+    <string name="input_x11_headless_view_timeout">Headless X11 view startup timed out</string>
+    <string name="input_x11_connection_timeout">Timed out waiting for the X11 connection</string>
+    <string name="input_x11_connection_establish_timeout">Timed out establishing the X11 connection</string>
+    <string name="input_x11_headless_client_connect_failed">Headless X11 client failed to connect</string>
+    <string name="input_x11_remote_encode_size_out_of_range">Remote encoding size is out of range</string>
+    <string name="input_x11_remote_surface_bind_timeout">Timed out binding the remote encoding Surface</string>
+    <string name="input_x11_not_running_remote_surface">X11 is not running; cannot bind the remote encoding Surface</string>
+    <string name="input_x11_remote_desktop_size_out_of_range">Remote desktop size is out of range</string>
+    <string name="input_x11_main_thread_failed">X11 main-thread operation failed</string>
+    <string name="input_x11_no_running_frame">X11 has no running frame to capture (state=%1$s)</string>
+    <string name="input_x11_capture_main_thread_timeout">Timed out capturing the X11 frame on the main thread</string>
+    <string name="input_x11_view_not_created">X11 view has not been created yet</string>
+    <string name="input_x11_root_frame_invalid_size">Invalid X11 root frame size: %1$dx%2$d</string>
+    <string name="input_x11_native_framebuffer_read_failed">Failed to read the X11 native framebuffer</string>
+    <string name="input_x11_frame_capture_failed">X11 frame capture failed</string>
+    <string name="input_x11_not_running_bind_view">X11 is not running; cannot bind the display</string>
+    <string name="input_x11_surface_view_not_bound">X11 SurfaceView is not bound yet</string>
+    <string name="input_x11_visible_connect_timeout">Timed out establishing the visible X11 connection</string>
+    <string name="input_x11_client_connect_failed">X11 client failed to connect</string>
+    <string name="input_x11_surface_bind_timeout">Timed out binding the X11 Surface</string>
+    <string name="input_x11_isolated_process_still_running">The isolated X11 process did not exit within 2 seconds; refusing to reuse possibly corrupted native X server state</string>
+    <string name="input_window_limit_reached">Too many Android windows are open at once (limit %1$d)</string>
+    <string name="input_window_external_storage_unavailable">External files directory is unavailable; Shizuku cannot read the window helper</string>
+    <string name="input_window_helper_write_failed">Shizuku could not write the window helper: %1$s</string>
+    <string name="input_window_helper_unreadable">Shizuku cannot read the window helper: %1$s</string>
+    <string name="input_shizuku_not_installed">Shizuku is not installed</string>
+    <string name="input_shizuku_not_running">Shizuku service is not running</string>
+    <string name="input_shizuku_no_permission">Shizuku is not authorized</string>
+    <string name="input_shizuku_ready">Shizuku is ready</string>
+    <string name="input_window_missing_hello">The window client did not send a startup message</string>
+    <string name="input_window_invalid_component">Invalid Android component: %1$s</string>
+    <string name="input_window_shizuku_required">Start and authorize Shizuku first: %1$s</string>
+    <string name="input_window_shizuku_start_failed">Shizuku could not start the Android window process</string>
+    <string name="input_window_command_too_long">Control command is too long</string>
+    <string name="input_window_connection_failed">Android window connection failed: %1$s</string>
+    <string name="input_window_invalid_frame_length">Helper sent an invalid frame length %1$d</string>
+    <string name="input_window_process_exited">Android window process has exited</string>
+    <string name="input_window_start_failed">Android window failed to start: %1$s</string>
+    <string name="input_window_video_stream_interrupted">Android video stream interrupted: %1$s</string>
+    <string name="input_wd_native_library_unavailable">WD native library is unavailable</string>
+    <string name="input_wd_first_frame_timeout">WD first frame timed out (%1$d ms): running=%2$s connected=%3$s buffers=%4$d</string>
+    <string name="input_x11_socket_dir_unavailable">X11 socket directory is unavailable: %1$s</string>
+    <string name="input_xkb_complete">XKB complete: %1$s</string>
+    <string name="input_xkb_missing_repair">XKB is missing %1$s; repairing from APK assets</string>
+    <string name="input_x11_share_dir_missing">Unable to locate the X11 share directory</string>
+    <string name="input_xkb_repair_failed">X11 keyboard configuration repair failed; missing: %1$s</string>
+    <string name="input_xkb_repair_complete">XKB repair complete</string>
+    <string name="input_virgl_process_manager_unavailable">VirGL Native process manager is unavailable</string>
+    <string name="input_virgl_process_create_failed">Failed to create the VirGL Native process</string>
+    <string name="input_virgl_server_exited">VirGL server exited unexpectedly</string>
+    <string name="input_virgl_server_start_timeout">VirGL server startup timed out or connection probe failed</string>
+    <string name="input_virgl_server_not_executable">VirGL server is not executable</string>
+</resources>

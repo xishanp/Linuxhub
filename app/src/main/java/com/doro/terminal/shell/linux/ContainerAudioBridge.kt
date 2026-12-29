@@ -11,6 +11,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.io.FileDescriptor
 import java.io.FileInputStream
@@ -50,7 +52,7 @@ internal class ContainerAudioBridge(
         if (worker?.isAlive == true) return
         pipe.parentFile?.mkdirs()
         if (pipe.exists() && !pipe.isFifo()) {
-            check(pipe.delete()) { "无法清理音频管道 ${pipe.path}" }
+            check(pipe.delete()) { tr(R.string.final_audio_pipe_cleanup_failed, pipe.path) }
         }
         try {
             Os.mkfifo(pipe.path, 0x1B6)

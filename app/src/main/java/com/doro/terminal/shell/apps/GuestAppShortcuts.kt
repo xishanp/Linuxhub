@@ -12,7 +12,9 @@ import android.os.Build
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.linux.ContainerPaths
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.security.MessageDigest
 
@@ -206,7 +208,7 @@ internal object GuestAppShortcuts {
      */
     fun requestPin(context: Context, entry: GuestGuiApps.Entry, iconPng: File?): PinResult {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
-            return PinResult(false, "这个桌面不支持固定快捷方式（可以用长按应用图标的方式）")
+            return PinResult(false, tr(R.string.apps_pin_unsupported))
         }
         val intent = Intent(context, com.java.myapplication.GuestAppActivity::class.java).apply {
             action = com.java.myapplication.GuestAppActivity.ACTION_GUEST_APP
@@ -234,7 +236,7 @@ internal object GuestAppShortcuts {
         return runCatching {
             val ok = ShortcutManagerCompat.requestPinShortcut(context, builder.build(), null)
             if (ok) {
-                PinResult(true, "已提交固定请求，请在系统弹窗里点「添加」。")
+                PinResult(true, tr(R.string.apps_pin_request_submitted))
             } else {
                 // 部分 ColorOS/Launcher 会静默拒绝而不弹授权页；尝试打开系统的
                 // 「创建桌面快捷方式」权限页，让用户手动开启后重试。
@@ -248,11 +250,11 @@ internal object GuestAppShortcuts {
                 }.getOrDefault(false)
                 PinResult(
                     false,
-                    if (opened) "系统拒绝了固定请求；已打开本应用详情，请到「权限管理 → 所有权限 → 创建桌面快捷方式」允许后回来重试"
-                    else "系统拒绝了固定请求，请手动开启「创建桌面快捷方式」权限后重试",
+                    if (opened) tr(R.string.apps_pin_denied_opened_settings)
+                    else tr(R.string.apps_pin_denied),
                 )
             }
-        }.getOrElse { PinResult(false, "发起失败：${it.message}") }
+        }.getOrElse { PinResult(false, tr(R.string.apps_pin_failed, it.message ?: it.javaClass.simpleName)) }
     }
 
     private fun sha1(value: String): String {

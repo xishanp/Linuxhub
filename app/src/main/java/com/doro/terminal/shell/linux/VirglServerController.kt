@@ -2,6 +2,8 @@ package com.doro.terminal.shell.linux
 
 import android.content.Context
 import android.util.Log
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.Closeable
 import java.io.File
 
@@ -24,19 +26,19 @@ internal class VirglServerController(
 
     @Synchronized
     fun start(timeoutMs: Long = START_TIMEOUT_MS) {
-        check(VirglNativeProcess.available) { "VirGL Native 进程管理器不可用" }
+        check(VirglNativeProcess.available) { tr(R.string.input_virgl_process_manager_unavailable) }
         install()
         if (isRunning()) return
         stop()
         socket.parentFile?.mkdirs()
         socket.delete()
         generation = VirglNativeProcess.nativeStart(serverBinary.path, socket.path, installDir.path)
-        check(generation > 0L) { "VirGL Native 进程创建失败" }
+        check(generation > 0L) { tr(R.string.input_virgl_process_create_failed) }
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (!VirglNativeProcess.nativeIsRunning(generation)) {
                 stop()
-                error("VirGL 服务端异常退出")
+                error(tr(R.string.input_virgl_server_exited))
             }
             if (socket.exists() && VirglNativeProcess.nativeConnectProbe(generation, socket.path) == 1) {
                 Log.i(TAG, "VirGL server ready socket=${socket.path}")
@@ -45,7 +47,7 @@ internal class VirglServerController(
             Thread.sleep(POLL_MS)
         }
         stop()
-        error("VirGL 服务端启动超时或连接探测失败")
+        error(tr(R.string.input_virgl_server_start_timeout))
     }
 
     fun isRunning(): Boolean =
@@ -69,7 +71,7 @@ internal class VirglServerController(
         copyAsset("gpu/virgl/arm64-v8a/libepoxy.so", File(installDir, "libepoxy.so"))
         copyAsset("gpu/virgl/arm64-v8a/libvirglrenderer.so", File(installDir, "libvirglrenderer.so"))
         serverBinary.setExecutable(true, true)
-        check(serverBinary.canExecute()) { "VirGL 服务端不可执行" }
+        check(serverBinary.canExecute()) { tr(R.string.input_virgl_server_not_executable) }
     }
 
     private fun copyAsset(asset: String, destination: File, executable: Boolean = false) {

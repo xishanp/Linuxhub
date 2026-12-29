@@ -16,6 +16,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import android.view.View
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.DesktopSizePolicy
 import com.doro.terminal.shell.desktop.DesktopFrameReadiness
 import com.doro.terminal.shell.desktop.DesktopDiagnostics
@@ -77,26 +79,26 @@ class LorieX11Runtime(
         private set
 
     private fun transact(code: Int, write: (Parcel) -> Unit = {}): Parcel {
-        val binder = requireNotNull(service) { "X11服务未连接" }
-        check(binder.isBinderAlive && binder.pingBinder()) { "X11服务进程已退出" }
+        val binder = requireNotNull(service) { tr(R.string.input_x11_service_not_connected) }
+        check(binder.isBinderAlive && binder.pingBinder()) { tr(R.string.input_x11_service_process_exited) }
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken(X11_DESCRIPTOR)
             write(data)
-            check(binder.transact(code, data, reply, 0)) { "X11服务通信失败" }
+            check(binder.transact(code, data, reply, 0)) { tr(R.string.input_x11_service_call_failed) }
             reply.readException()
             return reply
         } catch (failure: DeadObjectException) {
             reply.recycle()
             service = null
             state = X11State.FAILED
-            throw IllegalStateException("X11服务启动时崩溃，请查看 X11ServerService 日志", failure)
+            throw IllegalStateException(tr(R.string.input_x11_service_crashed_on_start), failure)
         } catch (failure: RemoteException) {
             reply.recycle()
             service = null
             state = X11State.FAILED
-            throw IllegalStateException("X11服务通信异常", failure)
+            throw IllegalStateException(tr(R.string.input_x11_service_communication_error), failure)
         } catch (failure: Throwable) {
             reply.recycle()
             throw failure
@@ -108,7 +110,7 @@ class LorieX11Runtime(
     override fun start() {
         synchronized(this) {
             if (state == X11State.RUNNING_HEADLESS || state == X11State.RUNNING_ATTACHED) return
-            check(state != X11State.STARTING) { "X11正在启动" }
+            check(state != X11State.STARTING) { tr(R.string.input_x11_starting) }
             desktopFrameReady = false
             state = X11State.STARTING
         }
@@ -134,8 +136,8 @@ class LorieX11Runtime(
                 serviceConnection,
                 Context.BIND_AUTO_CREATE
             )
-            check(bound) { "无法绑定X11服务" }
-            check(latch.await(5, TimeUnit.SECONDS)) { "X11服务连接超时" }
+            check(bound) { tr(R.string.input_x11_bind_failed) }
+            check(latch.await(5, TimeUnit.SECONDS)) { tr(R.string.input_x11_service_connect_timeout) }
             val reply = transact(X11_TRANSACTION_START) {
                 it.writeStringArray(
                     arrayOf(display, "-ac", "-nolisten", "tcp", "-disable-gpu-present")
@@ -143,7 +145,7 @@ class LorieX11Runtime(
             }
             val started = reply.readInt() != 0
             reply.recycle()
-            check(started) { "X11 Server启动失败" }
+            check(started) { tr(R.string.input_x11_server_start_failed) }
             state = X11State.RUNNING_HEADLESS
             DesktopDiagnostics.append(appContext, "x11-runtime", "X11 service START returned true")
         } catch (failure: Throwable) {
@@ -189,8 +191,14 @@ class LorieX11Runtime(
             )
         }
         check(status.desktopTransportReady) {
-            "X11画面未就绪: state=${status.state} server=${status.serverConnected} " +
-                "renderer=${status.rendererConnected} surface=${status.surfaceReady} input=${status.inputReady}"
+            tr(
+                R.string.input_x11_visible_transport_not_ready,
+                status.state,
+                status.serverConnected,
+                status.rendererConnected,
+                status.surfaceReady,
+                status.inputReady,
+            )
         }
         DesktopDiagnostics.append(appContext, "x11-runtime", "visible transport ready")
         return status
@@ -257,7 +265,7 @@ class LorieX11Runtime(
                 "averageLuma=${"%.1f".format(lastMetrics.averageLuma)}",
         )
         throw IllegalStateException(
-            "GNOME 桌面首帧超时：画面仍未出现（可见像素 ${lastMetrics.visiblePermille}‰）",
+            tr(R.string.input_x11_first_frame_timeout, lastMetrics.visiblePermille),
             lastFailure,
         )
     }
@@ -344,7 +352,7 @@ class LorieX11Runtime(
             Thread.sleep(50)
         }
         DesktopDiagnostics.append(appContext, "x11-runtime", "$label server connection timeout flags=$flags")
-        throw IllegalStateException("X11服务端未完成连接（$label），flags=$flags")
+        throw IllegalStateException(tr(R.string.input_x11_server_connection_timeout, label, flags))
     }
 
     /**
@@ -356,7 +364,7 @@ class LorieX11Runtime(
         if (state == X11State.STOPPED || state == X11State.FAILED) start()
         if (!LorieView.connected()) {
             if (view == null) {
-                runOnMainThreadSync("无头X11视图启动超时") {
+                runOnMainThreadSync(tr(R.string.input_x11_headless_view_timeout)) {
                     if (headlessView == null) headlessView = LorieView(appContext)
                 }
             }
@@ -371,13 +379,13 @@ class LorieX11Runtime(
                 Thread.sleep(50)
             }
             connection = descriptor
-            val fd = requireNotNull(connection) { "X11连接等待超时" }.detachFd()
-            runOnMainThreadSync("X11连接建立超时") {
+            val fd = requireNotNull(connection) { tr(R.string.input_x11_connection_timeout) }.detachFd()
+            runOnMainThreadSync(tr(R.string.input_x11_connection_establish_timeout)) {
                 Log.i(TAG, "Connecting X11 renderer on main Looper")
                 LorieView.connect(fd)
             }
         }
-        check(LorieView.connected()) { "无头X11客户端连接失败" }
+        check(LorieView.connected()) { tr(R.string.input_x11_headless_client_connect_failed) }
         awaitServerConnection(10_000, "headless")
         if (attachedSurface?.isValid == true) {
             Log.i(TAG, "X11 transport ready; keeping visible Surface dimensions, not ${width}x$height")
@@ -399,10 +407,10 @@ class LorieX11Runtime(
      * This is the remote-stream path: no screen capture and no CPU pixel copy.
      */
     override fun attachRemoteSurface(surface: Surface, width: Int, height: Int) {
-        require(width in 320..3840 && height in 240..2160) { "远程编码尺寸超出范围" }
-        runOnMainThreadSync("远程编码 Surface 绑定超时") {
+        require(width in 320..3840 && height in 240..2160) { tr(R.string.input_x11_remote_encode_size_out_of_range) }
+        runOnMainThreadSync(tr(R.string.input_x11_remote_surface_bind_timeout)) {
             check(state == X11State.RUNNING_HEADLESS || state == X11State.RUNNING_ATTACHED) {
-                "X11 尚未运行，无法绑定远程编码 Surface"
+                tr(R.string.input_x11_not_running_remote_surface)
             }
             if (state == X11State.RUNNING_ATTACHED) {
                 view?.detachRuntimeSurface()
@@ -462,7 +470,7 @@ class LorieX11Runtime(
      */
     override fun ensureHeadlessSize(width: Int, height: Int) {
         require(width in 320..RemoteVideoProfilePolicy.MAX_WIDTH &&
-            height in 240..RemoteVideoProfilePolicy.MAX_HEIGHT) { "远端桌面尺寸超出范围" }
+            height in 240..RemoteVideoProfilePolicy.MAX_HEIGHT) { tr(R.string.input_x11_remote_desktop_size_out_of_range) }
         if (state == X11State.RUNNING_ATTACHED) return
         val evenWidth = width and -2
         val evenHeight = height and -2
@@ -530,30 +538,30 @@ class LorieX11Runtime(
             }
         }
         check(latch.await(5, TimeUnit.SECONDS)) { timeoutMessage }
-        failure.get()?.let { throw IllegalStateException("X11主线程操作失败", it) }
+        failure.get()?.let { throw IllegalStateException(tr(R.string.input_x11_main_thread_failed), it) }
     }
 
     fun captureFrame(): Bitmap = captureFrame(attempts = 3)
 
     private fun captureFrame(attempts: Int): Bitmap {
         check(state == X11State.RUNNING_HEADLESS || state == X11State.RUNNING_ATTACHED) {
-            "X11没有可截取的运行帧（state=${state.name}）"
+            tr(R.string.input_x11_no_running_frame, state.name)
         }
         val result = AtomicReference<Bitmap?>()
         var lastFailure: Throwable? = null
         repeat(attempts.coerceAtLeast(1)) { attempt ->
             runCatching {
-                runOnMainThreadSync("X11帧捕获主线程超时") {
-                    val target = view ?: headlessView ?: error("X11视图尚未创建")
+                runOnMainThreadSync(tr(R.string.input_x11_capture_main_thread_timeout)) {
+                    val target = view ?: headlessView ?: error(tr(R.string.input_x11_view_not_created))
                     val frameSize = LorieView.captureFrameSize()
                     val width = (frameSize ushr 32).toInt()
                     val height = frameSize.toInt()
                     check(width in 1..8192 && height in 1..8192) {
-                        "X11根帧尺寸无效: ${width}x$height"
+                        tr(R.string.input_x11_root_frame_invalid_size, width, height)
                     }
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     check(target.captureRuntimeFrame(bitmap)) {
-                        "X11 native 帧缓冲读取失败"
+                        tr(R.string.input_x11_native_framebuffer_read_failed)
                     }
                     result.set(bitmap)
                 }
@@ -563,13 +571,13 @@ class LorieX11Runtime(
             }
             result.get()?.let { return it }
         }
-        throw IllegalStateException("X11帧捕获失败", lastFailure)
+        throw IllegalStateException(tr(R.string.input_x11_frame_capture_failed), lastFailure)
     }
 
     @Synchronized
     fun bindView(target: LorieView, owner: Activity) {
         Log.i(TAG, "Binding visible LorieView current=${state.name} owner=${owner.javaClass.simpleName}")
-        check(state != X11State.STOPPED && state != X11State.FAILED) { "X11没有运行，无法绑定画面" }
+        check(state != X11State.STOPPED && state != X11State.FAILED) { tr(R.string.input_x11_not_running_bind_view) }
         val previous = view
         if (previous !== target) {
             previous?.setSurfaceLifecycleListener(null)
@@ -604,7 +612,7 @@ class LorieX11Runtime(
 
     /** Performs the blocking visible-renderer handshake outside the UI thread. */
     fun connectBoundView() {
-        val target = synchronized(this) { view ?: error("X11 SurfaceView尚未绑定") }
+        val target = synchronized(this) { view ?: error(tr(R.string.input_x11_surface_view_not_bound)) }
         if (!LorieView.connected()) {
             var descriptor: ParcelFileDescriptor? = null
             for (attempt in 0 until 40) {
@@ -615,13 +623,13 @@ class LorieX11Runtime(
                 Thread.sleep(50)
             }
             connection = descriptor
-            val fd = requireNotNull(connection) { "X11连接等待超时" }.detachFd()
-            runOnMainThreadSync("X11可见连接建立超时") { LorieView.connect(fd) }
+            val fd = requireNotNull(connection) { tr(R.string.input_x11_connection_timeout) }.detachFd()
+            runOnMainThreadSync(tr(R.string.input_x11_visible_connect_timeout)) { LorieView.connect(fd) }
         }
-        check(LorieView.connected()) { "X11客户端连接失败" }
+        check(LorieView.connected()) { tr(R.string.input_x11_client_connect_failed) }
         awaitServerConnection(5_000, "visible")
         if (target.holder.surface.isValid) {
-            runOnMainThreadSync("X11 Surface绑定超时") {
+            runOnMainThreadSync(tr(R.string.input_x11_surface_bind_timeout)) {
                 attachSurface(
                     target.holder.surface,
                     target.width.coerceAtLeast(1),
@@ -644,7 +652,7 @@ class LorieX11Runtime(
         state = X11State.ATTACHING
         try {
             Log.i(TAG, "Attaching Surface ${width}x$height density=$densityDpi")
-            requireNotNull(view) { "X11 SurfaceView尚未绑定" }.attachVisibleSurface(surface, width, height)
+            requireNotNull(view) { tr(R.string.input_x11_surface_view_not_bound) }.attachVisibleSurface(surface, width, height)
             attachedSurface = surface
             attachedWidth = width
             attachedHeight = height
@@ -725,7 +733,7 @@ class LorieX11Runtime(
         }
         check(isolatedProcessExited) {
             state = X11State.FAILED
-            "X11隔离进程未在2秒内退出，拒绝复用可能损坏的原生X server状态"
+            tr(R.string.input_x11_isolated_process_still_running)
         }
         state = X11State.STOPPED
         desktopFrameReady = false

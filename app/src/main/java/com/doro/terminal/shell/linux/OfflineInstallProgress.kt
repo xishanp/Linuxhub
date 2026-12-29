@@ -1,5 +1,8 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 internal data class OfflineInstallAction(
     val packageName: String,
     val phase: Phase,
@@ -24,7 +27,7 @@ internal object OfflineInstallProgress {
         """^\s*(Unpacking|Setting up|Processing triggers for)\s+([^\s(]+).*""",
     )
     private val sequencedBegin = Regex("""^(\d+)/(\d+)\s+(.+)$""")
-    private val sequencedConfigure = Regex("""^收尾\s+(.+)$""")
+    private val sequencedConfigure = Regex("^\u6536\u5c3e\\s+(.+)$")
 
     fun parse(line: String): OfflineInstallAction? {
         if (line.startsWith("HUSK_DPKG_PENDING ")) return null
@@ -81,18 +84,18 @@ internal object OfflineInstallProgress {
         processedPackages: Int,
     ): String {
         val prefix = when (action?.phase) {
-            OfflineInstallAction.Phase.CONFIGURING -> "正在配置"
-            OfflineInstallAction.Phase.INSTALLING -> "正在安装"
-            OfflineInstallAction.Phase.REFRESHING -> "正在刷新"
-            null -> "正在配置桌面和系统组件"
+            OfflineInstallAction.Phase.CONFIGURING -> tr(R.string.install_progress_configuring)
+            OfflineInstallAction.Phase.INSTALLING -> tr(R.string.install_progress_installing)
+            OfflineInstallAction.Phase.REFRESHING -> tr(R.string.install_progress_refreshing)
+            null -> tr(R.string.install_progress_configuring_components)
         }
         val packageName = action?.packageName?.let { " $it" }.orEmpty()
         val seq = action?.index?.let { index ->
             val of = action.total ?: totalPackages
-            "（第 $index/$of 个）"
+            tr(R.string.install_progress_item_index, index, of)
         }
         val counter = if (seq == null && totalPackages > 0) {
-            "（$processedPackages/$totalPackages）"
+            tr(R.string.install_progress_counter, processedPackages, totalPackages)
         } else {
             seq.orEmpty()
         }

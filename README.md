@@ -88,6 +88,14 @@
 - 文件传输支持 Android / Linux 双栏浏览、长按多选、复制、移动、返回上一级、前进后退、新建文件夹和刷新；支持用系统应用打开文件、真图缩略图、双栏操作和 overlay 玻璃弹窗。
 - 系统层随 APK 提供约 1.55 GB 整包镜像（Ubuntu 24.04 + GNOME 46 + 桌面应用 + 两套 GPU 驱动）。Electron 系（VSCode / Claude Desktop / ChatGPT 桌面端 / Chromium）**不在镜像内**，改由 `.lhapp` 增量分发，装与不装都不影响桌面启动。
 
+### 应用与桌面语言
+
+- 「设置 → 语言」支持跟随系统、English、Русский 和中文；应用界面随 Activity 重建切换，Ubuntu 桌面在下次启动时使用所选语言。
+- Android 字符串、运行时提示和桌面辅助脚本提供简体中文、英文和俄文资源（`values-zh-rCN`、`values-ru`，英文为默认资源），缺失翻译回退英文。
+- 桌面会话导出对应的 `LANG` / `LC_ALL` / `LANGUAGE`，同步 `~/.config/user-dirs.locale`、GTK 书签目录名与 `.desktop` 本地化名称（`Name[ru_RU]` / `Name[ru]`）；缺少的 `en_US.UTF-8`、`ru_RU.UTF-8`、`zh_CN.UTF-8` 自动生成，不需要重新初始化。
+- 桌面内提供「LinuxHub Language」启动器（`linuxhub-language`）：选择写入 `~/.config/linuxhub/locale`，返回 LinuxHub 重启桌面后生效。
+- APK 覆盖安装的容器增量携带俄语语言包、帮助文档与 `hunspell-ru` 拼写词典，俄语桌面可离线使用。
+
 ### 以 GNOME 窗口视图运行安卓应用（Shizuku）
 
 - 在「实验室 → 原生 APK 应用」里授权 Shizuku，再进入独立选择页搜索、逐项勾选要放进抽屉的安卓应用；默认不全选，可随时清空。

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.java.myapplication.IslandSettings
 import com.java.myapplication.MainActivity
 
@@ -71,8 +72,8 @@ object DesktopForegroundNotification {
         val startedAt = LinuxHubDesktopSession.startedAtMillis()
             .takeIf { it > 0L } ?: System.currentTimeMillis()
         val channelId = if (islandEnabled) ISLAND_CHANNEL_ID else CHANNEL_ID
-        val title = context.getString(R.string.desktop_session_notification_title)
-        val text = context.getString(R.string.desktop_session_notification_text)
+        val title = tr(R.string.desktop_session_notification_title)
+        val text = tr(R.string.desktop_session_notification_text)
         val builder = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_island_capsule)
             .addExtras(
@@ -86,7 +87,7 @@ object DesktopForegroundNotification {
             .setContentIntent(contentIntent)
             .addAction(
                 R.drawable.ic_stat_linuxhub,
-                context.getString(R.string.desktop_session_notification_force_stop),
+                tr(R.string.desktop_session_notification_force_stop),
                 forceStopIntent,
             )
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -112,20 +113,20 @@ object DesktopForegroundNotification {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.desktop_session_notification_channel),
+                tr(R.string.desktop_session_notification_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = context.getString(R.string.desktop_session_notification_text)
+                description = tr(R.string.desktop_session_notification_text)
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 ISLAND_CHANNEL_ID,
-                "LinuxHub 上岛",
+                tr(R.string.notification_island_channel_name),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Ubuntu 桌面运行状态"
+                description = tr(R.string.notification_island_channel_description)
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)

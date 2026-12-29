@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.GuestCursor
 import android.view.Surface
 import com.doro.terminal.shell.display.DesktopTransport
@@ -107,7 +109,7 @@ class WdRuntime(
         if (!WdBridge.available) {
             state = X11State.FAILED
             Log.e(TAG, "libhusk_wd.so 不可用")
-            throw IllegalStateException("WD 原生库不可用")
+            throw IllegalStateException(tr(R.string.input_wd_native_library_unavailable))
         }
         started.set(true)
         // start() is called by both the desktop page and the standalone page.
@@ -190,8 +192,13 @@ class WdRuntime(
             Thread.sleep(50)
         }
         throw IllegalStateException(
-            "WD 首帧超时（${timeoutMs}ms）：running=${WdBridge.isRunning(sessionId)} " +
-                "connected=${WdBridge.isConnected(sessionId)} buffers=${WdBridge.bufferCount(sessionId)}"
+            tr(
+                R.string.input_wd_first_frame_timeout,
+                timeoutMs,
+                WdBridge.isRunning(sessionId),
+                WdBridge.isConnected(sessionId),
+                WdBridge.bufferCount(sessionId),
+            )
         )
     }
 

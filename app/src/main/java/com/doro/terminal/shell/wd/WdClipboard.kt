@@ -66,7 +66,7 @@ class WdClipboard(
      * 用户「在外面复制 → 回到桌面」这条路上，监听器会在后台被拒，
      * 只有等窗口重新拿到焦点才读得到。
      */
-    fun syncToGuest(reason: String = "初始同步") {
+    fun syncToGuest(reason: String = "initial sync") {
         val text = currentText() ?: return
         if (text == lastText) return
         if (!WdBridge.isConnected(sessionId)) return

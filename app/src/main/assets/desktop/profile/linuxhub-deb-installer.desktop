@@ -2,8 +2,10 @@
 Type=Application
 Name=LinuxHub Package Installer
 Name[zh_CN]=LinuxHub 软件包安装器
+Name[ru]=Установщик пакетов LinuxHub
 Comment=Install Debian packages with apt
 Comment[zh_CN]=使用 apt 安装 Debian 软件包
+Comment[ru]=Установка пакетов Debian с помощью apt
 Exec=/usr/local/bin/linuxhub-deb-installer %f
 TryExec=/usr/local/bin/linuxhub-deb-installer
 Icon=system-software-install

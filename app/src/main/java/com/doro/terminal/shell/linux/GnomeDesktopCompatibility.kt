@@ -1,5 +1,9 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.GuestLocale
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 /**
  * Ubuntu 24.04 GNOME 46 X11 launch strategy.
  *
@@ -136,20 +140,29 @@ internal object GnomeDesktopCompatibility {
         gpuMode: GpuRenderMode,
         busScope: String? = null,
         agentTmpDir: String = "/tmp",
+        guestLocale: GuestLocale = GuestLocale.ZH,
     ): String {
         // 共享 GPU 结果只由 /etc/doro-gpu-mode + /etc/husk/gpu-env 决定。
         // Rust/legacy 会话脚本本身按同一结果选择硬件或显式软件路线。
         val sessionMode = if (gpuMode == GpuRenderMode.ZINK) GpuRenderMode.KGSL else gpuMode
-        val base = RustSessionControl.sessionScript(display, username, sessionMode)
-            ?: legacySessionScript(display, username, sessionMode)
+        val rustBase = RustSessionControl.sessionScript(display, username, sessionMode)
+        val base = rustBase ?: legacySessionScript(display, username, sessionMode, guestLocale)
+        val zhBlock = "export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh"
+        val localizedBase = if (rustBase == null || guestLocale == GuestLocale.ZH) {
+            base
+        } else {
+            base.replace(zhBlock, guestLocale.envExports).also { replaced ->
+                check(replaced != base) { "Rust session script has no locale block to replace" }
+            }
+        }
         // 抽象 socket 名是整台设备共享的（没有 netns / pidns 隔离）。同一个用户名在
         // 两个安装（正式包 + 旧测试包）里会撞车：第二个会话 dbus-daemon 报
         // "Failed to bind socket linuxhub-session-bus-<user>: Address already in use"，
         // 整个 GNOME 以退出码 1 结束。加安装作用域（包名末段）后互不影响。
         val scoped = if (busScope.isNullOrBlank()) {
-            base
+            localizedBase
         } else {
-            base.replace(
+            localizedBase.replace(
                 "$SESSION_BUS_ABSTRACT_PREFIX$username",
                 "$SESSION_BUS_ABSTRACT_PREFIX$busScope-$username",
             )
@@ -203,7 +216,7 @@ internal object GnomeDesktopCompatibility {
 
     private fun waylandDirect(script: String, agentTmpDir: String): String {
         val target = "exec /usr/bin/gnome-shell --x11 --replace --mode=$SHELL_MODE"
-        check(script.contains(target)) { "WD 会话脚本里找不到 X11 启动点，拒绝启动" }
+        check(script.contains(target)) { tr(R.string.final_desktop_x11_launch_missing) }
         return script
             .replace(
                 target,
@@ -228,6 +241,7 @@ internal object GnomeDesktopCompatibility {
         display: String,
         username: String,
         gpuMode: GpuRenderMode,
+        guestLocale: GuestLocale,
     ): String {
         val runtimeDir = "/tmp/runtime-$username"
         val sessionBusAbstract = "$SESSION_BUS_ABSTRACT_PREFIX$username"
@@ -235,9 +249,7 @@ internal object GnomeDesktopCompatibility {
             "export DISPLAY=${quote(display)}; " +
             "export doro_outer_display=${quote(display)}; " +
             "unset WAYLAND_DISPLAY SESSION_MANAGER; " +
-            "if locale -a 2>/dev/null | grep -qi '^zh_CN\\.utf8$'; then " +
-            "export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh; " +
-            "else export LANG=C.UTF-8 LC_ALL=C.UTF-8; unset LANGUAGE; fi; " +
+            "${guestLocale.envExports}; " +
             "export XDG_RUNTIME_DIR=${quote(runtimeDir)}; " +
             // 宿主（真实 uid = root）会先预建 /tmp/runtime-<user>/{pulse,husk-media}，
             // 于是这个目录的属主是 **uid 0**。而 guest 的桌面用户是 husk(1000)：

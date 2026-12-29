@@ -1,5 +1,7 @@
 package com.java.myapplication
 
+import com.doro.terminal.shell.tr
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -496,7 +498,7 @@ private fun Material3PageTopBar(
                 IconButton(onClick = onBack) {
                     Icon(
                         painter = painterResource(R.drawable.ic_keyboard_arrow_left),
-                        contentDescription = "返回",
+                        contentDescription = tr(R.string.main_action_back),
                     )
                 }
             }
@@ -526,7 +528,7 @@ internal fun LinuxHubBackButton(onClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_keyboard_arrow_left),
-                contentDescription = "返回",
+                contentDescription = tr(R.string.main_action_back),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }

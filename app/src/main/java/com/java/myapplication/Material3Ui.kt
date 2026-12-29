@@ -1,5 +1,7 @@
 package com.java.myapplication
 
+import com.doro.terminal.shell.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -125,7 +127,7 @@ private fun Material3NavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("首页") },
+            label = { Text(tr(R.string.m3_tab_home)) },
         )
         NavigationBarItem(
             selected = destination == AppleDockDestination.TERMINAL,
@@ -139,7 +141,7 @@ private fun Material3NavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("终端") },
+            label = { Text(tr(R.string.m3_tab_terminal)) },
         )
         NavigationBarItem(
             selected = destination == AppleDockDestination.TRANSFER,
@@ -150,7 +152,7 @@ private fun Material3NavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("传输") },
+            label = { Text(tr(R.string.m3_tab_transfer)) },
         )
         NavigationBarItem(
             selected = destination == AppleDockDestination.SETTINGS,
@@ -164,7 +166,7 @@ private fun Material3NavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("设置") },
+            label = { Text(tr(R.string.m3_tab_settings)) },
         )
     }
 }
@@ -200,7 +202,7 @@ private fun Material3NavigationRail(
                     contentDescription = null,
                 )
             },
-            label = { Text("首页") },
+            label = { Text(tr(R.string.m3_tab_home)) },
         )
         NavigationRailItem(
             selected = destination == AppleDockDestination.TERMINAL,
@@ -214,7 +216,7 @@ private fun Material3NavigationRail(
                     contentDescription = null,
                 )
             },
-            label = { Text("终端") },
+            label = { Text(tr(R.string.m3_tab_terminal)) },
         )
         NavigationRailItem(
             selected = destination == AppleDockDestination.TRANSFER,
@@ -225,7 +227,7 @@ private fun Material3NavigationRail(
                     contentDescription = null,
                 )
             },
-            label = { Text("传输") },
+            label = { Text(tr(R.string.m3_tab_transfer)) },
         )
         NavigationRailItem(
             selected = destination == AppleDockDestination.SETTINGS,
@@ -239,7 +241,7 @@ private fun Material3NavigationRail(
                     contentDescription = null,
                 )
             },
-            label = { Text("设置") },
+            label = { Text(tr(R.string.m3_tab_settings)) },
         )
     }
 }

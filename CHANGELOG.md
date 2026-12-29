@@ -32,6 +32,15 @@
 - **M3 终端**：M3 下终端与液态玻璃一样整屏铺满，`NavigationBar` 只叠在底部、不压缩终端高度；终端顶栏不再单独重写一套 `ScrollableTabRow`，改用与液态玻璃同一套标签滚动 / 关闭 / 加号逻辑，只按风格换配色 —— 同时修掉 M3 下点「+」新建终端触发 `ScrollableTabRow` 越界崩溃（`IndexOutOfBoundsException: Index: 1, Size: 1`），加号继续跟随最后一个标签滚动。
 - **M3 主题设置**：外观页在 M3 下把「壁纸与头像」区域换成 M3 主题设置：主题预览、明暗模式（跟随系统 / 浅色 / 深色，`AppThemeMode`）、主题色（动态取色 + 紫 / 蓝 / 绿 / 青 / 橙 / 粉种子色；Android 12+ 用系统动态色，旧系统回退紫色基线）；头像设置保持不变。
 
+### 界面与桌面语言（en / ru / zh）
+
+- 「设置 → 语言」新增跟随系统 / English / Русский / 中文，切换应用界面与 Ubuntu 桌面会话语言；应用界面随 Activity 重建切换，桌面在下次启动时使用所选语言。
+- 新增 `L10n` / `GuestLocale` 基础设施，补全简体中文与俄文 Android 字符串、运行时提示、通知和桌面辅助脚本文案（`values` 为英文默认，`values-zh-rCN`、`values-ru` 提供中文与俄文，缺失翻译回退英文）；覆盖 210/212 新增的实验室「点按即弹键盘」、Chromium 硬件加速、麦克风权限、更新检查、Material 3 外观/主题设置与底部导航、桌面键条文案。
+- Ubuntu 桌面按所选语言导出 `LANG` / `LC_ALL` / `LANGUAGE`，同步 locale 档案、XDG 用户目录书签与 `.desktop` 本地化名称；缺少的 `en_US.UTF-8`、`ru_RU.UTF-8`、`zh_CN.UTF-8` 自动生成。
+- 桌面内新增「LinuxHub Language」启动器（`linuxhub-language`），写入 `~/.config/linuxhub/locale`，返回 LinuxHub 重启桌面后生效。
+- 容器增量在 212 的 `2027-01-02-husk063-b-group-v2` 之上追加俄语语言包、帮助文档与 `hunspell-ru` 拼写词典，修订为 `2027-01-02-i18n-ru-212-v1`（当前 manifest：1094 payload / 480 delete）；新增 `etc/profile.d/zz-linuxhub-locale.sh` 在登录 shell 中按 `~/.config/linuxhub/locale` 覆盖 `doro.sh` 的 `zh_CN` 默认值；`container-assets.tar` 以普通 Git blob 提交。
+- 新增 `GuestLocale`、`L10n.normalize`、书签更新与俄语/英文桌面会话脚本单元测试；仅运行 JVM 单元测试，未做实机测试。
+
 ## 1 月 2 日 · 原 Myth-Iris（211，未单独发版，并入 212）
 
 运行时升级到 **Husk 0.0.63**（loader `9cff32bd33d6…`，SHA-256 `9cff32bd33d690155753b9324e9f67e4c90bc108993ece5a5538c4dd48c74142`；资产修订 `husk-runtime-0.0.63-20270102-r239`，呈现层 **HuskWD 1.0.0**），并**重打 rootfs 镜像**：兼容层与依赖包直接烘焙进镜像，不再只靠 APK 临时注入。本轮补齐无 root 下第三方 `.deb` 的通用安装链兼容层，不按单个应用写特判。

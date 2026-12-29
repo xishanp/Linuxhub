@@ -2,9 +2,22 @@ package com.doro.terminal.shell.linux
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import com.doro.terminal.shell.TestL10n
 
 class GnomeInstallCheckScriptTest {
+    @Before
+    fun setUpL10n() {
+        TestL10n.install()
+    }
+
+    @After
+    fun tearDownL10n() {
+        TestL10n.uninstall()
+    }
+
     @Test
     fun verifiesOfficialUbuntuGnome46Packages() {
         val script = GnomeInstallCheckScript.check()

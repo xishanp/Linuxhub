@@ -1,5 +1,9 @@
 package com.doro.terminal.shell.linux
 
+import androidx.annotation.StringRes
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 data class TerminalLaunchSpec(
     val shellPath: String,
     val workingDirectory: String,
@@ -20,11 +24,13 @@ data class CommandExecutionResult(
  * initialization; the resolved profile is persisted so an APK update does not
  * silently change an already validated GPU path.
  */
-enum class GpuProfile(val id: String, val label: String) {
-    AUTO("auto", "自动检测"),
-    QUALCOMM("qualcomm", "高通 Adreno"),
-    MEDIATEK("mediatek", "天玑 MediaTek"),
-    SOFTWARE("software", "软件兼容");
+enum class GpuProfile(val id: String, @StringRes val labelRes: Int) {
+    AUTO("auto", R.string.models_gpu_profile_auto),
+    QUALCOMM("qualcomm", R.string.models_gpu_profile_qualcomm),
+    MEDIATEK("mediatek", R.string.models_gpu_profile_mediatek),
+    SOFTWARE("software", R.string.models_gpu_profile_software);
+
+    val label: String get() = tr(labelRes)
 
     companion object {
         fun fromId(value: String?): GpuProfile =
@@ -87,41 +93,45 @@ data class InitializationState(
 )
 
 enum class InstallComponent(
-    val label: String,
-    val category: String,
+    @StringRes val labelRes: Int,
+    @StringRes val categoryRes: Int,
     val required: Boolean = false,
     val defaultSelected: Boolean = false,
     val supported: Boolean = true,
     val packages: List<String> = emptyList()
 ) {
-    UBUNTU("Ubuntu 24.04", "基础组件", required = true, defaultSelected = true),
-    SUDO("sudo", "基础组件", required = true, defaultSelected = true, packages = listOf("sudo")),
-    APT("APT", "基础组件", required = true, defaultSelected = true),
-    GIT("Git", "基础组件", packages = listOf("git")),
-    PYTHON("Python", "基础组件", packages = listOf("python3", "python3-pip", "python3-venv")),
-    CHINESE("中文语言环境", "基础组件", defaultSelected = true, packages = listOf("locales", "language-pack-zh-hans", "language-pack-gnome-zh-hans", "fonts-noto-cjk")),
+    UBUNTU(R.string.models_component_ubuntu, R.string.models_category_base, required = true, defaultSelected = true),
+    SUDO(R.string.models_component_sudo, R.string.models_category_base, required = true, defaultSelected = true, packages = listOf("sudo")),
+    APT(R.string.models_component_apt, R.string.models_category_base, required = true, defaultSelected = true),
+    GIT(R.string.models_component_git, R.string.models_category_base, packages = listOf("git")),
+    PYTHON(R.string.models_component_python, R.string.models_category_base, packages = listOf("python3", "python3-pip", "python3-venv")),
+    CHINESE(R.string.models_component_chinese, R.string.models_category_base, defaultSelected = true, packages = listOf("locales", "language-pack-zh-hans", "language-pack-gnome-zh-hans", "fonts-noto-cjk")),
+    RUSSIAN(R.string.models_component_russian, R.string.models_category_base, defaultSelected = true, packages = listOf("locales", "language-pack-ru", "language-pack-gnome-ru", "hunspell-ru")),
 
-    DESKTOP("GNOME 图形桌面", "桌面环境", defaultSelected = true),
-    GNOME("GNOME 46 原生桌面", "内置组件", packages = listOf("gnome-shell", "mutter", "libmutter-14-0", "gnome-session", "gnome-settings-daemon", "gnome-control-center")),
-    X11("X11", "内置组件", packages = listOf("dbus-x11", "x11-xserver-utils", "xterm")),
-    PULSEAUDIO("PulseAudio", "内置组件", packages = listOf("pulseaudio")),
-    FILE_MANAGER("文件管理器", "内置组件", packages = listOf("nautilus", "gnome-text-editor")),
-    CHROME("Google Chrome", "内置应用"),
+    DESKTOP(R.string.models_component_desktop, R.string.models_category_desktop, defaultSelected = true),
+    GNOME(R.string.models_component_gnome, R.string.models_category_builtin, packages = listOf("gnome-shell", "mutter", "libmutter-14-0", "gnome-session", "gnome-settings-daemon", "gnome-control-center")),
+    X11(R.string.models_component_x11, R.string.models_category_builtin, packages = listOf("dbus-x11", "x11-xserver-utils", "xterm")),
+    PULSEAUDIO(R.string.models_component_pulseaudio, R.string.models_category_builtin, packages = listOf("pulseaudio")),
+    FILE_MANAGER(R.string.models_component_file_manager, R.string.models_category_builtin, packages = listOf("nautilus", "gnome-text-editor")),
+    CHROME(R.string.models_component_chrome, R.string.models_category_builtin_apps),
 
-    OLLAMA("Ollama", "AI 开发", supported = false),
-    LLAMA_CPP("llama.cpp", "AI 开发", supported = false),
-    PYTHON_AI("Python AI 环境", "AI 开发", packages = listOf("python3-numpy", "python3-scipy", "python3-pandas", "python3-sklearn")),
-    GPU("CUDA/Turnip（支持时）", "AI 开发", supported = false),
-    JUPYTER("JupyterLab", "AI 开发", packages = listOf("jupyter-notebook")),
+    OLLAMA(R.string.models_component_ollama, R.string.models_category_ai, supported = false),
+    LLAMA_CPP(R.string.models_component_llama_cpp, R.string.models_category_ai, supported = false),
+    PYTHON_AI(R.string.models_component_python_ai, R.string.models_category_ai, packages = listOf("python3-numpy", "python3-scipy", "python3-pandas", "python3-sklearn")),
+    GPU(R.string.models_component_gpu, R.string.models_category_ai, supported = false),
+    JUPYTER(R.string.models_component_jupyter, R.string.models_category_ai, packages = listOf("jupyter-notebook")),
 
-    WPS("WPS Office", "办公软件", supported = false),
-    WECHAT("微信", "办公软件", supported = false),
-    VSCODE("VS Code（code-server）", "办公软件", supported = false),
+    WPS(R.string.models_component_wps, R.string.models_category_office, supported = false),
+    WECHAT(R.string.models_component_wechat, R.string.models_category_office, supported = false),
+    VSCODE(R.string.models_component_vscode, R.string.models_category_office, supported = false),
 
-    NODE("Node.js", "开发环境", packages = listOf("nodejs", "npm")),
-    JAVA("Java", "开发环境", packages = listOf("default-jdk")),
-    GCC("GCC/G++", "开发环境", packages = listOf("build-essential")),
-    CMAKE("CMake", "开发环境", packages = listOf("cmake")),
-    RUST("Rust", "开发环境", packages = listOf("rustc", "cargo")),
-    GO("Go", "开发环境", packages = listOf("golang-go"))
+    NODE(R.string.models_component_node, R.string.models_category_dev, packages = listOf("nodejs", "npm")),
+    JAVA(R.string.models_component_java, R.string.models_category_dev, packages = listOf("default-jdk")),
+    GCC(R.string.models_component_gcc, R.string.models_category_dev, packages = listOf("build-essential")),
+    CMAKE(R.string.models_component_cmake, R.string.models_category_dev, packages = listOf("cmake")),
+    RUST(R.string.models_component_rust, R.string.models_category_dev, packages = listOf("rustc", "cargo")),
+    GO(R.string.models_component_go, R.string.models_category_dev, packages = listOf("golang-go"));
+
+    val label: String get() = tr(labelRes)
+    val category: String get() = tr(categoryRes)
 }

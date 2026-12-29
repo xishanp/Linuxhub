@@ -1,7 +1,7 @@
 {
   "uuid": "linuxhub-stage-manager@linuxhub",
-  "name": "LinuxHub 台前调度",
-  "description": "LinuxHub 自有 GNOME Shell 46 接入壳：控制中心卡片、持久化状态和台前调度窗口编排。",
+  "name": "LinuxHub Stage Manager",
+  "description": "LinuxHub's own GNOME Shell 46 integration shell: Quick Settings card, persistent state, and Stage Manager window orchestration.",
   "shell-version": ["46"],
   "settings-schema": "org.gnome.shell.extensions.linuxhub-stage-manager",
   "version": 1,

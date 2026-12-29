@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.desktop
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import kotlin.math.roundToInt
 
 /**
@@ -22,7 +24,7 @@ internal object DesktopSizePolicy {
     const val MAX_LONG_SIDE = 3840
 
     fun fit(width: Int, height: Int): Pair<Int, Int> {
-        require(width > 0 && height > 0) { "桌面尺寸无效" }
+        require(width > 0 && height > 0) { tr(R.string.apps_desktop_size_invalid) }
         val shortSide = minOf(width, height)
         val longSide = maxOf(width, height)
         val scale = minOf(

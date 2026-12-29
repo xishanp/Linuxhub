@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_container_not_ready">Container is not ready</string>
+    <string name="apps_desktop_comment">Android app · %1$s</string>
+    <string name="apps_single_app_task_limit">A standalone app task can run only one app</string>
+    <string name="apps_ubuntu_not_initialized">Ubuntu is not initialized yet</string>
+    <string name="apps_wd_transport_not_listening">WD transport failed to listen</string>
+    <string name="apps_session_exited">Standalone app session exited with code %1$d</string>
+    <string name="apps_pin_unsupported">This desktop does not support pinned shortcuts (you can long-press the app icon instead)</string>
+    <string name="apps_pin_request_submitted">Pin request submitted. Tap “Add” in the system dialog.</string>
+    <string name="apps_pin_denied_opened_settings">The system rejected the pin request. App details is open — allow “Create home screen shortcut” in “Permissions → All permissions”, then come back and try again</string>
+    <string name="apps_pin_denied">The system rejected the pin request. Enable the “Create home screen shortcut” permission and try again</string>
+    <string name="apps_pin_failed">Failed to start: %1$s</string>
+    <string name="apps_username_invalid">Invalid username format</string>
+    <string name="apps_password_too_short">Password must be at least 6 characters</string>
+    <string name="apps_password_mismatch">Passwords do not match</string>
+    <string name="apps_island_title_running">Ubuntu desktop is running</string>
+    <string name="apps_island_content_running">Running · Tap to open desktop</string>
+    <string name="apps_island_running_short">Running</string>
+    <string name="apps_island_ubuntu_desktop">Ubuntu desktop</string>
+    <string name="apps_island_running_ticker">LinuxHub is running</string>
+    <string name="apps_desktop_size_invalid">Invalid desktop size</string>
+    <string name="apps_avcc_config_too_short">avcC config is too short</string>
+</resources>

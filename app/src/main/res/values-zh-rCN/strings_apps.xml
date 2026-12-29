@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_container_not_ready">容器未就绪</string>
+    <string name="apps_desktop_comment">安卓应用 · %1$s</string>
+    <string name="apps_single_app_task_limit">一个独立应用任务只能启动一个应用</string>
+    <string name="apps_ubuntu_not_initialized">Ubuntu 尚未初始化</string>
+    <string name="apps_wd_transport_not_listening">WD 传输层没有监听成功</string>
+    <string name="apps_session_exited">独立应用会话已退出，退出码 %1$d</string>
+    <string name="apps_pin_unsupported">这个桌面不支持固定快捷方式（可以用长按应用图标的方式）</string>
+    <string name="apps_pin_request_submitted">已提交固定请求，请在系统弹窗里点「添加」。</string>
+    <string name="apps_pin_denied_opened_settings">系统拒绝了固定请求；已打开本应用详情，请到「权限管理 → 所有权限 → 创建桌面快捷方式」允许后回来重试</string>
+    <string name="apps_pin_denied">系统拒绝了固定请求，请手动开启「创建桌面快捷方式」权限后重试</string>
+    <string name="apps_pin_failed">发起失败：%1$s</string>
+    <string name="apps_username_invalid">用户名格式无效</string>
+    <string name="apps_password_too_short">密码至少需要六位</string>
+    <string name="apps_password_mismatch">两次密码不一致</string>
+    <string name="apps_island_title_running">Ubuntu 桌面正在运行</string>
+    <string name="apps_island_content_running">运行中 · 点击进入桌面</string>
+    <string name="apps_island_running_short">运行中</string>
+    <string name="apps_island_ubuntu_desktop">Ubuntu 桌面</string>
+    <string name="apps_island_running_ticker">LinuxHub 运行中</string>
+    <string name="apps_desktop_size_invalid">桌面尺寸无效</string>
+    <string name="apps_avcc_config_too_short">avcC 配置过短</string>
+</resources>

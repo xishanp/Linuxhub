@@ -30,6 +30,8 @@ class GnomeDesktopAssetsTest {
                 "husk-android-window",
                 "linuxhub-deb-installer",
                 "linuxhub-deb-installer.desktop",
+                "linuxhub-language",
+                "linuxhub-language.desktop",
             ),
             destinations,
         )

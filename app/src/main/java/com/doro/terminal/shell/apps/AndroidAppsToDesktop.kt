@@ -10,7 +10,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.preference.PreferenceManager
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.linux.ContainerPaths
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Properties
@@ -28,7 +30,7 @@ import java.util.Properties
  */
 internal object AndroidAppsToDesktop {
 
-    private const val LEGACY_DESKTOP_FOLDER = "Desktop/安卓应用"
+    private const val LEGACY_DESKTOP_FOLDER = "Desktop/\u5b89\u5353\u5e94\u7528"
     private const val LAUNCHER_RELATIVE = "usr/local/bin/husk-android-launch"
     private const val WINDOW_CLIENT_RELATIVE = "usr/local/bin/husk-android-window"
     private const val WINDOW_CLIENT_ASSET = "desktop/profile/husk-android-window.py"
@@ -94,8 +96,8 @@ internal object AndroidAppsToDesktop {
 
     @Synchronized
     fun sync(context: Context): Result {
-        val appsDir = applicationsDir(context) ?: return Result(0, false, null, "容器未就绪")
-        val store = storeDir(context) ?: return Result(0, false, null, "容器未就绪")
+        val appsDir = applicationsDir(context) ?: return Result(0, false, null, tr(R.string.apps_container_not_ready))
+        val store = storeDir(context) ?: return Result(0, false, null, tr(R.string.apps_container_not_ready))
         return try {
             appsDir.mkdirs()
             val iconDir = File(store, "icons").apply { mkdirs() }
@@ -196,7 +198,7 @@ internal object AndroidAppsToDesktop {
             appendLine("Type=Application")
             appendLine("Version=1.1")
             appendLine("Name=${entry.label.replace("\n", " ")}")
-            appendLine("Comment=安卓应用 · ${entry.packageName}")
+            appendLine("Comment=${tr(R.string.apps_desktop_comment, entry.packageName)}")
             appendLine("Exec=/usr/local/bin/husk-android-launch \"$flattened\" \"${wmClassFor(entry)}\"")
             appendLine("TryExec=/usr/local/bin/husk-android-window")
             appendLine("StartupWMClass=${wmClassFor(entry)}")

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=LinuxHub Language
+Name[zh_CN]=LinuxHub 语言
+Name[ru]=Язык LinuxHub
+Comment=Switch the Ubuntu desktop language
+Comment[zh_CN]=切换 Ubuntu 桌面语言
+Comment[ru]=Сменить язык рабочего стола Ubuntu
+Exec=/usr/local/bin/linuxhub-language
+TryExec=/usr/local/bin/linuxhub-language
+Icon=preferences-desktop-locale
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=language;locale;ru;en;zh;язык;локализация;语言;
+StartupNotify=true

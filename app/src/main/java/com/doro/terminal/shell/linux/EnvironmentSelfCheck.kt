@@ -1,6 +1,8 @@
 package com.doro.terminal.shell.linux
 
 import android.content.Context
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.security.MessageDigest
 
@@ -28,8 +30,13 @@ internal object EnvironmentSelfCheck {
     data class Report(val items: List<Item>, val raw: String) {
         fun count(state: State) = items.count { it.state == state }
         val summary: String
-            get() = "正常 ${count(State.OK)} · 注意 ${count(State.WARN)} · " +
-                "失败 ${count(State.FAIL)} · 跳过 ${count(State.SKIP)}"
+            get() = tr(
+                R.string.models_selfcheck_summary,
+                count(State.OK),
+                count(State.WARN),
+                count(State.FAIL),
+                count(State.SKIP),
+            )
         val worst: State
             get() = when {
                 count(State.FAIL) > 0 -> State.FAIL
@@ -50,11 +57,19 @@ internal object EnvironmentSelfCheck {
 
         val guestOut = execInGuest(GUEST_SCRIPT, 40_000)
         if (guestOut == null) {
-            items += Item("guest 自检", State.SKIP, "容器还没初始化，或拿不到 guest 输出")
+            items += Item(
+                tr(R.string.models_selfcheck_guest_name),
+                State.SKIP,
+                tr(R.string.models_selfcheck_guest_unavailable),
+            )
         } else {
             val parsed = parseGuest(guestOut)
             if (parsed.isEmpty()) {
-                items += Item("guest 自检", State.SKIP, "脚本没有产出结果（输出被截断或 shell 起不来）")
+                items += Item(
+                    tr(R.string.models_selfcheck_guest_name),
+                    State.SKIP,
+                    tr(R.string.models_selfcheck_guest_no_output),
+                )
             } else {
                 items += parsed
             }
@@ -63,9 +78,16 @@ internal object EnvironmentSelfCheck {
     }
 
     fun text(items: List<Item>): String = buildString {
-        appendLine("LinuxHub 环境自检")
-        appendLine("时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
-        appendLine("设备：${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}")
+        appendLine(tr(R.string.models_selfcheck_text_title))
+        appendLine(tr(
+            R.string.models_selfcheck_text_time,
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()),
+        ))
+        appendLine(tr(
+            R.string.models_selfcheck_text_device,
+            android.os.Build.MODEL,
+            android.os.Build.VERSION.RELEASE,
+        ))
         appendLine()
         items.forEach { appendLine("${mark(it.state)} ${it.name} — ${it.detail}") }
     }.trimEnd()
@@ -83,9 +105,69 @@ internal object EnvironmentSelfCheck {
                 "skip" -> State.SKIP
                 else -> return@mapNotNull null
             }
-            Item(parts[2].trim(), state, parts[3].trim())
+            Item(
+                localizeGuestName(parts[2].trim()),
+                state,
+                localizeGuestDetail(parts[3].trim()),
+            )
         }
         .toList()
+
+    private fun localizeGuestName(key: String): String = when (key) {
+        "lstat_link" -> tr(R.string.models_selfcheck_guest_item_lstat)
+        "sdcard_write" -> tr(R.string.models_selfcheck_guest_item_sdcard)
+        "env_i" -> tr(R.string.models_selfcheck_guest_item_env_i)
+        "exec_policy" -> tr(R.string.models_selfcheck_guest_item_exec_policy)
+        "codebuddy" -> tr(R.string.models_selfcheck_guest_item_codebuddy)
+        "sudo" -> tr(R.string.models_selfcheck_guest_item_sudo)
+        "wayland" -> tr(R.string.models_selfcheck_guest_item_wayland)
+        "desktop_process" -> tr(R.string.models_selfcheck_guest_item_desktop_process)
+        "audio" -> tr(R.string.models_selfcheck_guest_item_audio)
+        "gpu_node" -> tr(R.string.models_selfcheck_guest_item_gpu_node)
+        "camera_node" -> tr(R.string.models_selfcheck_guest_item_camera_node)
+        "dns" -> tr(R.string.models_selfcheck_guest_item_dns)
+        "disk" -> tr(R.string.models_selfcheck_guest_item_disk)
+        "done" -> tr(R.string.models_selfcheck_guest_item_done)
+        else -> key
+    }
+
+    private fun localizeGuestDetail(raw: String): String {
+        val separator = raw.indexOf(':')
+        if (separator > 0) {
+            val key = raw.substring(0, separator)
+            val payload = raw.substring(separator + 1)
+            if (key == "exec_policy_latest") {
+                return tr(R.string.models_selfcheck_guest_detail_exec_policy_latest, payload)
+            }
+        }
+        return when (raw) {
+            "lstat_link_ok" -> tr(R.string.models_selfcheck_guest_detail_lstat_ok)
+            "lstat_link_fail" -> tr(R.string.models_selfcheck_guest_detail_lstat_fail)
+            "sdcard_ok" -> tr(R.string.models_selfcheck_guest_detail_sdcard_ok)
+            "sdcard_fail" -> tr(R.string.models_selfcheck_guest_detail_sdcard_fail)
+            "sdcard_warn" -> tr(R.string.models_selfcheck_guest_detail_sdcard_warn)
+            "env_i_ok" -> tr(R.string.models_selfcheck_guest_detail_env_i_ok)
+            "env_i_fail" -> tr(R.string.models_selfcheck_guest_detail_env_i_fail)
+            "exec_policy_skip" -> tr(R.string.models_selfcheck_guest_detail_exec_policy_skip)
+            "codebuddy_missing" -> tr(R.string.models_selfcheck_guest_detail_codebuddy_missing)
+            "sudo_ok" -> tr(R.string.models_selfcheck_guest_detail_sudo_ok)
+            "sudo_warn" -> tr(R.string.models_selfcheck_guest_detail_sudo_warn)
+            "wayland_ok" -> tr(R.string.models_selfcheck_guest_detail_wayland_ok)
+            "wayland_skip" -> tr(R.string.models_selfcheck_guest_detail_wayland_skip)
+            "desktop_ok" -> tr(R.string.models_selfcheck_guest_detail_desktop_ok)
+            "desktop_skip" -> tr(R.string.models_selfcheck_guest_detail_desktop_skip)
+            "audio_ok" -> tr(R.string.models_selfcheck_guest_detail_audio_ok)
+            "audio_warn" -> tr(R.string.models_selfcheck_guest_detail_audio_warn)
+            "gpu_node_ok" -> tr(R.string.models_selfcheck_guest_detail_gpu_node_ok)
+            "gpu_node_warn" -> tr(R.string.models_selfcheck_guest_detail_gpu_node_warn)
+            "camera_ok" -> tr(R.string.models_selfcheck_guest_detail_camera_ok)
+            "camera_warn" -> tr(R.string.models_selfcheck_guest_detail_camera_warn)
+            "dns_ok" -> tr(R.string.models_selfcheck_guest_detail_dns_ok)
+            "dns_warn" -> tr(R.string.models_selfcheck_guest_detail_dns_warn)
+            "done_detail" -> tr(R.string.models_selfcheck_guest_detail_done)
+            else -> raw
+        }
+    }
 
     private fun mark(state: State) = when (state) {
         State.OK -> "✓"
@@ -103,50 +185,95 @@ internal object EnvironmentSelfCheck {
         val rootfs = paths.rootfsDir
 
         out += if (rootfs.isDirectory) {
-            Item("根文件系统", State.OK, rootfs.path)
+            Item(tr(R.string.models_selfcheck_item_rootfs), State.OK, rootfs.path)
         } else {
-            Item("根文件系统", State.FAIL, "缺失：${rootfs.path}")
+            Item(
+                tr(R.string.models_selfcheck_item_rootfs),
+                State.FAIL,
+                tr(R.string.models_selfcheck_detail_missing, rootfs.path),
+            )
         }
 
         val loader = File(base, "husk/libld.so")
         val loaderHash = sha256(loader)
         out += when {
-            loaderHash == null -> Item("加载器", State.FAIL, "缺失：${loader.path}")
-            loaderHash == HuskRuntime.LOADER_SHA256 -> Item("加载器", State.OK, loaderHash.take(12))
+            loaderHash == null -> Item(
+                tr(R.string.models_selfcheck_item_loader),
+                State.FAIL,
+                tr(R.string.models_selfcheck_detail_missing, loader.path),
+            )
+            loaderHash == HuskRuntime.LOADER_SHA256 ->
+                Item(tr(R.string.models_selfcheck_item_loader), State.OK, loaderHash.take(12))
             else -> Item(
-                "加载器", State.FAIL,
-                "不是本版该有的那个：${loaderHash.take(12)} ≠ ${HuskRuntime.LOADER_SHA256.take(12)}",
+                tr(R.string.models_selfcheck_item_loader), State.FAIL,
+                tr(
+                    R.string.models_selfcheck_detail_loader_mismatch,
+                    loaderHash.take(12),
+                    HuskRuntime.LOADER_SHA256.take(12),
+                ),
             )
         }
 
         val libcHash = sha256(File(rootfs, "usr/lib/aarch64-linux-gnu/libc.so.6"))
         out += when (libcHash) {
-            null -> Item("guest libc", State.FAIL, "缺失")
-            HuskRuntime.LIBC_PATCHED_SHA256 -> Item("guest libc", State.OK, "自编译补丁版")
-            else -> Item("guest libc", State.FAIL, "不是补丁版（${libcHash.take(12)}）：fork 会死在 seccomp")
+            null -> Item(
+                tr(R.string.models_selfcheck_item_guest_libc),
+                State.FAIL,
+                tr(R.string.models_selfcheck_detail_missing_plain),
+            )
+            HuskRuntime.LIBC_PATCHED_SHA256 -> Item(
+                tr(R.string.models_selfcheck_item_guest_libc),
+                State.OK,
+                tr(R.string.models_selfcheck_detail_libc_patched),
+            )
+            else -> Item(
+                tr(R.string.models_selfcheck_item_guest_libc),
+                State.FAIL,
+                tr(R.string.models_selfcheck_detail_libc_unpatched, libcHash.take(12)),
+            )
         }
 
         val warm = HuskRuntime.cacheWarmValid(base)
         out += if (warm) {
-            Item("速度缓存", State.OK, "预热已完成，本会话三层全开（NR_PERF_CACHE=7）")
+            Item(
+                tr(R.string.models_selfcheck_item_speed_cache),
+                State.OK,
+                tr(R.string.models_selfcheck_detail_cache_warm),
+            )
         } else {
-            Item("速度缓存", State.WARN, "还没预热：首启故意关缓存（防 139），重开一次桌面即开")
+            Item(
+                tr(R.string.models_selfcheck_item_speed_cache),
+                State.WARN,
+                tr(R.string.models_selfcheck_detail_cache_cold),
+            )
         }
 
         val mime = File(rootfs, "home/${username(context)}/.config/mimeapps.list")
         out += if (mime.isFile) {
             val html = mime.readLines().firstOrNull { it.startsWith("text/html=") }
                 ?.removePrefix("text/html=")?.trim()
-            Item("默认浏览器", State.OK, html ?: "没写 text/html（交给系统默认）")
+            Item(
+                tr(R.string.models_selfcheck_item_default_browser),
+                State.OK,
+                html ?: tr(R.string.models_selfcheck_detail_browser_html),
+            )
         } else {
-            Item("默认浏览器", State.SKIP, "还没有 mimeapps.list（新容器，正常）")
+            Item(
+                tr(R.string.models_selfcheck_item_default_browser),
+                State.SKIP,
+                tr(R.string.models_selfcheck_detail_mime_missing),
+            )
         }
 
         val gpu = File(rootfs, "etc/husk/gpu-model")
         out += if (gpu.isFile) {
-            Item("GPU 型号", State.OK, gpu.readText().trim())
+            Item(tr(R.string.models_selfcheck_item_gpu_model), State.OK, gpu.readText().trim())
         } else {
-            Item("GPU 型号", State.WARN, "没有 /etc/husk/gpu-model（初始化没跑到 GPU 这一步？）")
+            Item(
+                tr(R.string.models_selfcheck_item_gpu_model),
+                State.WARN,
+                tr(R.string.models_selfcheck_detail_gpu_model_missing),
+            )
         }
         return out
     }
@@ -175,81 +302,81 @@ internal object EnvironmentSelfCheck {
     private val GUEST_SCRIPT: String = """
         # 1 lstat 软链语义：2026-12-05 的父目录缓存回归就是从这条挂的
         if [ -h /usr/bin/soffice ]; then
-          printf 'CK|ok|lstat 软链|dash [ -h ] 认得出 /usr/bin/soffice 是软链\n'
+          printf 'CK|ok|lstat_link|lstat_link_ok\n'
         else
-          printf 'CK|fail|lstat 软链|dash [ -h ] 返回假：父目录缓存快路又把 NOFOLLOW 吃掉了\n'
+          printf 'CK|fail|lstat_link|lstat_link_fail\n'
         fi
         # 2 /sdcard 上的 .. 折叠 + mkdir -p
         if mkdir -p /sdcard/Android/data/com.linuxhub.myth/files/tmp/selfcheck 2>/dev/null; then
           if [ -d /sdcard/Android/data/com.linuxhub.myth/files/tmp/selfcheck ]; then
-            printf 'CK|ok|共享存储写入|/sdcard 下 mkdir -p 真的建出来了\n'
+            printf 'CK|ok|sdcard_write|sdcard_ok\n'
           else
-            printf 'CK|fail|共享存储写入|mkdir 返回 0 但目录不存在（.. 折叠又坏了）\n'
+            printf 'CK|fail|sdcard_write|sdcard_fail\n'
           fi
         else
-          printf 'CK|warn|共享存储写入|/sdcard 不可写（未授权存储权限？）\n'
+          printf 'CK|warn|sdcard_write|sdcard_warn\n'
         fi
         # 3 env -i 后是否还活着（Android seccomp 那条）
         if env -i /bin/sh -c 'exit 0' >/dev/null 2>&1; then
-          printf 'CK|ok|env -i|清空环境后子进程仍能起（Bad system call 没回来）\n'
+          printf 'CK|ok|env_i|env_i_ok\n'
         else
-          printf 'CK|fail|env -i|清空环境后子进程被打死（159 / Bad system call）\n'
+          printf 'CK|fail|env_i|env_i_fail\n'
         fi
         # 4 exec 策略日志
         if [ -f /tmp/nr-execpolicy.log ]; then
-          tail -1 /tmp/nr-execpolicy.log | sed 's/^/CK|ok|exec 策略|最新一条：/'
+          tail -1 /tmp/nr-execpolicy.log | sed 's/^/CK|ok|exec_policy|exec_policy_latest:/'
         else
-          printf 'CK|skip|exec 策略|还没跑过 Chromium 系程序，没有注入日志\n'
+          printf 'CK|skip|exec_policy|exec_policy_skip\n'
         fi
         # 5 CodeBuddy Code
         if command -v codebuddy >/dev/null 2>&1; then
-          codebuddy --version 2>/dev/null | head -1 | sed 's/^/CK|ok|CodeBuddy|/'
+          codebuddy --version 2>/dev/null | head -1 | sed 's/^/CK|ok|codebuddy|/'
         else
-          printf 'CK|warn|CodeBuddy|没有 /usr/local/bin/codebuddy（离线资产没装？）\n'
+          printf 'CK|warn|codebuddy|codebuddy_missing\n'
         fi
         # 6 sudo
         if sudo -n true 2>/dev/null; then
-          printf 'CK|ok|sudo|免密可用\n'
+          printf 'CK|ok|sudo|sudo_ok\n'
         else
-          printf 'CK|warn|sudo|不可用（apt 安装会失败）\n'
+          printf 'CK|warn|sudo|sudo_warn\n'
         fi
         # 7 图形会话
         if [ -S /tmp/runtime-husk/wayland-0 ]; then
-          printf 'CK|ok|Wayland|/tmp/runtime-husk/wayland-0 在\n'
+          printf 'CK|ok|wayland|wayland_ok\n'
         else
-          printf 'CK|skip|Wayland|桌面没在跑（从 App 里进一次桌面再测）\n'
+          printf 'CK|skip|wayland|wayland_skip\n'
         fi
         if pgrep -x gnome-shell >/dev/null 2>&1; then
-          printf 'CK|ok|桌面进程|gnome-shell 在跑\n'
+          printf 'CK|ok|desktop_process|desktop_ok\n'
         else
-          printf 'CK|skip|桌面进程|gnome-shell 没在跑\n'
+          printf 'CK|skip|desktop_process|desktop_skip\n'
         fi
         # 8 音频
         if pgrep -x pulseaudio >/dev/null 2>&1; then
-          printf 'CK|ok|音频|pulseaudio 在跑\n'
+          printf 'CK|ok|audio|audio_ok\n'
         else
-          printf 'CK|warn|音频|pulseaudio 没在跑（会没声音）\n'
+          printf 'CK|warn|audio|audio_warn\n'
         fi
         # 9 GPU 节点
         if [ -e /dev/kgsl-3d0 ]; then
-          printf 'CK|ok|GPU 节点|/dev/kgsl-3d0 可访问\n'
+          printf 'CK|ok|gpu_node|gpu_node_ok\n'
         else
-          printf 'CK|warn|GPU 节点|没有 /dev/kgsl-3d0（软件渲染）\n'
+          printf 'CK|warn|gpu_node|gpu_node_warn\n'
         fi
         # 10 相机节点
         if ls /dev/video* >/dev/null 2>&1; then
-          printf 'CK|ok|相机节点|/dev/video* 有设备\n'
+          printf 'CK|ok|camera_node|camera_ok\n'
         else
-          printf 'CK|warn|相机节点|没有 /dev/video*（相机应用会打不开）\n'
+          printf 'CK|warn|camera_node|camera_warn\n'
         fi
         # 11 DNS
         if getent hosts registry.npmjs.org >/dev/null 2>&1; then
-          printf 'CK|ok|DNS|registry.npmjs.org 可解析\n'
+          printf 'CK|ok|dns|dns_ok\n'
         else
-          printf 'CK|warn|DNS|解析失败（npm/CodeBuddy 联网会挂）\n'
+          printf 'CK|warn|dns|dns_warn\n'
         fi
         # 12 磁盘余量
-        df -h / | tail -1 | sed 's/^/CK|ok|磁盘|/'
-        printf 'CK|ok|自检结束|guest 脚本跑完\n'
+        df -h / | tail -1 | sed 's/^/CK|ok|disk|/'
+        printf 'CK|ok|done|done_detail\n'
     """.trimIndent()
 }

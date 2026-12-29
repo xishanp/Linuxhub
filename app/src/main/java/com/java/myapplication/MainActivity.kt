@@ -136,6 +136,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.L10n
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.DesktopForegroundNotification
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.linux.ContainerAssetUpdateResult
@@ -170,6 +172,10 @@ private val MainText: Color get() = AppleInk
 private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD, LAB_CHROMIUM_GPU }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L10n.wrap(newBase))
+    }
+
     private lateinit var containerManager: LinuxContainerManager
     private val desktopRequestToken = mutableIntStateOf(0)
     private val containerAssetUpdate = mutableStateOf<ContainerAssetUpdateResult?>(null)
@@ -532,7 +538,7 @@ class MainActivity : ComponentActivity() {
                         savedUsername = containerManager.loadConfig()?.username
                             ?: containerManager.loadInitializationState()?.username.orEmpty(),
                         interruptedMessage = containerManager.loadInitializationState()?.let {
-                            it.failedMessage ?: "上次初始化还没有完成，输入密码后可以继续"
+                            it.failedMessage ?: tr(R.string.main_init_interrupted_message)
                         },
                         forceTerminalOnLaunch = forceTerminalOnLaunch,
                         desktopRequestToken = desktopRequestToken.intValue,
@@ -567,7 +573,7 @@ class MainActivity : ComponentActivity() {
                     .onFailure { Log.e("LinuxHubRuntime", "键盘拦截绑定失败", it) }
                 runOnUiThread(onComplete)
             }.onFailure { error ->
-                runOnUiThread { onFailure(error.message ?: "初始化失败") }
+                runOnUiThread { onFailure(error.message ?: tr(R.string.main_init_failed_fallback)) }
             }
         }.start()
     }
@@ -744,7 +750,7 @@ private fun SetupApp(
     var password by remember { mutableStateOf("") }
     var progress by remember { mutableIntStateOf(0) }
     var progressFraction by remember { mutableFloatStateOf(0f) }
-    var progressMessage by remember { mutableStateOf("正在准备初始化") }
+    var progressMessage by remember { mutableStateOf(tr(R.string.main_progress_preparing_init)) }
     var installationTasks by remember { mutableStateOf(emptyList<InstallationTaskProgress>()) }
     var error by remember { mutableStateOf(interruptedMessage) }
 
@@ -754,7 +760,7 @@ private fun SetupApp(
         error = null
         progress = 5
         progressFraction = 0.05f
-        progressMessage = "正在准备 Ubuntu"
+        progressMessage = tr(R.string.main_progress_preparing_ubuntu)
         installationTasks = emptyList()
         page = SetupPage.INSTALLING
         initialize(
@@ -776,7 +782,7 @@ private fun SetupApp(
                 page = SetupPage.COMPLETE
             },
             { message ->
-                error = "$message\n构建：${apkBuildStamp(context)}"
+                error = tr(R.string.main_error_with_build, message, apkBuildStamp(context))
                 // 系统层/桌面层已经可用就让人进去用，报错挂到首页的「未完成初始化」上；
                 // 真的什么都没落盘才退回账号页。
                 if (terminalManager.hasUsableSystem()) {
@@ -792,7 +798,7 @@ private fun SetupApp(
     fun startInitialization(user: String, pass: String) {
         val profile = selectedGpuProfile
         if (profile == null) {
-            error = "请选择手机芯片对应的 GPU 线路"
+            error = tr(R.string.main_error_select_gpu_route)
             page = SetupPage.PERMISSIONS
             return
         }
@@ -853,12 +859,12 @@ private fun SetupApp(
     val homeStatusAction: (() -> Unit)?
     when {
         homeInitIssue != null -> {
-            homeStatusText = "未完成初始化"
+            homeStatusText = tr(R.string.main_home_status_incomplete)
             homeStatusColor = HomeWarning
             homeStatusAction = { page = SetupPage.REPAIR }
         }
         homeCacheRestartHint -> {
-            homeStatusText = "需重开桌面"
+            homeStatusText = tr(R.string.main_home_status_restart_needed)
             homeStatusColor = HomeWarning
             homeStatusAction = {
                 runCatching { homeCacheHintFile.delete() }
@@ -867,12 +873,12 @@ private fun SetupApp(
             }
         }
         homeInitialized -> {
-            homeStatusText = "已初始化"
+            homeStatusText = tr(R.string.main_home_status_initialized)
             homeStatusColor = HomeReady
             homeStatusAction = null
         }
         else -> {
-            homeStatusText = "待初始化"
+            homeStatusText = tr(R.string.main_home_status_pending)
             homeStatusColor = HomeWarning
             homeStatusAction = { page = SetupPage.REPAIR }
         }
@@ -1250,25 +1256,25 @@ private fun SetupApp(
                 } else {
                 LinuxHubPageHeaderOverlay(
                     title = when (page) {
-                        SetupPage.ABOUT -> "关于 LinuxHub"
-                        SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) "传输" else "文件传输"
-                        SetupPage.USB_DESKTOP -> "USB 连接"
-                        SetupPage.LAN_DESKTOP -> "局域网"
-                        SetupPage.LABS -> "实验室"
-                        SetupPage.LAB_NATIVE_APPS -> "原生 APK 应用"
-                        SetupPage.LAB_NATIVE_APP_PICKER -> "选择应用"
-                        SetupPage.LAB_GUEST_APPS -> "独立应用模式"
-                        SetupPage.LAB_GUEST_APP_PICKER -> "选择应用"
-                        SetupPage.LAB_ANDROID_BRIDGE -> "安卓直通"
-                        SetupPage.LAB_STAGE_MANAGER -> "台前调度"
-                        SetupPage.LAB_ISLAND -> "上岛"
-                        SetupPage.LAB_TAP_KEYBOARD -> "点按即弹键盘"
-                        SetupPage.LAB_CHROMIUM_GPU -> "Chromium 硬件加速"
-                        SetupPage.SETTINGS -> "LinuxHub 设置"
-                        SetupPage.APPEARANCE -> "外观"
+                        SetupPage.ABOUT -> tr(R.string.main_title_about)
+                        SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) tr(R.string.m3_tab_transfer) else tr(R.string.main_title_file_transfer)
+                        SetupPage.USB_DESKTOP -> tr(R.string.main_title_usb_desktop)
+                        SetupPage.LAN_DESKTOP -> tr(R.string.main_title_lan_desktop)
+                        SetupPage.LABS -> tr(R.string.main_title_labs)
+                        SetupPage.LAB_NATIVE_APPS -> tr(R.string.main_title_lab_native_apps)
+                        SetupPage.LAB_NATIVE_APP_PICKER -> tr(R.string.main_title_select_app)
+                        SetupPage.LAB_GUEST_APPS -> tr(R.string.main_title_lab_guest_apps)
+                        SetupPage.LAB_GUEST_APP_PICKER -> tr(R.string.main_title_select_app)
+                        SetupPage.LAB_ANDROID_BRIDGE -> tr(R.string.main_title_lab_android_bridge)
+                        SetupPage.LAB_STAGE_MANAGER -> tr(R.string.main_title_lab_stage_manager)
+                        SetupPage.LAB_ISLAND -> tr(R.string.main_title_lab_island)
+                        SetupPage.LAB_TAP_KEYBOARD -> tr(R.string.main_title_lab_tap_keyboard)
+                        SetupPage.LAB_CHROMIUM_GPU -> tr(R.string.main_title_lab_chromium_gpu)
+                        SetupPage.SETTINGS -> tr(R.string.main_title_settings)
+                        SetupPage.APPEARANCE -> tr(R.string.main_title_appearance)
                         SetupPage.APPEARANCE_CROP -> {
                             val cropKind = remember(page) { AppearanceCropSession.current?.kind }
-                            if (cropKind == AppearanceCropKind.AVATAR) "裁剪头像" else "裁剪壁纸"
+                            if (cropKind == AppearanceCropKind.AVATAR) tr(R.string.main_title_appearance_crop_avatar) else tr(R.string.main_title_appearance_crop_wallpaper)
                         }
                         else -> ""
                     },
@@ -1527,10 +1533,10 @@ private fun PermissionPage(
     onContinue: () -> Unit,
 ) {
     PageFrame(currentStep = 1, compact = true, bleedBottom = true) {
-        Text("运行准备", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.main_permissions_title), fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
-            "初始化会部署 Husk Linux 用户态与 GNOME 46 桌面，并按这台设备的芯片自动匹配图形加速路线。权限可以稍后补，但文件访问是开始初始化的必要条件。",
+            tr(R.string.main_permissions_intro),
             color = MainText.copy(alpha = 0.78f),
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -1556,10 +1562,10 @@ private fun PermissionPage(
                     )
                 }
         ) {
-            Text("内置组件", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.main_permissions_builtin_heading), color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "下面这些随初始化直接部署，不需要联网下载。",
+                tr(R.string.main_permissions_builtin_desc),
                 color = MainText.copy(alpha = 0.68f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -1567,23 +1573,23 @@ private fun PermissionPage(
             Spacer(Modifier.height(7.dp))
             PermissionCard(
                 title = "CodeBuddy Code CLI",
-                detail = "内置官方 npm 发行版，通过 Node.js 22 运行，装在 /opt/codebuddy-code",
+                detail = tr(R.string.main_permissions_codebuddy_detail),
                 passed = true,
-                action = "内置",
+                action = tr(R.string.main_permissions_builtin_badge),
                 onAction = {},
             )
             Spacer(Modifier.height(12.dp))
-            Text("GPU 加速", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.main_permissions_gpu_heading), color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "选择这台设备对应的芯片即可，驱动由 Husk 按芯片匹配。任何路线跑不起来都会显式回退，不会把软件渲染冒充成硬件加速。",
+                tr(R.string.main_permissions_gpu_desc),
                 color = MainText.copy(alpha = 0.68f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "请按手机芯片手动选择线路，不会替你自动猜测。",
+                tr(R.string.main_permissions_gpu_manual_desc),
                 color = MainText.copy(alpha = 0.68f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -1603,61 +1609,61 @@ private fun PermissionPage(
                 onClick = { onGpuProfileSelected(GpuProfile.MEDIATEK) },
             )
             Spacer(Modifier.height(12.dp))
-            Text("运行权限", color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.main_permissions_runtime_heading), color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "所有文件访问",
-                detail = "安装系统文件、共享目录、桌面资源与相册路径",
+                title = tr(R.string.main_permissions_files_title),
+                detail = tr(R.string.main_permissions_files_detail),
                 passed = hasFileAccess,
-                action = if (hasFileAccess) "已授权" else "授权",
+                action = if (hasFileAccess) tr(R.string.main_permissions_action_granted) else tr(R.string.main_permissions_action_grant),
                 onAction = onRequestFiles,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "通知权限",
-                detail = "显示桌面运行状态和前台服务通知",
+                title = tr(R.string.main_permissions_notifications_title),
+                detail = tr(R.string.main_permissions_notifications_detail),
                 passed = notificationsEnabled,
-                action = if (notificationsEnabled) "已开启" else "去授权",
+                action = if (notificationsEnabled) tr(R.string.main_permissions_action_enabled) else tr(R.string.main_permissions_action_go_grant),
                 onAction = onRequestNotifications,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "相机",
-                detail = "桌面应用通过同 UID 硬件端点取画面",
+                title = tr(R.string.main_permissions_camera_title),
+                detail = tr(R.string.main_permissions_camera_detail),
                 passed = cameraGranted,
-                action = if (cameraGranted) "已授权" else "授权",
+                action = if (cameraGranted) tr(R.string.main_permissions_action_granted) else tr(R.string.main_permissions_action_grant),
                 onAction = onRequestHardware,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "麦克风",
-                detail = "桌面里的通话、录音与会议应用共用一个系统麦克风",
+                title = tr(R.string.main_permissions_microphone_title),
+                detail = tr(R.string.main_permissions_microphone_detail),
                 passed = microphoneGranted,
-                action = if (microphoneGranted) "已授权" else "授权",
+                action = if (microphoneGranted) tr(R.string.main_permissions_action_granted) else tr(R.string.main_permissions_action_grant),
                 onAction = onRequestHardware,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "定位",
-                detail = "把定位快照写进桌面，供地图与天气类应用读取",
+                title = tr(R.string.main_permissions_location_title),
+                detail = tr(R.string.main_permissions_location_detail),
                 passed = locationGranted,
-                action = if (locationGranted) "已授权" else "授权",
+                action = if (locationGranted) tr(R.string.main_permissions_action_granted) else tr(R.string.main_permissions_action_grant),
                 onAction = onRequestHardware,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "电池优化白名单",
-                detail = "在系统电池优化列表里手动选择 LinuxHub",
+                title = tr(R.string.main_permissions_battery_title),
+                detail = tr(R.string.main_permissions_battery_detail),
                 passed = batteryWhitelisted,
-                action = if (batteryWhitelisted) "已加入" else "去设置",
+                action = if (batteryWhitelisted) tr(R.string.main_permissions_action_joined) else tr(R.string.main_permissions_action_go_settings),
                 onAction = onRequestBattery,
             )
             Spacer(Modifier.height(7.dp))
             PermissionCard(
-                title = "键盘与快捷键",
-                detail = "桌面里的 Ctrl/C 等组合键走系统键盘拦截，需要无障碍授权",
+                title = tr(R.string.main_permissions_keyboard_title),
+                detail = tr(R.string.main_permissions_keyboard_detail),
                 passed = keyboardAccess,
-                action = if (keyboardAccess) "已开启" else "开启",
+                action = if (keyboardAccess) tr(R.string.main_permissions_action_enabled) else tr(R.string.main_permissions_action_enable),
                 onAction = onRequestKeyboard,
             )
             Spacer(Modifier.height(12.dp))
@@ -1676,10 +1682,10 @@ private fun PermissionPage(
                 ) {
                     PrimaryButton(
                         text = when {
-                            !hasFileAccess && selectedGpuProfile == null -> "请选择 GPU 线路并授权所有文件"
-                            !hasFileAccess -> "请先授权所有文件"
-                            selectedGpuProfile == null -> "请选择 GPU 线路"
-                            else -> "继续创建 Linux 用户"
+                            !hasFileAccess && selectedGpuProfile == null -> tr(R.string.main_permissions_continue_need_gpu_and_files)
+                            !hasFileAccess -> tr(R.string.main_permissions_continue_need_files)
+                            selectedGpuProfile == null -> tr(R.string.main_permissions_continue_need_gpu)
+                            else -> tr(R.string.main_permissions_continue)
                         },
                         onClick = onContinue,
                         enabled = hasFileAccess && selectedGpuProfile != null,
@@ -1726,7 +1732,7 @@ private fun GpuRouteCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (selected) "已选" else "选择",
+                    if (selected) tr(R.string.main_gpu_route_selected) else tr(R.string.main_gpu_route_select),
                     color = if (selected) Accent else AppleSecondary,
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -1808,7 +1814,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Android 上的原生 Linux 工作区",
+                text = tr(R.string.main_welcome_tagline),
                 color = MainText.copy(alpha = 0.78f),
                 fontSize = 17.sp,
                 lineHeight = 24.sp,
@@ -1816,7 +1822,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "约 1–2 分钟 · 需要 6 GB 可用空间",
+                text = tr(R.string.main_welcome_meta),
                 color = MainText.copy(alpha = 0.45f),
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -1844,7 +1850,7 @@ private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_material_arrow_forward),
-                contentDescription = "继续",
+                contentDescription = tr(R.string.main_action_continue),
                 modifier = Modifier.size(28.dp),
             )
         }
@@ -1873,7 +1879,7 @@ private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_material_arrow_forward),
-                contentDescription = "继续",
+                contentDescription = tr(R.string.main_action_continue),
                 modifier = Modifier.size(28.dp),
                 colorFilter = ColorFilter.tint(MainText.copy(alpha = if (enabled) 1f else 0.25f)),
             )
@@ -1897,8 +1903,12 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
     val failColor = AppPalette.statusDanger
     var items by remember {
         mutableStateOf(
-            listOf("husk 载入器", "可用空间", "内存").map {
-                HuskPreflight.Item(it, "检测中…", HuskPreflight.State.RUNNING)
+            listOf(
+                tr(R.string.main_env_item_loader),
+                tr(R.string.main_env_item_storage),
+                tr(R.string.main_env_item_memory),
+            ).map {
+                HuskPreflight.Item(it, tr(R.string.main_env_detail_checking), HuskPreflight.State.RUNNING)
             }
         )
     }
@@ -1930,10 +1940,10 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
                 .padding(top = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("环境检查", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.main_env_title), color = MainText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Text(
-                "只读检测，不改任何设置",
+                tr(R.string.main_env_subtitle),
                 color = MainText.copy(alpha = 0.55f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -1964,10 +1974,10 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
                         }
                         Text(
                             text = when (item.state) {
-                                HuskPreflight.State.RUNNING -> "检测中"
-                                HuskPreflight.State.OK -> "通过"
-                                HuskPreflight.State.WARN -> "注意"
-                                HuskPreflight.State.FAIL -> "不通过"
+                                HuskPreflight.State.RUNNING -> tr(R.string.main_env_state_running)
+                                HuskPreflight.State.OK -> tr(R.string.main_env_state_ok)
+                                HuskPreflight.State.WARN -> tr(R.string.main_env_state_warn)
+                                HuskPreflight.State.FAIL -> tr(R.string.main_env_state_fail)
                             },
                             color = when (item.state) {
                                 HuskPreflight.State.RUNNING -> AppleSecondary.copy(alpha = 0.7f)
@@ -1985,7 +1995,7 @@ private fun EnvCheckPage(onPassed: () -> Unit) {
             Spacer(Modifier.weight(1f))
             if (failed) {
                 Text(
-                    "这台设备暂时跑不起来 husk，先别继续初始化",
+                    tr(R.string.main_env_blocked),
                     color = failColor,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -2012,15 +2022,15 @@ private fun AccountPage(
     var exportMsg by remember { mutableStateOf<String?>(null) }
 
     PageFrame(currentStep = 1) {
-        Text("创建 Linux 用户", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.main_account_title), fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(24.dp))
-        Text("这个账户名和密码用于登录 Ubuntu，也可以安装软件。", color = MainText, fontSize = 17.sp)
+        Text(tr(R.string.main_account_intro), color = MainText, fontSize = 17.sp)
         Spacer(Modifier.height(28.dp))
         OutlinedTextField(
             value = username,
             onValueChange = { username = it.trim() },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("用户名") },
+            label = { Text(tr(R.string.main_account_username_label)) },
             singleLine = true
         )
         Spacer(Modifier.height(12.dp))
@@ -2028,7 +2038,7 @@ private fun AccountPage(
             value = password,
             onValueChange = { password = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("密码") },
+            label = { Text(tr(R.string.main_account_password_label)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -2038,7 +2048,7 @@ private fun AccountPage(
             value = confirmation,
             onValueChange = { confirmation = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("确认密码") },
+            label = { Text(tr(R.string.main_account_confirm_password_label)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -2050,13 +2060,13 @@ private fun AccountPage(
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 InlineGlassAction(
-                    text = "打包日志",
-                    onClick = { exportMsg = onExportLog() ?: "导出失败：没有找到日志文件" },
+                    text = tr(R.string.main_account_pack_logs),
+                    onClick = { exportMsg = onExportLog() ?: tr(R.string.main_account_export_no_log_file) },
                     color = Accent,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    exportMsg ?: "把日志导到「下载」目录，方便直接发出来",
+                    exportMsg ?: tr(R.string.main_account_export_hint),
                     color = MainText.copy(alpha = 0.65f),
                     fontSize = 12.sp,
                     maxLines = 2,
@@ -2066,12 +2076,12 @@ private fun AccountPage(
         }
         Spacer(Modifier.weight(1f))
         PrimaryButton(
-            text = if (shownError != null) "继续初始化" else "下一步",
+            text = if (shownError != null) tr(R.string.main_account_continue_init) else tr(R.string.main_account_next),
             onClick = {
                 localError = when {
-                    !LinuxAccount.isValidUsername(username) -> "用户名格式无效"
-                    password.length < 6 -> "密码至少需要六位"
-                    password != confirmation -> "两次输入的密码不同"
+                    !LinuxAccount.isValidUsername(username) -> tr(R.string.main_account_error_invalid_username)
+                    password.length < 6 -> tr(R.string.main_account_error_password_short)
+                    password != confirmation -> tr(R.string.main_account_error_password_mismatch)
                     else -> null
                 }
                 if (localError == null) onStart(username, password)
@@ -2126,26 +2136,26 @@ private fun InstallingPage(
         null
     }
     val recentActivityText = when {
-        activityAgeSeconds == null -> "最近活动：等待活动"
-        activityAgeSeconds <= 3L -> "最近活动：刚刚"
-        activityAgeSeconds < 60L -> "最近活动：${activityAgeSeconds} 秒前"
-        activityAgeSeconds < 3_600L -> "最近活动：${activityAgeSeconds / 60L} 分钟前"
-        else -> "最近活动：${activityAgeSeconds / 3_600L} 小时前"
+        activityAgeSeconds == null -> tr(R.string.main_installing_recent_waiting)
+        activityAgeSeconds <= 3L -> tr(R.string.main_installing_recent_just_now)
+        activityAgeSeconds < 60L -> tr(R.string.main_installing_recent_seconds, activityAgeSeconds)
+        activityAgeSeconds < 3_600L -> tr(R.string.main_installing_recent_minutes, activityAgeSeconds / 60L)
+        else -> tr(R.string.main_installing_recent_hours, activityAgeSeconds / 3_600L)
     }
     val progressText = String.format(Locale.US, "%.1f%%", shownFraction * 100f)
 
     PageFrame(currentStep = 3) {
-        Text("正在部署系统", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.main_installing_title), fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(20.dp))
         Text(
-            "系统以整包镜像解压，通常 2–3 分钟。下面会逐项显示进度，列表可以上下滑动。",
+            tr(R.string.main_installing_intro),
             color = MainText,
             fontSize = 17.sp,
             lineHeight = 27.sp,
         )
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("当前任务", color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(tr(R.string.main_installing_current_task), color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             if (tasks.isNotEmpty()) {
                 Text(
@@ -2157,7 +2167,7 @@ private fun InstallingPage(
         }
         Spacer(Modifier.height(7.dp))
         Text(
-            runningTask?.let { "正在安装 ${it.label}" } ?: message,
+            runningTask?.let { tr(R.string.main_installing_installing_task, it.label) } ?: message,
             color = MainText,
             fontSize = 17.sp,
             lineHeight = 25.sp,
@@ -2184,16 +2194,16 @@ private fun InstallingPage(
 
         if (deploymentFailed) {
             val failedSummary = failureMessage ?: failedTasks.joinToString("\n") { task ->
-                task.label + "：" + task.detail.ifBlank { "失败" }
+                tr(R.string.main_installing_task_failure_line, task.label, task.detail.ifBlank { tr(R.string.main_installing_task_failed) })
             }
             FailurePanel(
-                report = failureReportFrom(failedSummary, fallbackHeadline = "系统部署没能完成"),
+                report = failureReportFrom(failedSummary, fallbackHeadline = tr(R.string.main_installing_failed_headline)),
                 onRetry = onRetry,
                 onBack = onReturnToAccount,
             )
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("看门狗：运行中", color = AppPalette.statusGood, fontSize = 15.sp)
+                Text(tr(R.string.main_installing_watchdog_running), color = AppPalette.statusGood, fontSize = 15.sp)
                 Spacer(Modifier.weight(1f))
                 Text(recentActivityText, color = MainText.copy(alpha = 0.7f), fontSize = 14.sp)
             }
@@ -2207,10 +2217,10 @@ private fun InstallingPage(
         )
         Spacer(Modifier.height(9.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("部署进度 $progressText", color = MainText, fontSize = 14.sp)
+            Text(tr(R.string.main_installing_progress, progressText), color = MainText, fontSize = 14.sp)
             Spacer(Modifier.weight(1f))
             Text(
-                if (deploymentFailed) "可重试" else "已用时 $elapsedText",
+                if (deploymentFailed) tr(R.string.main_installing_retryable) else tr(R.string.main_installing_elapsed, elapsedText),
                 color = MainText.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
@@ -2235,11 +2245,11 @@ private fun InstallationTaskRow(task: InstallationTaskProgress) {
         InstallationTaskStatus.TIMEOUT -> "!"
     }
     val statusLabel = when (task.status) {
-        InstallationTaskStatus.PENDING -> "等待"
-        InstallationTaskStatus.RUNNING -> "安装中"
-        InstallationTaskStatus.SUCCESS -> "已安装"
-        InstallationTaskStatus.FAILED -> "失败"
-        InstallationTaskStatus.TIMEOUT -> "超时"
+        InstallationTaskStatus.PENDING -> tr(R.string.main_task_status_pending)
+        InstallationTaskStatus.RUNNING -> tr(R.string.main_task_status_running)
+        InstallationTaskStatus.SUCCESS -> tr(R.string.main_task_status_success)
+        InstallationTaskStatus.FAILED -> tr(R.string.main_task_status_failed)
+        InstallationTaskStatus.TIMEOUT -> tr(R.string.main_task_status_timeout)
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2272,13 +2282,13 @@ private fun InstallationTaskRow(task: InstallationTaskProgress) {
 @Composable
 private fun CompletePage(onEnter: () -> Unit) {
     PageFrame(currentStep = 4) {
-        Text("Husk 工作区已准备好", fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.main_complete_title), fontSize = 30.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(26.dp))
-        Text("Ubuntu、GNOME、中文环境和设备图形路线已经配置完成。", color = MainText, fontSize = 19.sp)
+        Text(tr(R.string.main_complete_subtitle), color = MainText, fontSize = 19.sp)
         Spacer(Modifier.height(18.dp))
-        Text("现在可以进入 Husk 桌面。相机、音频和传感器状态会显示在主页；未真正启动的接口不会标记为可用。", color = MainText, fontSize = 17.sp, lineHeight = 25.sp)
+        Text(tr(R.string.main_complete_detail), color = MainText, fontSize = 17.sp, lineHeight = 25.sp)
         Spacer(Modifier.weight(1f))
-        PrimaryButton("进入工作区", onClick = onEnter)
+        PrimaryButton(tr(R.string.main_complete_enter), onClick = onEnter)
     }
 }
 
@@ -2318,10 +2328,10 @@ private fun UpdateCompletePage(
         label = "updateArrowAlpha",
     )
     val countLabel = buildList {
-        if (result.added > 0) add("新增 ${result.added} 项")
-        if (result.updated > 0) add("更新 ${result.updated} 项")
-        if (result.removed > 0) add("移除 ${result.removed} 项")
-        if (isEmpty()) add("容器资源已是最新")
+        if (result.added > 0) add(tr(R.string.main_update_added, result.added))
+        if (result.updated > 0) add(tr(R.string.main_update_updated, result.updated))
+        if (result.removed > 0) add(tr(R.string.main_update_removed, result.removed))
+        if (isEmpty()) add(tr(R.string.main_update_latest))
     }.joinToString(" · ")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -2360,7 +2370,7 @@ private fun UpdateCompletePage(
                 )
                 Spacer(Modifier.height(if (shortScreen) 16.dp else 24.dp))
                 Text(
-                    text = "已更新到最新版",
+                    text = tr(R.string.main_update_title),
                     color = MainText,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
@@ -2368,7 +2378,7 @@ private fun UpdateCompletePage(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "容器资源已同步完成",
+                    text = tr(R.string.main_update_subtitle),
                     color = MainText.copy(alpha = 0.78f),
                     fontSize = 17.sp,
                     lineHeight = 24.sp,
@@ -2512,7 +2522,7 @@ private fun TerminalTopBar(
                             workspace.sessions = sessions + next
                             workspace.activeSession = next
                         }
-                        .semantics { contentDescription = "新建终端" },
+                        .semantics { contentDescription = tr(R.string.main_terminal_new_session) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -2527,7 +2537,7 @@ private fun TerminalTopBar(
                 IconButton(
                     onClick = onToggleShortcutBar,
                     modifier = Modifier.semantics {
-                        contentDescription = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键"
+                        contentDescription = if (shortcutBarVisible) tr(R.string.main_terminal_shortcut_bar_collapse) else tr(R.string.main_terminal_shortcut_bar_expand)
                     },
                 ) {
                     KeyboardGlyph(shortcutColor)
@@ -2535,7 +2545,7 @@ private fun TerminalTopBar(
             } else {
                 TerminalBarIconButton(
                     onClick = onToggleShortcutBar,
-                    description = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键",
+                    description = if (shortcutBarVisible) tr(R.string.main_terminal_shortcut_bar_collapse) else tr(R.string.main_terminal_shortcut_bar_expand),
                 ) {
                     KeyboardGlyph(shortcutColor)
                 }
@@ -2663,7 +2673,7 @@ private fun TerminalPage(
         ) {
             if (preparedLaunchSpec == null) {
                 Text(
-                    "正在准备终端…",
+                    tr(R.string.main_terminal_preparing),
                     color = Color.White,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 14.sp
@@ -2677,7 +2687,7 @@ private fun TerminalPage(
                 }
             } else {
                 Text(
-                    "Ubuntu 启动失败：${preparedLaunchSpec.exceptionOrNull()?.message}",
+                    tr(R.string.main_terminal_launch_failed, preparedLaunchSpec.exceptionOrNull()?.message ?: tr(R.string.main_unknown)),
                     modifier = Modifier.padding(16.dp),
                     color = Color.White,
                     fontFamily = FontFamily.Monospace,
@@ -2925,28 +2935,27 @@ private fun InitializationRepairPage(
             .navigationBarsPadding()
             .padding(horizontal = 22.dp, vertical = 16.dp),
     ) {
-        Text("未完成初始化", fontSize = 28.sp, color = MainText, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.main_repair_title), fontSize = 28.sp, color = MainText, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
-            "系统已经能启动，只是上面这些收尾步骤还没走完。点「重试初始化」会从断掉的那一步接着做，" +
-                "已经装好的部分不会重装；跑不通也只记一条，不会再把整台系统弄废。",
+            tr(R.string.main_repair_detail),
             color = MainText.copy(alpha = 0.8f),
             fontSize = 15.sp,
             lineHeight = 23.sp,
         )
         Spacer(Modifier.height(18.dp))
-        Text("卡住的步骤", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.main_repair_stuck_step), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
-        Text(diagnostics.completedStep ?: "未知", color = MainText, fontSize = 15.sp)
+        Text(diagnostics.completedStep ?: tr(R.string.main_unknown), color = MainText, fontSize = 15.sp)
         Spacer(Modifier.height(14.dp))
         FailurePanel(
             report = failureReportFrom(
                 diagnostics.failedMessage,
-                fallbackHeadline = "初始化卡在「" + (diagnostics.completedStep ?: "未知步骤") + "」",
+                fallbackHeadline = tr(R.string.main_repair_stuck_at, diagnostics.completedStep ?: tr(R.string.main_repair_unknown_step)),
             ),
         )
         Spacer(Modifier.height(14.dp))
-        Text("日志尾部（最近 200 行）", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.main_repair_log_tail_title), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
         Column(
             Modifier
@@ -2955,7 +2964,7 @@ private fun InitializationRepairPage(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                diagnostics.logTail.joinToString("\n").ifBlank { "日志还是空的" },
+                diagnostics.logTail.joinToString("\n").ifBlank { tr(R.string.main_repair_log_empty) },
                 color = MainText.copy(alpha = 0.72f),
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
@@ -2964,21 +2973,21 @@ private fun InitializationRepairPage(
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            InlineGlassAction(text = "重试初始化", onClick = onRetry, color = Accent)
+            InlineGlassAction(text = tr(R.string.main_repair_retry), onClick = onRetry, color = Accent)
             Spacer(Modifier.width(8.dp))
             InlineGlassAction(
-                text = "导出日志",
+                text = tr(R.string.main_repair_export_logs),
                 onClick = {
-                    exportNotice = manager.exportInitializationLogForUser()?.path ?: "导出失败"
+                    exportNotice = manager.exportInitializationLogForUser()?.path ?: tr(R.string.main_repair_export_failed)
                 },
                 color = Accent,
             )
             Spacer(Modifier.weight(1f))
-            InlineGlassAction(text = "返回", onClick = onBack, color = MainText.copy(alpha = 0.8f))
+            InlineGlassAction(text = tr(R.string.main_action_back), onClick = onBack, color = MainText.copy(alpha = 0.8f))
         }
         exportNotice?.let {
             Spacer(Modifier.height(6.dp))
-            Text("日志：$it", color = MainText.copy(alpha = 0.72f), fontSize = 12.sp)
+            Text(tr(R.string.main_repair_log_path, it), color = MainText.copy(alpha = 0.72f), fontSize = 12.sp)
         }
     }
 }
@@ -2987,4 +2996,4 @@ private fun InitializationRepairPage(
 private fun apkBuildStamp(context: Context): String = runCatching {
     val stamp = java.io.File(context.packageCodePath).lastModified()
     java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(stamp))
-}.getOrDefault("未知")
+}.getOrDefault(tr(R.string.main_unknown))

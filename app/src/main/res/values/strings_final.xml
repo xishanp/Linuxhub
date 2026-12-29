@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="final_dock_home">Home</string>
+    <string name="final_dock_terminal">Terminal</string>
+    <string name="final_dock_settings">Settings</string>
+    <string name="final_dock_open_desktop">Open desktop</string>
+    <string name="final_preview_tab">Tab %1$d</string>
+    <string name="final_preview_mode">Preview mode\n%1$s@Linuxhub:~$\u0020</string>
+    <string name="final_x11_start_timeout">X11 main thread start timed out</string>
+    <string name="final_x11_start_failed">X11 Server failed to start: %1$s</string>
+    <string name="final_x11_connection_failed">X11 connection failed: %1$s</string>
+    <string name="final_x11_continuous_frames_failed">Failed to switch continuous frame mode: %1$s</string>
+    <string name="final_session_closed">Session is closed</string>
+    <string name="final_audio_pipe_cleanup_failed">Unable to remove the audio pipe %1$s</string>
+    <string name="final_bridge_exited_on_start">Hardware bridge process exited immediately after starting</string>
+    <string name="final_vendor_hash_invalid">Invalid vendor package hash format</string>
+    <string name="final_desktop_x11_launch_missing">X11 launch entry not found in the WD session script; refusing to start</string>
+</resources>

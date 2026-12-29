@@ -41,6 +41,7 @@
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
  
     <application
+        android:name="com.doro.terminal.shell.LinuxHubApplication"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -144,7 +145,7 @@
         <service
             android:name="com.doro.terminal.shell.wd.KeyInterceptor"
             android:exported="true"
-            android:label="Husk 键盘拦截"
+            android:label="@string/husk_keyboard_interception_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FailurePanel -->
+    <string name="ui_failure_exit_label_1">1 · 通用失败（EX_SOFTWARE 级别，具体原因看上面）</string>
+    <string name="ui_failure_exit_label_2">2 · 用法错误</string>
+    <string name="ui_failure_exit_label_69">69 · EX_UNAVAILABLE（运行所需的条件不满足）</string>
+    <string name="ui_failure_exit_label_124">124 · 超时（被看门狗终止）</string>
+    <string name="ui_failure_exit_label_126">126 · 有文件但不可执行</string>
+    <string name="ui_failure_exit_label_127">127 · 找不到命令</string>
+    <string name="ui_failure_exit_label_130">130 · 被 Ctrl-C 中断</string>
+    <string name="ui_failure_exit_label_133">133 · sandbox 未通过（SIGTRAP）</string>
+    <string name="ui_failure_exit_label_134">134 · 断言失败（SIGABRT）</string>
+    <string name="ui_failure_exit_label_137">137 · 被 SIGKILL 强制结束</string>
+    <string name="ui_failure_exit_label_139">139 · 段错误（SIGSEGV）</string>
+    <string name="ui_failure_exit_label_143">143 · 被 SIGTERM 结束</string>
+    <string name="ui_failure_exit_label_159">159 · 撞到 app seccomp（SIGSYS，Bad system call）</string>
+    <string name="ui_failure_needs_69">这台机器的内核 / 安全策略不满足 Husk 运行时要求</string>
+    <string name="ui_failure_needs_133">Chromium 系要有 --no-sandbox；仍失败说明 exec 策略被 NR_EXEC_POLICY_OFF 关了</string>
+    <string name="ui_failure_needs_137">多半是内存不够，或者是会话被系统回收</string>
+    <string name="ui_failure_needs_139">guest 程序自己崩了，日志里通常有栈</string>
+    <string name="ui_failure_needs_159">程序绕过加载器直接跑真 ELF，撞上 app seccomp</string>
+    <string name="ui_failure_default_headline">出错了</string>
+    <string name="ui_failure_plain_needs">\u0020\u0020需要：%1$s</string>
+    <string name="ui_failure_plain_exit_code">\u0020\u0020退出码 %1$s</string>
+    <string name="ui_failure_plain_log">\u0020\u0020日志：%1$s</string>
+    <string name="ui_failure_needs">需要：%1$s</string>
+    <string name="ui_failure_exit_code">退出码 %1$s</string>
+    <string name="ui_failure_log">日志 %1$s</string>
+    <string name="ui_failure_copy_diagnostics">复制诊断</string>
+    <string name="ui_failure_retry">重试</string>
+    <string name="ui_failure_back">返回</string>
+    <string name="ui_failure_clip_label">LinuxHub 错误诊断</string>
+
+    <!-- AboutPage -->
+    <string name="ui_about_support_code_filename">LinuxHub-赞赏码.png</string>
+    <string name="ui_about_saved_toast">赞赏码已保存到相册</string>
+    <string name="ui_about_save_failed">保存赞赏码失败</string>
+    <string name="ui_about_save_no_permission">未授予存储权限，无法保存赞赏码</string>
+    <string name="ui_about_version">版本</string>
+    <string name="ui_about_huskwd_version">HuskWD 版本</string>
+    <string name="ui_about_project_github">项目 GitHub</string>
+    <string name="ui_about_author">作者</string>
+    <string name="ui_about_feedback">反馈</string>
+    <string name="ui_about_support_author">支持 &amp; 打赏作者</string>
+    <string name="ui_about_open_source_deps">开源依赖</string>
+    <string name="ui_about_support_body">LinuxHub 会继续保持免费、开源。\n如果它确实帮到了你，欢迎自愿赞赏作者；不打赏也完全不影响功能和更新。\n\n你的关注、反馈和分享，同样是在支持项目继续做下去。</string>
+    <string name="ui_about_tip">打赏</string>
+    <string name="ui_about_bilibili">B站官网</string>
+    <string name="ui_about_error_gallery_entry">无法创建相册条目</string>
+    <string name="ui_about_error_gallery_write">无法写入相册</string>
+    <string name="ui_about_error_gallery_finish">无法完成相册写入</string>
+    <string name="ui_about_error_gallery_dir">无法创建相册目录</string>
+    <string name="ui_about_feedback_subject">LinuxHub 反馈</string>
+
+    <!-- Key bars (desktop and terminal) -->
+    <string name="ui_key_send_escape">发送 Escape</string>
+    <string name="ui_key_send_tab">发送 Tab</string>
+    <string name="ui_key_shift_description">切换 Shift 修饰键（锁住后下一个键带 Shift）</string>
+    <string name="ui_key_send_home">发送 Home</string>
+    <string name="ui_key_dpad_up_repeat">方向键上，长按连续</string>
+    <string name="ui_key_send_end">发送 End</string>
+    <string name="ui_key_send_pgup_repeat">发送 PageUp，长按连续</string>
+    <string name="ui_key_show_keyboard">打开手机软键盘（不会收起本按键条）</string>
+    <string name="ui_key_alt_description">切换 Alt 修饰键</string>
+    <string name="ui_key_ctrl_description">切换 Ctrl 修饰键</string>
+    <string name="ui_key_send_delete">发送 Delete</string>
+    <string name="ui_key_dpad_left_repeat">方向键左，长按连续</string>
+    <string name="ui_key_dpad_down_repeat">方向键下，长按连续</string>
+    <string name="ui_key_dpad_right_repeat">方向键右，长按连续</string>
+    <string name="ui_key_send_pgdn_repeat">发送 PageDown，长按连续</string>
+    <string name="ui_key_bar_close">收起按键条</string>
+    <string name="ui_key_locked">已锁定</string>
+    <string name="ui_key_unlocked">未锁定</string>
+    <string name="ui_terminal_copy_selection">复制终端选中内容</string>
+    <string name="ui_terminal_paste">粘贴剪贴板内容</string>
+    <string name="ui_terminal_pgup_repeat">终端向上翻页，长按连续触发</string>
+    <string name="ui_terminal_home">跳到终端行首</string>
+    <string name="ui_terminal_up_repeat">终端方向键上，长按连续触发</string>
+    <string name="ui_terminal_end">跳到终端行尾</string>
+    <string name="ui_terminal_toggle_clipboard">展开复制与粘贴</string>
+    <string name="ui_terminal_pgdn_repeat">终端向下翻页，长按连续触发</string>
+    <string name="ui_terminal_left_repeat">终端方向键左，长按连续触发</string>
+    <string name="ui_terminal_down_repeat">终端方向键下，长按连续触发</string>
+    <string name="ui_terminal_right_repeat">终端方向键右，长按连续触发</string>
+    <string name="ui_terminal_show_keyboard">打开终端软键盘</string>
+
+    <!-- GuestAppActivity -->
+    <string name="ui_guest_app_fallback_title">独立应用</string>
+    <string name="ui_guest_app_no_source">没有要启动的独立应用</string>
+    <string name="ui_guest_app_none_received">没有收到要启动的 Linux 应用</string>
+    <string name="ui_guest_app_not_found">找不到已安装的 Linux 应用：%1$s</string>
+    <string name="ui_guest_app_no_exec">%1$s 的 .desktop 没有 Exec，无法启动</string>
+    <string name="ui_guest_app_launch_failed">独立应用模式没能启动</string>
+    <string name="ui_guest_app_starting">正在启动 %1$s…</string>
+    <string name="ui_guest_app_waiting_first_frame">正在等待 %1$s 首帧…</string>
+
+    <!-- DiagnosticsActivity -->
+    <string name="ui_diag_init_complete">初始化完成</string>
+    <string name="ui_diag_guest_no_desktop">找不到 .desktop：%1$s（可用 %2$d 个）</string>
+    <string name="ui_diag_guest_no_exec">%1$s 没有 Exec</string>
+    <string name="ui_about_checking">检查中…</string>
+    <string name="ui_about_up_to_date">已是最新版本</string>
+    <string name="ui_about_check_failed">检查失败，请检查网络</string>
+    <string name="update_dialog_title">发现新版本</string>
+    <string name="update_dialog_mute">不再提醒</string>
+    <string name="update_dialog_download">前往下载</string>
+    <string name="diag_network_title">LinuxHub 网络诊断</string>
+    <string name="diag_network_file_prefix">LinuxHub-网络诊断-%1$s.txt</string>
+    <string name="m3_style_section">界面风格</string>
+    <string name="m3_style_liquid">液态玻璃</string>
+    <string name="m3_style_material">Material 3</string>
+    <string name="m3_style_hint_m3">两套外观共用全部功能，切换后立即生效；头像设置在下面保持不变。</string>
+    <string name="m3_style_hint_liquid">切换到 Material 3 后，整套界面改用 Google Material 3 组件，不再显示背景壁纸。</string>
+    <string name="m3_theme_section">Material 3 主题</string>
+    <string name="m3_theme_preview">主题预览</string>
+    <string name="m3_theme_summary">%1$s主题 · %2$s</string>
+    <string name="m3_dark">深色</string>
+    <string name="m3_light">浅色</string>
+    <string name="m3_button_primary">主要按钮</string>
+    <string name="m3_button_secondary">次要按钮</string>
+    <string name="m3_section_mode">明暗模式</string>
+    <string name="m3_section_color">主题色</string>
+    <string name="m3_color_hint">动态取色读取系统壁纸配色（Android 12+ 可用，低版本自动回退紫色）；其他色为固定 M3 种子色。</string>
+    <string name="m3_color_dynamic">动态</string>
+    <string name="m3_color_purple">紫</string>
+    <string name="m3_color_blue">蓝</string>
+    <string name="m3_color_green">绿</string>
+    <string name="m3_color_teal">青</string>
+    <string name="m3_color_orange">橙</string>
+    <string name="m3_color_pink">粉</string>
+    <string name="m3_tab_home">首页</string>
+    <string name="m3_tab_terminal">终端</string>
+    <string name="m3_tab_transfer">传输</string>
+    <string name="m3_tab_settings">设置</string>
+    <string name="m3_mode_system">跟随系统</string>
+</resources>
