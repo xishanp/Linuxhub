@@ -36,6 +36,11 @@ class WdTouchInput(
     private val view: View,
     private val prefs: SharedPreferences,
     /**
+     * 读哪个偏好键决定鼠标模式。完整桌面用 [WdSettings.TOUCH_MODE]，独立应用用
+     * [WdSettings.GUEST_TOUCH_MODE]——两边各存各的，不互相改。
+     */
+    private val touchModeKey: String = WdSettings.TOUCH_MODE,
+    /**
      * 双指捏合回调：呼出/收起桌面功能键条。
      *
      * 为什么挂在触摸管线里而不是在 Compose 上加一层手势：画布是 SurfaceView，
@@ -383,7 +388,7 @@ class WdTouchInput(
     }
 
 
-    private fun mode(): String = WdSettings.touchMode(prefs)
+    private fun mode(): String = prefs.getString(touchModeKey, "1") ?: "1"
 
     private fun speedFactor(): Float =
         (WdSettings.pointerSpeedFactor(prefs).coerceIn(20, 400)) / 100f

@@ -30,7 +30,8 @@ object WdSettings {
     const val KEEP_SCREEN_ON = "keepScreenOn"                  // 默认 true
 
     // ---- 指针输入 ----
-    const val TOUCH_MODE = "touchMode"                         // 1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 1
+    const val TOUCH_MODE = "touchMode"                         // 完整桌面：1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 1
+    const val GUEST_TOUCH_MODE = "guestTouchMode"              // 独立应用：同一套取值，但和桌面各存各的
     const val SCALE_TOUCHPAD = "scaleTouchpad"                 // 默认 true
     const val STYLUS_IS_MOUSE = "stylusIsMouse"                // 默认 false
     const val POINTER_CAPTURE = "pointerCapture"               // 默认 false

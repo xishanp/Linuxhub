@@ -345,8 +345,8 @@ internal class WdIme(
 
     private fun tapKey(evdev: Int) {
         if (evdev == 0) return
-        runtime.keyEvdev(WdBridge.Input.ACTION_DOWN, evdev)
-        runtime.keyEvdev(WdBridge.Input.ACTION_UP, evdev)
+        WdKeyInput.sendRawSequenced(runtime, evdev, true)
+        WdKeyInput.sendRawSequenced(runtime, evdev, false)
     }
 
     /**
@@ -522,8 +522,9 @@ internal class WdIme(
 
         override fun performEditorAction(editorAction: Int): Boolean {
             // 软键盘上的"回车 / 搜索 / 完成"
-            WdKeyInput.sendRaw(runtime, EVDEV_ENTER, true)
-            WdKeyInput.sendRaw(runtime, EVDEV_ENTER, false)
+            // 必须走串行队列：down/up 同毫秒会被 guest 当一批吞掉（TUI 回车无效）。
+            WdKeyInput.sendRawSequenced(runtime, EVDEV_ENTER, true)
+            WdKeyInput.sendRawSequenced(runtime, EVDEV_ENTER, false)
             return true
         }
 

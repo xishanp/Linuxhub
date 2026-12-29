@@ -62,4 +62,18 @@ class DesktopKeysTest {
             seq,
         )
     }
+
+    /** 键条新增的回车键：Android 键码 66（KEYCODE_ENTER），展开为 down/up 两条。 */
+    @Test
+    fun enterKeySequenceIsDownThenUp() {
+        assertEquals(66, DesktopKeys.KEY_ENTER)
+        val seq = DesktopKeys.sequence(DesktopKeys.KEY_ENTER, shift = false, ctrl = false, alt = false)
+        assertEquals(
+            listOf(
+                DesktopKeys.Stroke(DesktopKeys.KEY_ENTER, true),
+                DesktopKeys.Stroke(DesktopKeys.KEY_ENTER, false),
+            ),
+            seq,
+        )
+    }
 }

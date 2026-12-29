@@ -23,6 +23,7 @@ internal object DesktopKeys {
     const val KEY_DPAD_LEFT = 21
     const val KEY_DPAD_RIGHT = 22
     const val KEY_FORWARD_DEL = 112
+    const val KEY_ENTER = 66
 
     data class Stroke(val keyCode: Int, val pressed: Boolean)
 

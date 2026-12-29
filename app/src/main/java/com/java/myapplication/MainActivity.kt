@@ -162,7 +162,7 @@ private val Accent: Color get() = AppleInk
 private val PageBackground: Color get() = AppleCanvas
 private val MainText: Color get() = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -841,6 +841,7 @@ private fun SetupApp(
             page == SetupPage.LAB_ANDROID_BRIDGE ||
             page == SetupPage.LAB_STAGE_MANAGER ||
             page == SetupPage.LAB_ISLAND ||
+            page == SetupPage.LAB_TAP_KEYBOARD ||
             page == SetupPage.TERMINAL ||
             page == SetupPage.ABOUT ||
             page == SetupPage.FILE_TRANSFER ||
@@ -856,6 +857,7 @@ private fun SetupApp(
             SetupPage.LAB_ANDROID_BRIDGE -> SetupPage.LAB_GUEST_APPS
             SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
             SetupPage.LAB_ISLAND -> SetupPage.LABS
+            SetupPage.LAB_TAP_KEYBOARD -> SetupPage.LABS
             SetupPage.LABS -> SetupPage.SETTINGS
             SetupPage.APPEARANCE -> SetupPage.SETTINGS
             SetupPage.APPEARANCE_CROP -> {
@@ -1096,6 +1098,7 @@ private fun SetupApp(
                     onOpenGuestApps = { page = SetupPage.LAB_GUEST_APPS },
                     onOpenStageManager = { page = SetupPage.LAB_STAGE_MANAGER },
                     onOpenIsland = { page = SetupPage.LAB_ISLAND },
+                    onOpenTapKeyboard = { page = SetupPage.LAB_TAP_KEYBOARD },
                 )
             }
             SetupPage.LAB_NATIVE_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
@@ -1129,6 +1132,9 @@ private fun SetupApp(
             }
             SetupPage.LAB_ISLAND -> SwipeBack(onBack = { page = SetupPage.LABS }) {
                 LabsIslandPage(onBack = { page = SetupPage.LABS })
+            }
+            SetupPage.LAB_TAP_KEYBOARD -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsTapKeyboardPage(onBack = { page = SetupPage.LABS })
             }
             SetupPage.FILE_TRANSFER -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 FileTransferPage { page = SetupPage.HOME }
@@ -1165,6 +1171,7 @@ private fun SetupApp(
                 page == SetupPage.LAB_ANDROID_BRIDGE ||
                 page == SetupPage.LAB_STAGE_MANAGER ||
                 page == SetupPage.LAB_ISLAND ||
+                page == SetupPage.LAB_TAP_KEYBOARD ||
                 page == SetupPage.SETTINGS ||
                 page == SetupPage.APPEARANCE ||
                 page == SetupPage.APPEARANCE_CROP
@@ -1198,6 +1205,7 @@ private fun SetupApp(
                         SetupPage.LAB_ANDROID_BRIDGE -> "安卓直通"
                         SetupPage.LAB_STAGE_MANAGER -> "台前调度"
                         SetupPage.LAB_ISLAND -> "上岛"
+                        SetupPage.LAB_TAP_KEYBOARD -> "点按即弹键盘"
                         SetupPage.SETTINGS -> "LinuxHub 设置"
                         SetupPage.APPEARANCE -> "外观"
                         SetupPage.APPEARANCE_CROP -> {
@@ -1220,6 +1228,7 @@ private fun SetupApp(
                                     SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
                                     SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
                                     SetupPage.LAB_ISLAND -> SetupPage.LABS
+                                    SetupPage.LAB_TAP_KEYBOARD -> SetupPage.LABS
                                     SetupPage.LABS -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE_CROP -> {

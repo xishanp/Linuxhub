@@ -334,7 +334,7 @@ private fun LabsBetaFootnote() {
             )
             Spacer(Modifier.height(5.dp))
             Text(
-                "原生 APK 应用仍处于 Beta 测试阶段，可能存在较多问题，当前版本会持续快速迭代；如遇异常请稍等后续版本修复。",
+                "实验区功能仍处于 Beta 测试阶段，可能存在较多 Bug，当前版本会持续快速迭代；如遇异常请稍等后续版本修复。",
                 color = XText.copy(alpha = 0.62f),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -355,6 +355,7 @@ internal fun LabsPage(
     onOpenGuestApps: () -> Unit = {},
     onOpenStageManager: () -> Unit = {},
     onOpenIsland: () -> Unit = {},
+    onOpenTapKeyboard: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val selectedCount = AndroidAppsToDesktop.selected(context).size
@@ -536,7 +537,126 @@ internal fun LabsPage(
                 }
             }
 
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenTapKeyboard,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "点按即弹键盘",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "点输入框、光标亮起后才弹系统键盘；关闭后只能手动点键盘键",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
             LabsBetaFootnote()
+        }
+    }
+}
+
+/**
+ * 实验室 · 点按即弹键盘（Beta 二级页）。
+ *
+ * 开关写进默认 SharedPreferences：开启后点输入框、文本光标亮起时才弹系统键盘，
+ * 点空白处不弹；关闭后不再自动弹，只能用键条的 ⌨ / 双击返回键。
+ * 完整桌面在触摸回调里每次实时读取，改完立刻生效。
+ * 独立应用是纯 Mutter 最小会话，拿不到文本焦点状态，不自动弹键盘。
+ */
+@Composable
+internal fun LabsTapKeyboardPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember {
+        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    }
+    var enabled by remember {
+        mutableStateOf(prefs.getBoolean("experimentalTapInputKeyboard", true))
+    }
+    BackHandler(onBack = onBack)
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 24.dp)
+        ) {
+            LinuxHubContentTopProbe()
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "点按即弹键盘",
+                            color = XText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        LabsBetaBadge()
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    LinuxHubPressable(
+                        onClick = {
+                            enabled = !enabled
+                            prefs.edit()
+                                .putBoolean("experimentalTapInputKeyboard", enabled)
+                                .apply()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        pressedScale = 0.97f,
+                    ) {
+                        GlassPane(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = continuousRoundedShape(18.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (enabled) "关闭" else "开启",
+                                    color = XText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1669,7 +1789,7 @@ internal fun LabsGuestAppsPage(
                 SettingGlassGroup {
                     ChoiceSetting(
                         "鼠标模式",
-                        "touchMode",
+                        com.doro.terminal.shell.wd.WdSettings.GUEST_TOUCH_MODE,
                         listOf("触控板" to "1", "模拟触摸" to "2", "直接触摸" to "3"),
                         prefs,
                     )
@@ -2226,15 +2346,22 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 com.doro.terminal.shell.wd.WdModLocks.shift,
                 com.doro.terminal.shell.wd.WdModLocks.ctrl,
                 com.doro.terminal.shell.wd.WdModLocks.alt,
-            ).forEach { stroke ->
-                WdKeyInput.send(
-                    wd,
-                    android.view.KeyEvent(
-                        if (stroke.pressed) android.view.KeyEvent.ACTION_DOWN
-                        else android.view.KeyEvent.ACTION_UP,
-                        stroke.keyCode,
-                    ),
-                )
+            ).let { strokes ->
+                // 同毫秒连发（down/up 同批）会被 guest 当一批吞掉 —— 软键盘回车就是这个坑。
+                // 这里逐条错开 15ms，既让回车/方向键稳，也让修饰键（Ctrl+← 等）真正生效。
+                val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                strokes.forEachIndexed { index, stroke ->
+                    handler.postDelayed({
+                        WdKeyInput.send(
+                            wd,
+                            android.view.KeyEvent(
+                                if (stroke.pressed) android.view.KeyEvent.ACTION_DOWN
+                                else android.view.KeyEvent.ACTION_UP,
+                                stroke.keyCode,
+                            ),
+                        )
+                    }, index * 15L)
+                }
             }
             // 组合键发完即弹起锁（与输入法路径共用同一份状态），并把键条高亮同步回去。
             com.doro.terminal.shell.wd.WdModLocks.clear()
@@ -2554,24 +2681,27 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                                 wd, view, prefs,
                                                 onPinch = { keyBarVisible = !keyBarVisible },
                                                 onTextInputTap = {
-                                                    // 直接触摸模式下点一下输入框：等 Wayland 客户端完成
-                                                    // focus-in、扩展把状态写出来后再弹系统输入法。
+                                                    // 原生行为：直接触摸模式下点输入框，等 Wayland 客户端完成
+                                                    // focus-in、GNOME 扩展把 text-input.state 写成 1 后再弹
+                                                    // 系统输入法。点空白处不会拿到文本焦点，因此不会弹键盘。
                                                     // 两次检查覆盖 120ms 轮询写文件的最坏延迟。
-                                                    val hostView = view
-                                                    val ctx = hostView.context
-                                                    var shown = false
-                                                    val tryShow = {
-                                                        if (!shown && hostView.isAttachedToWindow &&
-                                                            com.doro.terminal.shell.linux.SystemControlBridge
-                                                                .isTextInputFocused(ctx) &&
-                                                            !com.doro.terminal.shell.wd.WdIme.imeVisible()
-                                                        ) {
-                                                            shown = true
-                                                            showPhoneKeyboard()
+                                                    if (prefs.getBoolean("experimentalTapInputKeyboard", true)) {
+                                                        val hostView = view
+                                                        val ctx = hostView.context
+                                                        var shown = false
+                                                        val tryShow = {
+                                                            if (!shown && hostView.isAttachedToWindow &&
+                                                                com.doro.terminal.shell.linux.SystemControlBridge
+                                                                    .isTextInputFocused(ctx) &&
+                                                                !com.doro.terminal.shell.wd.WdIme.imeVisible()
+                                                            ) {
+                                                                shown = true
+                                                                showPhoneKeyboard()
+                                                            }
                                                         }
+                                                        hostView.postDelayed({ tryShow() }, 140L)
+                                                        hostView.postDelayed({ tryShow() }, 380L)
                                                     }
-                                                    hostView.postDelayed({ tryShow() }, 140L)
-                                                    hostView.postDelayed({ tryShow() }, 380L)
                                                 },
                                             )
                                             view.setOnTouchListener { v, e ->

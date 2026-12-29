@@ -1,5 +1,6 @@
 package com.doro.terminal.shell.wd
 
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent as AndroidKeyEvent
 
@@ -223,6 +224,38 @@ internal object WdKeyInput {
         )
     }
 
+    /* ── 按键串行 + down→up 最小间隔 ─────────────────────────────────────
+     *
+     * 实测（完整桌面，TUI 探针）：硬件/ADB 回车 down→up 有 4–5ms 间隔，pty 收到 0d；
+     * 软键盘回车是同一毫秒把 DOWN 和 UP 都发过来，guest 侧把这对当成一批吞掉，
+     * pty 什么都收不到 —— 表现就是终端回车不灵、TUI 菜单选了项按回车不确认。
+     * 硬件正常、软键盘坏，差别只有这个间隔。
+     *
+     * 这里用单线程队列串行发，并在同一把键的 UP 来得太快时补足间隔：
+     * 既保证顺序不亂，也让软键盘/键条的回车与硬件等价。最多多等 12ms，无感。
+     */
+    private const val MIN_KEY_GAP_MS = 12L
+    private val keyWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "husk-key-seq").apply { isDaemon = true }
+    }
+    private val lastDownAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
+    fun sendRawSequenced(runtime: WdRuntime, keyCode: Int, pressed: Boolean) {
+        if (keyCode <= 0) return
+        keyWorker.execute {
+            if (pressed) {
+                lastDownAt[keyCode] = SystemClock.elapsedRealtime()
+            } else {
+                val downAt = lastDownAt.remove(keyCode)
+                if (downAt != null) {
+                    val wait = MIN_KEY_GAP_MS - (SystemClock.elapsedRealtime() - downAt)
+                    if (wait > 0) runCatching { Thread.sleep(wait) }
+                }
+            }
+            sendRaw(runtime, keyCode, pressed)
+        }
+    }
+
     /**
      * 由输入法桥（`WdIme`）调用：一条 KeyEvent 直接按 evdev 发出，**不经任何守卫**。
      *
@@ -234,10 +267,8 @@ internal object WdKeyInput {
         if (scancode <= 0) return false
         val pressed = e.action == AndroidKeyEvent.ACTION_DOWN
         Log.i(TAG, "raw-event evdev=$scancode android=${e.keyCode} down=$pressed")
-        runtime.keyEvdev(
-            if (pressed) WdBridge.Input.ACTION_DOWN else WdBridge.Input.ACTION_UP,
-            scancode,
-        )
+        // 走串行队列：软键盘 ENTER / 方向键等的 down/up 常在同一毫秒到达（见上）。
+        sendRawSequenced(runtime, scancode, pressed)
         return true
     }
 

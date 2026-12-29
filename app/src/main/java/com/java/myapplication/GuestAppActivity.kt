@@ -86,8 +86,8 @@ class GuestAppActivity : ComponentActivity() {
         // 旧版把多个应用塞进同一个 Intent；升级后遇到这种遗留调用，拆成
         // 一应用一任务，本 Activity 不继续把多个应用跑在一个窗口里。
         if (splitLegacyMultiIntent()) return
-        // 独立应用和完整桌面共用同一套偏好键，不维护第二套 guest* 设置。
-        // 旧版 guestOrientation / guestTouchMode 只在目标键缺失时迁移一次。
+        // 窗口类偏好（全屏 / 方向 / 挖孔 / 常亮）与完整桌面共用同一套键；
+        // 鼠标模式例外：独立应用读自己的 guestTouchMode，不和桌面 touchMode 同步。
         setShowWhenLocked(false)
         val prefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
         migrateGuestLegacyPreferences(prefs)
@@ -540,21 +540,15 @@ private fun GuestAppScreen(
                         }
                     }
                     runtime?.let { wd ->
-                        // 与完整桌面共用同一个 touchMode 键：设置页改完立即生效。
+                        // 独立应用用自己的 guestTouchMode 键：和完整桌面的 touchMode 分开，互不同步。
+                        // 独立应用是纯 Mutter 最小会话，没有 GNOME Shell 扩展写
+                        // /run/linuxhub-system-control/text-input.state，拿不到文本焦点
+                        // 状态，无法判断点击处是不是输入框；这里不接 onTextInputTap，
+                        // 避免任意轻点就弹键盘。需要输入时用键条 ⌨ 唤出系统输入法。
                         val input = WdTouchInput(
                             wd, view, prefs,
+                            touchModeKey = com.doro.terminal.shell.wd.WdSettings.GUEST_TOUCH_MODE,
                             onPinch = { keyBarVisible = !keyBarVisible },
-                            onTextInputTap = {
-                                // 与完整桌面同一条 208 输入通道：轻点（直接触摸 / 模拟触摸）
-                                // 后拉起系统输入法，软键盘和语音输入才能用起来。
-                                // 独立应用是纯 Mutter 最小会话，没有 GNOME Shell 扩展写
-                                // /run/linuxhub-system-control/text-input.state，拿不到桌面
-                                // 那套文本焦点状态，所以这里不再等焦点标记，轻点即弹；
-                                // 软键盘已经在显示就交给系统自己处理，不重复请求。
-                                if (!com.doro.terminal.shell.wd.WdIme.imeVisible()) {
-                                    showKeyboard()
-                                }
-                            },
                         )
                         view.setOnTouchListener { v, e ->
                             if (e.action == MotionEvent.ACTION_DOWN) v.requestUnbufferedDispatch(e)
@@ -660,18 +654,15 @@ internal val GUEST_WINDOW_KEYS = setOf(
     "forceOrientation",
 )
 
-/** 旧独立应用页曾写入 guestOrientation / guestTouchMode；迁移到桌面统一键后删除旧键。 */
+/** 旧独立应用页的 guestOrientation 迁移到统一键；guestTouchMode 保留为独立应用自己的键。 */
 internal fun migrateGuestLegacyPreferences(prefs: SharedPreferences) {
     val edit = prefs.edit()
     var changed = false
     if (!prefs.contains("forceOrientation") && prefs.contains("guestOrientation")) {
         prefs.getString("guestOrientation", null)?.let { edit.putString("forceOrientation", it); changed = true }
     }
-    if (!prefs.contains("touchMode") && prefs.contains("guestTouchMode")) {
-        prefs.getString("guestTouchMode", null)?.let { edit.putString("touchMode", it); changed = true }
-    }
     if (prefs.contains("guestOrientation")) { edit.remove("guestOrientation"); changed = true }
-    if (prefs.contains("guestTouchMode")) { edit.remove("guestTouchMode"); changed = true }
+    // guestTouchMode 不再并进 touchMode：独立应用的鼠标模式从 208 之后独立保存。
     if (changed) edit.apply()
 }
 
