@@ -93,6 +93,13 @@ class WdRuntime(
     @Volatile private var lastSurfaceWidth = 0
     @Volatile private var lastSurfaceHeight = 0
     @Volatile private var hostPresentNewgen = false
+
+    /**
+     * 当前是否走宿主 AHB 呈现（画布 = 整个 View，黑边由 native 视口刷黑）。
+     * false = direct 路径（SurfaceFlinger 缩放 BufferQueue 缓冲，View 必须自己
+     * 摆成等比视口矩形）。UI 布局与触摸换算都按这个分叉。
+     */
+    val isHostPresent: Boolean get() = hostPresentNewgen
     private val selectionWaitStarted = AtomicBoolean(false)
     @Volatile private var selectionWaitCompleted = false
 

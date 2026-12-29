@@ -108,6 +108,25 @@ class WdTouchInput(
     private var viewW = 1f
     private var viewH = 1f
 
+    /**
+     * 桌面视口矩形（View 坐标系，等价上游 Lorie 的 `inputViewport`）。
+     *
+     * 宿主 AHB 路径下 View 永远全屏，黑边是 native 在画布里刷出来的，View 自带的
+     * 触摸坐标就包含了黑边区域。所以映射到桌面坐标前必须先减 (vpLeft, vpTop)，
+     * 再按 vpW/vpH 缩放到 desktopW/desktopH —— 这就是上游
+     * `LorieView.getInputTransform()` 的 `postTranslate(-left,-top)` +
+     * `postScale(srcW/viewportW)`。
+     *
+     * native 全屏（native 模式）时 vpLeft=vpTop=0、vpW=viewW，退化成原来的线性映射。
+     */
+    private var vpLeft = 0f
+    private var vpTop = 0f
+    private var vpW = 1f
+    private var vpH = 1f
+
+    /** 本次手势是否作废（按下点落在黑边上；触控板模式不设）。 */
+    private var gestureIgnored = false
+
     // 手势状态
     private var downTime = 0L
     private var downX = 0f
@@ -387,19 +406,35 @@ class WdTouchInput(
         }
         desktopW = dw
         desktopH = dh
+        // 与 native 同一个视口函数（WdRuntime.applyViewport → WdGeometry.viewportRect）：
+        // 渲染画到哪一块，触摸就按哪一块减偏移+缩放。
+        val r = WdGeometry.viewportRect(
+            prefs,
+            viewW.toInt().coerceAtLeast(1), viewH.toInt().coerceAtLeast(1),
+            desktopW.toInt().coerceAtLeast(1), desktopH.toInt().coerceAtLeast(1),
+        )
+        vpLeft = r[0].toFloat()
+        vpTop = r[1].toFloat()
+        vpW = (r[2] - r[0]).coerceAtLeast(1).toFloat()
+        vpH = (r[3] - r[1]).coerceAtLeast(1).toFloat()
         // HUSK_DIAG: 指针映射诊断——一次把 view / 桌面 / 设置全打出来，
         // 用来判定“指针只能到屏幕中间”是哪个数少了一半。
         Log.i(TAG, "geom view=${viewW.toInt()}x${viewH.toInt()} " +
             "status=${st.width}x${st.height} " +
             "desktop=${desktopW.toInt()}x${desktopH.toInt()} " +
+            "vp=[${vpLeft.toInt()},${vpTop.toInt()} ${vpW.toInt()}x${vpH.toInt()}] " +
             "mode=${mode()} scaleTouchpad=${WdSettings.scaleTouchpad(prefs)} " +
             "speed=${speedFactor()} resMode=${WdSettings.displayResolutionMode(prefs)} " +
             "displayScale=${WdSettings.displayScale(prefs)} " +
             "exact=${WdSettings.displayResolutionExact(prefs)}")
     }
 
-    private fun toDesktopX(x: Float): Float = x * desktopW / viewW
-    private fun toDesktopY(y: Float): Float = y * desktopH / viewH
+    /** 触摸点是否落在桌面视口内（黑边不算）。 */
+    private fun insideViewport(x: Float, y: Float): Boolean =
+        x >= vpLeft && x < vpLeft + vpW && y >= vpTop && y < vpTop + vpH
+
+    private fun toDesktopX(x: Float): Float = (x - vpLeft) * desktopW / vpW
+    private fun toDesktopY(y: Float): Float = (y - vpTop) * desktopH / vpH
     private fun clampX(x: Float): Float = if (desktopW > 0f) x.coerceIn(0f, desktopW) else x
     private fun clampY(y: Float): Float = if (desktopH > 0f) y.coerceIn(0f, desktopH) else y
 
@@ -466,6 +501,9 @@ class WdTouchInput(
 
     private fun onDown(e: MotionEvent) {
         refreshGeometry()
+        // 黑边不吃触摸：模拟触摸（mode 2）按下点落在桌面视口外时整个手势作废。
+        // 触控板（mode 1）整屏都是触摸板面，本来就允许从黑边开始推指针。
+        gestureIgnored = mode() != "1" && !insideViewport(e.x, e.y)
         downTime = SystemClock.uptimeMillis()
         downX = e.x
         downY = e.y
@@ -486,11 +524,16 @@ class WdTouchInput(
         wheelY = 0f
         pinchStartSpan = 0f
         pinchFired = false
+        if (gestureIgnored) return
         view.postDelayed(longPressRunnable, longPressTimeout)
-        if (mode() != "1") runtime.moveCursorTo(toDesktopX(e.x), toDesktopY(e.y))
+        if (mode() != "1") runtime.moveCursorTo(
+            clampX(toDesktopX(e.x)),
+            clampY(toDesktopY(e.y)),
+        )
     }
 
     private fun onPointerDown(e: MotionEvent) {
+        if (gestureIgnored) return
         maxPointers = max(maxPointers, e.pointerCount)
         view.removeCallbacks(longPressRunnable)
         longPress = false
@@ -509,6 +552,7 @@ class WdTouchInput(
     }
 
     private fun onMove(e: MotionEvent) {
+        if (gestureIgnored) return
         if (e.pointerCount >= 2) {
             // 捏合优先于滚轮：捏合期间不再发任何滚轮/指针事件
             if (pinchDetected(e)) return
@@ -555,7 +599,8 @@ class WdTouchInput(
             val speed = speedFactor()
             // 与 X11 的 scaleTouchpad 同一个开关：关掉就是 1:1 像素，不按
             // 视图→桌面 的比例放大。
-            val scale = if (WdSettings.scaleTouchpad(prefs)) desktopW / viewW to desktopH / viewH else 1f to 1f
+            // 视口内 1 个屏幕像素对应 desktopW/vpW 个桌面像素（黑边不算进桌面）。
+            val scale = if (WdSettings.scaleTouchpad(prefs)) desktopW / vpW to desktopH / vpH else 1f to 1f
             runtime.moveCursorBy(
                 dx * speed * scale.first,
                 dy * speed * scale.second,
@@ -563,7 +608,11 @@ class WdTouchInput(
                 desktopH,
             )
         } else {
-            runtime.moveCursorTo(toDesktopX(e.x), toDesktopY(e.y))
+            // 模拟触摸：拖到黑边就钳在视口边缘（与上游 mapScreenPoint + clamp 一致）。
+            runtime.moveCursorTo(
+                clampX(toDesktopX(e.x)),
+                clampY(toDesktopY(e.y)),
+            )
         }
     }
 
@@ -625,6 +674,16 @@ class WdTouchInput(
 
     private fun onUp(e: MotionEvent) {
         view.removeCallbacks(longPressRunnable)
+        if (gestureIgnored) {
+            gestureIgnored = false
+            moved = false
+            longPress = false
+            dragging = false
+            scrolling = false
+            suppressPointer = false
+            maxPointers = 0
+            return
+        }
         val quick = SystemClock.uptimeMillis() - downTime < longPressTimeout
 
         when {
@@ -668,6 +727,7 @@ class WdTouchInput(
     private fun onCancel() {
         view.removeCallbacks(longPressRunnable)
         releaseHeldButton()
+        gestureIgnored = false
         moved = false
         longPress = false
         scrolling = false
@@ -711,16 +771,24 @@ class WdTouchInput(
     private var rawTapMoved = false
     private var rawTapMultiTouch = false
 
+    /** 直接触摸：按下点落在黑边上 → 整个手势作废；黑边里落下的额外手指也单独忽略。 */
+    private var rawGestureIgnored = false
+    private val rawIgnoredIds = HashSet<Int>()
+
+    /**
+     * 直接触摸的坐标换算：先减视口偏移、再按视口尺寸缩放到桌面，最后 clamp。
+     * 拖到黑边里 = 钳在桌面边缘（上游 InputEventSender 同样是 `mapScreenPoint` 后 clamp）。
+     */
     private fun rawMapX(x: Float): Float {
         val max = desktopW.toInt().coerceAtLeast(0)
-        if (viewW <= 0f || max <= 0) return 0f
-        return (x * desktopW / viewW).toInt().coerceIn(0, max).toFloat()
+        if (vpW <= 0f || max <= 0) return 0f
+        return ((x - vpLeft) * desktopW / vpW).toInt().coerceIn(0, max).toFloat()
     }
 
     private fun rawMapY(y: Float): Float {
         val max = desktopH.toInt().coerceAtLeast(0)
-        if (viewH <= 0f || max <= 0) return 0f
-        return (y * desktopH / viewH).toInt().coerceIn(0, max).toFloat()
+        if (vpH <= 0f || max <= 0) return 0f
+        return ((y - vpTop) * desktopH / vpH).toInt().coerceIn(0, max).toFloat()
     }
 
     private fun rawFlushFrame() {
@@ -782,10 +850,23 @@ class WdTouchInput(
             rawTapDownY = e.getY(0)
             rawTapMoved = false
             rawTapMultiTouch = false
+            rawIgnoredIds.clear()
+            // 黑边不吃直接触摸：按在黑边上 = 整个手势丢弃，不发 DOWN。
+            // （和上游一致：视口外的点 `getInputTransform` 映射后落在桌面外 → 丢弃）
+            rawGestureIgnored = !insideViewport(e.getX(0), e.getY(0))
             // 上一次手势如果因 Android 丢 UP 而残留，先按最后坐标收掉，避免复用的 slot 卡死。
             if (activeIds.isNotEmpty()) {
                 endRawTouches()
             }
+            if (rawGestureIgnored) return true
+        }
+
+        if (rawGestureIgnored) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                rawGestureIgnored = false
+                rawIgnoredIds.clear()
+            }
+            return true
         }
 
         // 捏合已经呼出/收起小键盘：本次手势剩余 MOVE/UP 全部截断，
@@ -805,7 +886,7 @@ class WdTouchInput(
                 val dy = e.getY(0) - rawTapDownY
                 if (dx * dx + dy * dy > touchSlop * touchSlop) rawTapMoved = true
             }
-            if (rawPinchDetected(e)) {
+            if (rawIgnoredIds.isEmpty() && rawPinchDetected(e)) {
                 val current = HashMap<Int, FloatArray>(e.pointerCount)
                 for (i in 0 until e.pointerCount) {
                     current[e.getPointerId(i)] = floatArrayOf(
@@ -825,6 +906,7 @@ class WdTouchInput(
             val present = HashSet<Int>(e.pointerCount)
             for (i in 0 until e.pointerCount) {
                 val id = e.getPointerId(i)
+                if (rawIgnoredIds.contains(id)) continue
                 present.add(id)
                 val viewX = e.getX(i)
                 val viewY = e.getY(i)
@@ -863,6 +945,15 @@ class WdTouchInput(
                         }
                         rawPinchFired = false
                     }
+                    if (action == MotionEvent.ACTION_POINTER_DOWN &&
+                        !insideViewport(e.getX(index), e.getY(index))
+                    ) {
+                        // 落在黑边上的额外手指不送进桌面（也不进 activeIds，
+                        // 否则它的 UP 会把一个不存在的 slot 收掉）。
+                        rawIgnoredIds.add(id)
+                        rawFlushFrame()
+                        return true
+                    }
                     activeIds.add(id)
                     rawLastPos[id] = floatArrayOf(x, y)
                     runtime.touchDown(x, y, id)
@@ -870,6 +961,18 @@ class WdTouchInput(
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (rawIgnoredIds.remove(id)) {
+                        // 被忽略的手指不发任何事件；但 CANCEL 仍要把其余按下中的手指收掉。
+                        if (action == MotionEvent.ACTION_CANCEL) {
+                            endRawTouches()
+                            resetRawPinchState()
+                            rawIgnoredIds.clear()
+                            rawGestureIgnored = false
+                            rawFrameDirty = true
+                        }
+                        rawFlushFrame()
+                        return true
+                    }
                     activeIds.remove(id)
                     rawLastPos.remove(id)
                     // InputEventSender.sendTouchEvent(): End 之前先发同坐标 Update，
@@ -887,6 +990,8 @@ class WdTouchInput(
                         // 防止 Anland 的 touch slot 泄漏。
                         endRawTouches()
                         resetRawPinchState()
+                        rawIgnoredIds.clear()
+                        rawGestureIgnored = false
                     }
                 }
             }

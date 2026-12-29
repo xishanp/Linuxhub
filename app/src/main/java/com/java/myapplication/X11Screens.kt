@@ -2422,26 +2422,27 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
             // 这样 serverReady 翻转时视频不会重建或重播。
             !serverReady -> Unit
             !desktopFrameReady && transport.backend != com.doro.terminal.shell.wd.WdRuntime.BACKEND -> Unit
-            else -> BoxWithConstraints(
+            else -> androidx.compose.foundation.layout.Box(
                 modifier = Modifier.fillMaxSize().background(Color.Black),
-                contentAlignment = Alignment.Center,
             ) {
-                // 桌面缓冲按设置分辨率出图；SurfaceView 本身只占等比视口，
-                // 余下区域由父 Box 的黑底填充。这样 direct 路径（旧 Mali / 高通）
-                // 也能真正按 exact/custom/scaled 出图并保持比例，而不是被拉满。
-                val viewportDensity = LocalDensity.current
-                val parentPxW = constraints.maxWidth
-                val parentPxH = constraints.maxHeight
-                val (deskPxW, deskPxH) = com.doro.terminal.shell.wd.WdGeometry.desktopSize(
-                    prefs, parentPxW, parentPxH,
-                )
-                val vp = com.doro.terminal.shell.wd.WdGeometry.viewportRect(
-                    prefs, parentPxW, parentPxH, deskPxW, deskPxH,
-                )
-                val surfaceW = (vp[2] - vp[0]).coerceAtLeast(1)
-                val surfaceH = (vp[3] - vp[1]).coerceAtLeast(1)
+                // SurfaceView 永远铺满 Compose 这一层，摆放由 WdDesktopLayout 用
+                // onLayout 拿到的真实宽高决定（不碰 Compose 约束）：
+                //   · 宿主 AHB 路径：View 全屏，黑边由 native 视口在画布里刷出来；
+                //   · direct 路径：View 摆成等比视口矩形（黑边是容器底色）。
+                // 208 的 660/-660 错位就是拿旧的竖屏 Compose 约束去算尺寸+居中。
                 AndroidView(
                 factory = { ctx ->
+                    val container = com.java.myapplication.WdDesktopLayout(ctx).apply {
+                        childRectProvider = { w, h ->
+                            val wd = runtime as? com.doro.terminal.shell.wd.WdRuntime
+                            if (wd == null || wd.isHostPresent) {
+                                null
+                            } else {
+                                val (dw, dh) = com.doro.terminal.shell.wd.WdGeometry.desktopSize(prefs, w, h)
+                                com.doro.terminal.shell.wd.WdGeometry.viewportRect(prefs, w, h, dw, dh)
+                            }
+                        }
+                    }
                     LorieView(ctx).also { view ->
                         lorieView = view
                         if (runtime is com.doro.terminal.shell.wd.WdRuntime) {
@@ -2529,6 +2530,9 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                                 attachedW = view.width
                                                 attachedH = view.height
                                                 attachedPortrait = portrait
+                                                // 首次 layout 时还不知道是 host-AHB 还是 direct
+                                                // （attach 之后才定），按真实模式再排一次。
+                                                container.post { container.requestLayout() }
                                             } else {
                                                 // 失败不能把 Surface 记成已附加，否则后续
                                                 // surfaceChanged/layout 回调会被 same 分支吞掉。
@@ -2615,12 +2619,11 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                 error = it.message ?: "桌面画面绑定失败"
                             }
                         }
+                        container.addDesktopView(view)
                     }
+                    container
                 },
-                modifier = Modifier.size(
-                    with(viewportDensity) { surfaceW.toDp() },
-                    with(viewportDensity) { surfaceH.toDp() },
-                ),
+                modifier = Modifier.fillMaxSize(),
             )
             }
         }
