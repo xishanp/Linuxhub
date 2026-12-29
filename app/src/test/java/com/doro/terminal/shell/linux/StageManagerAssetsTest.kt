@@ -1,6 +1,5 @@
 package com.doro.terminal.shell.linux
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,20 +15,6 @@ class StageManagerAssetsTest {
             .readText()
         assertTrue(sessionMode.contains("\"$extensionUuid\""))
         assertTrue(sessionMode.contains("\"tiling-assistant@ubuntu.com\""))
-    }
-
-    @Test
-    fun desktopDefaultsEnableTheStageManagerExtension() {
-        val script = File("src/main/assets/desktop/gnome/apply-ubuntu-defaults.sh")
-        val text = script.readText()
-        assertTrue(text.contains("'$extensionUuid'"))
-        assertTrue(text.contains("gsettings set org.gnome.shell enabled-extensions"))
-
-        val validation = ProcessBuilder("/bin/sh", "-n", script.path)
-            .redirectErrorStream(true)
-            .start()
-        val diagnostics = validation.inputStream.bufferedReader().use { it.readText() }
-        assertEquals(diagnostics, 0, validation.waitFor())
     }
 
     @Test

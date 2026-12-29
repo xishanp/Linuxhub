@@ -9,8 +9,8 @@ LinuxHub 2.0 当前主线（Myth-Cronus / versionCode 208）从一份压缩系�
 | 项目 | 当前值 |
 | --- | --- |
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
-| 大小 / Size | `1,532,213,364` B（约 1.53 GB） |
-| SHA-256 | `af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767` |
+| 大小 / Size | `1,532,213,562` B（约 1.53 GB） |
+| SHA-256 | `b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9` |
 | 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.55 |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
 | 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库（不含 Linux 侧 fcitx5 输入法） |
@@ -43,7 +43,7 @@ LinuxHub 2.0 当前主线（Myth-Cronus / versionCode 208）从一份压缩系�
 
 ## 完整 vendor 镜像构建工具（非当前发布镜像）
 
-以下文件描述可选的“重新捕获一份包含 Electron 应用的完整 vendor 镜像”构建流程，不属于当前 1.58 GB 发布镜像：
+以下文件描述可选的“重新捕获一份包含 Electron 应用的完整 vendor 镜像”构建流程，不属于当前 1.53 GB 发布镜像：
 
 - `tools/offline/build_vendor_apps.py` —— 把 VSCode、Claude Desktop、Chromium 及其依赖锁定成 vendor 归档。
 - `tools/offline/capture-rootfs-image.sh` —— 从已安装 Electron 应用的 guest 捕获完整镜像。

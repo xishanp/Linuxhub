@@ -88,14 +88,6 @@ class GnomeDesktopAssetsTest {
         }.executable)
     }
 
-    @Test fun gnomeSessionUsesNativeTerminalAndFileManagerEntries() {
-        val defaults = asset("desktop/gnome/apply-ubuntu-defaults.sh")
-        assertTrue(defaults.contains("org.gnome.Nautilus.desktop"))
-        assertTrue(defaults.contains("org.gnome.Terminal.desktop"))
-        assertFalse(defaults.contains("doro-terminal.desktop"))
-        assertFalse(defaults.contains("doro-home.desktop"))
-    }
-
     @Test fun activeGnomeAssetsHaveNoRetiredDesktopDependencies() {
         val forbidden = Regex("""(?i)xfce|thunar|plank|genmon|xfwm|xfdesktop|xfconf|doro-x11""")
         val roots = listOf(

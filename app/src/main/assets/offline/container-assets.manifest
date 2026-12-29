@@ -1,5 +1,5 @@
 # linuxhub-container-assets-v1
-revision	2026-12-28-fcitx5-glibc-lock-v1
+revision	2026-12-29-dock-defaults-v1
 file	etc/apt/preferences.d/90-linuxhub-bundled-glibc	0644	35991eb962db426bc5a975d1bfa6f551d707b514294521820d5a6c1b5c70c767
 file	etc/apt/preferences.d/90-linuxhub-no-fcitx5	0644	a89988d757f0b055a750f8c11d9bd51866e32aeedc161cd8e82969cd4b0cd6a2
 file	etc/apt/sources.list	0644	e7b1ed84ab173c99fa37f3263aa1345eb72a66ff1ec23cad126a6223144ac38f
@@ -17,15 +17,15 @@ file	home/@HOME@/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa70
 file	usr/bin/gnome-control-center	0644	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
 file	usr/lib/aarch64-linux-gnu/gnome-terminal/gschemas.compiled	0644	a5234f73de28e0f0d0e840e412ddb22d61eca564ef185f2837cbbcd9668b2a2f
 file	usr/local/bin/doro-fetch	0644	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
-file	usr/local/share/linuxhub/apply-ubuntu-defaults.sh	0644	d2fc6e905d65554cc3c21c0726404f3fefc10cb2ad0d0e837345aebff40eb7e8
 file	usr/local/share/linuxhub/codebuddy-runtime	0644	f750a40f307f121f1fdcef6a4186c8bb0bbb6a58ff2e801011c08b3573322027
 file	usr/local/share/linuxhub/fastfetch-logo.txt	0644	80b660cc584da1582d6fa41349ffc6294e814f540a748c2a4d810656f780a07c
 file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa9850641d1a996c0adb6a0b6b835d926b9b24a25ec9b4466
 file	usr/share/applications/gnome-network-panel.desktop	0644	50e3efa9cf830094f226f3a350571da00a1b98321d8cb54dd8a2e45d9317f227
 file	usr/share/applications/gnome-wifi-panel.desktop	0644	11af07b6a11e41246b1643dbe5d7483b464b7232b886f238f9464c3612fa5ab2
 file	usr/share/applications/gnome-wwan-panel.desktop	0644	3c9bd3aeb4441f0eac96e074314a71479e8efaf35c57c60f8b5a27f3423189c8
+file	usr/share/glib-2.0/schemas/10_gnome-shell.gschema.override	0644	4146c72eef4d066d2b50c250fe44edfa3df40fcbc6ac796b1ff308bd3e5ad7ed
 file	usr/share/glib-2.0/schemas/99-husk-look.gschema.override	0644	303b708b8a03b4ef5f7eec54e932ebd320070b31b51c6d90a8c18fbc8f82ebe2
-file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	aee20b049182a7b7580842df10cff24520617e77aeec6a54e07d58d9b184f7be
+file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	e90694c15a2b0a68d07afb5afedc2c05f58dc0931eee94d9eb53796bd65f5b76
 file	usr/share/glib-2.0/schemas/org.gnome.Terminal.gschema.xml	0644	b06cdeaddb2536086eef20e656d50e288b7325fa8d4326e9288f937a8da8baaf
 file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72267d145ef5bff511df20bc336ae6c21855e86e7d23a67d5eae64335297607
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js	0644	fd8497464802bfbc2a65044023ec8eb9c7837004ba4f001b60b97f417ff123f1
@@ -233,6 +233,7 @@ delete	usr/lib/aarch64-linux-gnu/libIMETable.so.1.1.5
 delete	usr/lib/aarch64-linux-gnu/libime/zh_CN.lm
 delete	usr/lib/aarch64-linux-gnu/libime/zh_CN.lm.predict
 delete	usr/libexec/fcitx5-wayland-launcher
+delete	usr/local/share/linuxhub/apply-ubuntu-defaults.sh
 delete	usr/share/applications/fcitx5-configtool.desktop
 delete	usr/share/applications/fcitx5-wayland-launcher.desktop
 delete	usr/share/applications/org.fcitx.Fcitx5.desktop

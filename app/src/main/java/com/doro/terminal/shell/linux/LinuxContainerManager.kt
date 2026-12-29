@@ -1015,8 +1015,6 @@ class LinuxContainerManager(private val context: Context) {
             "desktop/gnome/linuxhub-ubuntu-min.json",
             File(paths.rootfsDir, "usr/share/gnome-shell/modes/linuxhub-ubuntu-min.json"),
         )
-        val defaults = File(share, "apply-ubuntu-defaults.sh")
-        copyAsset("desktop/gnome/apply-ubuntu-defaults.sh", defaults)
         copyAsset(
             "desktop/gnome/linuxhub-system-bus.conf",
             File(share, "linuxhub-system-bus.conf"),
@@ -3568,9 +3566,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1532213364L
+        private const val SYSTEM_IMAGE_SIZE = 1532213562L
         private const val SYSTEM_IMAGE_SHA256 =
-            "af203ed0b8d70ed450b742c115fdc33a1890a8e45ba406266eb69dc5dc13b767"
+            "b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =

@@ -156,7 +156,7 @@ def check_image(lock: dict) -> None:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2026-12-28-fcitx5-glibc-lock-v1" in lines, "bad container delta revision")
+    require("revision\t2026-12-29-dock-defaults-v1" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
