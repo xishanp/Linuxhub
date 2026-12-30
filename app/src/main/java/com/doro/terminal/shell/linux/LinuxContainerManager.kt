@@ -551,6 +551,12 @@ class LinuxContainerManager(private val context: Context) {
         fun isHuskSuWrapper(file: File): Boolean = runCatching {
             file.isFile && file.length() < 512 && file.readText().contains("husk-su")
         }.getOrDefault(false)
+        fun isHuskUsermgrWrapper(file: File): Boolean = runCatching {
+            file.isFile && file.length() < 512 && file.readText().contains("husk-usermgr")
+        }.getOrDefault(false)
+        // `passwd` 和 su/sudo 一样会被 installShadowTools() 换成 husk-usermgr 包装脚本，
+        // 脚本的 setuid 位内核会忽略；硬要求 setuid 会和启动时的重写并发撞出误报。
+        fun passwdReady(): Boolean = hasSetuid(passwd) || isHuskUsermgrWrapper(passwd)
         // sudo 现在有两种合法形态：装好 setuid 的发行版本体，或者指向 husk-su 的包装
         // （HUSK_SUDO=1，见 HuskRuntime.installSuWrappers）。后者才是这棵树里能用的那个。
         fun sudoReady(): Boolean = hasSetuid(sudo) || isHuskSuWrapper(sudo)
@@ -571,7 +577,7 @@ class LinuxContainerManager(private val context: Context) {
         if (
             suReady() &&
             sudoReady() &&
-            hasSetuid(passwd) &&
+            passwdReady() &&
             !rootIsLocked() &&
             paths.sudoReadyMarker.isFile
         ) return
@@ -600,7 +606,7 @@ class LinuxContainerManager(private val context: Context) {
             runAsRoot(sudoAccessScript(username), "sudo-access")
             check(!rootIsLocked()) { "root 账户密码修复失败" }
             check(suReady()) { "su 提权位修复失败" }
-            check(hasSetuid(passwd)) { "passwd 提权位修复失败" }
+            check(passwdReady()) { "passwd 提权位修复失败" }
             // 把 su/sudo 再指回 husk-su：上面的脚本会把 /usr/bin/sudo 当发行版本体处理。
             husk.installSuWrappers()
             check(sudoReady()) { "sudo 通路修复失败" }
@@ -3566,9 +3572,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1532213562L
+        private const val SYSTEM_IMAGE_SIZE = 1532213680L
         private const val SYSTEM_IMAGE_SHA256 =
-            "b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9"
+            "18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =

@@ -110,6 +110,7 @@ class GuestAppActivity : ComponentActivity() {
                     taskId = guestTaskId,
                     onWindowState = { visible ->
                         desktopVisible = visible
+                        if (!visible) com.doro.terminal.shell.wd.WdIme.cancelComposing("guest-hidden")
                         com.doro.terminal.shell.wd.WdKeyRouter.desktopVisible = visible
                     },
                 )
@@ -243,6 +244,7 @@ class GuestAppActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) com.doro.terminal.shell.wd.WdIme.cancelComposing("guest-window-blur")
         // Android 10+ 只有拿到输入焦点的应用才能读剪贴板。回到前台时 ON_START
         // 可能早于窗口焦点，这里补一次同步，避免安卓剪贴板 → 独立应用贴不进来。
         if (hasFocus) {

@@ -2,6 +2,22 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 12 月 30 日 · Myth-Cronus 208 V2（同版本修订）
+
+本轮版本号保持 **versionCode 208 / Myth-Cronus**，不改变更新机制：仍由 `container-assets.manifest` / `container-assets.tar` 增量更新已有容器，基线镜像仍为 `rootfs-gnome-arm64.bin`。
+
+### 一、键盘与输入法
+
+- 新增 `WdKeyPolicy`，统一处理 `Ctrl` / `CapsLock` / `Alt` 组合键与输入法组字状态：`Ctrl+CapsLock` 后不再残留 Ctrl 锁存导致终端无法输入字符。
+- `WdKeyRouter` / `WdKeyInput` / `WdIme` 调整组字与回车路径：软键盘与硬件回车在组字状态下仍固定走独立 Linux `KEY_ENTER`（evdev 28）通道，修复组字残留时字符丢失、回车不生效的问题。
+- `MainActivity` / `GuestAppActivity` 同步输入焦点处理；新增 `WdKeyPolicyTest` 单测。
+
+### 二、容器镜像与系统修复
+
+- 重打 `rootfs-gnome-arm64.bin`：仅修复 `/etc/group` 一个文件块（`sudo` / `audio` / `dip` 三行粘连 → 独立行，并补 `nogroup`），整包逐字节比对确认其余内容零改动。
+- `container-assets` 增量加入 `etc/group`：revision `2026-12-30-group-fix-v1`，175 个 payload；覆盖安装后已有容器自动更新，不需要重新初始化。
+- `ensureSudoInstalled()` 的 `passwd` 就绪判定改为与 `su` / `sudo` 一致，接受 `installShadowTools()` 生成的 `husk-usermgr` 包装脚本，消除启动时与重写并发导致的 `passwd 提权位修复失败` 偶发报错。
+
 ## 12 月 28–29 日 · Myth-Cronus（versionCode 208）
 
 本轮为 **Myth-Cronus 正式版本**，包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。运行时升级到 **Husk 0.0.55**，呈现层保持 **HuskWD 1.0.0**，loader 为 `a81da350b18c…`（SHA-256 `a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e`），资产修订 `husk-runtime-0.0.55-20261228-r225`。
@@ -29,11 +45,12 @@
 
 - GPU 兼容矩阵更新：Mali v9–v14 已获实机或用户反馈确认可进桌面，v6/v7 Helio 尚未实测；G710 / G715 / v14 来自平台用户反馈，原始六台阶日志与 30 分钟曲线未归档。
 - 图形运行库升级为 `mesa-for-android-container_27.0.0-devel-20261025-r3`（详见第一节），移除 r2。
-- 重打 `rootfs-gnome-arm64.bin`（1,532,213,562 字节，115,364 个条目，SHA-256 `b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9`）；容器 delta 修订 `2026-12-29-dock-defaults-v1`（174 个 payload，484 条删除项）：
+- 重打 `rootfs-gnome-arm64.bin`（1,532,213,680 字节，115,364 个条目，SHA-256 `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3`）；容器 delta 修订 `2026-12-30-group-fix-v1`（175 个 payload，484 条删除项）：
   - 从镜像中剔除 fcitx5，并加 apt pin 阻止其被重新安装；
   - 用 apt preference 与 dpkg 配置锁定随包 glibc / libc-bin，避免 `apt-get upgrade` 覆盖 Husk 补丁版 libc 与 ldconfig；
   - 移除 WPS 自带旧 `addons/cef/libm.so.6`；
   - 在镜像内 `10_gnome-shell.gschema.override` 固定 dock 默认收藏（火狐 / 终端 / 文件 / 文本编辑器 / LibreOffice / 设置）并重编 `gschemas.compiled`，删除旧 `apply-ubuntu-defaults.sh` 与运行时修复逻辑。
+  - 修复镜像内被写坏的 `/etc/group`（`sudo` / `audio` / `dip` 三行粘连），拆回独立行并补 `nogroup`；同一份修好的 `etc/group` 已加入 `container-assets` 增量，已有容器覆盖安装后由原更新机制自动应用。
 
 ### 四、界面与体验
 
@@ -47,7 +64,7 @@
 
 ### 五、验证
 
-- 已构建 `versionCode 208`（1,886,911,435 字节，SHA-256 `5fde7232397ef4592e16b57289f0abdc1ac7a52c01fbda4d307a24be43b59f2b`）并用真机 RMX3357（MT6893 / Mali-G77，Android 13，2400×1080）覆盖安装验证；最终包已由维护者实机验收通过。
+- 已构建 `versionCode 208`（1,886,917,335 字节，SHA-256 `a2d7a092b355953ea8e35e1aa967e5f716f72a40225d0660c79842d21cd76e9b`）并用真机 RMX3357（MT6893 / Mali-G77，Android 13，2400×1080）覆盖安装验证；最终包已由维护者实机验收通过。
 - GPU 实测（RMX3357）：`glmark2-es2-wayland --validate` 27 Success / 0 Failed；Wayland 走 `zwp_linux_buffer_params_v1` dma-buf、无 `wl_shm_pool`；截图正常，FPS 60 / Score 59；GNOME 概览缩略图无黑三角（H57 未回归）。高通未在新包复测。
 - 桌面实测：横屏 native `0,0-2400,1080`；custom 1280×800 居中 `336,0-2064,1080`；竖屏 `0,862-1080,1537`；点黑边不会产生触摸事件，点 dock 可正常启动 Firefox；触摸模式 1/2/3 均跑过，mode 3 点击实测成功。本机走 direct 路径，host-AHB 路径未在该机触发，仅完成代码路径核对。
 - Dock 实测：`favorite-apps` 为 6 项，顺序为火狐 / 终端 / 文件 / 文本编辑器 / LibreOffice / 设置（+回收站），旧脚本不存在。

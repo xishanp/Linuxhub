@@ -50,6 +50,14 @@ internal object WdKeyRouter {
      *   * 其余可打印字符 —— 放行给输入法，由它组字后 commitText 整段刷入
      */
     fun shouldIntercept(event: KeyEvent): Boolean {
+        // composing 是静态状态，可能停留在上一轮输入法/上一窗口；先回收过期标记，
+        // 且软键盘没显示时绝不能因为 composing=true 把硬件键全放给 Android。
+        WdIme.reconcileComposing("router")
+        val imeVisible = WdIme.imeVisible()
+        if (WdIme.composing && !imeVisible) WdIme.cancelComposing("ime-hidden")
+        // 组合键与 CapsLock 必须在 composing 判断之前直通 guest。Ctrl+CapsLock /
+        // Ctrl+Shift 被输入法吃掉后会留下卡死的组字状态，之后的硬件键全部失效。
+        if (WdKeyPolicy.bypassesComposing(event.keyCode, event.metaState)) return true
         if (WdIme.composing) return false
         val meta = event.metaState and (
             KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or KeyEvent.META_META_ON
@@ -62,6 +70,7 @@ internal object WdKeyRouter {
             KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_DEL,
             KeyEvent.KEYCODE_FORWARD_DEL,
+            KeyEvent.KEYCODE_CAPS_LOCK,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT,

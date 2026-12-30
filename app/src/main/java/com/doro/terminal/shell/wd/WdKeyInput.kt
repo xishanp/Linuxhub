@@ -312,18 +312,34 @@ internal object WdKeyInput {
          * （画布拿着焦点、没开输入法）就退回键码直通，保证英文和快捷键还能用。
          * Shift 不算修饰键：大写字母和符号由输入法给最终字符。
          */
-        if (WdIme.composing) {
-            Log.i(TAG, "key $keyCode ignored: IME composing")
-            return false
+        // 先把「已经不在组字」的过期 composing 清掉，避免上一轮输入法把这一轮
+        // 所有硬件键永久挡在门外。
+        WdIme.reconcileComposing("send")
+        val imeVisible = WdIme.imeVisible()
+        if (WdIme.composing && !imeVisible) {
+            // 软键盘没显示：硬件键盘永远是 Linux 的。残留 composing 不能卡死终端。
+            WdIme.cancelComposing("ime-hidden")
         }
-        val hasCtrlAltMeta = (e.metaState and (
-            AndroidKeyEvent.META_CTRL_ON or
-                AndroidKeyEvent.META_ALT_ON or
-                AndroidKeyEvent.META_META_ON
-            )) != 0
-        if (!hasCtrlAltMeta && e.isPrintingKey && WdIme.imeVisible()) {
+        val hasCmdModifier = WdKeyPolicy.hasGuestCommandModifier(e.metaState)
+        if (WdIme.composing) {
+            if (!WdKeyPolicy.bypassesComposing(keyCode, e.metaState)) {
+                Log.i(TAG, "key $keyCode left to IME: composing")
+                return false
+            }
+            // Ctrl+CapsLock / Ctrl+Shift / Ctrl+C 等组合键不能被组字状态吃掉；
+            // 先取消未提交的拼音组字，再把按键直通 guest。
+            WdIme.cancelComposing("guest-shortcut-$keyCode")
+        }
+        if (!hasCmdModifier && e.isPrintingKey && imeVisible) {
             Log.i(TAG, "key $keyCode handed to IME (text path)")
             return false
+        }
+
+        // 硬件键的 metaState 不带 Ctrl/Alt/Meta 时，清掉上一轮可能丢失 keyup 的
+        // 修饰键（Ctrl+CapsLock 被系统吃掉 keyup 后，guest 会以为 Ctrl 一直按着）。
+        // 修饰键本身不跑这一条，避免正常抬键被重复发一次 keyup。
+        if (e.deviceId >= 0 && !WdKeyPolicy.isModifierKey(keyCode)) {
+            releaseStuckModifiers(runtime, e.metaState)
         }
 
         // Ignoring Android's autorepeat.

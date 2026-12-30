@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity() {
         desktopVisible = visible
         pipEnabled = allowPip
         if (visibilityChanged) {
+            if (!visible) com.doro.terminal.shell.wd.WdIme.cancelComposing("desktop-hidden")
             desktopRuntime()?.setVisibleSurfaceActive(visible, this)
             applyPreferredRefreshRate(visible)
         }
@@ -325,6 +326,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) com.doro.terminal.shell.wd.WdIme.cancelComposing("window-blur")
         com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = hasFocus
         com.doro.terminal.shell.wd.KeyInterceptor.recheck()
         if (hasFocus && desktopVisible) {

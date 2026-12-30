@@ -156,7 +156,7 @@ def check_image(lock: dict) -> None:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2026-12-29-dock-defaults-v1" in lines, "bad container delta revision")
+    require("revision\t2026-12-30-group-fix-v1" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
@@ -170,7 +170,7 @@ def check_delta() -> None:
         if line.startswith("file\t"):
             _, path, mode, digest = line.split("\t")
             file_entries[path] = (mode, digest)
-    require(len(file_entries) == 174, f"container delta should contain 174 files, got {len(file_entries)}")
+    require(len(file_entries) == 175, f"container delta should contain 175 files, got {len(file_entries)}")
     apt_entries = [p for p in file_entries if p.startswith("var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_")]
     require(len(apt_entries) == 20, f"container delta APT list count {len(apt_entries)} != 20")
     require("etc/apt/sources.list" in file_entries, "container delta missing etc/apt/sources.list")

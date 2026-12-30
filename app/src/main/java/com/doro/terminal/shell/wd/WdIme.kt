@@ -117,6 +117,36 @@ internal class WdIme(
             }
         }
 
+        /**
+         * 丢弃所有画布锚点上尚未提交的组字内容并清掉静态 composing 标记。
+         *
+         * 触发点：软键盘收起 / 窗口失焦 / 桌面退出 / 硬件组合键直通 guest。
+         * 不清的话，输入法或系统吃掉一次 finish 后，下一次会话会永久丢键。
+         */
+        fun cancelComposing(reason: String) {
+            val live = synchronized(instances) {
+                instances.values.mapNotNull { it.get() }
+            }
+            live.forEach { it.discardComposition(reason) }
+            composing = false
+            if (live.isEmpty()) Log.i(TAG_IME, "cancelComposing[$reason] no-instance")
+        }
+
+        /**
+         * 如果 composing 标记还在，但所有锚点都已经没有 composing span，说明
+         * 输入法/系统已经结束了组字，只是没回调 finish。把过期标记回收掉。
+         */
+        fun reconcileComposing(reason: String) {
+            if (!composing) return
+            val hasSpan = synchronized(instances) {
+                instances.values.any { ref -> ref.get()?.isEditableComposing() == true }
+            }
+            if (!hasSpan) {
+                composing = false
+                Log.i(TAG_IME, "clear stale composing[$reason]")
+            }
+        }
+
         /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
         private const val EVDEV_FORWARD_DEL = 111
@@ -193,6 +223,38 @@ internal class WdIme(
     private fun isEditableComposing(editable: Editable? = hiddenInput.text): Boolean {
         if (editable == null) return false
         return BaseInputConnection.getComposingSpanStart(editable) >= 0
+    }
+
+    /**
+     * 取消当前锚点的组字：删掉未提交的拼音区间，清掉 composing span，并把锚点
+     * 恢复到「已经镜像给 guest」的文本（mirroredText），避免下一次 commit 把被取消
+     * 的拼音当成已提交内容算进 diff。
+     */
+    private fun discardComposition(reason: String) {
+        val editable = hiddenInput.text
+        var removed = 0
+        if (editable != null) {
+            val start = BaseInputConnection.getComposingSpanStart(editable)
+            val end = BaseInputConnection.getComposingSpanEnd(editable)
+            internalEditDepth++
+            try {
+                if (start >= 0 && end > start) {
+                    val safeStart = start.coerceIn(0, editable.length)
+                    val safeEnd = end.coerceIn(safeStart, editable.length)
+                    editable.delete(safeStart, safeEnd)
+                    removed = safeEnd - safeStart
+                }
+                BaseInputConnection.removeComposingSpans(editable)
+                if (editable.toString() != mirroredText) {
+                    editable.replace(0, editable.length, mirroredText)
+                    Selection.setSelection(editable, editable.length)
+                }
+            } finally {
+                internalEditDepth--
+            }
+        }
+        composing = false
+        Log.i(TAG_IME, "discardComposing[$reason] removed=$removed")
     }
 
     /** 把锚点当前文本和「已经镜像给 guest 的文本」做一次差异同步。 */
@@ -274,6 +336,7 @@ internal class WdIme(
     }
 
     private fun detachAnchor() {
+        discardComposition("detach")
         (hiddenInput.parent as? ViewGroup)?.removeView(hiddenInput)
         anchorFocused = false
         if (target === hiddenInput) target = null
@@ -320,6 +383,7 @@ internal class WdIme(
     }
 
     private fun hideSoftKeyboard() {
+        discardComposition("soft-keyboard-hide")
         val imm = context.getSystemService(InputMethodManager::class.java)
         runCatching { imm?.hideSoftInputFromWindow(hiddenInput.windowToken, 0) }
         var current: Context? = context
@@ -663,6 +727,12 @@ internal class WdIme(
             if (event.action == KeyEvent.ACTION_MULTIPLE) {
                 event.characters?.let { deliver(it, "multiple") }
                 if (WdModLocks.any) releaseLock()
+                return true
+            }
+            // 输入法转交的 Ctrl/Alt/Meta 组合键与 CapsLock 必须走 evdev；
+            // 不能因为 isPrintingKey 把 Ctrl+C 变成普通字符 'c'。
+            if (WdKeyPolicy.bypassesComposing(event.keyCode, event.metaState)) {
+                WdKeyInput.sendRawEvent(runtime, event)
                 return true
             }
             val ch = charOf(event)

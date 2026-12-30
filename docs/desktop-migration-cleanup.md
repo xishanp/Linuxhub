@@ -78,8 +78,8 @@
 
 - `app/src/main/assets/offline/container-assets.tar`：174 个 payload 条目，未命中这三个 helper，也未命中 `doro-x11`、XFCE、Plank、Thunar 名称。
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin`：
-  - 2026-12-29 最终 208 镜像：大小 `1,532,213,562` 字节，115,364 个条目，未压缩大小 `4,417,314,304` 字节。
-  - SHA-256 `b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9`。
+  - 2026-12-29 最终 208 镜像：大小 `1,532,213,680` 字节，115,364 个条目，未压缩大小 `4,417,314,304` 字节。
+  - SHA-256 `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3`。
   - 不含 `doro-x11-*`、`doro-start-plank`、`doro-refresh-launchers`、旧 `linuxhub-deb-installer` 或 `usr/share/plank`。
   - 不含 `husk-android-window`；它和另外两个现役 helper 仍由 APK 在初始化/启动时从 `desktop/profile/` 复制到容器。
   - `dpkg status` 中没有 XFCE/Plank/Thunar/xfwm4/xfdesktop/xfconf/genmon 包，也没有对应桌面可执行文件；镜像中的 `Yaru*/xfwm4` 和 Humanity 的 `xfce-*` 图标是 Ubuntu 主题/图标包的兼容资源，不是 LinuxHub 的 XFCE 代码。

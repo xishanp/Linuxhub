@@ -5,8 +5,8 @@
   "version_code": 208,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
-  "sha256": "b3317ff371263004e17ed33554eaf52778ebde7389a269c5e4633f8e8e9567a9",
-  "size": 1532213562,
+  "sha256": "18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3",
+  "size": 1532213680,
   "uncompressed_size": 4417314304,
   "archive_entries": 115364,
   "apt_suites": [

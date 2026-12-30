@@ -419,8 +419,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Cronus`
 - Package `com.linuxhub.myth`, versionCode `208`, ARM64 only
-- APK Signature Scheme v3, installer size 1,886,911,435 bytes (about 1.76 GiB)
-- APK SHA-256: 5fde7232397ef4592e16b57289f0abdc1ac7a52c01fbda4d307a24be43b59f2b
+- APK Signature Scheme v3, installer size 1,886,917,335 bytes (about 1.76 GiB)
+- APK SHA-256: a2d7a092b355953ea8e35e1aa967e5f716f72a40225d0660c79842d21cd76e9b
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
