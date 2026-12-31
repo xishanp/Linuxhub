@@ -32,6 +32,14 @@ LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera
 
 这是本地桌面之外的可选访问方式：电脑浏览器通过 USB 端口转发或同一局域网连接手机，画面由 Android 硬件编码 H.264、浏览器用 WebCodecs 解码，不需要安装客户端。它不等同于本地显示链路；本地桌面仍由 HuskWD 直接呈现，不使用 VNC 或 X11/Xorg 转发。
 
+### LinuxHub 怎么检查更新？
+
+进入主页时会自动检查一次 GitHub Releases（读取 Release 里的 `update.json` 比较 `versionCode`，24 小时内不重复查，断网静默）。有新版本会在主页弹一个液态玻璃小窗，两个按钮：「前往下载」打开 APK 直链，「不再提醒」只屏蔽当前这个 `versionCode`。关于页也有手动「检查更新」入口。
+
+### 硬键盘和软键盘是怎么处理的？
+
+两条独立通道，互不干扰。外接 / 蓝牙硬键盘由无障碍服务在窗口获得焦点时全部拦截，直接把扫描码转 evdev 送进 guest，不经过 Android 输入法；Android 软键盘走输入法通道，保留语音 / 手写回读，只对本次组字做增量同步（所以不会出现输入 `【】(){}` 之后文本重复）。
+
 ## English FAQ
 
 ## What is LinuxHub?
@@ -140,6 +148,14 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 - **LinuxHub** is the Android app, initialization, session orchestration, image assets and remote desktop layer.
 - **Husk** is the native glibc runtime and loader.
 - **HuskWD** is the Wayland direct-presentation protocol and host bridge.
+
+## How does LinuxHub check for updates?
+
+On entering the home page the app checks GitHub Releases once (it reads the release's `update.json` and compares `versionCode`; at most once per 24 hours, silently skipped when offline). A newer version shows a small liquid-glass dialog with two actions: Download opens the APK link, Don't remind mutes that specific `versionCode`. The About page also has a manual Check for updates row.
+
+## How are hardware and soft keyboards handled?
+
+As two independent channels. A USB / Bluetooth hardware keyboard is fully intercepted by the accessibility service while the window has focus and its scan codes are translated to evdev straight into the guest, never through the Android IME. The Android soft keyboard goes through the IME channel with voice / handwriting round-trip kept, and only the current composing text is synced incrementally (so typing `【】(){}` no longer duplicates earlier text).
 
 ## What is the current release and where are the authoritative files?
 

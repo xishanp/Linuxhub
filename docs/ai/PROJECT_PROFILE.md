@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` on 2026-12-29. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` on 2026-12-31. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -57,7 +57,8 @@ Android app process (LinuxHub)
 
 - Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
 - The optional feature runs Android apps as GNOME window views via Shizuku + VirtualDisplay + MediaCodec; requires user authorization, and is not merely launcher shortcuts or a mirrored phone screen.
-- Local input through touch, touchpad, mouse, wheel, hardware keyboard, soft keyboard and clipboard.
+- Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard channel forwarded straight to the guest as evdev (bypassing the Android IME) and a separate soft-keyboard channel through the Android IME, voice / handwriting included. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
+- Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual Check for updates row on the About page.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
 - Bidirectional Android/Linux file exchange and APK overwrite upgrades that preserve the rootfs and user data.

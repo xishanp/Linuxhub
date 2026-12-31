@@ -4,9 +4,44 @@
 
 ## 12 月 31 日 · Myth-NewYearsDay（versionCode 209）
 
-本轮升级底座：运行时从 **Husk 0.0.55** 换到 **Husk 0.0.56**（路径层缓存第二轮 + `open` 快路），loader 为 `10ae1f44f8aa…`（SHA-256 `10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc`），资产修订 `husk-runtime-0.0.56-20261231-r226`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。
+本轮升级底座：运行时从 **Husk 0.0.55** 换到 **Husk 0.0.56**（路径层缓存第二轮 + `open` 快路），loader 为 `10ae1f44f8aa…`（SHA-256 `10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc`），资产修订 `husk-runtime-0.0.56-20261231-r226`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。
 
-- 承接 208 V2 的输入法/回车路由、`/etc/group` 镜像修复与容器增量更新。
+### 一、输入层重构：硬键盘与软键盘彻底分开
+
+硬键盘（照上游 Anland v5 的 Forwarding 模型，不再经输入法）：
+
+- `WdKeyInput` 重写：按住/抬起按 `deviceId + scanCode` 记账配对（`forwardedKeys`），长按 repeat 直接吞，`scanCode` 优先映射 evdev；删掉「输入法弹出时把可打印键交给 IME」和组字分支。
+- 无障碍 `KeyInterceptor` 照上游改为「窗口有焦点就全拦」，不再按组字/修饰键挑着拦；关过滤或离开桌面时 `releaseForwardedKeys()` 把还按着的键补抬，修掉切窗口后卡键；键身份改为 `deviceId + keyCode + scanCode`。
+- `WdKeyRouter`：桌面可见即拦，只放行 BACK / HOME / APP_SWITCH / 音量键；`WdKeyPolicy` 收敛为修饰键与 `hasGuestCommandModifier` 判定。
+- 独立应用（`GuestAppActivity`）补上 `windowFocused`，修复独立应用里无障碍键路由不生效。
+- 失焦/隐藏时统一 `releaseForwardedKeys()`，避免 ALT/TAB 之类修饰键卡在按下态。
+
+软键盘（保留 208 的语音 / 手写回读，内核换成上游 SystemIME 的思路）：
+
+- `WdIme` 删掉 `TextWatcher` 全量 diff —— 就是「输入 `【】(){}` 之后后续文本重复复制前面内容」的根因；改为只跟踪本次组字 `composingTrack` 与已发到远端的尾巴。
+- `setComposingText` / `commitText` / `deleteSurroundingText` / `replaceText` / `setComposingRegion` 改增量：退格差异发 `\b`×N，新增文本走 `WdBridge.textInput`；`setComposingRegion` 用锚点区间重新 seed，修 `shado` + `shad` → `shadoshad` 重复。
+- 回车 / 退格 / Delete / Tab / Esc / 方向 / 数字 → 直接 evdev（`WdKeyInput.sendEnter()` 固定 evdev 28）；Ctrl / Alt / Meta → 原始按键事件；可打印字符写锚点走文本通道。
+- 新增 `canSendImeInput()` 闸门（连接活着 + 输入框焦点 + 窗口焦点）；`WdIme.onHardwareKey()` 在硬键进来时作废软键盘组字跟踪 —— 两条输入路线唯一交汇点。
+- 新增 `WdImeDelta`（纯函数 diff）与 `WdImeDeltaTest`（6 项），`WdKeyPolicyTest` 重写。
+
+### 二、界面：液态玻璃底部导航、顶部模糊、预测性返回
+
+- 底部导航栏（主页 / 终端 / 设置）整段换成 Kyant0/AndroidLiquidGlass 官方 catalog 的 `LiquidBottomTabs` / `LiquidBottomTab`（新增 `LiquidBottomTabs.kt`）：64dp 外胶囊 + 56dp 内层、`vibrancy + blur(8dp) + lens(24dp)`、选中项玻璃胶囊跟随、按压折射与可交互高光；按「不要文字」只留三个图标。
+- 顶部滚动模糊改用 miuix-blur 的 `progressiveTextureBlur`（依赖 `miuix.blur`，Android 13+ 走 RuntimeShader，低版本回退原 Kyant 实现）；新增 `rememberLinuxHubLazyListState()` 修快速 fling 时探针被回收导致模糊不触发 / 时有时无；滚动时标题从原位平滑移到居中，并加触感反馈。
+- 返回手势改为 Android 14+ `PredictiveBackHandler`：左右边缘跟手位移 + 轻微缩放 + 淡出，松手提交才导航、取消回弹，转场方向跟随返回侧边；Android 13 及以下 / 三键导航保留应用内边缘拖动并补右缘；删除各页手写 `BackHandler`，由 `SwipeBack` 与 `MainActivity` 统一处理。
+- 设置页新增「自然滚动」开关（设置 → 指针，独立应用同步）：默认开 = 内容跟手；关掉 = 传统滚轮方向（双轴取反）。
+- 移除设置页「应用 GPU 加速（默认开启；关闭后强制软件渲染）」开关：桌面固定走硬件加速，Husk 自身的 GPU 探测与不支持时的回退照旧。
+
+### 三、自动检查更新（新）
+
+- 进入主页即检查一次 GitHub Releases 最新版：请求在 IO 线程，5 秒超时，24 小时最多一次，断网 / 报错全部静默。
+- 有新版时在主页弹液态玻璃小窗（与文件传输页弹层同一材质 `GlassStyle.elevatedBlurRadius`）：左「不再提醒」右「前往下载」；说明最多 4 行、超出省略，不会被发布页长文撑爆；「不再提醒」只屏蔽当前 `versionCode`，更晚的版本照常提示。
+- 关于页新增手动「检查更新」行：显示 检查中… / 发现 Myth-XXXX / 已是最新 / 检查失败。
+- 版本比较只看 `versionCode`。发布端需在 Release 额外附 `update.json`：`{"versionCode":210,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`。
+
+### 四、Husk 运行时与镜像
+
+- 承接 208 V2 的 `/etc/group` 镜像修复与容器增量更新。
 - Husk 0.0.56 路径层缓存第二轮：同设备、同 rootfs 下 `stat` / `lstat` / `open+close` 与 `find` / `tar` / `git` / `make` 等路径密集负载的性能对比已重测并写入 Husk 仓库 `docs/BENCHMARKS.md`。
 - 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.56。
 

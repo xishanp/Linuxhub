@@ -33,7 +33,7 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 209`，`versionName = Myth-NewYearsDay`（当前发布版；2026-12-28 Myth-NewYearsDay 正式版）
+- `applicationId = com.linuxhub.myth`，`versionCode = 209`，`versionName = Myth-NewYearsDay`（当前发布版，2026-12-31 元旦版）
 - 运行时 `Husk 0.0.56`：loader `10ae1f44f8aa…`（= `HuskRuntime.LOADER_SHA256`，含 `openat2` 与 `syscall(437)` 分发），资产修订 `husk-runtime-0.0.56-20261231-r226`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
@@ -51,6 +51,13 @@
 - GPU：Adreno → `Zink` → `Turnip` → `KGSL`；Mali → `Zink` → `PanVK` → `kbase`（**不是 passthrough**）
 - 呈现：HuskWD 把**整屏** Wayland 输出交给**一张** SurfaceControl —— 没有 per-window surface，所以 Linux 单窗口进不了 Android 最近任务
 - exec 注入：Chromium 系幂等补 `--no-sandbox`（`--type=` 子进程不重复补）；静态 ELF 走真实路径；CA 证书**探到才补**
+
+### 2.3.1 输入层（209 起：硬键盘 / 软键盘两条独立通道）
+
+- **硬键盘**：`KeyInterceptor`（无障碍，窗口有焦点就**全拦**，只放行 BACK/HOME/APP_SWITCH/音量）→ `WdKeyRouter.handleAccessibilityKey`；窗口层 `MainActivity.dispatchKeyEvent` / `GuestAppActivity.dispatchKeyEvent` → `WdKeyRouter.sink` → `WdKeyInput.send`。scanCode 优先转 evdev，按 `deviceId + scanCode` 记账 `forwardedKeys` 配对按下/抬起，长按 repeat 吞掉；失焦/隐藏时 `releaseForwardedKeys()` 补抬。**不走 Android 输入法**。
+- **软键盘**：`WdIme.Forwarding`（`BaseInputConnection(target, true)` + 1x1 隐藏 `EditText` 作真实 `Editable` 锚点，保留语音/手写回读）。只跟踪**本次组字** `composingTrack` + 已发到远端的尾巴，增量发 `\b`×N + `WdBridge.textInput`；`canSendImeInput()` 闸门（连接 / 输入框焦点 / 窗口焦点）；Enter/退格/方向/Tab/Esc/数字 → evdev（`WdKeyInput.sendEnter` = evdev 28）；Ctrl/Alt/Meta → 原始事件。
+- 两条道**互不判断**，唯一交汇点：`WdKeyInput.send()` 调 `WdIme.onHardwareKey()` 作废软键盘组字跟踪。
+- 上游参考就是 `SuperTurtleDev/anland` v5 的 `SystemIME` / `KeyInterceptor` / `MainActivity`。**别再退回**「`imeVisible && isPrintingKey` 就把键交给 IME」那种旧路由；也不要再给 `WdIme` 挂 `TextWatcher` 做全量 diff（会造出「输入 `【】(){}` 后文本重复」）。
 
 ### 2.4 工作方式
 - 改完必须**真机验证**才算数：`行动 ≠ 结果`，`构建成功 ≠ 能跑`
@@ -81,6 +88,9 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 - `gh release upload` 只有 ~120 KB/s，大文件一律用：
   `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --upload-file <apk> "https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>"`
 - rootfs 资产**不可压**（gzip 1.00×），别想靠压缩绕开限制
+- **每次 Release 必须多挂一个 `update.json`**（app 的自动检查更新只认它；缺了就不弹窗、静默失败）：
+  `{"versionCode":210,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`
+  `versionCode` 必须比上一版大；`apk` 与上传的 APK 资产文件名一致时 app 会自己拼下载直链；`notes` 只写 1–2 句（弹窗最多显示 4 行）
 
 ---
 
@@ -125,7 +135,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 | 现象 | 含义 | 第一步 |
 |---|---|---|
 | 软键盘按 Ctrl+C 没反应，但单键正常 | 部分输入法走 `InputConnection.sendKeyEvent()` 而不是 `commitText()`（微信输入法就是） | `sendKeyEvent` 里不能 `if (isPrintingKey) return false`，要按"有无修饰键"分流 |
-| 外接/蓝牙键盘中文打不出来 | Android 的 IME 不接管硬件键盘 | 中文走宿主输入法整词确认后回灌（与远程桌面同一套语义） |
+| 外接/蓝牙键盘 | 209 起硬键盘**整条直通 guest**：无障碍窗口有焦点就全拦 → evdev，不再经过 Android 输入法 | 看 `WdKeyInput.send` / `forwardedKeys` 配对；卡键查 `releaseForwardedKeys()` |
 | 出现两个鼠标 | 宿主指针和 guest 指针同时画 | 只保留 guest 光标（`localCursor=false`），坐标直接驱动 guest 指针 |
 | 鼠标移出窗口再回来就卡死 | 指针重定位丢了 | 重新 attach 后按最后位置补投一次绝对坐标（`reassertPointer()`） |
 | 无障碍每次都要重新授权 | Android 不允许应用自动开启无障碍 | 准备页引导手动开一次；覆盖安装/重启不应丢（自愈脚本） |

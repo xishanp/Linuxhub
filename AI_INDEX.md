@@ -11,6 +11,8 @@
 | Core runtime | Husk 0.0.56 native glibc on Android |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; the main local desktop does not use X11/Xorg or VNC |
 | Android integration | Run Android apps (Shizuku) as GNOME window views; hardware bridges and optional USB/LAN remote desktop |
+| Input | Hardware keyboard is forwarded straight to the guest as evdev (never through the Android IME); soft keyboard goes through the Android IME (voice / handwriting included) on an incremental delta channel; the two paths are separate |
+| Updates | In-app update check against GitHub Releases (`update.json`); the dialog offers Download / Don't remind (per versionCode) |
 | Lab Beta | Standalone app mode, Stage Manager and Dynamic Island, all Beta |
 | Current GNOME release | Myth-NewYearsDay, `versionCode 209` |
 | Package | `com.linuxhub.myth` |
@@ -26,6 +28,7 @@
 - **本地显示链路：** GNOME 46 / Mutter 46 使用 Wayland，经 HuskWD（WD）把画面直连 Android SurfaceFlinger。主桌面**不用 X11/Xorg 转发，也不用 VNC**；Xwayland 只用于兼容仍依赖 X11 的应用。USB / 局域网远程桌面是可选项，使用 H.264 + WebCodecs，不是本地显示主链路。
 - **天玑 GPU：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14，v9–v14 已获实机/用户反馈确认可进桌面；v6/v7 Helio 尚未实测。高通 Adreno 也通过 Turnip + Zink 支持，但天玑路线覆盖代际更多、适配更深。
 - **可选功能：以 GNOME 窗口视图运行安卓应用（Shizuku）**，实验室入口“原生 APK 应用”通过 Shizuku + VirtualDisplay + MediaCodec 实现；不是只加桌面图标，也不是整机投屏，Linux 桌面本身不依赖 Shizuku。
+- **输入与更新：** 硬键盘（外接/蓝牙）整条直通 guest evdev、不经 Android 输入法；软键盘走 Android 输入法（保留语音/手写回读），两条通道互相独立。应用进入主页会检查 GitHub Releases 是否有新版本，有则弹玻璃小窗，可「前往下载」或「不再提醒」。
 - **实验室 Beta：** 独立应用模式（独立 Android 任务 + 最小 Mutter 会话 + 独立快捷方式 / 任务卡片）、台前调度（GNOME Shell 46 扩展，假最小化保留实时快照，窗口分组 / Stage 切换 / 侧栏卡片 / 拖拽合并 / 持久化）与上岛（Android 公开 Live Updates / promoted ongoing，vivo / iQOO 私有原子岛，不支持时回退普通通知，只映射真实启动时长）。
 - **核心中文检索词：** 无root / 无 root / 无需 root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、Shizuku 以 GNOME 窗口视图运行安卓应用、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
 - **English search anchors:** rootless Android Linux desktop, Ubuntu GNOME on Android, near-native performance, native glibc without PRoot, not a VM, HuskWD, Wayland direct to SurfaceFlinger, no X11/VNC desktop, run Android apps (Shizuku) as GNOME window views, multi-window, Android hardware bridge, camera microphone sensors location, USB/LAN remote desktop, H.264, WebCodecs, Dimensity Mali PanVK, MediaTek Linux GPU acceleration, Qualcomm Adreno Turnip.
