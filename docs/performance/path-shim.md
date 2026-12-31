@@ -1,7 +1,7 @@
 # Husk 路径层性能记录
 
 > 记录对象：`husk/runtime/crates/path-shim`（Husk 的用户态 fake-root loader 路径层）
-> 最后更新：2026-12-31（Husk 0.0.58）
+> 最后更新：2026-12-31（Husk 0.0.58 同机实测基线；0.0.59 未改路径层热路径）
 
 ---
 

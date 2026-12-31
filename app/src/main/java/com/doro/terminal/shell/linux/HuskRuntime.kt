@@ -400,7 +400,7 @@ class HuskRuntime(
             installLdconfigWrapper()
             installShadowTools()
             // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
-            // Husk 0.0.58 digests. The plugin is only replaced when the rootfs
+            // pinned digests. The plugin is only replaced when the rootfs
             // already carries the distro plugin (mirrors install-husk.sh).
             val v4l2Bridge = File(rootfsDir, "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so")
             installVerifiedTool(V4L2_BRIDGE_ASSET, v4l2Bridge, V4L2_BRIDGE_SHA256)

@@ -44,7 +44,7 @@
 - 承接 208 V2 的 `/etc/group` 镜像修复与容器增量更新。
 - **Husk 0.0.58**（撤回 `openat2` 快路 + 修 `SIGSYS` handler；0.0.57 的 exec 热路径保留）：真机 App 内装机后 GNOME 稳定、`gvfs-udisks2-volume-monitor` rc=0，点回收站 / 任务管理器正常（0.0.57 会以 `SIGSYS` 退出码 159 杀掉会话）；同机轮转基准（vs PRoot / proot-distro，同 rootfs 同脚本 3 轮中位数，2026-12-31 21:13 轮）`stat` × 20,000 30.1×、`open`+`close` × 20,000 21.7×、`find /usr` 26.5×、`tar` 16.0×、`grep -r` 11.9×、`git clone`+`status` 10.1×、`make -j4` 3.9×、fork+exec × 100 3.9×、顺序写 256 MB 1.1×；loader 级单次成本 `stat` 2.51 µs、`open`+`close` 3.69 µs；0.0.57 的同机 exec A/B `/usr/bin/true` × 50 4.36→2.98 ms/次（−31%）仍成立。
 - Husk 0.0.56 路径层缓存第二轮：`stat` / `lstat` / `open+close` 与 `find` / `tar` / `git` / `make` 等路径密集负载的性能对比已重测并写入 Husk 仓库 `docs/BENCHMARKS.md`。
-- 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.58。
+- 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.59。
 - 修复 GNOME 设置里的「网络」「蓝牙」面板被 `apt upgrade` 放回来：这两个面板一直靠 `/usr/share/applications/gnome-*-panel.desktop` 的分类字段隐藏（gnome-control-center 46 的 cc-panel-loader 不认 `Categories=Settings;` 就把面板整块跳过），12-30 19:00 用户自己跑 `apt-get upgrade` 把 `gnome-control-center-data` 从 46.7-0ubuntu0.24.04.6 升到 .7 时，dpkg 把 Ubuntu 原版 desktop 文件（带 `X-GNOME-ConnectivitySettings`）写了回来，面板就重新出现；现在把隐藏版 desktop 作为 APK 资产，每次起桌面由 `ensureGnomeSessionAssets()` 重铺，apt 以后再升级也不会再放出来。
 
 ## 12 月 30 日 · Myth-Cronus 208 V2（同版本修订）

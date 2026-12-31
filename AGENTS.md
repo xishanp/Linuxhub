@@ -101,4 +101,4 @@ sh gradlew :app:assembleRelease          # zsh 下必须 sh gradlew
 | `docs/design/` | 设计决策与真机证据 |
 | `CONTRIBUTING.md` / `SECURITY.md` | 协作与安全口径（当前 Husk / Wayland / HuskWD 架构） |
 | `AGENT_BRIEF.md` / `docs/release-naming.md` | 当前版本事实与发布命名规则 |
-| `MEMORY.md` | 跨会话状态记录（当前为 Myth-NewYearsDay 208） |
+| `MEMORY.md` | 跨会话状态记录（当前为 Myth-NewYearsDay 209） |
