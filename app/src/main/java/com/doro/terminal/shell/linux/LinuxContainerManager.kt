@@ -1061,6 +1061,21 @@ class LinuxContainerManager(private val context: Context) {
         v4l2Preload.setReadable(true, false)
         v4l2Preload.setExecutable(true, false)
 
+        // 「网络」「蓝牙」两个设置面板要一直隐藏：这个容器没有 NetworkManager /
+        // BlueZ，点进去只有「网络不可用」。隐藏靠的是 gnome-control-center 46 的
+        // cc-panel-loader：它在 /usr/share/applications 里找 gnome-<panel>-panel.desktop，
+        // 再按 Categories 里的 X-GNOME-* / HardwareSettings 分类决定挂到哪一段；
+        // 分类一个都认不出来（< 0）就整块跳过，面板不进侧栏也不进搜索。
+        // Ubuntu 原版这两个 desktop 文件带 X-GNOME-ConnectivitySettings，所以
+        // `apt upgrade` 升级 gnome-control-center-data 时会把它们写回来
+        // （2026-12-30 19:00 升到 46.7-0ubuntu0.24.04.7 就是这么放出来的）。
+        // 每次起桌面都重铺一遍隐藏版本，apt 再怎么升级也不会再放出来。
+        listOf("gnome-network-panel.desktop", "gnome-bluetooth-panel.desktop").forEach { name ->
+            val panel = File(paths.rootfsDir, "usr/share/applications/$name")
+            copyAsset("desktop/gnome/settings-panels/$name", panel)
+            panel.setReadable(true, false)
+        }
+
         val legacyTrayMarker = File(paths.rootfsDir, ".doro-appindicator-no-legacy-tray-v1")
         if (!legacyTrayMarker.isFile) {
             runAsRoot(

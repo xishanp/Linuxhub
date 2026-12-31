@@ -62,8 +62,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.56"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r226"
+        const val VERSION = "0.0.58"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r228"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -83,7 +83,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc"
+        const val LOADER_SHA256 = "67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
@@ -400,7 +400,7 @@ class HuskRuntime(
             installLdconfigWrapper()
             installShadowTools()
             // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
-            // Husk 0.0.56 digests. The plugin is only replaced when the rootfs
+            // Husk 0.0.58 digests. The plugin is only replaced when the rootfs
             // already carries the distro plugin (mirrors install-husk.sh).
             val v4l2Bridge = File(rootfsDir, "usr/lib/aarch64-linux-gnu/libhusk_v4l2.so")
             installVerifiedTool(V4L2_BRIDGE_ASSET, v4l2Bridge, V4L2_BRIDGE_SHA256)

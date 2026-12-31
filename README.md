@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.57 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.57%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.58 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.58%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,7 +55,7 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.57 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.58 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.57）
+### 运行时机制（Husk 0.0.58）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -226,7 +226,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.57 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.58 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -272,22 +272,23 @@ flowchart TB
 
 ## 性能
 
-**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs（Ubuntu 24.04）、同一份脚本，**Husk 0.0.57**、PRoot、proot-distro 三个运行器轮转执行 3 轮取中位数（2026-12-31 18:26 轮；18:16 同脚本复跑一致）：
+**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs（Ubuntu 24.04）、同一份脚本，**Husk 0.0.58**、PRoot、proot-distro 三个运行器轮转执行 3 轮取中位数（2026-12-31 21:13 轮）：
 
-| 工作量 | Husk 0.0.57 | PRoot | proot-distro | Husk 相对 PRoot |
+| 工作量 | Husk 0.0.58 | PRoot | proot-distro | Husk 相对 PRoot |
 |---|---:|---:|---:|---:|
-| `stat` × 20,000 | 104 ms | 2,831 ms | 2,907 ms | **27.2×** |
-| `open` + `close` × 20,000 | 433 ms | 7,625 ms | 7,746 ms | **17.6×** |
-| `find /usr` | 221 ms | 4,774 ms | 4,850 ms | **21.6×** |
-| `tar` 打包 `/usr/share/doc` | 137 ms | 2,557 ms | 2,627 ms | **18.7×** |
-| `git clone` + `status` | 459 ms | 4,305 ms | 3,684 ms | **9.4×** |
-| `make -j4`，200 目标链接 | 3,881 ms | 14,047 ms | 14,762 ms | **3.6×** |
-| fork+exec × 100 | 210 ms | 656 ms | 705 ms | **3.1×** |
-| 顺序写 256 MB | 1,135 ms | 1,185 ms | 1,189 ms | **1.0×** |
+| `stat` × 20,000 | 106 ms | 3,190 ms | 3,223 ms | **30.1×** |
+| `open` + `close` × 20,000 | 391 ms | 8,499 ms | 8,667 ms | **21.7×** |
+| `find /usr` | 209 ms | 5,529 ms | 6,529 ms | **26.5×** |
+| `tar` 打包 `/usr/share/doc` | 174 ms | 2,777 ms | 2,958 ms | **16.0×** |
+| `grep -r` 头文件树 | 153 ms | 1,818 ms | 1,976 ms | **11.9×** |
+| `git clone` + `status` | 409 ms | 4,134 ms | 3,489 ms | **10.1×** |
+| `make -j4`，200 目标链接 | 3,829 ms | 14,973 ms | 13,946 ms | **3.9×** |
+| fork+exec × 100 | 150 ms | 586 ms | 600 ms | **3.9×** |
+| 顺序写 256 MB | 1,140 ms | 1,255 ms | 1,213 ms | **1.1×** |
 
-路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平。本轮 fork+exec 循环 Husk 也快于 PRoot（3.1×，0.0.57 把每次 exec 的固定开销压了一轮：同机 A/B 4.36→2.98 ms/次）。Husk 0.0.57 的单次调用成本（`stat` 2.56 µs、`open` + `close` 3.79 µs）、冷启动、`apt-get update` 与完整口径见 Husk 仓库 [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md)。
+路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平。本轮 fork+exec 循环 Husk 也快于 PRoot（3.9×；0.0.57 把每次 exec 的固定开销压了一轮，同机 A/B 4.36→2.98 ms/次，0.0.58 保留）。Husk 0.0.58 的单次调用成本（`stat` 2.51 µs、`open` + `close` 3.69 µs）、冷启动、`apt-get update` 与完整口径见 Husk 仓库 [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md)。
 
-> 口径：只与同轮实测对比。同日 10:46 的 0.0.56 那一轮 PRoot 自身不稳定（同一二进制 `stat` × 20,000 三轮 8,134 → 15,431 → 16,423 ms，18:16 / 18:26 两轮与 18:50 抽查都是 ~2.8 s），已作废，不再引用那一轮的 61.7× / 69.6×。
+> 口径：只与同轮实测对比。0.0.56 / 0.0.57 两轮已作废、不跨轮拼接；本轮为单轮轮转（3 次取中位数），husk58 第 1 轮有离群尖峰（`find` 943 ms、`grep` 1,442 ms、`git clone` 1,796 ms、`apt-get update` 22,985 ms），已取中位数并保留原始日志。
 
 ## GPU 兼容性
 
@@ -414,21 +415,21 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-NewYearsDay`
 - 包名 `com.linuxhub.myth`，versionCode `209`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,886,918,739 字节（约 1.76 GiB）
-- APK SHA-256：5ff2b6d8f7057cfa4f9da896a14c5f7f868e70b53dc246a22365eab662c686c1
+- APK Signature Scheme v3 签名，安装包大小 1,887,276,315 字节（约 1.76 GiB）
+- APK SHA-256：4ff9dc031cd51873e84b4862d713cb1ced2295f89e5ccde9ceab3f0761bdcd9b
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.57（资产修订 husk-runtime-0.0.57-20261231-r227）
-Husk loader SHA-256  f39c4e848783099f47613871fdfa373414558727157e42638e24bb4ce0bfc76b
+Husk 运行时          0.0.58（资产修订 husk-runtime-0.0.58-20261231-r228）
+Husk loader SHA-256  67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.57；安装或覆盖后由 APK 运行时层写入 0.0.57，不把未重打的根镜像伪写成 0.0.57。
+> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.58；安装或覆盖后由 APK 运行时层写入 0.0.58，不把未重打的根镜像伪写成 0.0.58。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.57) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.58) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
