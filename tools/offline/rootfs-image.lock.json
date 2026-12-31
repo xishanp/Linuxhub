@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-Persephone",
+  "release": "Myth-NewYearsDay",
   "version_code": 209,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",

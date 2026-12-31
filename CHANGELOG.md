@@ -2,7 +2,7 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
-## 12 月 31 日 · Myth-Persephone（versionCode 209）
+## 12 月 31 日 · Myth-NewYearsDay（versionCode 209）
 
 本轮升级底座：运行时从 **Husk 0.0.55** 换到 **Husk 0.0.56**（路径层缓存第二轮 + `open` 快路），loader 为 `10ae1f44f8aa…`（SHA-256 `10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc`），资产修订 `husk-runtime-0.0.56-20261231-r226`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。
 

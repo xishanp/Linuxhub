@@ -72,8 +72,8 @@ def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
     require(re.search(r"versionCode\s*=\s*209\b", gradle) is not None,
             "app versionCode is not 209")
-    require('versionName = "Myth-Persephone"' in gradle,
-            "app versionName is not Myth-Persephone")
+    require('versionName = "Myth-NewYearsDay"' in gradle,
+            "app versionName is not Myth-NewYearsDay")
     about = ABOUT.read_text()
     require('HuskCoreVersion = "0.0.56"' in about,
             "AboutPage HuskCoreVersion is not 0.0.56")
@@ -201,7 +201,7 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Persephone", "lock release is not Myth-Persephone")
+    require(lock.get("release") == "Myth-NewYearsDay", "lock release is not Myth-NewYearsDay")
     require(lock.get("version_code") == 209, "lock version_code is not 209")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")

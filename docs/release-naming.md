@@ -5,9 +5,9 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Persephone`
+- Current version name: `Myth-NewYearsDay`
 
-`Myth-Persephone` identifies the current GNOME desktop release; the app display name
+`Myth-NewYearsDay` identifies the current GNOME desktop release; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -22,14 +22,16 @@ remains `LinuxHub`.
 
 ## Release names
 
-LinuxHub release names use Greek mythology. New releases use a different god
-or mythological figure name. The order is tracked separately; alphabetical or
-mythological order does not determine Android upgrade order.
+LinuxHub release names are one-off names chosen per release; most earlier
+releases use Greek mythology, and 209 is named for the holiday it ships on
+(New Year's Day). New releases always use a different name. The order is
+tracked separately; alphabetical or mythological order does not determine
+Android upgrade order.
 
 Current version:
 
 ```text
-Myth-Persephone
+Myth-NewYearsDay
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

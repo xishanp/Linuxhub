@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-persephone"><img alt="Release: Myth-Persephone" src="https://img.shields.io/badge/release-Myth-Persephone-7C3AED?style=flat-square"></a>
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-newyearsday"><img alt="Release: Myth-NewYearsDay" src="https://img.shields.io/badge/release-Myth-NewYearsDay-7C3AED?style=flat-square"></a>
   <img alt="versionCode 209" src="https://img.shields.io/badge/versionCode-209-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
@@ -59,7 +59,7 @@
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Persephone | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `209` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-NewYearsDay | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `209` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -412,7 +412,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Persephone`
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-NewYearsDay`
 - 包名 `com.linuxhub.myth`，versionCode `209`，仅 ARM64
 - APK Signature Scheme v3 签名，安装包大小 1,886,918,739 字节（约 1.76 GiB）
 - APK SHA-256：5ff2b6d8f7057cfa4f9da896a14c5f7f868e70b53dc246a22365eab662c686c1
@@ -454,6 +454,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Persephone</strong><br>
+  <strong>LinuxHub · Myth-NewYearsDay</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>

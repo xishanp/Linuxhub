@@ -23,9 +23,9 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Persephone |
+| GNOME release name | Myth-NewYearsDay |
 | `versionCode` | 209 |
-| Current public APK | LinuxHub-Myth-Persephone.apk, 1,886,918,739 bytes |
+| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,886,918,739 bytes |
 | APK SHA-256 | `5ff2b6d8f7057cfa4f9da896a14c5f7f868e70b53dc246a22365eab662c686c1` |
 | Runtime | Husk 0.0.56 from the APK runtime overlay (asset revision `husk-runtime-0.0.56-20261231-r226`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.56 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
