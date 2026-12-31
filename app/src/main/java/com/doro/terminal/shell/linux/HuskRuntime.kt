@@ -62,8 +62,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.58"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r228"
+        const val VERSION = "0.0.59"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r231"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -83,7 +83,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa"
+        const val LOADER_SHA256 = "8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"

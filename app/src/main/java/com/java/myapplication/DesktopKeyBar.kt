@@ -63,8 +63,9 @@ private val CellHeight = 28.dp
  * - 两行**列对齐**：每格固定 [CellWidth]，所以 ▲ 正上方正对 ▼（用户要求
  *   "上下在同一线上"，因此 Home 与 ▲ 调换了位置）。
  * - 图标键（⌨ / ✕）是紫色实心方块，放在**最右**（参考图里在左端，用户要求挪到右边）；
- *   最右一列永远留给 ⌨（上）/ ✕（下），回车放在**从右往左数第二列**、纵向跨两行。
- * - 方向键与回车用 Google Material Icons 官方矢量（res/drawable/ic_keyboard_arrow_*、ic_keyboard_return），
+ *   最右一列永远留给 ⌨（上）/ ✕（下）。不再有回车键 —— 用户要求去掉，回车走系统
+ *   输入法/硬件键盘，键条里不再占那一大块紫色。
+ * - 方向键用 Google Material Icons 官方矢量（res/drawable/ic_keyboard_arrow_*），
  *   不再手绘 Canvas 箭头。
  *
  * ## 配色
@@ -158,18 +159,7 @@ internal fun DesktopKeyBar(
                 }
             }
 
-            // 第 8 列（从右往左数第二个）：回车 —— 跨两行，Google Material 的
-            // keyboard_return 图标。最右一列必须留给 ⌨ / ✕，所以回车放这里。
-            DesktopKey(
-                label = "",
-                description = "发送 Enter（回车）",
-                icon = R.drawable.ic_keyboard_return,
-                width = CellWidth,
-                height = CellHeight * 2,
-                tinted = true,
-            ) { onKey(DesktopKeys.KEY_ENTER) }
-
-            // 第 9 列（最右边）：上 ⌨ 下 ✕，保持在最边边。
+            // 最右一列：上 ⌨ 下 ✕，保持在最边边。回车已按用户要求去掉。
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 DesktopKey(
                     label = "⌨",
@@ -183,12 +173,11 @@ internal fun DesktopKeyBar(
 }
 
 /**
- * 一个键：**固定 [CellWidth] × [CellHeight]**（回车纵向跨两行时 width/height 可改），
- * 两行同列对齐全靠它。
+ * 一个键：**固定 [CellWidth] × [CellHeight]**，两行同列对齐全靠它。
  *
- * [tinted] = ⌨ / ⌨ 与回车用：常驻淡紫底（Ctrl 选中态那个淡底）。
+ * [tinted] = ⌨ 用：常驻淡紫底（Ctrl 选中态那个淡底）。
  * [accent] = ✕ 用：纯紫字符，完全无底。
- * [icon] = 谷歌 Material Icons 的矢量资源（方向键、回车）。
+ * [icon] = 谷歌 Material Icons 的矢量资源（方向键）。
  */
 @Composable
 private fun DesktopKey(

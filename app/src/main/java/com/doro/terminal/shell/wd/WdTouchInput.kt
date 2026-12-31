@@ -162,6 +162,12 @@ class WdTouchInput(
     private var pinchStartSpan = 0f
     private var pinchFired = false
 
+    /** 捏合起始时两指的坐标：同向平移是滚动，只有两指相对位移才算捏合。 */
+    private var pinchStartX0 = 0f
+    private var pinchStartY0 = 0f
+    private var pinchStartX1 = 0f
+    private var pinchStartY1 = 0f
+
     /** 当前按下中的触摸 id：用于松手补位置 + 清理卡住的指针（X11 同款）。 */
     private val activeIds = HashSet<Int>()
 
@@ -554,6 +560,10 @@ class WdTouchInput(
         wheelY = 0f
         pinchStartSpan = spanBetween(e)
         pinchFired = false
+        pinchStartX0 = e.getX(0)
+        pinchStartY0 = e.getY(0)
+        pinchStartX1 = e.getX(1)
+        pinchStartY1 = e.getY(1)
     }
 
     private fun onMove(e: MotionEvent) {
@@ -627,6 +637,11 @@ class WdTouchInput(
      * 只认「两指间距」的变化：同向平移仍然是滚轮（质心在动、间距不变），
      * 捏合要求两指互相靠近/分开。一旦认定，这次手势剩下的 MOVE/UP 都不再
      * 发滚轮 —— 否则"捏一下顺带滚一屏"，比没有手势更难用。
+     *
+     * 光看间距比例不够：正常双指滑动时两指不会完全同步，间距漂个 16% 很常见，
+     * 以前就这么把键条呼出来了（用户实测：正常滑动键条突然冒出）。所以再加一道
+     * 方向判据：两指位移点积为正 = 同向在滑（滚动）→ 不呼键条；只有两指都动过
+     * 且方向相反（捏合/张开）才认。直接触摸的 rawPinchDetected 是同一条判据。
      */
     private fun pinchDetected(e: MotionEvent): Boolean {
         if (pinchFired) return true
@@ -634,14 +649,23 @@ class WdTouchInput(
         val span = spanBetween(e)
         if (span <= 0f) return false
         val ratio = span / pinchStartSpan
-        if (ratio < PINCH_IN_RATIO || ratio > PINCH_OUT_RATIO) {
-            pinchFired = true
-            scrolling = true
-            suppressPointer = true
-            onPinch?.invoke()
-            return true
-        }
-        return false
+        if (ratio >= PINCH_IN_RATIO && ratio <= PINCH_OUT_RATIO) return false
+
+        val dx0 = e.getX(0) - pinchStartX0
+        val dy0 = e.getY(0) - pinchStartY0
+        val dx1 = e.getX(1) - pinchStartX1
+        val dy1 = e.getY(1) - pinchStartY1
+        val moved0 = dx0 * dx0 + dy0 * dy0 > touchSlop * touchSlop
+        val moved1 = dx1 * dx1 + dy1 * dy1 > touchSlop * touchSlop
+        // 两指同向平移是滚动（手指竖着并排也一样）：位移点积为正一律不算捏合。
+        // 必须两指都真的动了、而且方向相反（互相靠近/分开），才认成捏合。
+        if (!moved0 || !moved1 || dx0 * dx1 + dy0 * dy1 >= 0f) return false
+
+        pinchFired = true
+        scrolling = true
+        suppressPointer = true
+        onPinch?.invoke()
+        return true
     }
 
     private fun spanBetween(e: MotionEvent): Float {

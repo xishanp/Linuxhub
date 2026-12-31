@@ -1076,6 +1076,20 @@ class LinuxContainerManager(private val context: Context) {
             panel.setReadable(true, false)
         }
 
+        // /etc/mtab：libgtop 的 mountlist 就是读它（Ubuntu 正常系统里它是
+        // -> ../proc/self/mounts 的符号链接）。这个 rootfs 里没有这一个链接，
+        // 于是 gnome-system-monitor 的「文件系统」页永远是空的
+        // （glibtop: Could not open /etc/mtab: 没有那个文件或目录）。
+        // 指向 /proc/self/mounts，和正常 Ubuntu 一致；内容来自 Husk 的合成挂载表。
+        val mtab = File(paths.rootfsDir, "etc/mtab")
+        if (!java.nio.file.Files.isSymbolicLink(mtab.toPath()) && !mtab.exists()) {
+            runCatching {
+                Os.symlink("../proc/self/mounts", mtab.path)
+            }.onFailure {
+                appendLog("WARN mtab symlink failed: ${it.message}")
+            }
+        }
+
         val legacyTrayMarker = File(paths.rootfsDir, ".doro-appindicator-no-legacy-tray-v1")
         if (!legacyTrayMarker.isFile) {
             runAsRoot(
