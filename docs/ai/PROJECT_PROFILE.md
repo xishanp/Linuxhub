@@ -25,8 +25,8 @@
 | --- | --- |
 | GNOME release name | Myth-NewYearsDay |
 | `versionCode` | 209 |
-| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,887,283,593 bytes |
-| APK SHA-256 | `a80a19d919c107a1c925f1c9d6ba423535953ece7f7f7bf97317929acd8fa89e` |
+| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,887,286,077 bytes |
+| APK SHA-256 | `8c9cdf161b53131426600a71472a20a206f209548cd0b9bf234f91c86b281841` |
 | Runtime | Husk 0.0.59 from the APK runtime overlay (asset revision `husk-runtime-0.0.59-20261231-r231`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |

@@ -37,6 +37,7 @@
 - 进入主页即检查一次 GitHub Releases 最新版：请求在 IO 线程，5 秒超时，24 小时最多一次，断网 / 报错全部静默。
 - 有新版时在主页弹液态玻璃小窗（与文件传输页弹层同一材质 `GlassStyle.elevatedBlurRadius`）：左「不再提醒」右「前往下载」；说明最多 4 行、超出省略，不会被发布页长文撑爆；「不再提醒」只屏蔽当前 `versionCode`，更晚的版本照常提示。
 - 关于页点「版本」这一行即可手动检查更新（不再单独加行）：检查中… → 有新版本弹窗 / 已是最新 / 检查失败。
+- 修复检查更新误报：最新 Release 未挂 `update.json` 时返回「已是最新」，不再误报「检查失败，请检查网络」；只有请求 / 解析真的失败才返回 Failed，且失败不占用 24 小时自动检查节流。
 - 版本比较只看 `versionCode`。发布端需在 Release 额外附 `update.json`：`{"versionCode":210,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`。
 
 ### 四、Husk 运行时与镜像

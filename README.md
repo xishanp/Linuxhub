@@ -415,8 +415,8 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-NewYearsDay`
 - 包名 `com.linuxhub.myth`，versionCode `209`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,887,283,593 字节（约 1.76 GiB）
-- APK SHA-256：a80a19d919c107a1c925f1c9d6ba423535953ece7f7f7bf97317929acd8fa89e
+- APK Signature Scheme v3 签名，安装包大小 1,887,286,077 字节（约 1.76 GiB）
+- APK SHA-256：8c9cdf161b53131426600a71472a20a206f209548cd0b9bf234f91c86b281841
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text

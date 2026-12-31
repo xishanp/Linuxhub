@@ -54,4 +54,55 @@ class UpdateCenterTest {
     fun parseManifestRejectsMissingVersionCode() {
         assertNull(UpdateCenter.parseManifest("""{"versionName":"x"}""", emptyMap(), "https://example.com"))
     }
+
+    @Test
+    fun missingUpdateManifestIsUpToDateNotNetworkFailure() {
+        val result = UpdateCenter.resolveCheck(
+            fetch = UpdateFetchResult.NoManifest,
+            currentCode = 209,
+            mutedCode = -1,
+            respectMute = true,
+        )
+        assertEquals(UpdateCheckResult.UpToDate, result)
+    }
+
+    @Test
+    fun realNetworkFailureStillReportsFailed() {
+        val result = UpdateCenter.resolveCheck(
+            fetch = UpdateFetchResult.Failed,
+            currentCode = 209,
+            mutedCode = -1,
+            respectMute = true,
+        )
+        assertEquals(UpdateCheckResult.Failed, result)
+    }
+
+    @Test
+    fun newerManifestPromptsAndSameVersionDoesNot() {
+        val info = UpdateInfo(
+            versionCode = 210,
+            versionName = "Myth-Test",
+            downloadUrl = "https://example.com/release",
+            notes = "test",
+        )
+        assertEquals(
+            UpdateCheckResult.Available(info),
+            UpdateCenter.resolveCheck(UpdateFetchResult.Found(info), 209, -1, true),
+        )
+        assertEquals(
+            UpdateCheckResult.UpToDate,
+            UpdateCenter.resolveCheck(UpdateFetchResult.Found(info), 210, -1, true),
+        )
+    }
+
+    @Test
+    fun failedCheckDoesNotConsumeAutoCheckThrottle() {
+        assertFalse(UpdateFetchResult.Failed.completesSuccessfully)
+        assertTrue(UpdateFetchResult.NoManifest.completesSuccessfully)
+        assertTrue(
+            UpdateFetchResult.Found(
+                UpdateInfo(210, "Myth-Test", "https://example.com/release", "test"),
+            ).completesSuccessfully,
+        )
+    }
 }

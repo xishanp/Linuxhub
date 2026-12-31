@@ -36,6 +36,17 @@ internal sealed interface UpdateCheckResult {
     data object Failed : UpdateCheckResult
 }
 
+/** 拉取最新 Release 的结果：要和网络失败分开，不能把「没挂 update.json」也当成断网。 */
+internal sealed interface UpdateFetchResult {
+    data class Found(val info: UpdateInfo) : UpdateFetchResult
+    data object NoManifest : UpdateFetchResult
+    data object Failed : UpdateFetchResult
+}
+
+/** 只有拿到明确响应（有 manifest 或无 manifest）才刷新自动检查节流；网络失败不占 24 小时重试窗口。 */
+internal val UpdateFetchResult.completesSuccessfully: Boolean
+    get() = this !is UpdateFetchResult.Failed
+
 /** 远端 `update.json` 解析出来的可用更新。 */
 internal data class UpdateInfo(
     val versionCode: Int,
@@ -117,27 +128,48 @@ internal object UpdateCenter {
         )
     }
 
+    /** 把一次拉取结果和本地版本状态合成最终结果；纯函数，方便单测。 */
+    internal fun resolveCheck(
+        fetch: UpdateFetchResult,
+        currentCode: Int,
+        mutedCode: Int,
+        respectMute: Boolean,
+    ): UpdateCheckResult = when (fetch) {
+        UpdateFetchResult.Failed -> UpdateCheckResult.Failed
+        UpdateFetchResult.NoManifest -> UpdateCheckResult.UpToDate
+        is UpdateFetchResult.Found -> {
+            val muted = if (respectMute) mutedCode else -1
+            if (shouldPrompt(fetch.info.versionCode, currentCode, muted)) {
+                UpdateCheckResult.Available(fetch.info)
+            } else {
+                UpdateCheckResult.UpToDate
+            }
+        }
+    }
+
     /**
-     * 查一次更新。无论成功失败都会记下这次检查时间（手动调用也会刷新自动检查的节流）。
+     * 查一次更新。
+     * 最新 Release 没挂 update.json 视为「已是最新」，不再冒充网络失败；
+     * 只有请求 / 解析真的失败才返回 Failed。手动调用成功后也会刷新自动检查节流。
      * [respectMute] = false 用于关于页的手动检查：用户主动点的，被「不再提醒」的版本也给结果。
      */
     suspend fun check(context: Context, respectMute: Boolean = true): UpdateCheckResult =
         withContext(Dispatchers.IO) {
-            prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
-            val remote = runCatching { fetchLatest() }.getOrNull()
-                ?: return@withContext UpdateCheckResult.Failed
-            val current = currentVersionCode(context)
-            when {
-                remote.versionCode <= current -> UpdateCheckResult.UpToDate
-                respectMute && remote.versionCode == mutedVersionCode(context) ->
-                    UpdateCheckResult.UpToDate
-                else -> UpdateCheckResult.Available(remote)
+            val fetch = runCatching { fetchLatest() }.getOrElse { UpdateFetchResult.Failed }
+            if (fetch.completesSuccessfully) {
+                prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             }
+            resolveCheck(
+                fetch = fetch,
+                currentCode = currentVersionCode(context),
+                mutedCode = mutedVersionCode(context),
+                respectMute = respectMute,
+            )
         }
 
-    private fun fetchLatest(): UpdateInfo? {
-        val release = getJson(RELEASES_LATEST) ?: return null
-        val assets = release.optJSONArray("assets") ?: return null
+    private fun fetchLatest(): UpdateFetchResult {
+        val release = getJson(RELEASES_LATEST) ?: return UpdateFetchResult.Failed
+        val assets = release.optJSONArray("assets") ?: return UpdateFetchResult.Failed
         val urls = LinkedHashMap<String, String>()
         for (index in 0 until assets.length()) {
             val asset = assets.optJSONObject(index) ?: continue
@@ -145,9 +177,11 @@ internal object UpdateCenter {
             val url = asset.optString("browser_download_url").trim()
             if (name.isNotEmpty() && url.isNotEmpty()) urls[name] = url
         }
-        val manifestUrl = urls[UPDATE_ASSET] ?: return null
-        val manifestJson = getText(manifestUrl) ?: return null
-        return parseManifest(manifestJson, urls, release.optString("html_url").trim())
+        val manifestUrl = urls[UPDATE_ASSET] ?: return UpdateFetchResult.NoManifest
+        val manifestJson = getText(manifestUrl) ?: return UpdateFetchResult.Failed
+        val info = parseManifest(manifestJson, urls, release.optString("html_url").trim())
+            ?: return UpdateFetchResult.Failed
+        return UpdateFetchResult.Found(info)
     }
 
     private fun getJson(url: String): JSONObject? =
