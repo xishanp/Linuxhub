@@ -10,7 +10,6 @@ import android.net.NetworkCapabilities
 import android.os.StatFs
 import android.provider.Settings
 import android.text.format.Formatter
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,7 +78,6 @@ private data class RemoteResources(
 
 @Composable
 internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val context = LocalContext.current
     val server = remember { RemoteDesktopServer.get(context) }
     val scope = rememberCoroutineScope()
@@ -159,7 +157,9 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+                val listState = rememberLinuxHubLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize().widthIn(max = 760.dp)
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),

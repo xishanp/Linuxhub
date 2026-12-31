@@ -25,13 +25,13 @@
 | --- | --- |
 | GNOME release name | Myth-NewYearsDay |
 | `versionCode` | 209 |
-| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,887,276,315 bytes |
-| APK SHA-256 | `4ff9dc031cd51873e84b4862d713cb1ced2295f89e5ccde9ceab3f0761bdcd9b` |
-| Runtime | Husk 0.0.58 from the APK runtime overlay (asset revision `husk-runtime-0.0.58-20261231-r228`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.58 |
+| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,887,283,593 bytes |
+| APK SHA-256 | `a80a19d919c107a1c925f1c9d6ba423535953ece7f7f7bf97317929acd8fa89e` |
+| Runtime | Husk 0.0.59 from the APK runtime overlay (asset revision `husk-runtime-0.0.59-20261231-r231`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
 | System image | `rootfs-gnome-arm64.bin`, 1,532,213,680 bytes, SHA-256 `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3` |
-| Husk loader SHA-256 | `67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa` |
+| Husk loader SHA-256 | `8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
@@ -58,7 +58,7 @@ Android app process (LinuxHub)
 - Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
 - The optional feature runs Android apps as GNOME window views via Shizuku + VirtualDisplay + MediaCodec; requires user authorization, and is not merely launcher shortcuts or a mirrored phone screen.
 - Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard channel forwarded straight to the guest as evdev (bypassing the Android IME) and a separate soft-keyboard channel through the Android IME, voice / handwriting included. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
-- Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual Check for updates row on the About page.
+- Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual check by tapping the version row on the About page.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
 - Bidirectional Android/Linux file exchange and APK overwrite upgrades that preserve the rootfs and user data.

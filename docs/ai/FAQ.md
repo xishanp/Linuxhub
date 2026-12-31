@@ -34,7 +34,7 @@ LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera
 
 ### LinuxHub 怎么检查更新？
 
-进入主页时会自动检查一次 GitHub Releases（读取 Release 里的 `update.json` 比较 `versionCode`，24 小时内不重复查，断网静默）。有新版本会在主页弹一个液态玻璃小窗，两个按钮：「前往下载」打开 APK 直链，「不再提醒」只屏蔽当前这个 `versionCode`。关于页也有手动「检查更新」入口。
+进入主页时会自动检查一次 GitHub Releases（读取 Release 里的 `update.json` 比较 `versionCode`，24 小时内不重复查，断网静默）。有新版本会在主页弹一个液态玻璃小窗，两个按钮：「前往下载」打开 APK 直链，「不再提醒」只屏蔽当前这个 `versionCode`。关于页点「版本」那一行也能手动检查更新。
 
 ### 硬键盘和软键盘是怎么处理的？
 
@@ -151,7 +151,7 @@ No. Husk path isolation is not a malware boundary. Run only trusted software ins
 
 ## How does LinuxHub check for updates?
 
-On entering the home page the app checks GitHub Releases once (it reads the release's `update.json` and compares `versionCode`; at most once per 24 hours, silently skipped when offline). A newer version shows a small liquid-glass dialog with two actions: Download opens the APK link, Don't remind mutes that specific `versionCode`. The About page also has a manual Check for updates row.
+On entering the home page the app checks GitHub Releases once (it reads the release's `update.json` and compares `versionCode`; at most once per 24 hours, silently skipped when offline). A newer version shows a small liquid-glass dialog with two actions: Download opens the APK link, Don't remind mutes that specific `versionCode`. Tapping the version row on the About page also checks for updates manually.
 
 ## How are hardware and soft keyboards handled?
 

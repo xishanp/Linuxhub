@@ -8,7 +8,6 @@ import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.Selection
-import android.text.TextWatcher
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -26,14 +25,25 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * 手机系统输入法（软键盘）→ anland `INPUT_TYPE_TEXT_INPUT`。
+ * 手机系统输入法（软键盘 / 语音 / 手写）→ anland `INPUT_TYPE_TEXT_INPUT`。
  *
- * 照 anland-termux `SystemIME.java` 的核心：1x1 透明 EditText 当输入法锚点，
- * `ForwardingInputConnection` 把提交的文字与编辑键实时送进 guest。
+ * 同步内核照 SuperTurtleDev/anland v5 的 `SystemIME.java`：
+ *   - 1x1 隐藏 EditText 只当输入法锚点；
+ *   - `Forwarding` 按**每一次 InputConnection 调用**算增量：维护一个组字跟踪
+ *     `composingTrack`，`setComposingText` 只在本次组字内做前后缀 diff，
+ *     `commitText` 相等走快路径、否则退组字再发文本，`deleteSurroundingText`
+ *     按实际删掉的字数发退格——不再用 TextWatcher 对整段文本做前缀 diff
+ *     （那个做法在 IME 一次批量改多处时会重复/错位，`【】(){}` 之后的重复就是它）；
+ *   - 编辑键（Enter/退格/Delete/Tab/Esc/方向/数字）直接走 evdev，不当文本；
+ *   - `canSendImeInput()` 闸门：连接必须是当前连接、锚点有焦点、窗口有焦点。
  *
- * 与上游唯一的差别是「谁负责弹出键盘」：上游由额外按键栏的 ⌨ 显式 toggle，
- * 这里的弹出由使用方负责（左滑），所以锚点常驻持有焦点 —— 输入法弹出后
- * 把文字交给当前焦点 editor，就是这里。画布是 Surface，抢走焦点就全丢。
+ * 与上游唯一的差别（208 留给安卓语音/手写的能力）：锚点是**真实 Editable**
+ * （BaseInputConnection(target, true) + getEditable() = 锚点文本），
+ * getTextBeforeCursor / getSurroundingText / getExtractedText 读到的都是真实上文，
+ * 语音和手写才能「回读 + 改前面已经上屏的字」。
+ *
+ * 硬键盘是另一条互不相交的道（`WdKeyInput.send`，照 Anland 的 forwardKeyToLinux），
+ * 从不经过这里；硬键进来时会调 [onHardwareKey] 把这里的组字跟踪作废，两条道不交错。
  */
 private const val TAG_IME = "LinuxHubIME"
 
@@ -49,27 +59,18 @@ internal class WdIme(
         @Volatile
         var target: View? = null
 
-        /**
-         * 输入法正在组字（拼音/候选）。此期间**任何键都不许送进 guest**，
-         * 否则拼音字母会混进终端再被退格删掉——就是之前"直接用本地的"那种观感。
-         */
+        /** 输入法当前是否在组字（日志/诊断用）。 */
         @Volatile
         var composing: Boolean = false
 
-        /**
-         * 输入法锚点此刻是否持有焦点。
-         *
-         * 这是判断"字母该交给输入法组字，还是当键码直通 guest"的**唯一可靠依据**：
-         * 锚点有焦点 ⇒ 输入法在管这批键（能打中文）；画布有焦点 ⇒ 没有输入法接管，
-         * 只能按 evdev 直通（至少英文/快捷键可用）。
-         */
+        /** 输入法锚点此刻是否持有焦点。 */
         @Volatile
         var anchorFocused: Boolean = false
 
         /** 组合键按下/抬起要分时发送，不能占住输入法线程。 */
         private val emitExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-                Thread(r, "wd-key-emit")
+                Thread(r, "wd-key-emit").apply { isDaemon = true }
             }
 
         /** 每个画布对应自己的 1x1 输入法锚点，避免多任务之间共用脱离窗口的旧锚点。 */
@@ -95,16 +96,10 @@ internal class WdIme(
             return true
         }
 
-        /**
-         * 软键盘是否真的显示着。
-         *
-         * 这才是"字母该交给输入法，还是当键码直通"的判据。不能用 anchorFocused：
-         * 锚点会一直持有焦点（它是输入法的落点），那样即使软键盘收起，字母也会被
-         * 交给输入法、然后无声消失。反过来，只有输入法真的举起来时它才会组字。
-         */
+        /** 系统软键盘此刻是否真的显示着（点按弹键盘的判据）。 */
         fun imeVisible(): Boolean {
             // WindowInsets.Type / isVisible 是 API 30 才加的；Android 11 及以下没有
-            // 这个查询接口，按未显示处理，硬件键走 evdev 直通、软键盘仍走文本通道。
+            // 这个查询接口，按未显示处理。
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
             // 独立应用和完整桌面可能同时持有各自的画布与锚点：只盯最后创建的那个
             // 会问错窗口（另一个窗口的 IME 明明在显示却报 false）。这里问所有还活着
@@ -118,57 +113,67 @@ internal class WdIme(
         }
 
         /**
-         * 丢弃所有画布锚点上尚未提交的组字内容并清掉静态 composing 标记。
-         *
-         * 触发点：软键盘收起 / 窗口失焦 / 桌面退出 / 硬件组合键直通 guest。
-         * 不清的话，输入法或系统吃掉一次 finish 后，下一次会话会永久丢键。
+         * 软键盘收起 / 窗口失焦 / 桌面退出时调用：作废未提交的组字跟踪、抬起输入法
+         * 按着还没抬的键。文本本身保留在锚点里（组字期间已实时发给 guest），只去掉
+         * 组字 span。
          */
         fun cancelComposing(reason: String) {
-            val live = synchronized(instances) {
-                instances.values.mapNotNull { it.get() }
-            }
-            live.forEach { it.discardComposition(reason) }
+            val live = synchronized(instances) { instances.values.mapNotNull { it.get() } }
+            live.forEach { it.resetTransportInput(reason) }
             composing = false
             if (live.isEmpty()) Log.i(TAG_IME, "cancelComposing[$reason] no-instance")
         }
 
         /**
-         * 如果 composing 标记还在，但所有锚点都已经没有 composing span，说明
-         * 输入法/系统已经结束了组字，只是没回调 finish。把过期标记回收掉。
+         * 硬键盘（或键条）直接往 guest 发 evdev 时调用：guest 的光标/文本已被另一条
+         * 道改过，软键盘这边的组字跟踪和「\b 打在尾部」的假设都失效了，必须作废，
+         * 否则下一次 commit 的退格会删到别的地方去。
          */
-        fun reconcileComposing(reason: String) {
-            if (!composing) return
-            val hasSpan = synchronized(instances) {
-                instances.values.any { ref -> ref.get()?.isEditableComposing() == true }
-            }
-            if (!hasSpan) {
-                composing = false
-                Log.i(TAG_IME, "clear stale composing[$reason]")
-            }
+        fun onHardwareKey() {
+            val live = synchronized(instances) { instances.values.mapNotNull { it.get() } }
+            live.forEach { it.resetTransportInput("hardware-key") }
+            composing = false
         }
 
-        /** 只剩退格还用它：其余键全部走 WdKeyInput（有完整 keyCode→evdev 表）。 */
         private const val EVDEV_BACKSPACE = 14
         private const val EVDEV_FORWARD_DEL = 111
     }
 
-    private val context: Context = host.context
+    /** evdev 键码（linux/input-event-codes.h）：软键盘编辑键直接走这条。 */
+    private val EVDEV_ESC = 1
+    private val EVDEV_TAB = 15
+    private val EVDEV_ENTER = 28
+    private val EVDEV_UP = 103
+    private val EVDEV_LEFT = 105
+    private val EVDEV_RIGHT = 106
+    private val EVDEV_DOWN = 108
+    private val EVDEV_DELETE = 111
 
-    /**
-     * 已同步进 guest 的锚点文本。
-     *
-     * 它不包含仍在组字（composing span）里的拼音/候选：组字期间只留在隐藏
-     * EditText 中，等 commit/finish 之后才按差异一次性镜像给 guest。
-     */
-    private var mirroredText: String = ""
+    private val stateLock = Any()
 
-    /** 正在由 InputConnection 自己改 Editable，TextWatcher 不要重复处理。 */
+    /** 本次组字已经实时发到 guest 的文本（对应上游 SystemIME.composing）。 */
+    private val composingTrack = StringBuilder()
+
+    /** 软键盘 sendKeyEvent 按下/抬起配对账本（KeyIdentity → evdev）。 */
+    private val forwardedSoftKeys = LinkedHashMap<Long, Int>()
+
+    /** 当前输入法会话用的连接（对应上游 SystemIME.activeConnection）。 */
+    @Volatile
+    private var activeConnection: Forwarding? = null
+
+    /** 自己改锚点 Editable 时临时计数，保证不会和任何监听重入。 */
     private var internalEditDepth: Int = 0
+
+    private val context: Context = host.context
 
     private val hiddenInput: EditText = object : EditText(context) {
         override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
             super.onCreateInputConnection(outAttrs)
-            return Forwarding(this)
+            // 新连接：旧连接的按键账本 / 组字跟踪全部作废（文本保留在锚点里，回读不断）。
+            resetTransportInput("new-connection")
+            val conn = Forwarding(this)
+            activeConnection = conn
+            return conn
         }
     }.apply {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -192,22 +197,6 @@ internal class WdIme(
         hiddenInput.isFocusableInTouchMode = true
         hiddenInput.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         hiddenInput.setOnFocusChangeListener { _, hasFocus -> anchorFocused = hasFocus }
-        // 硬件键盘在 IME 可见时会由 EditText 自己直接改 Editable，不经过
-        // InputConnection 回调。以前这里少了监听，硬件字母会积压在隐藏输入框里，
-        // 直到下一次软键盘 commit 才被一起冲出去（issue #23）。
-        hiddenInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                if (internalEditDepth > 0) return
-                if (isEditableComposing(s)) {
-                    WdIme.composing = true
-                    return
-                }
-                WdIme.composing = false
-                syncMirrored("watcher")
-            }
-        })
         host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 attachAnchor()
@@ -220,101 +209,43 @@ internal class WdIme(
         if (host.isAttachedToWindow) attachAnchor() else host.post { attachAnchor() }
     }
 
+    private inline fun <T> withInternalEdit(block: () -> T): T {
+        internalEditDepth++
+        try {
+            return block()
+        } finally {
+            internalEditDepth--
+        }
+    }
+
     private fun isEditableComposing(editable: Editable? = hiddenInput.text): Boolean {
         if (editable == null) return false
         return BaseInputConnection.getComposingSpanStart(editable) >= 0
     }
 
     /**
-     * 取消当前锚点的组字：删掉未提交的拼音区间，清掉 composing span，并把锚点
-     * 恢复到「已经镜像给 guest」的文本（mirroredText），避免下一次 commit 把被取消
-     * 的拼音当成已提交内容算进 diff。
+     * 作废软键盘这条道的「尾部增量」状态：抬起输入法按住的键、清掉组字跟踪、
+     * 把锚点里的组字 span 去掉（文本保留，因为它已经实时发给 guest 了）。
+     * 对应上游 SystemIME.resetTransportInput()。
      */
-    private fun discardComposition(reason: String) {
-        val editable = hiddenInput.text
-        var removed = 0
-        if (editable != null) {
-            val start = BaseInputConnection.getComposingSpanStart(editable)
-            val end = BaseInputConnection.getComposingSpanEnd(editable)
-            internalEditDepth++
-            try {
-                if (start >= 0 && end > start) {
-                    val safeStart = start.coerceIn(0, editable.length)
-                    val safeEnd = end.coerceIn(safeStart, editable.length)
-                    editable.delete(safeStart, safeEnd)
-                    removed = safeEnd - safeStart
-                }
-                BaseInputConnection.removeComposingSpans(editable)
-                if (editable.toString() != mirroredText) {
-                    editable.replace(0, editable.length, mirroredText)
-                    Selection.setSelection(editable, editable.length)
-                }
-            } finally {
-                internalEditDepth--
+    private fun resetTransportInput(reason: String) {
+        synchronized(stateLock) {
+            val held = forwardedSoftKeys.values.toList()
+            forwardedSoftKeys.clear()
+            for (evdev in held) {
+                WdKeyInput.sendRawSequenced(runtime, evdev, false)
+            }
+            val hadComposing = composingTrack.isNotEmpty()
+            composingTrack.setLength(0)
+            WdIme.composing = false
+            val ed = hiddenInput.text
+            if (ed != null && BaseInputConnection.getComposingSpanStart(ed) >= 0) {
+                withInternalEdit { BaseInputConnection.removeComposingSpans(ed) }
+            }
+            if (hadComposing || held.isNotEmpty()) {
+                Log.i(TAG_IME, "resetTransportInput[$reason] composing=$hadComposing held=${held.size}")
             }
         }
-        composing = false
-        Log.i(TAG_IME, "discardComposing[$reason] removed=$removed")
-    }
-
-    /** 把锚点当前文本和「已经镜像给 guest 的文本」做一次差异同步。 */
-    private fun syncMirrored(tag: String) {
-        val now = hiddenInput.text?.toString().orEmpty()
-        val old = mirroredText
-        if (now == old) return
-
-        var common = 0
-        val n = minOf(old.length, now.length)
-        while (common < n && old[common] == now[common]) common++
-        val del = old.length - common
-        val add = now.substring(common)
-        Log.i(TAG_IME, "sync[$tag] del=$del add=\"${add.take(24)}\" len=${now.length}")
-
-        // 退格也走文本通道：guest 的 text_keysym 会把 '\b' 映射成 BackSpace。
-        // 这样「删几个 + 补什么」是同一条 anland TEXT_INPUT 队列里的一条消息，
-        // 不再跟键盘事件通道（nativeKey → clutter 虚拟键盘）抢顺序。
-        mirrorToGuest(del, add)
-        mirroredText = now
-    }
-
-    private fun mirrorToGuest(del: Int, add: String) {
-        if (del <= 0 && add.isEmpty()) return
-        if (WdEnterText.hasEnter(add)) {
-            // 兜底：任何没被上面 InputConnection 分支挡住的换行，也只能发回车键，
-            // 绝不能把 '\n' 当文字送进 guest（网页表单和 TUI 不认文本换行）。
-            var pendingBackspaces = del
-            for (segment in WdEnterText.split(add)) {
-                if (segment.enter) {
-                    if (pendingBackspaces > 0) {
-                        sendTextPayload("\b".repeat(pendingBackspaces))
-                        pendingBackspaces = 0
-                    }
-                    Log.i(TAG_IME, "mirror newline -> enter evdev=28")
-                    WdKeyInput.sendEnter(runtime)
-                } else {
-                    val text = segment.text.orEmpty()
-                    val prefix = if (pendingBackspaces > 0) "\b".repeat(pendingBackspaces) else ""
-                    pendingBackspaces = 0
-                    sendTextPayload(prefix + text)
-                }
-            }
-            if (pendingBackspaces > 0) sendTextPayload("\b".repeat(pendingBackspaces))
-            return
-        }
-        val payload = buildString(del + add.length) {
-            repeat(del) { append('\b') }
-            append(add)
-        }
-        sendTextPayload(payload)
-    }
-
-    private fun sendTextPayload(payload: String) {
-        if (payload.isEmpty()) return
-        val rc = WdBridge.textInput(
-            payload.toByteArray(Charsets.UTF_8),
-            runtime.sessionId,
-        )
-        if (rc != 0) Log.w(TAG_IME, "textInput rc=$rc len=${payload.length}")
     }
 
     /**
@@ -336,7 +267,7 @@ internal class WdIme(
     }
 
     private fun detachAnchor() {
-        discardComposition("detach")
+        resetTransportInput("detach")
         (hiddenInput.parent as? ViewGroup)?.removeView(hiddenInput)
         anchorFocused = false
         if (target === hiddenInput) target = null
@@ -383,7 +314,7 @@ internal class WdIme(
     }
 
     private fun hideSoftKeyboard() {
-        discardComposition("soft-keyboard-hide")
+        resetTransportInput("soft-keyboard-hide")
         val imm = context.getSystemService(InputMethodManager::class.java)
         runCatching { imm?.hideSoftInputFromWindow(hiddenInput.windowToken, 0) }
         var current: Context? = context
@@ -406,7 +337,7 @@ internal class WdIme(
     }
 
     /**
-     * 逐条发按键，**每条之间隔 10ms**。
+     * 逐条发按键，每条之间留间隔。
      *
      * 实测：同一批（微秒级连发）送进去时，guest 把 Ctrl↓ 和 C↓ 当成同一批处理，
      * 修饰键状态来不及生效，结果只出来一个 `c`；而间隔 130ms 逐条发就能出 `^C`。
@@ -422,9 +353,7 @@ internal class WdIme(
                 if (index > 0) {
                     android.os.SystemClock.sleep(if (index == keyDownIndex) 180 else 80)
                 }
-                // 走**和键条按键完全相同**的那条路（WdKeyInput.send），不直接碰
-                // WdBridge：键条上 Ctrl+方向键/PgDn 是用户实测有效的，这里必须同源，
-                // 否则又变成"两条实现、只有一条对"。
+                // 走**和键条按键完全相同**的那条路（WdKeyInput.sendRaw），不直接碰 WdBridge。
                 WdKeyInput.sendRaw(runtime, stroke.keyCode, stroke.pressed)
             }
         }
@@ -440,23 +369,57 @@ internal class WdIme(
     }
 
     /**
+     * 增量出口：`\b` × eraseCodePoints + text，一条 TEXT_INPUT 消息发进 guest。
+     *
+     * 退格与文本走同一条 anland TEXT_INPUT 队列（guest 的 text_keysym 把 '\b' 映射成
+     * BackSpace），次序不会跟 evdev 键盘通道互抢；208 实测语音/手写回读就是靠这条。
+     */
+    private fun sendDelta(eraseCodePoints: Int, text: String) {
+        if (eraseCodePoints <= 0 && text.isEmpty()) return
+        val payload = buildString(eraseCodePoints + text.length) {
+            repeat(eraseCodePoints) { append('\b') }
+            append(text)
+        }
+        val rc = WdBridge.textInput(payload.toByteArray(Charsets.UTF_8), runtime.sessionId)
+        if (rc != 0) Log.w(TAG_IME, "textInput rc=$rc len=${payload.length}")
+    }
+
+    /** 文本里夹换行时按段拆：文字段走 textInput，换行固定发 Linux Enter（evdev 28）。 */
+    private fun sendTextWithEnter(eraseCodePoints: Int, text: String, source: String) {
+        var pendingErase = eraseCodePoints
+        for (segment in WdEnterText.split(text)) {
+            if (segment.enter) {
+                if (pendingErase > 0) {
+                    sendDelta(pendingErase, "")
+                    pendingErase = 0
+                }
+                Log.i(TAG_IME, "$source newline -> enter evdev=28")
+                WdKeyInput.sendEnter(runtime)
+            } else {
+                val chunk = segment.text.orEmpty()
+                if (pendingErase > 0 || chunk.isNotEmpty()) {
+                    Log.i(TAG_IME, "$source text erase=$pendingErase add=\"${chunk.take(24)}\"")
+                    sendDelta(pendingErase, chunk)
+                    pendingErase = 0
+                }
+            }
+        }
+        if (pendingErase > 0) sendDelta(pendingErase, "")
+    }
+
+    /**
      * 输入法 → guest。
      *
-     * 输入法眼里的「输入框」就是锚点 EditText 自己：真实文本、选区、组字区间都在它身上。
-     * `BaseInputConnection(target, true)` + `getEditable()` 指到锚点自己的 Editable，
-     * 于是 commitText / setComposingText / deleteSurroundingText / replaceText /
-     * setComposingRegion 全部由系统基类按真实可编辑文本处理；
-     * getTextBeforeCursor / getSurroundingText / getExtractedText 读到的也都是真值。
+     * 输入法眼里的「输入框」就是锚点 EditText 自己：真实文本、选区、组字区间都在它身上
+     * （`getEditable()` 指到锚点自己的 Editable），所以语音/手写的
+     * getTextBeforeCursor / getSurroundingText / getExtractedText 读到的都是真值。
      *
-     * 我们只剩一件事：组字期间只改锚点，不往 guest 发；等 commit / finish 后再把
-     * 锚点文本和「上次镜像进 guest 的文本」比一次 diff，补上退格和最终文本。
-     * 硬件键盘在 IME 可见时可能由 EditText 直接改 Editable，这部分由 TextWatcher
-     * 接到同一个出口，避免字母积压在隐藏输入框里。
-     *
-     * 以前这里是 `BaseInputConnection(target, false)` 加手写 replaceText：锚点 buffer
-     * 永远是空的、不回读，deleteSurroundingText 退格也不改自己的账本。语音/手写这类
-     * 会「回读 + 改前面已经上屏的字」的输入法，一改字就把前面整段删掉，整改的字又
-     * 上不到 guest，就是录屏里那个样子。
+     * 往 guest 发什么**不再看整段文本的 diff**，而是每条 InputConnection 调用各自算：
+     *   commitText      → 与当前组字相等只清跟踪；否则退组字 + 发文本
+     *   setComposingText→ 只在本次组字内做前后缀 diff（退改动的尾巴 + 发新尾巴）
+     *   setComposingRegion → 用锚点上被标成组字的区间重新 seed 组字跟踪
+     *   deleteSurroundingText → 按实际删掉的字数发退格（前向删除发 Delete 键）
+     *   sendKeyEvent    → 编辑键直接 evdev；可打印字符写锚点 + 文本通道
      */
     private inner class Forwarding(target: View) : BaseInputConnection(target, true) {
 
@@ -475,144 +438,80 @@ internal class WdIme(
             WdModLocks.clear()
         }
 
-        /** 自己调用 super 改 Editable 时临时屏蔽 TextWatcher，避免重复同步。 */
-        private inline fun <T> withInternalEdit(block: () -> T): T {
-            internalEditDepth++
-            try {
-                return block()
-            } finally {
-                internalEditDepth--
-            }
-        }
-
-        /** 组字结束（或本来就不在组字）时，按 Editable 的真实内容同步差异。 */
-        private fun settle(tag: String) {
-            val composing = isEditableComposing()
-            WdIme.composing = composing
-            if (!composing) {
-                lockSent = ""
-                syncMirrored(tag)
-            }
-        }
-
         /**
-         * 回车前若还有输入法组字没结束，先把已显示在锚点里的内容按文字同步掉，
-         * 再把组字状态清掉。否则回车要么被组字吃掉，要么跟在未提交的拼音后面。
+         * 输入法这一路的闸门（对应上游 SystemIME.canSendImeInput）：
+         * 连接必须还是当前这条，锚点挂在窗口上、有焦点，窗口也有焦点。
+         * 不满足就吞掉这次调用，不能拿旧连接往 guest 里灌字。
          */
-        private fun finishCompositionForEnter(source: String) {
-            if (isEditableComposing()) {
-                withInternalEdit { super.finishComposingText() }
-            }
-            WdIme.composing = false
-            syncMirrored("enter-$source")
-        }
-
-        /** 软键盘回车的唯一出口：无视组字/文本 diff，固定发 Linux Enter。 */
-        private fun sendEnter(source: String) {
-            Log.i(TAG_IME, "$source -> enter evdev=28")
-            WdKeyInput.sendEnter(runtime)
-        }
-
-        /** 输入法把回车塞进一段文字（如 "\\n" 或 "a\\nb"）时按顺序拆成文字 + 回车。 */
-        private fun commitTextWithEnter(text: String, newCursorPosition: Int): Boolean {
-            var ok = true
-            for (segment in WdEnterText.split(text)) {
-                if (segment.enter) {
-                    finishCompositionForEnter("commit")
-                    sendEnter("commit-newline")
-                    continue
-                }
-                val chunk = segment.text.orEmpty()
-                if (chunk.isEmpty()) continue
-                if (WdModLocks.any) {
-                    WdIme.composing = false
-                    deliver(delta(chunk), "commit")
-                    releaseLock()
-                } else {
-                    ok = withInternalEdit {
-                        super.commitText(chunk, newCursorPosition)
-                    } && ok
-                    settle("commit-text")
-                }
+        private fun canSendImeInput(): Boolean {
+            if (activeConnection !== this) return false
+            val ok = hiddenInput.isAttachedToWindow &&
+                hiddenInput.hasFocus() &&
+                hiddenInput.hasWindowFocus()
+            if (!ok) {
+                Log.i(
+                    TAG_IME,
+                    "ime gate blocked attached=${hiddenInput.isAttachedToWindow} " +
+                        "focus=${hiddenInput.hasFocus()} window=${hiddenInput.hasWindowFocus()}",
+                )
             }
             return ok
         }
 
-        private fun replaceTextWithEnter(
-            start: Int,
-            end: Int,
-            text: CharSequence,
-            newCursorPosition: Int,
-            textAttribute: TextAttribute?,
-        ): Boolean {
-            var ok = true
-            var firstReplacement = true
-            for (segment in WdEnterText.split(text.toString())) {
-                if (segment.enter) {
-                    finishCompositionForEnter("replace")
-                    sendEnter("replace-newline")
-                    firstReplacement = false
-                    continue
-                }
-                val chunk = segment.text.orEmpty()
-                if (chunk.isEmpty()) continue
-                ok = if (firstReplacement) {
-                    withInternalEdit {
-                        super.replaceText(start, end, chunk, newCursorPosition, textAttribute)
-                    } && ok
-                } else {
-                    withInternalEdit { super.commitText(chunk, newCursorPosition) } && ok
-                }
-                firstReplacement = false
-                settle("replace")
+        override fun closeConnection() {
+            // 先让基类走 finishComposingText（会回到我们的 override 清状态），再整体复位。
+            super.closeConnection()
+            if (activeConnection === this) {
+                resetTransportInput("close-connection")
+                activeConnection = null
             }
-            return ok
         }
 
-        /**
-         * 输入法看到的 buffer 必须是锚点自己的 Editable。
-         * 默认实现给的是 BaseInputConnection 内部那个空壳 mEditable——输入法问
-         * 「光标前面有什么字」永远拿到空，语音/手写整理文字就全废。
-         */
-        override fun getEditable(): Editable = hiddenInput.text
+        // ── 文本类 ───────────────────────────────────────────────────────────
 
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-            val next = text?.toString().orEmpty()
-            Log.i(TAG_IME, "commitText=\"${next.take(32)}\" len=${next.length} lock=${WdModLocks.any}")
-            if (WdEnterText.hasEnter(next)) {
-                return commitTextWithEnter(next, newCursorPosition)
-            }
+            if (!canSendImeInput()) return true
+            val s = text?.toString().orEmpty()
+            Log.i(TAG_IME, "commitText=\"${s.take(32)}\" len=${s.length} lock=${WdModLocks.any}")
+            if (WdEnterText.hasEnter(s)) return commitWithEnter(s, newCursorPosition)
             if (WdModLocks.any) {
                 WdIme.composing = false
-                deliver(delta(next), "commit")
+                composingTrack.setLength(0)
+                deliver(delta(s), "commit")
                 // 这一次输入（commit）就是这把锁的全部作用范围：发完即弹起。
-                // 挂在锁上不弹，后面每个字都会被当成 Ctrl+字母。
                 releaseLock()
                 return true
             }
-            val ok = withInternalEdit { super.commitText(text ?: "", newCursorPosition) }
-            settle("commit")
+            // 上游快路径：commit 只是把当前组字原样定稿——组字期间已发过，不再重发。
+            if (composingTrack.isNotEmpty() && composingTrack.toString() == s) {
+                composingTrack.setLength(0)
+                WdIme.composing = false
+                return withInternalEdit { super.commitText(s, newCursorPosition) }
+            }
+            val eraseCp = composingTrack.codePointCount(0, composingTrack.length)
+            composingTrack.setLength(0)
+            WdIme.composing = false
+            val ok = withInternalEdit { super.commitText(s, newCursorPosition) }
+            if (eraseCp > 0 || s.isNotEmpty()) {
+                Log.i(TAG_IME, "commit -> erase=$eraseCp add=\"${s.take(24)}\" len=${s.length}")
+                sendDelta(eraseCp, s)
+            }
             return ok
         }
 
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-            val next = text?.toString().orEmpty()
-            Log.i(TAG_IME, "setComposing=\"${next.take(32)}\" lock=${WdModLocks.any}")
-            if (WdEnterText.hasEnter(next)) {
-                return commitTextWithEnter(next, newCursorPosition)
-            }
+            if (!canSendImeInput()) return true
+            val s = text?.toString().orEmpty()
+            Log.i(TAG_IME, "setComposing=\"${s.take(32)}\" lock=${WdModLocks.any}")
+            if (WdEnterText.hasEnter(s)) return commitWithEnter(s, newCursorPosition)
             if (WdModLocks.any) {
                 WdIme.composing = false
-                deliver(delta(next), "composing")
+                deliver(delta(s), "composing")
                 return true
             }
-            val ok = withInternalEdit { super.setComposingText(text ?: "", newCursorPosition) }
-            val composing = isEditableComposing() || next.isNotEmpty()
-            WdIme.composing = composing
-            if (!composing) {
-                lockSent = ""
-                syncMirrored("composing-clear")
-            }
+            val ok = withInternalEdit { super.setComposingText(s, newCursorPosition) }
+            replaceComposing(s)
+            WdIme.composing = composingTrack.isNotEmpty()
             return ok
         }
 
@@ -621,34 +520,99 @@ internal class WdIme(
                 // 锁着修饰键时组字内容已经在 setComposingText 里按组合键发过；
                 // 组字结束就释放锁，否则下一个字还带着 Ctrl。
                 WdIme.composing = false
+                composingTrack.setLength(0)
                 releaseLock()
                 return true
             }
+            // 定稿：组字跟踪清空，已发到 guest 的文字保持不动。
+            val had = composingTrack.isNotEmpty()
+            composingTrack.setLength(0)
+            WdIme.composing = false
             val ok = withInternalEdit { super.finishComposingText() }
-            // 有些输入法只走 setComposingText + finish，不单独 commitText；这里兜底
-            // 把留在 Editable 里的最终文字同步进 guest。
-            settle("finish")
+            if (had) Log.i(TAG_IME, "finishComposing (kept on guest)")
             return ok
         }
 
         override fun setComposingRegion(start: Int, end: Int): Boolean {
+            val a = minOf(start, end).coerceAtLeast(0)
+            val b = maxOf(start, end).coerceAtLeast(0)
             val ok = withInternalEdit { super.setComposingRegion(start, end) }
-            settle("region")
+            composingTrack.setLength(0)
+            val ed = hiddenInput.text
+            if (ed != null && a < b && b <= ed.length) {
+                // IME 把已经上屏的文本重新标成组字区（比如退格后又来改词尾）：
+                // 用锚点里这段文字重新 seed 组字跟踪，下一次 setComposingText 的
+                // 前缀 diff 才会先退掉旧尾巴，不会把 "shado"+"shad" 变成 "shadoshad"。
+                composingTrack.append(ed, a, b)
+            }
+            WdIme.composing = composingTrack.isNotEmpty()
+            Log.i(TAG_IME, "setComposingRegion($start,$end) seed=\"${composingTrack.take(24)}\"")
             return ok
         }
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-            val ok = withInternalEdit { super.deleteSurroundingText(beforeLength, afterLength) }
-            settle("delete")
-            return ok
+            if (!canSendImeInput() || beforeLength < 0 || afterLength < 0) return true
+            return deleteAroundCursor(beforeLength, afterLength, inCodePoints = false)
         }
 
         override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
-            val ok = withInternalEdit {
-                super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+            if (!canSendImeInput() || beforeLength < 0 || afterLength < 0) return true
+            return deleteAroundCursor(beforeLength, afterLength, inCodePoints = true)
+        }
+
+        /**
+         * 按 AOSP `deleteSurroundingText` 的同一套语义（选区扩展包含组字区）算出
+         * 光标前后各会删掉几个字，再发对应数量的退格 / Delete 键。
+         */
+        private fun deleteAroundCursor(beforeLength: Int, afterLength: Int, inCodePoints: Boolean): Boolean {
+            val ed = hiddenInput.text ?: return false
+            val oldText = ed.toString()
+            val oldLen = oldText.length
+            val (a, b) = selectionBounds(ed)
+            val beforeCp: Int
+            val afterCp: Int
+            if (inCodePoints) {
+                beforeCp = if (a > 0) minOf(beforeLength, oldText.codePointCount(0, a)) else 0
+                afterCp = if (b < oldLen) minOf(afterLength, oldText.codePointCount(b, oldLen)) else 0
+            } else {
+                val beforeStart = maxOf(0, a - beforeLength)
+                beforeCp = if (a > beforeStart) {
+                    oldText.substring(beforeStart, a).let { it.codePointCount(0, it.length) }
+                } else 0
+                val afterEnd = minOf(oldLen, b + afterLength)
+                afterCp = if (afterEnd > b) {
+                    oldText.substring(b, afterEnd).let { it.codePointCount(0, it.length) }
+                } else 0
             }
-            settle("deleteCp")
+            val ok = withInternalEdit {
+                if (inCodePoints) super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+                else super.deleteSurroundingText(beforeLength, afterLength)
+            }
+            Log.i(
+                TAG_IME,
+                "delete before=$beforeLength after=$afterLength cp=$inCodePoints -> " +
+                    "beforeCp=$beforeCp afterCp=$afterCp ok=$ok",
+            )
+            if (beforeCp > 0) sendDelta(beforeCp, "")
+            for (i in 0 until afterCp) tapKey(EVDEV_DELETE)
             return ok
+        }
+
+        /** 选区范围，按 AOSP deleteSurroundingText 的语义扩展到包含组字区间。 */
+        private fun selectionBounds(ed: Editable): Pair<Int, Int> {
+            val s = Selection.getSelectionStart(ed)
+            val e = Selection.getSelectionEnd(ed)
+            var a = minOf(s, e).coerceAtLeast(0)
+            var b = maxOf(s, e).coerceAtLeast(0)
+            val ca = BaseInputConnection.getComposingSpanStart(ed)
+            val cb = BaseInputConnection.getComposingSpanEnd(ed)
+            if (ca != -1 && cb != -1) {
+                val lo = minOf(ca, cb)
+                val hi = maxOf(ca, cb)
+                if (lo < a) a = lo
+                if (hi > b) b = hi
+            }
+            return a to b
         }
 
         override fun replaceText(
@@ -658,22 +622,37 @@ internal class WdIme(
             newCursorPosition: Int,
             textAttribute: TextAttribute?,
         ): Boolean {
-            if (WdEnterText.hasEnter(text)) {
-                return replaceTextWithEnter(start, end, text, newCursorPosition, textAttribute)
+            if (!canSendImeInput()) return true
+            val s = text.toString()
+            val ed = hiddenInput.text ?: return false
+            val oldLen = ed.length
+            val a = start.coerceIn(0, oldLen)
+            val b = end.coerceIn(a, oldLen)
+            val replacedCp = ed.subSequence(a, b).toString().let { it.codePointCount(0, it.length) }
+            val composingCp = composingTrack.codePointCount(0, composingTrack.length)
+            composingTrack.setLength(0)
+            WdIme.composing = false
+            // 被替换的区间如果一直顶到末尾（典型：整个组字区或选区就在尾部），
+            // 它的字数就是要先退掉的退格数；否则只退得掉当前组字跟踪。
+            val eraseCp = if (b == oldLen) maxOf(composingCp, replacedCp) else composingCp
+            var ok = false
+            withInternalEdit {
+                BaseInputConnection.removeComposingSpans(ed)
+                Selection.setSelection(ed, a, b)
+                ok = super.commitText(s, newCursorPosition)
             }
-            val ok = withInternalEdit {
-                super.replaceText(start, end, text, newCursorPosition, textAttribute)
-            }
-            settle("replace")
+            Log.i(TAG_IME, "replaceText($start,$end) erase=$eraseCp add=\"${s.take(24)}\"")
+            if (WdEnterText.hasEnter(s)) sendTextWithEnter(eraseCp, s, "replace")
+            else sendDelta(eraseCp, s)
             return ok
         }
 
-        override fun closeConnection() {
-            // 输入法连接被系统关闭时，不能把 composing 状态永久卡住。
-            WdIme.composing = false
-            settle("close")
-            super.closeConnection()
-        }
+        /**
+         * 输入法看到的 buffer 必须是锚点自己的 Editable。
+         * 默认实现给的是 BaseInputConnection 内部那个空壳——输入法问「光标前面有
+         * 什么字」永远拿到空，语音/手写整理文字就全废。
+         */
+        override fun getEditable(): Editable = hiddenInput.text
 
         /** 语音 / 手写 / 候选一类输入法会读它来改前面已经上屏的字。 */
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
@@ -694,16 +673,23 @@ internal class WdIme(
         }
 
         override fun performEditorAction(editorAction: Int): Boolean {
-            // 软键盘上的"回车 / 搜索 / 完成"
-            // 不经过文本/组字判断，固定走 Linux Enter 键事件。
-            finishCompositionForEnter("editorAction")
-            sendEnter("editorAction=$editorAction")
+            // 软键盘上的"回车 / 搜索 / 完成"：不经文本/组字判断，固定走 Linux Enter。
+            if (!canSendImeInput()) return true
+            finishComposingForEnter("editorAction")
+            sendEnterToGuest("editorAction=$editorAction")
             return true
         }
 
+        // ── 按键类 ───────────────────────────────────────────────────────────
+
         /**
-         * 输入法直接发按键事件。判定照 Termux:X11 `InputEventSender`：
-         * 可打印字符当**字符**处理，控制键当**键码**处理。
+         * 输入法直接发按键事件。
+         *
+         * 照上游 SystemIME.sendKeyEvent：
+         *   Enter/DEL/FORWARD_DEL/Tab/Esc/方向/数字 → 直接 evdev（down/up 按账本配对）；
+         *   退格同步裁剪锚点，其它键作废组字跟踪（光标会动，尾部假设失效）；
+         *   可打印字符 → 写锚点 Editable + 文本通道（语音回读保持一致）；
+         *   其余 → 交回系统（会经窗口回调走硬键盘那条 evdev 道）。
          * 一律返回 true —— 否则输入法会再塞一遍文字，变成双份。
          */
         override fun sendKeyEvent(event: KeyEvent): Boolean {
@@ -714,13 +700,13 @@ internal class WdIme(
                     "meta=${event.metaState} lock=${WdModLocks.any}",
             )
             if ((event.flags and KeyEvent.FLAG_CANCELED) != 0) return true
-            if (event.keyCode == KeyEvent.KEYCODE_ENTER ||
-                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-            ) {
+            if (!canSendImeInput()) return true
+            val kc = event.keyCode
+            if (kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_NUMPAD_ENTER) {
                 // 只把 DOWN 合成一对 down/up；不少输入法紧接着还会送 UP，不能重复发。
                 if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_MULTIPLE) {
-                    finishCompositionForEnter("keyEvent")
-                    sendEnter("keyEvent")
+                    finishComposingForEnter("keyEvent")
+                    sendEnterToGuest("keyEvent")
                 }
                 return true
             }
@@ -731,20 +717,146 @@ internal class WdIme(
             }
             // 输入法转交的 Ctrl/Alt/Meta 组合键与 CapsLock 必须走 evdev；
             // 不能因为 isPrintingKey 把 Ctrl+C 变成普通字符 'c'。
-            if (WdKeyPolicy.bypassesComposing(event.keyCode, event.metaState)) {
+            if (WdKeyPolicy.bypassesComposing(kc, event.metaState)) {
                 WdKeyInput.sendRawEvent(runtime, event)
                 return true
             }
+            val evdev = toEvdevKey(kc)
+            if (evdev != 0) return forwardImeKey(event, evdev)
             val ch = charOf(event)
             if (ch != null) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    deliver(ch, "keyevent")
-                    if (WdModLocks.any) releaseLock()
+                    if (WdModLocks.any) {
+                        deliver(ch, "keyevent")
+                        releaseLock()
+                    } else {
+                        shadowInsert(ch)
+                        sendDelta(0, ch)
+                    }
                 }
                 return true
             }
             WdKeyInput.sendRawEvent(runtime, event)
             return true
+        }
+
+        /** 上游 SystemIME.toEvdevKey：这些键由 IME 当按键发过来时直接走 evdev。 */
+        private fun toEvdevKey(keyCode: Int): Int = when {
+            keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
+                WdKeyInput.keyCodeToEvdev(keyCode)
+            keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER -> EVDEV_ENTER
+            keyCode == KeyEvent.KEYCODE_DEL -> EVDEV_BACKSPACE
+            keyCode == KeyEvent.KEYCODE_FORWARD_DEL -> EVDEV_DELETE
+            keyCode == KeyEvent.KEYCODE_TAB -> EVDEV_TAB
+            keyCode == KeyEvent.KEYCODE_ESCAPE -> EVDEV_ESC
+            keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> EVDEV_LEFT
+            keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> EVDEV_RIGHT
+            keyCode == KeyEvent.KEYCODE_DPAD_UP -> EVDEV_UP
+            keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> EVDEV_DOWN
+            else -> 0
+        }
+
+        private fun trimLastCodePoint(sb: StringBuilder) {
+            if (sb.isEmpty()) return
+            val cut = Character.offsetByCodePoints(sb, sb.length, -1).coerceAtLeast(0)
+            sb.setLength(cut)
+        }
+
+        private fun keyIdentity(e: KeyEvent): Long {
+            val key: Int = if (e.scanCode > 0) e.scanCode else -1 - e.keyCode
+            return (e.deviceId.toLong() shl 32) or (key.toLong() and 0xffffffffL)
+        }
+
+        private fun forwardImeKey(event: KeyEvent, evdev: Int): Boolean {
+            val id = keyIdentity(event)
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount > 0) return true
+                    val alreadyHeld = forwardedSoftKeys.containsValue(evdev)
+                    forwardedSoftKeys[id] = evdev
+                    if (!alreadyHeld) WdKeyInput.sendRawSequenced(runtime, evdev, true)
+                    applyKeyShadow(event.keyCode)
+                }
+                KeyEvent.ACTION_UP -> {
+                    val held = forwardedSoftKeys.remove(id)
+                    if (held != null && !forwardedSoftKeys.containsValue(held)) {
+                        WdKeyInput.sendRawSequenced(runtime, held, false)
+                    }
+                    if (held != null) {
+                        if (held == EVDEV_BACKSPACE) {
+                            // 退格：按上游 recordBackspace 只裁掉组字跟踪的最后一个字。
+                            trimLastCodePoint(composingTrack)
+                            WdIme.composing = composingTrack.isNotEmpty()
+                        } else {
+                            // 光标/文本位置会变：尾部组字假设失效。
+                            composingTrack.setLength(0)
+                            WdIme.composing = false
+                        }
+                    }
+                }
+            }
+            return true
+        }
+
+        /** 让锚点 Editable 跟 IME 的按键意图保持一致（只影响回读，不影响已发给 guest 的）。 */
+        private fun applyKeyShadow(keyCode: Int) {
+            val ed = hiddenInput.text ?: return
+            val rawStart = Selection.getSelectionStart(ed)
+            val rawEnd = Selection.getSelectionEnd(ed)
+            val a = minOf(rawStart, rawEnd).coerceAtLeast(0).coerceAtMost(ed.length)
+            val b = maxOf(rawStart, rawEnd).coerceAtLeast(0).coerceAtMost(ed.length)
+            when (keyCode) {
+                KeyEvent.KEYCODE_DEL -> withInternalEdit {
+                    if (b > a) {
+                        ed.delete(a, b)
+                    } else if (a > 0) {
+                        val start = Character.offsetByCodePoints(ed, a, -1).coerceAtLeast(0)
+                        ed.delete(start, a)
+                    }
+                }
+                KeyEvent.KEYCODE_FORWARD_DEL -> withInternalEdit {
+                    if (b > a) {
+                        ed.delete(a, b)
+                    } else if (b < ed.length) {
+                        val end = Character.offsetByCodePoints(ed, b, 1).coerceAtMost(ed.length)
+                        ed.delete(b, end)
+                    }
+                }
+                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
+                    shadowReplaceSelection(
+                        ed, a, b,
+                        ('0' + (keyCode - KeyEvent.KEYCODE_0)).toString(),
+                    )
+                KeyEvent.KEYCODE_DPAD_LEFT -> withInternalEdit {
+                    if (a != b) Selection.setSelection(ed, a)
+                    else if (a > 0) {
+                        Selection.setSelection(ed, Character.offsetByCodePoints(ed, a, -1).coerceAtLeast(0))
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> withInternalEdit {
+                    if (a != b) Selection.setSelection(ed, b)
+                    else if (b < ed.length) {
+                        Selection.setSelection(ed, Character.offsetByCodePoints(ed, b, 1).coerceAtMost(ed.length))
+                    }
+                }
+                else -> Unit // ESC / Tab / 上下：不动锚点文本
+            }
+        }
+
+        private fun shadowInsert(ch: String) {
+            val ed = hiddenInput.text ?: return
+            val rawStart = Selection.getSelectionStart(ed)
+            val rawEnd = Selection.getSelectionEnd(ed)
+            val a = minOf(rawStart, rawEnd).coerceAtLeast(0).coerceAtMost(ed.length)
+            val b = maxOf(rawStart, rawEnd).coerceAtLeast(0).coerceAtMost(ed.length)
+            shadowReplaceSelection(ed, a, b, ch)
+        }
+
+        private fun shadowReplaceSelection(ed: Editable, a: Int, b: Int, text: String) {
+            withInternalEdit {
+                ed.replace(a, b, text)
+                Selection.setSelection(ed, (a + text.length).coerceAtMost(ed.length))
+            }
         }
 
         /** 键事件 → 可打印字符；控制键返回 null（走键码）。 */
@@ -766,6 +878,68 @@ internal class WdIme(
             return null
         }
 
+        /**
+         * 输入法把回车塞进一段文字（如 "\\n" 或 "a\\nb"）时按顺序拆成文字 + 回车。
+         * 有修饰键锁时文字段走组合键、换行仍走 evdev 回车。
+         */
+        private fun commitWithEnter(s: String, newCursorPosition: Int): Boolean {
+            if (WdModLocks.any) {
+                WdIme.composing = false
+                composingTrack.setLength(0)
+                for (segment in WdEnterText.split(s)) {
+                    if (segment.enter) {
+                        sendEnterToGuest("commit-newline")
+                    } else {
+                        val chunk = segment.text.orEmpty()
+                        if (chunk.isNotEmpty()) deliver(delta(chunk), "commit")
+                    }
+                }
+                releaseLock()
+                return true
+            }
+            val eraseCp = composingTrack.codePointCount(0, composingTrack.length)
+            composingTrack.setLength(0)
+            WdIme.composing = false
+            val ok = withInternalEdit { super.commitText(s, newCursorPosition) }
+            sendTextWithEnter(eraseCp, s, "commit")
+            return ok
+        }
+
+        /**
+         * 回车前若还有输入法组字没结束：组字文本已经实时发到 guest 了，这里只清
+         * 跟踪 + 去掉锚点里的组字 span（文本保留），再发真正的 Enter 键。
+         */
+        private fun finishComposingForEnter(source: String) {
+            composingTrack.setLength(0)
+            WdIme.composing = false
+            val ed = hiddenInput.text
+            if (ed != null && BaseInputConnection.getComposingSpanStart(ed) >= 0) {
+                withInternalEdit { super.finishComposingText() }
+            }
+        }
+
+        /** 软键盘回车的唯一出口：无视组字/文本 diff，固定发 Linux Enter（evdev 28）。 */
+        private fun sendEnterToGuest(source: String) {
+            Log.i(TAG_IME, "$source -> enter evdev=28")
+            WdKeyInput.sendEnter(runtime)
+        }
+
+        // ── 组字增量 + 修饰键锁 ───────────────────────────────────────────────
+
+        /**
+         * 上游 SystemIME.replaceComposing：只对「本次组字」做前后缀 diff —
+         * 前缀相同的部分不动；旧尾巴改成退格；新尾巴发文本。
+         */
+        private fun replaceComposing(next: String) {
+            val (erase, suffix) = WdImeDelta.diff(composingTrack.toString(), next)
+            if (erase > 0 || suffix.isNotEmpty()) {
+                Log.i(TAG_IME, "composing erase=$erase add=\"${suffix.take(24)}\"")
+                sendDelta(erase, suffix)
+            }
+            composingTrack.setLength(0)
+            composingTrack.append(next)
+        }
+
         /** 有锁时算出"还没发过"的那一段：组字("c")→commit("c") 不能发两遍。 */
         private fun delta(next: String): String {
             val tail = when {
@@ -783,8 +957,8 @@ internal class WdIme(
             if (WdEnterText.hasEnter(text)) {
                 for (segment in WdEnterText.split(text)) {
                     if (segment.enter) {
-                        finishCompositionForEnter(source)
-                        sendEnter(source)
+                        finishComposingForEnter(source)
+                        sendEnterToGuest(source)
                     } else {
                         deliverPlain(segment.text.orEmpty(), source)
                     }
@@ -810,12 +984,7 @@ internal class WdIme(
                 // 中文等非 ASCII：键码通道表达不了，退回文本上屏
             }
             Log.i(TAG_IME, "$source -> text \"${text.take(32)}\" lock=${WdModLocks.any}")
-            sendText(text)
-        }
-
-        private fun sendText(text: String) {
-            if (text.isEmpty()) return
-            sendTextPayload(text)
+            sendDelta(0, text)
         }
     }
 }

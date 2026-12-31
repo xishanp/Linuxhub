@@ -5,7 +5,7 @@
 > **English:** LinuxHub 2.0 is a rootless Android Linux desktop that runs a full GNOME desktop edition of Ubuntu 24.04.4 locally on ARM64 phones through the Husk native glibc runtime and the HuskWD/Wayland presentation chain. It does not require root, bootloader unlock, a virtual machine, PRoot, a second kernel, X11/Xorg forwarding, or VNC for the main local desktop.
 
 Current GNOME release: **Myth-NewYearsDay** (`versionCode 209`).
-Current runtime stack: **Husk 0.0.58**, **HuskWD 1.0.0**, GNOME desktop edition of Ubuntu 24.04.4 (GNOME Shell 46 / Mutter 46 / Wayland).
+Current runtime stack: **Husk 0.0.59**, **HuskWD 1.0.0**, GNOME desktop edition of Ubuntu 24.04.4 (GNOME Shell 46 / Mutter 46 / Wayland).
 
 ## Core facts / 核心事实
 

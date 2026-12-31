@@ -1,0 +1,57 @@
+package com.java.myapplication
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdateCenterTest {
+    @Test
+    fun newerVersionPrompts() {
+        assertTrue(UpdateCenter.shouldPrompt(remoteCode = 210, currentCode = 209, mutedCode = -1))
+    }
+
+    @Test
+    fun sameVersionDoesNotPrompt() {
+        assertFalse(UpdateCenter.shouldPrompt(remoteCode = 209, currentCode = 209, mutedCode = -1))
+    }
+
+    @Test
+    fun mutedVersionDoesNotPrompt() {
+        assertFalse(UpdateCenter.shouldPrompt(remoteCode = 210, currentCode = 209, mutedCode = 210))
+    }
+
+    @Test
+    fun laterVersionStillPromptsAfterMute() {
+        assertTrue(UpdateCenter.shouldPrompt(remoteCode = 211, currentCode = 209, mutedCode = 210))
+    }
+
+    @Test
+    fun parseManifestResolvesApkAssetUrl() {
+        val manifest = """{"versionCode":210,"versionName":"Myth-Test","apk":"LinuxHub-Myth-Test.apk","notes":"修了几个问题"}"""
+        val info = UpdateCenter.parseManifest(
+            manifest,
+            mapOf("LinuxHub-Myth-Test.apk" to "https://example.com/dl/LinuxHub-Myth-Test.apk"),
+            "https://example.com/release",
+        )
+        assertNotNull(info)
+        assertEquals(210, info!!.versionCode)
+        assertEquals("Myth-Test", info.versionName)
+        assertEquals("https://example.com/dl/LinuxHub-Myth-Test.apk", info.downloadUrl)
+        assertEquals("修了几个问题", info.notes)
+    }
+
+    @Test
+    fun parseManifestFallsBackToReleasePage() {
+        val manifest = """{"versionCode":210,"versionName":"Myth-Test"}"""
+        val info = UpdateCenter.parseManifest(manifest, emptyMap(), "https://example.com/release")
+        assertEquals("https://example.com/release", info?.downloadUrl)
+    }
+
+    @Test
+    fun parseManifestRejectsMissingVersionCode() {
+        assertNull(UpdateCenter.parseManifest("""{"versionName":"x"}""", emptyMap(), "https://example.com"))
+    }
+}

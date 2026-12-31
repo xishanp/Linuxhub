@@ -109,6 +109,17 @@ internal fun HomePage(
     header: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
+    // 自动检查更新：一进主页立刻发起（网络在 IO 线程，不卡首帧），有新版就弹小玻璃窗；
+    // 断网/失败静默。节流在 UpdateCenter.shouldAutoCheck（24 小时最多一次），
+    // 点「不再提醒」只屏蔽该 versionCode。
+    var pendingUpdate by remember { mutableStateOf(UpdateCenter.available) }
+    LaunchedEffect(Unit) {
+        if (UpdateCenter.shouldAutoCheck(context)) {
+            val found = (UpdateCenter.check(context) as? UpdateCheckResult.Available)?.info
+            UpdateCenter.available = found
+            pendingUpdate = found
+        }
+    }
     // "首次桌面预热已完成，请重开"的提示标记，跟 HuskRuntime.CACHE_RESTART_HINT 同一路径。
     val cacheHintFile = remember(context) {
         File(File(context.filesDir, "linux"), com.doro.terminal.shell.linux.HuskRuntime.CACHE_RESTART_HINT)
@@ -204,7 +215,9 @@ internal fun HomePage(
         }
         val horizontalPadding = if (wide) 24.dp else 20.dp
 
+        val listState = rememberLinuxHubLazyListState()
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .width(contentWidth)
@@ -362,6 +375,26 @@ internal fun HomePage(
             }
         }
         header()
+    }
+    val update = pendingUpdate
+    if (update != null) {
+        LinuxHubUpdateDialog(
+            info = update,
+            onDismiss = {
+                pendingUpdate = null
+                UpdateCenter.available = null
+            },
+            onDownload = { info ->
+                UpdateCenter.openDownload(context, info)
+                pendingUpdate = null
+                UpdateCenter.available = null
+            },
+            onMute = { info ->
+                UpdateCenter.mute(context, info.versionCode)
+                pendingUpdate = null
+                UpdateCenter.available = null
+            },
+        )
     }
 }
 

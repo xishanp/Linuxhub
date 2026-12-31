@@ -82,6 +82,7 @@ class WdTouchInput(
         view.setOnKeyListener { _, _, event -> WdKeyInput.send(runtime, event) }
         // 不依赖 SurfaceView 生命周期：一建好就把键盘通道挂上（Activity 级通路用）。
         WdKeyRouter.sink = { event -> WdKeyInput.send(runtime, event) }
+        WdKeyRouter.releaseSink = { WdKeyInput.releaseAllForwardedKeys(runtime) }
         // 隐藏 Android 自己的鼠标指针，让 guest（GNOME）画它的光标。
         // 照抄上游 X11：
         //   EmbeddedInputController.java:40 / MainActivity.java:866
@@ -583,9 +584,11 @@ class WdTouchInput(
                     return
                 }
             }
-            // 手指向上/左 → 内容往下/右 走，对应正的 axis 值
-            val dxPx = lastCX - cx
-            val dyPx = lastCY - cy
+            // 手指向上/左（dxPx/dyPx > 0）→ 正的 axis 值 = Wayland/Clutter 向下滚动 → 内容跟着手指走。
+            // 自然滚动（默认开）= 内容跟手；关掉后两个轴一起取反 = 传统滚轮方向。
+            val dir = if (WdSettings.naturalScroll(prefs)) 1f else -1f
+            val dxPx = (lastCX - cx) * dir
+            val dyPx = (lastCY - cy) * dir
             lastCX = cx
             lastCY = cy
             handleWheel(dxPx, dyPx)

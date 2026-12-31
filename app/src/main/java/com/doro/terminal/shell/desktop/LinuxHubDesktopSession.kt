@@ -68,8 +68,9 @@ object LinuxHubDesktopSession {
         synchronized(lock) {
             val manager = LinuxContainerManager(context)
             require(manager.isInitialized()) { "Ubuntu 尚未初始化" }
-            val gpuAcceleration = PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean("gpuAcceleration", true)
+            // 设置页的「软件渲染」开关已移除：桌面固定走硬件加速（Husk 自身的
+            // GPU 能力探测与回退照旧，那是设备不支持时的兜底，不是用户选项）。
+            val gpuAcceleration = true
             manager.ensureDesktopRuntimeAssets(gpuAcceleration)
             /* 键盘通道：绑定是系统状态，跟 APK 数据无关，重装就会丢。
              * 每次进桌面都幂等补一次，比只靠初始化更可靠。 */

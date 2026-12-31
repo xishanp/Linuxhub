@@ -1,9 +1,11 @@
 package com.doro.terminal.shell.wd
 
 /**
- * 硬件键盘 → guest / 输入法 的纯判定逻辑。
+ * 键盘判定纯函数（不引用 Android 类，JVM 单测直接覆盖）。
  *
- * 不引用 Android 类，JVM 单测可以直接覆盖组字、软键盘可见性和组合键边界。
+ * 硬键盘路线已照 Anland v5 改成「窗口有焦点就全拦、直通 guest」，不再有
+ * 「这条键交给 guest 还是输入法」的判定；这里只留下修饰键识别，以及
+ * 输入法回传按键（`WdIme.sendKeyEvent`）用的组合键判定。
  */
 internal object WdKeyPolicy {
     // Android KeyEvent metaState 位（避免 JVM 单测依赖 android.jar 桩实现）。
@@ -36,7 +38,7 @@ internal object WdKeyPolicy {
         else -> false
     }
 
-    /** Ctrl/Alt/Meta 本身也必须走 guest 组合键链路，不能交给中文输入法。 */
+    /** Ctrl/Alt/Meta 本身也必须走 guest 组合键链路，不能交给输入法。 */
     fun isGuestCommandModifierKey(keyCode: Int): Boolean = when (keyCode) {
         KEYCODE_CTRL_LEFT, KEYCODE_CTRL_RIGHT,
         KEYCODE_ALT_LEFT, KEYCODE_ALT_RIGHT,
@@ -45,35 +47,11 @@ internal object WdKeyPolicy {
     }
 
     /**
-     * 组字期间仍然必须直通 guest 的硬件键。
-     *
-     * Ctrl/Alt/Meta 组合、修饰键本身与 CapsLock 不可交给输入法：
-     * 否则 Android/输入法会把它们吃掉并留下 composing 状态，后续硬件键
-     * 全部被挡在门外，表现就是「终端突然打不了字、右下角却跳到拼音」。
+     * 输入法转交给我们的按键里，Ctrl/Alt/Meta 组合键、修饰键本身与 CapsLock
+     * 必须按 evdev 直通 guest：不能把 Ctrl+C 当成普通字符 'c'。
      */
     fun bypassesComposing(keyCode: Int, metaState: Int): Boolean =
         hasGuestCommandModifier(metaState) ||
             isGuestCommandModifierKey(keyCode) ||
             keyCode == KEYCODE_CAPS_LOCK
-
-    /**
-     * 这一条硬件键是否该由 guest 接收。
-     *
-     * - 软键盘没显示：硬件键盘永远是 Linux 的，残留 composing 不能卡死终端；
-     * - 软键盘显示且正在组字：只有组合键 / CapsLock 直通，其余留给输入法；
-     * - 软键盘显示、未组字：可打印字符交给输入法（中文），控制键直通 guest。
-     */
-    fun shouldRouteToGuest(
-        keyCode: Int,
-        metaState: Int,
-        isPrintingKey: Boolean,
-        imeVisible: Boolean,
-        composing: Boolean,
-    ): Boolean {
-        if (!imeVisible) return true
-        if (bypassesComposing(keyCode, metaState)) return true
-        if (composing) return false
-        if (isPrintingKey && !hasGuestCommandModifier(metaState)) return false
-        return true
-    }
 }

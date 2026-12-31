@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- miuix-blur 声明 minSdk 33，但所有 RuntimeShader/RenderEffect 路径都由 isRuntimeShaderSupported() 守卫；
+         28~32 上我们在 topFadeBlur 里回退到原有 Kyant 模糊实现。 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 读应用列表：把可启动的安卓应用映射到 Linux 桌面（不涉及包内容） -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -36,6 +40,7 @@
  
     <application
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher_linuxhub"

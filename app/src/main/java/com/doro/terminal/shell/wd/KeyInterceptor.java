@@ -3,7 +3,6 @@ package com.doro.terminal.shell.wd;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -13,12 +12,45 @@ import android.view.accessibility.AccessibilityEvent;
 
 import java.util.LinkedHashSet;
 
+/**
+ * 无障碍按键拦截（硬键盘路线）。
+ *
+ * 照 SuperTurtleDev/anland v5 的 KeyInterceptor：**窗口有焦点就全拦**，
+ * 按键身份按 deviceId + keyCode + scanCode 记账。被它吃掉的键由
+ * WdKeyRouter.sink（WdKeyInput.send）直接按 evdev 送进 guest，不经过 Android 输入法。
+ */
 public class KeyInterceptor extends AccessibilityService {
     private static final String PREFS_NAME = "anland_settings";
     private static final String KEY_ACCESSIBILITY_ENABLED = "accessibility_key_intercept";
     private static final String SERVICE_CLASS = "com.doro.terminal.shell.wd.KeyInterceptor";
 
-    LinkedHashSet<Integer> pressedKeys = new LinkedHashSet<>();
+    /**
+     * 这个服务吃掉的键，按「设备 + 键码 + 扫描码」记账。只按 keyCode 记的话，
+     * 一把键盘抬起的同名键会把另一把还按着的键抬掉，也会把别的设备的重复按当成连击。
+     */
+    LinkedHashSet<KeyIdentity> pressedKeys = new LinkedHashSet<>();
+
+    private static final class KeyIdentity {
+        final int deviceId, keyCode, scanCode;
+
+        KeyIdentity(int deviceId, int keyCode, int scanCode) {
+            this.deviceId = deviceId;
+            this.keyCode = keyCode;
+            this.scanCode = scanCode;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof KeyIdentity)) return false;
+            KeyIdentity key = (KeyIdentity) other;
+            return deviceId == key.deviceId && keyCode == key.keyCode && scanCode == key.scanCode;
+        }
+
+        @Override
+        public int hashCode() {
+            return (deviceId * 31 + keyCode) * 31 + scanCode;
+        }
+    }
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static KeyInterceptor self;
@@ -71,6 +103,8 @@ public class KeyInterceptor extends AccessibilityService {
         if (onlyIfEnabledAutomatically && !launchedAutomatically)
             return;
 
+        // 丢掉账本之前，先把还按在桌面上的键抬起来。
+        releaseHeldKeys();
         if (self != null) {
             self.disableSelf();
             self.pressedKeys.clear();
@@ -87,6 +121,8 @@ public class KeyInterceptor extends AccessibilityService {
     private static void disableImmediately() {
         if (self == null) return;
         android.util.Log.d("KeyInterceptor", "disabling interception service");
+        // 关掉过滤位之后不会再收到按键的 UP，现在就得把还按着的键放开。
+        releaseHeldKeys();
         AccessibilityServiceInfo info = self.getServiceInfo();
         if (info == null) {
             Log.w("KeyInterceptor", "service info unavailable while disabling");
@@ -95,6 +131,15 @@ public class KeyInterceptor extends AccessibilityService {
         info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         self.setServiceInfo(info);
         self.enabled = false;
+    }
+
+    /** 让窗口把本窗口经硬键盘通道按下的键全部抬起。 */
+    private static void releaseHeldKeys() {
+        try {
+            WdKeyRouter.INSTANCE.releaseForwardedKeys();
+        } catch (Throwable t) {
+            Log.w("KeyInterceptor", "releaseForwardedKeys failed", t);
+        }
     }
 
     public static void releaseCapture() {
@@ -151,6 +196,7 @@ public class KeyInterceptor extends AccessibilityService {
             self.enabled = true;
             Log.i("KeyInterceptor", "键过滤已开启");
         } else if (!shouldBeEnabled && hasFlag) {
+            releaseHeldKeys();
             info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
             self.setServiceInfo(info);
             self.enabled = false;
@@ -170,28 +216,27 @@ public class KeyInterceptor extends AccessibilityService {
         if (instance == null)
             return false;
 
-        Log.i("KeyInterceptor", "onKeyEvent code=" + event.getKeyCode() +
-                " action=" + event.getAction() + " visible=" +
-                WdKeyRouter.INSTANCE.getDesktopVisible() + " focused=" +
-                WdKeyRouter.INSTANCE.getWindowFocused());
-        // Only intercept keys when the activity is in foreground and has focus
-        if (!instance.hasWindowFocus())
+        KeyIdentity identity = identityOf(event);
+        boolean releaseTrackedKey = event.getAction() == KeyEvent.ACTION_UP
+                && pressedKeys.contains(identity);
+
+        // 只在窗口处于前台且有焦点时拦。已经被吃掉的键的 UP 是例外：DOWN 都发给
+        // guest 了，UP 被丢掉会让 guest 以为这个键一直按着。
+        if (!releaseTrackedKey && !instance.hasWindowFocus())
             return false;
 
-        int keyCode = event.getKeyCode();
-        boolean releaseTrackedKey = event.getAction() == KeyEvent.ACTION_UP
-                && pressedKeys.contains(keyCode);
         boolean intercept = instance.isAccessibilityInterceptEnabled()
                 && WdKeyRouter.INSTANCE.shouldIntercept(event);
 
         boolean ret = false;
+        // DOWN 被吃掉的键，即使中途关了拦截，UP 也必须继续路由过去。
         if (intercept || releaseTrackedKey)
             ret = instance.handleAccessibilityKey(event);
 
         if (intercept && ret && event.getAction() == KeyEvent.ACTION_DOWN)
-            pressedKeys.add(keyCode);
+            pressedKeys.add(identity);
         else if (event.getAction() == KeyEvent.ACTION_UP)
-            pressedKeys.remove(keyCode);
+            pressedKeys.remove(identity);
 
         return ret;
     }
@@ -201,6 +246,10 @@ public class KeyInterceptor extends AccessibilityService {
 
     @Override
     public void onInterrupt() {}
+
+    private static KeyIdentity identityOf(KeyEvent event) {
+        return new KeyIdentity(event.getDeviceId(), event.getKeyCode(), event.getScanCode());
+    }
 
     private static final class Host {
         static boolean hasWindowFocus() {
@@ -213,5 +262,4 @@ public class KeyInterceptor extends AccessibilityService {
             return WdKeyRouter.INSTANCE.handleAccessibilityKey(event);
         }
     }
-
 }

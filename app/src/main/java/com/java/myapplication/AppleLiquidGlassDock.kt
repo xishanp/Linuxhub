@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -62,6 +63,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.doro.terminal.shell.R
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.shapes.Capsule
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.sin
@@ -174,452 +180,171 @@ internal fun AppleLiquidGlassDock(
     onDisplay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val backdrop = LocalGlassBackdrop.current ?: return
     val haptic = LocalHapticFeedback.current
-    val foreground = if (destination == AppleDockDestination.TERMINAL) Color.White else AppleInk
-    val onPressHaptic = {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    val isLightTheme = !AppPalette.darkBackdrop && destination != AppleDockDestination.TERMINAL
+    val foreground = if (isLightTheme) AppleInk else Color.White
+    val selectedIndex = when (destination) {
+        AppleDockDestination.HOME -> 0
+        AppleDockDestination.TERMINAL -> 1
+        AppleDockDestination.SETTINGS -> 2
     }
-    val switchToState = rememberUpdatedState<(AppleDockDestination) -> Unit> { target ->
-        when (target) {
-            AppleDockDestination.HOME -> onHome()
-            AppleDockDestination.TERMINAL -> onTerminal()
-            AppleDockDestination.SETTINGS -> onSettings()
+
+    // 官方 LiquidBottomTabs 的 LaunchedEffect 会长期持有 onTabSelected，
+    // 所以这里用 rememberUpdatedState + 稳定 lambda，避免捕获旧页面状态。
+    val currentDestination = rememberUpdatedState(destination)
+    val currentHaptic = rememberUpdatedState(haptic)
+    val currentOnHome = rememberUpdatedState(onHome)
+    val currentOnTerminal = rememberUpdatedState(onTerminal)
+    val currentOnSettings = rememberUpdatedState(onSettings)
+    val onTabSelected = remember {
+        { index: Int ->
+            if (index != currentDestination.value.ordinal) {
+                currentHaptic.value.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                when (index) {
+                    0 -> currentOnHome.value()
+                    1 -> currentOnTerminal.value()
+                    2 -> currentOnSettings.value()
+                }
+            }
         }
     }
-    var glowCenter by remember { mutableStateOf<Offset?>(null) }
-    var glowDrag by remember { mutableStateOf(Offset.Zero) }
-    var glowPressed by remember { mutableStateOf(false) }
-    var glowLongPressed by remember { mutableStateOf(false) }
-    var previewDestination by remember { mutableStateOf<AppleDockDestination?>(null) }
-    val visuallySelectedDestination = previewDestination ?: destination
-    val glowCoordinator = LocalGlassGlowCoordinator.current
-    val dockGlowToken = remember { Any() }
-    var dockBounds by remember { mutableStateOf<Rect?>(null) }
-    var dockGlobalPoint by remember { mutableStateOf<Offset?>(null) }
-    var dockDownPoint by remember { mutableStateOf<Offset?>(null) }
+    val selectedIndexState = rememberUpdatedState(selectedIndex)
+    val selectedTabIndex = remember { { selectedIndexState.value } }
 
     Row(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LiquidBottomTabs(
+            selectedTabIndex = selectedTabIndex,
+            onTabSelected = onTabSelected,
+            backdrop = backdrop,
+            tabsCount = 3,
+            isLightTheme = isLightTheme,
+            modifier = Modifier.width(232.dp),
         ) {
-            DockGlassBar(
-                contentColor = foreground,
-                glowCenter = glowCenter,
-                glowDrag = glowDrag,
-                glowPressed = glowPressed,
-                glowLongPressed = glowLongPressed,
-                excludeSource = dockGlowToken,
-                modifier = Modifier
-                    .width(232.dp)
-                    .onGloballyPositioned { dockBounds = it.boundsInRoot() }
-                    .observeDockSelection(
-                        onSwitch = switchToState,
-                        onTouch = { local ->
-                            glowCenter = local
-                            val down = dockDownPoint
-                            if (down == null) {
-                                dockDownPoint = local
-                                glowDrag = Offset.Zero
-                            } else {
-                                glowDrag = glassFollowOffset(local - down)
-                            }
-                            val root = dockBounds?.let {
-                                Offset(it.left + local.x, it.top + local.y)
-                            }
-                            dockGlobalPoint = root
-                            root?.let { glowCoordinator?.move(it) }
-                        },
-                        onPressedChanged = { pressed ->
-                            glowPressed = pressed
-                            if (!pressed) {
-                                dockDownPoint = null
-                                glowDrag = Offset.Zero
-                            }
-                            if (pressed) {
-                                dockGlobalPoint?.let {
-                                    glowCoordinator?.begin(it, dockGlowToken)
-                                }
-                            } else {
-                                glowCoordinator?.end(dockGlowToken)
-                            }
-                        },
-                        onLongPressChanged = { pressed ->
-                            glowLongPressed = pressed
-                            glowCoordinator?.updateLongPressed(pressed)
-                        },
-                        onPreviewChanged = { previewDestination = it },
-                        onHaptic = onPressHaptic,
-                    ),
+            LiquidBottomTab(
+                onClick = { onTabSelected(0) },
+                modifier = Modifier.semantics {
+                    selected = destination == AppleDockDestination.HOME
+                },
             ) {
-                DockTabButton(
-                    label = "主页",
-                    selected = visuallySelectedDestination == AppleDockDestination.HOME,
+                DockTabItem(
                     outlineIcon = R.drawable.ic_msg_home,
                     filledIcon = R.drawable.ic_msg_home_filled,
-                    onClick = onHome,
+                    selected = destination == AppleDockDestination.HOME,
                     contentColor = foreground,
-                    modifier = Modifier.weight(1f),
                 )
-                DockTabButton(
-                    label = "终端",
-                    selected = visuallySelectedDestination == AppleDockDestination.TERMINAL,
+            }
+            LiquidBottomTab(
+                onClick = { onTabSelected(1) },
+                modifier = Modifier.semantics {
+                    selected = destination == AppleDockDestination.TERMINAL
+                },
+            ) {
+                DockTabItem(
                     outlineIcon = R.drawable.ic_msg_terminal,
                     filledIcon = R.drawable.ic_msg_terminal_filled,
-                    onClick = onTerminal,
+                    selected = destination == AppleDockDestination.TERMINAL,
                     contentColor = foreground,
-                    modifier = Modifier.weight(1f),
                 )
-                DockTabButton(
-                    label = "设置",
-                    selected = visuallySelectedDestination == AppleDockDestination.SETTINGS,
+            }
+            LiquidBottomTab(
+                onClick = { onTabSelected(2) },
+                modifier = Modifier.semantics {
+                    selected = destination == AppleDockDestination.SETTINGS
+                },
+            ) {
+                DockTabItem(
                     outlineIcon = R.drawable.ic_msg_settings,
                     filledIcon = R.drawable.ic_msg_settings_filled,
-                    onClick = onSettings,
+                    selected = destination == AppleDockDestination.SETTINGS,
                     contentColor = foreground,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            val displayShape = remember { CircleShape }
-            GlassPane(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        onPressHaptic()
-                        onDisplay()
-                    }
-                    .semantics {
-                        contentDescription = "打开桌面"
-                        role = Role.Button
-                    },
-                shape = displayShape,
-            ) {
-                DisplayGlyph(foreground)
-            }
-        }
-}
-
-@Composable
-private fun DockGlassBar(
-    contentColor: Color,
-    glowCenter: Offset?,
-    glowDrag: Offset,
-    glowPressed: Boolean,
-    glowLongPressed: Boolean,
-    excludeSource: Any?,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val shape = remember { continuousRoundedShape(50f) }
-    val gravityAngle = LocalGravityAngle.current
-    val shellModifier = Modifier.glassPanel(
-        shape = shape,
-        strength = GlassStyle.strength,
-        surfaceColor = GlassStyle.surfaceTint,
-        elevation = 0.dp,
-        gravityAngle = gravityAngle,
-    )
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (glowPressed) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "dock_glow_alpha",
-    )
-    val glowExpansion by animateFloatAsState(
-        targetValue = if (glowLongPressed) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-        label = "dock_glow_expansion",
-    )
-
-    val pressScale by animateFloatAsState(
-        targetValue = if (glowPressed) 0.985f else 1f,
-        animationSpec = lotusSpring(
-            if (glowPressed) LotusSpringPreset.Snappy else LotusSpringPreset.Smooth
-        ),
-        label = "dock_press_scale",
-    )
-    val followTarget = if (glowPressed) glowDrag else Offset.Zero
-    val follow by animateOffsetAsState(
-        targetValue = followTarget,
-        animationSpec = tween(
-            durationMillis = if (glowPressed) 34 else 260,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "dock_follow_offset",
-    )
-    Box(
-        modifier = modifier
-            .height(64.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-                translationX = follow.x
-                translationY = follow.y
-            }
-            .then(shellModifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            DockGlow(
-                center = glowCenter,
-                alpha = glowAlpha,
-                expansion = glowExpansion,
-                modifier = Modifier.fillMaxSize(),
-            )
-            GlassNeighborGlow(
-                shape = shape,
-                excludeSource = excludeSource,
-                modifier = Modifier.fillMaxSize(),
-            )
-            CompositionLocalProvider(LocalGlassFollowHost provides true) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = content,
                 )
             }
         }
-    }
-}
-@Composable
-private fun DockTabButton(
-    label: String,
-    selected: Boolean,
-    outlineIcon: Int,
-    filledIcon: Int,
-    onClick: () -> Unit,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .semantics {
-                contentDescription = label
-                role = Role.Tab
-                this.selected = selected
-                onClick(label = label) {
-                    onClick()
-                    true
-                }
+
+        LiquidDisplayButton(
+            backdrop = backdrop,
+            isLightTheme = isLightTheme,
+            contentColor = foreground,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onDisplay()
             },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier.size(64.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            DockTabGlyph(
-                selected = selected,
-                outlineIcon = outlineIcon,
-                filledIcon = filledIcon,
-                tint = contentColor,
-            )
-        }
+        )
     }
 }
 
 @Composable
-private fun DockTabGlyph(
-    selected: Boolean,
+private fun DockTabItem(
     outlineIcon: Int,
     filledIcon: Int,
-    tint: Color,
+    selected: Boolean,
+    contentColor: Color,
 ) {
-    val fillProgress by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        // 图标辨识动画：约 0.56 秒的实心/空心交叉过渡，比原来的弹簧明显慢，
-        // 让拖动切换经过每个页签时都能看清轮廓图标变成实心图标。
-        animationSpec = tween(
-            durationMillis = 560,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "dock_tab_fill",
+    Icon(
+        painter = painterResource(if (selected) filledIcon else outlineIcon),
+        contentDescription = null,
+        tint = contentColor,
+        modifier = Modifier.size(24.dp),
     )
-    val fill = fillProgress.coerceIn(0f, 1f)
-    val recognitionBump = sin(fill * PI.toFloat()).coerceAtLeast(0f)
+}
+
+/**
+ * 右侧「打开桌面」圆钮：与左菜单栏共用同一套上游玻璃配方，
+ * 只把形状从胶囊换成 64dp 圆形。
+ */
+@Composable
+private fun LiquidDisplayButton(
+    backdrop: com.kyant.backdrop.Backdrop,
+    isLightTheme: Boolean,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "dock_display_scale",
+    )
+    val containerColor =
+        if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
+        else Color(0xFF121212).copy(0.4f)
 
     Box(
         modifier = Modifier
-            .size(23.dp)
+            .size(64.dp)
             .graphicsLayer {
-                val scale = 1f + recognitionBump * 0.10f
                 scaleX = scale
                 scaleY = scale
+            }
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { Capsule() },
+                effects = {
+                    vibrancy()
+                    blur(8f.dp.toPx())
+                    lens(24f.dp.toPx(), 24f.dp.toPx())
+                },
+                onDrawSurface = { drawRect(containerColor) },
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = "打开桌面"
+                role = Role.Button
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (fill < 0.999f) {
-            Icon(
-                painter = painterResource(outlineIcon),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(1f - fill),
-            )
-        }
-        if (fill > 0.001f) {
-            Icon(
-                painter = painterResource(filledIcon),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(fill),
-            )
-        }
-    }
-}
-
-@Composable
-private fun DockGlow(
-    center: Offset?,
-    alpha: Float,
-    expansion: Float,
-    modifier: Modifier = Modifier,
-) {
-    if (center == null || alpha <= 0.001f) return
-    Canvas(modifier = modifier) {
-        val c = Offset(
-            x = center.x.coerceIn(0f, size.width),
-            y = center.y.coerceIn(0f, size.height),
-        )
-        val coreRadius = size.height * (0.58f + 0.34f * expansion)
-        val haloRadius = size.height * (1.15f + 0.95f * expansion)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.17f * alpha),
-                    Color.White.copy(alpha = 0.065f * alpha),
-                    Color.Transparent,
-                ),
-                center = c,
-                radius = haloRadius,
-            ),
-            radius = haloRadius,
-            center = c,
-            blendMode = BlendMode.Plus,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.30f * alpha),
-                    Color.White.copy(alpha = 0.10f * alpha),
-                    Color.Transparent,
-                ),
-                center = c,
-                radius = coreRadius,
-            ),
-            radius = coreRadius,
-            center = c,
-            blendMode = BlendMode.Plus,
-        )
-    }
-}
-
-private fun Modifier.observeDockSelection(
-    onSwitch: State<(AppleDockDestination) -> Unit>,
-    onTouch: (Offset) -> Unit,
-    onPressedChanged: (Boolean) -> Unit,
-    onLongPressChanged: (Boolean) -> Unit,
-    onPreviewChanged: (AppleDockDestination?) -> Unit,
-    onHaptic: () -> Unit,
-): Modifier = pointerInput(Unit) {
-    val hitWidth = size.width.toFloat().coerceAtLeast(1f)
-    val hitHeight = size.height.toFloat().coerceAtLeast(1f)
-    fun clamp(position: Offset): Offset = Offset(
-        x = position.x.coerceIn(0f, hitWidth),
-        y = position.y.coerceIn(0f, hitHeight),
-    )
-    fun indexAt(position: Offset): Int =
-        ((position.x / hitWidth) * 3f).toInt().coerceIn(0, 2)
-    fun destinationAt(index: Int): AppleDockDestination = when (index) {
-        0 -> AppleDockDestination.HOME
-        1 -> AppleDockDestination.TERMINAL
-        else -> AppleDockDestination.SETTINGS
-    }
-
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val start = clamp(down.position)
-        var activeIndex = indexAt(start)
-        onTouch(start)
-        onPressedChanged(true)
-        onLongPressChanged(false)
-        onPreviewChanged(null)
-        onHaptic()
-
-        var released = false
-        var cancelled = false
-        val longPressTimedOut = withTimeoutOrNull<Boolean>(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id }
-                if (change == null) {
-                    cancelled = true
-                    return@withTimeoutOrNull false
-                }
-                val position = clamp(change.position)
-                onTouch(position)
-                activeIndex = indexAt(position)
-                if (!change.pressed) {
-                    released = true
-                    return@withTimeoutOrNull false
-                }
-            }
-            false
-        } == null
-
-        if (longPressTimedOut) {
-            onLongPressChanged(true)
-            onHaptic()
-            // 长按后拖动只预览最近页签，真正的页面切换必须等松手。
-            onPreviewChanged(destinationAt(activeIndex))
-
-            var stillPressed = true
-            var releasedAfterLongPress = false
-            while (stillPressed) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id }
-                if (change == null) {
-                    stillPressed = false
-                } else {
-                    val position = clamp(change.position)
-                    onTouch(position)
-                    val nextIndex = indexAt(position)
-                    if (nextIndex != activeIndex) {
-                        activeIndex = nextIndex
-                        onHaptic()
-                        onPreviewChanged(destinationAt(activeIndex))
-                    }
-                    if (!change.pressed) {
-                        releasedAfterLongPress = true
-                        stillPressed = false
-                    }
-                }
-            }
-            if (releasedAfterLongPress) {
-                onSwitch.value(destinationAt(activeIndex))
-            }
-        } else if (released && !cancelled) {
-            // 普通点击仍然保持“松手后切换”，不会一碰到底栏就误触发。
-            onSwitch.value(destinationAt(activeIndex))
-        }
-        onPreviewChanged(null)
-        onPressedChanged(false)
-        onLongPressChanged(false)
+        DisplayGlyph(contentColor)
     }
 }
 

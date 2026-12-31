@@ -33,6 +33,7 @@ object WdSettings {
     const val TOUCH_MODE = "touchMode"                         // 完整桌面：1 触摸板 / 2 模拟触摸 / 3 直接触摸，默认 1
     const val GUEST_TOUCH_MODE = "guestTouchMode"              // 独立应用：同一套取值，但和桌面各存各的
     const val SCALE_TOUCHPAD = "scaleTouchpad"                 // 默认 true
+    const val NATURAL_SCROLL = "naturalScroll"                 // 双指滚动方向：默认 true = 自然滚动（内容跟手，原行为）；false = 传统滚轮（反向）
     const val STYLUS_IS_MOUSE = "stylusIsMouse"                // 默认 false
     const val POINTER_CAPTURE = "pointerCapture"               // 默认 false
     const val TRANSFORM_CAPTURED_POINTER = "transformCapturedPointer" // no/c/cc/ud/at，默认 no
@@ -81,6 +82,13 @@ object WdSettings {
 
     fun scaleTouchpad(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(SCALE_TOUCHPAD, true)
+
+    /**
+     * 双指滚动方向：true = 自然滚动（内容跟随手指，默认，等于改动前的行为）；
+     * false = 传统滚轮方向（内容反向于手指）。
+     */
+    fun naturalScroll(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(NATURAL_SCROLL, true)
 
     fun pointerSpeedFactor(prefs: SharedPreferences): Int =
         prefs.getInt(CAPTURED_POINTER_SPEED_FACTOR, 100)

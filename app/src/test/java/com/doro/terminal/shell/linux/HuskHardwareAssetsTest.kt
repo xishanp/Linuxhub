@@ -42,7 +42,7 @@ class HuskHardwareAssetsTest {
 
     @Test
     fun guestRuntimeAssetsRemainInApkAndMatchPinnedDigests() {
-        assertEquals("0.0.58", HuskRuntime.VERSION)
+        assertEquals("0.0.59", HuskRuntime.VERSION)
         val assets = File("src/main/assets/husk/arm64-v8a")
         val expected = mapOf(
             "libld.so" to HuskRuntime.LOADER_SHA256,

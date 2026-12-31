@@ -375,7 +375,9 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
     )
     var opened by remember { mutableStateOf(setOf("传输中", "未传输", "已传输")) }
 
+    val listState = rememberLinuxHubLazyListState()
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
     ) {

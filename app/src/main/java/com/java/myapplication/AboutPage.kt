@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
 import java.io.File
+import kotlinx.coroutines.launch
 
 private const val LinuxHubRepoUrl = "https://github.com/xishanp/Linuxhub"
 private const val HuskRepoUrl = "https://github.com/xishanp/Husk"
@@ -74,10 +76,13 @@ internal fun LinuxHubAboutPage(
 ) {
     val context = LocalContext.current
     var supportDialogOpen by remember { mutableStateOf(false) }
+    val updateScope = rememberCoroutineScope()
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateFound by remember { mutableStateOf<UpdateInfo?>(null) }
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Persephone" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-NewYearsDay" }
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -114,7 +119,9 @@ internal fun LinuxHubAboutPage(
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val listState = rememberLinuxHubLazyListState()
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().widthIn(max = 760.dp),
             contentPadding = PaddingValues(
                 start = 24.dp,
@@ -139,7 +146,26 @@ internal fun LinuxHubAboutPage(
             }
             item {
                 AboutGroup {
-                    AboutRow("版本", versionName)
+                    // 版本号这一行点一下就是「检查更新」，不再单独加一行。
+                    AboutRow(
+                        label = "版本",
+                        value = if (checkingUpdate) "检查中…" else versionName,
+                        onClick = {
+                            if (!checkingUpdate) {
+                                checkingUpdate = true
+                                updateScope.launch {
+                                    when (val result = UpdateCenter.check(context, respectMute = false)) {
+                                        is UpdateCheckResult.Available -> updateFound = result.info
+                                        UpdateCheckResult.UpToDate ->
+                                            Toast.makeText(context, "已是最新版本", Toast.LENGTH_SHORT).show()
+                                        UpdateCheckResult.Failed ->
+                                            Toast.makeText(context, "检查失败，请检查网络", Toast.LENGTH_SHORT).show()
+                                    }
+                                    checkingUpdate = false
+                                }
+                            }
+                        },
+                    )
                     AboutDivider()
                     AboutRow(
                         label = "Husk",
@@ -202,6 +228,21 @@ internal fun LinuxHubAboutPage(
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
                 textAlign = TextAlign.Center,
+            )
+        }
+        val pendingUpdate = updateFound
+        if (pendingUpdate != null) {
+            LinuxHubUpdateDialog(
+                info = pendingUpdate,
+                onDismiss = { updateFound = null },
+                onDownload = { info ->
+                    UpdateCenter.openDownload(context, info)
+                    updateFound = null
+                },
+                onMute = { info ->
+                    UpdateCenter.mute(context, info.versionCode)
+                    updateFound = null
+                },
             )
         }
         if (supportDialogOpen) {

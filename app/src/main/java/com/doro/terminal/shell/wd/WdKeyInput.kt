@@ -5,8 +5,22 @@ import android.util.Log
 import android.view.KeyEvent as AndroidKeyEvent
 
 /**
- * 键盘：照抄 X11（Lorie / Termux:X11）`InputEventSender.sendKeyEvent` 的判定顺序，
- * 只把 `mInjector.sendKeyEvent(scancode, keyCode, pressed)` 换成 anland 的 KEY 通道。
+ * 键盘：**硬键盘路线** —— 照 SuperTurtleDev/anland v5 `MainActivity.forwardKeyToLinux`
+ * 与 `KeyResolver` / `KeyPresses`：
+ *
+ *   - 实体键（USB / 蓝牙 / 机身键）与键条合成键都从 [send] 进来，
+ *     **不看输入法是否可见、不看 composing、绝不交给 Android IME**；
+ *   - Android KeyEvent → evdev（scanCode 优先，保留键用映射表），
+ *     按下/抬起按 `deviceId + scanCode` 账本配对，长按重复直接吞掉（guest 自己 repeat）；
+ *   - 失焦/隐藏时用 [releaseAllForwardedKeys] 把还按着的键全部抬起；
+ *   - [releaseStuckModifiers] 照 X11 `InputEventSender` 清残留修饰键。
+ *
+ * 软键盘（含语音/手写）是另一条完全独立的路（`WdIme` → TEXT_INPUT / evdev），
+ * 两条道互不判断对方状态。唯一交汇：硬键进来时 [send] 调 `WdIme.onHardwareKey()`
+ * 把软键盘那条道的组字跟踪作废，避免下一次软键盘 commit 的退格删错位置。
+ *
+ * anland 协议里 KEY 事件只有 keycode + state（没有 unicode 字段），字符由 guest 的
+ * keymap 决定 —— 与上游 preferScancodes = true 等价。
  *
  * 独立成对象的原因：键盘不能挂在 SurfaceView 的生命周期上——桌面还在"等待首帧"时
  * SurfaceView 没建好，sink 就是空的，按键全部丢掉（现场实测）。
@@ -15,29 +29,10 @@ internal object WdKeyInput {
 
     private const val TAG = "LinuxHubWD"
 
-    /* ── 键盘：逐行照 X11（Lorie / Termux:X11）`InputEventSender.sendKeyEvent` ──
-     *
-     * 上游原文（InputEventSender.java 同名方法）按顺序做这几件事：
-     *   1. FLAG_CANCELED → 直接吃掉，不再发送
-     *   2. ACTION_MULTIPLE → sendTextEvent(...)（软键盘的文本通道）
-     *   3. 按 preferScancodes / 修饰键 决定走 text-event 还是 key-event
-     *   4. 老键盘的 @ # * + 特例（SHIFT + 数字键）
-     *   5. 吞掉 Android 的自动重复（repeatCount > 0 且已在 mPressedKeys）
-     *   6. 记录 mPressedKeys，再 sendKeyEvent(scancode, keyCode, pressed)
-     *
-     * 我们只有 anland 协议：`protocol.h` 的 KEY 事件只有 keycode + state，
-     * **没有 unicode 字段**，所以文本通道不存在，等价于上游 preferScancodes = true
-     * ——这也正是 anland-termux 的做法：grab /dev/input 后把 evdev 码原样转出去，
-     * 字符由 guest 的 keymap 决定。
-     *
-     * 因此这里唯一替换的一行是：
-     *   mInjector.sendKeyEvent(scancode, keyCode, pressed)
-     *     → runtime.keyEvdev(action, scancode)
-     * 其余判定顺序、字段名、重复过滤、修饰键清理全部照抄。
-     */
-    private val preferScancodes = true
-    private val mPressedTextKeys = java.util.TreeSet<Int>()
     private val mPressedKeys = java.util.TreeSet<Int>()
+
+    /** 本窗口按下还没抬起的键：KeyIdentity → evdev（保持按下顺序）。 */
+    private val forwardedKeys = java.util.LinkedHashMap<Long, Int>()
 
     private val MODIFIER_KEYS = arrayOf(
         intArrayOf(
@@ -77,14 +72,30 @@ internal object WdKeyInput {
         }
     }
 
-    /** Android KeyEvent → Linux evdev keycode（anland KEY 事件要的就是 evdev 码）。 */
-    private fun evdevKeyCode(e: android.view.KeyEvent): Int {
-        val scan = e.scanCode
-        if (scan > 0) return scan
-        return keyCodeToEvdev(e.keyCode)
+    /**
+     * 照 Anland v5 `KeyResolver.resolveEvdevCode`：
+     * 保留键（Meta/Search/Assist/F13-F24）的厂商 scanCode 不可信，先用映射表；
+     * 其余 scanCode 优先，最后退回映射表。
+     */
+    private fun resolveEvdev(e: android.view.KeyEvent): Int {
+        val kc = e.keyCode
+        if (shouldPreferMappedKey(kc)) {
+            val mapped = keyCodeToEvdev(kc)
+            if (mapped > 0) return mapped
+        }
+        if (e.scanCode > 0) return e.scanCode
+        return keyCodeToEvdev(kc)
     }
 
-    private fun keyCodeToEvdev(kc: Int): Int = when (kc) {
+    /** 上游 `KeyResolver.shouldPreferMappedKey` 原样。 */
+    private fun shouldPreferMappedKey(keyCode: Int): Boolean =
+        keyCode == AndroidKeyEvent.KEYCODE_META_LEFT ||
+            keyCode == AndroidKeyEvent.KEYCODE_META_RIGHT ||
+            keyCode == AndroidKeyEvent.KEYCODE_SEARCH ||
+            keyCode == AndroidKeyEvent.KEYCODE_ASSIST ||
+            (keyCode in AndroidKeyEvent.KEYCODE_F13..AndroidKeyEvent.KEYCODE_F24)
+
+    internal fun keyCodeToEvdev(kc: Int): Int = when (kc) {
         AndroidKeyEvent.KEYCODE_0 -> 11
         AndroidKeyEvent.KEYCODE_1 -> 2
         AndroidKeyEvent.KEYCODE_2 -> 3
@@ -192,9 +203,10 @@ internal object WdKeyInput {
         AndroidKeyEvent.KEYCODE_RIGHT_BRACKET -> 27
         AndroidKeyEvent.KEYCODE_NUMPAD_MULTIPLY -> 55
         AndroidKeyEvent.KEYCODE_NUMPAD_SUBTRACT -> 74
+        AndroidKeyEvent.KEYCODE_SEARCH -> 125
+        AndroidKeyEvent.KEYCODE_ASSIST -> 125
         else -> 0
     }
-
     /** 对应上游 `mInjector.sendKeyEvent(scancode, keyCode, pressed)`（此处 keyCode 即 evdev 码）。 */
     private fun injectKey(runtime: WdRuntime, keyCode: Int, pressed: Boolean): Boolean {
         val scancode = keyCodeToEvdev(keyCode)
@@ -208,12 +220,10 @@ internal object WdKeyInput {
     }
 
     /**
-     * 直发：**跳过所有"要不要交给输入法"的守卫**，直接把一条键码送进 guest。
+     * 直发：**跳过所有判定**，把 evdev 码原样送进 guest。
      *
-     * 专供"键条修饰键 + 软键盘字符"这条组合路径（`WdIme` 里已把字符反查成键码）。
-     * 为什么必须绕开守卫：那条守卫的判据是"软键盘开着 + 可打印字符 → 交给输入法"，
-     * 而这里软键盘恰恰就是开着的（错误的前提），于是字母会被它吞掉，只剩修饰键
-     * 发出去 —— 表现就是"点 Ctrl 再按 c 只有 c，没有 ^C"。
+     * 专供两处：键条修饰键+软键盘字符的组合键（`WdModLocks.strokes` 产出的就是
+     * evdev 码），以及软键盘组字增量里的退格/Delete。
      */
     fun sendRaw(runtime: WdRuntime, keyCode: Int, pressed: Boolean) {
         if (keyCode <= 0) return
@@ -227,9 +237,9 @@ internal object WdKeyInput {
     /**
      * 软键盘 / 输入法的回车统一出口。
      *
-     * 固定发 Linux `KEY_ENTER`（evdev 28）的完整 down/up，不经过
-     * [WdIme.composing]、文本 diff 或 `commitText("\\n")` 那条文本通道：
-     * 那些路径会把回车吞成组字结束或文字换行，TUI 菜单和网页表单收不到键事件。
+     * 固定发 Linux `KEY_ENTER`（evdev 28）的完整 down/up，不经过组字跟踪或
+     * `commitText("\n")` 那条文本通道：那些路径会把回车吞成组字结束或文字换行，
+     * TUI 菜单和网页表单收不到键事件。
      */
     fun sendEnter(runtime: WdRuntime) {
         sendRawSequenced(runtime, 28, true)
@@ -244,7 +254,7 @@ internal object WdKeyInput {
      * 硬件正常、软键盘坏，差别只有这个间隔。
      *
      * 这里用单线程队列串行发，并在同一把键的 UP 来得太快时补足间隔：
-     * 既保证顺序不亂，也让软键盘/键条的回车与硬件等价。最多多等 12ms，无感。
+     * 既保证顺序不乱，也让软键盘/键条的回车与硬件等价。最多多等 12ms，无感。
      */
     private const val MIN_KEY_GAP_MS = 12L
     private val keyWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -268,14 +278,9 @@ internal object WdKeyInput {
         }
     }
 
-    /**
-     * 由输入法桥（`WdIme`）调用：一条 KeyEvent 直接按 evdev 发出，**不经任何守卫**。
-     *
-     * 守卫里那条"软键盘开着 + 可打印字符 → 交给输入法"对软键盘本身就是错的前提
-     * （键就是从软键盘来的），所以控制键/带修饰键的键事件必须走这条。
-     */
+    /** 由 `WdIme.sendKeyEvent` 调用：一条 KeyEvent 直接按 evdev 发出，不看任何状态。 */
     fun sendRawEvent(runtime: WdRuntime, e: android.view.KeyEvent): Boolean {
-        val scancode = evdevKeyCode(e)
+        val scancode = resolveEvdev(e)
         if (scancode <= 0) return false
         val pressed = e.action == AndroidKeyEvent.ACTION_DOWN
         Log.i(TAG, "raw-event evdev=$scancode android=${e.keyCode} down=$pressed")
@@ -284,6 +289,32 @@ internal object WdKeyInput {
         return true
     }
 
+    /** 同一个物理键的身份：deviceId + (scanCode 优先，否则取反的 keyCode)。上游 KeyPresses.identity。 */
+    private fun keyIdentity(e: android.view.KeyEvent): Long {
+        val key: Int = if (e.scanCode > 0) e.scanCode else -1 - e.keyCode
+        return (e.deviceId.toLong() shl 32) or (key.toLong() and 0xffffffffL)
+    }
+
+    /** 窗口失焦 / 隐藏：把本窗口发过 DOWN 还没收到 UP 的键按逆序全部抬起。 */
+    fun releaseAllForwardedKeys(runtime: WdRuntime) {
+        if (forwardedKeys.isNotEmpty()) {
+            val held = java.util.LinkedHashSet(forwardedKeys.values).toList()
+            for (i in held.indices.reversed()) {
+                Log.i(TAG, "release held evdev=${held[i]}")
+                runtime.keyEvdev(WdBridge.Input.ACTION_UP, held[i])
+            }
+            forwardedKeys.clear()
+        }
+        mPressedKeys.clear()
+    }
+
+    /**
+     * 硬键盘唯一的入口（无障碍 KeyInterceptor / Activity 窗口回调 / OnKeyListener /
+     * 键条共用）。照 Anland v5 `MainActivity.forwardKeyToLinux`：
+     *   - 不看输入法是否可见、不看 composing、绝不交给 IME；
+     *   - scancode 优先，down/up 按 KeyIdentity 账本配对；
+     *   - 长按重复事件直接吞掉（键已经按住，guest 自己会 repeat）。
+     */
     fun send(runtime: WdRuntime, e: android.view.KeyEvent): Boolean {
         val keyCode = e.keyCode
         val pressed = e.action == AndroidKeyEvent.ACTION_DOWN
@@ -293,69 +324,45 @@ internal object WdKeyInput {
             Log.i(TAG, "FLAG_CANCELED key ignored: $e")
             return true
         }
-
-        // 上游 ACTION_MULTIPLE → sendTextEvent(UTF_8)。anland 协议没有文本通道
-        // （keycode 之外无 unicode），与 preferScancodes = true 分支等价：不发送。
+        // anland 协议没有文本通道（keycode 之外无 unicode），ACTION_MULTIPLE 无意义。
         if (e.action == AndroidKeyEvent.ACTION_MULTIPLE) return true
+        if (e.action != AndroidKeyEvent.ACTION_DOWN && e.action != AndroidKeyEvent.ACTION_UP) return false
 
-        /* ── 输入法优先：与远程桌面 web 客户端同一套语义（index.html 的 sendKey） ──
-         *
-         * 1) 组字中（拼音/候选）一个键都不许进 guest —— 那边也是
-         *    `if (ev.isComposing || keyCode === 229) return;`
-         * 2) 可打印字符且没按 Ctrl/Alt/Meta：**不**当键码发，交回输入法/锚点，
-         *    由输入法组完整词、commitText 一次性刷进去。
-         *
-         * 第 2 条是"能打中文"的关键。之前把字母直接当 evdev 送 guest，等于绕开
-         * 输入法，永远只能出英文（用户实测：只能打英文）。
-         *
-         * 前提是输入法锚点持焦点（软键盘在、输入法在管这批键）。锚点没焦点
-         * （画布拿着焦点、没开输入法）就退回键码直通，保证英文和快捷键还能用。
-         * Shift 不算修饰键：大写字母和符号由输入法给最终字符。
-         */
-        // 先把「已经不在组字」的过期 composing 清掉，避免上一轮输入法把这一轮
-        // 所有硬件键永久挡在门外。
-        WdIme.reconcileComposing("send")
-        val imeVisible = WdIme.imeVisible()
-        if (WdIme.composing && !imeVisible) {
-            // 软键盘没显示：硬件键盘永远是 Linux 的。残留 composing 不能卡死终端。
-            WdIme.cancelComposing("ime-hidden")
-        }
-        val hasCmdModifier = WdKeyPolicy.hasGuestCommandModifier(e.metaState)
-        if (WdIme.composing) {
-            if (!WdKeyPolicy.bypassesComposing(keyCode, e.metaState)) {
-                Log.i(TAG, "key $keyCode left to IME: composing")
-                return false
-            }
-            // Ctrl+CapsLock / Ctrl+Shift / Ctrl+C 等组合键不能被组字状态吃掉；
-            // 先取消未提交的拼音组字，再把按键直通 guest。
-            WdIme.cancelComposing("guest-shortcut-$keyCode")
-        }
-        if (!hasCmdModifier && e.isPrintingKey && imeVisible) {
-            Log.i(TAG, "key $keyCode handed to IME (text path)")
-            return false
-        }
+        // 硬键直接改 guest 的光标/文本：先作废软键盘那条道的组字跟踪，两条道不交错。
+        WdIme.onHardwareKey()
 
-        // 硬件键的 metaState 不带 Ctrl/Alt/Meta 时，清掉上一轮可能丢失 keyup 的
-        // 修饰键（Ctrl+CapsLock 被系统吃掉 keyup 后，guest 会以为 Ctrl 一直按着）。
+        // Android 的自动重复：DOWN 已经发给 guest 并按住了，guest 自己会连发。
+        if (e.repeatCount > 0) return true
+
+        // metaState 里没有的修饰键，清掉上一轮可能丢失 keyup 的残留
+        // （Ctrl+CapsLock 被系统吃掉 keyup 后，guest 会以为 Ctrl 一直按着）。
         // 修饰键本身不跑这一条，避免正常抬键被重复发一次 keyup。
         if (e.deviceId >= 0 && !WdKeyPolicy.isModifierKey(keyCode)) {
             releaseStuckModifiers(runtime, e.metaState)
         }
 
-        // Ignoring Android's autorepeat.
-        if (e.repeatCount > 0 && mPressedKeys.contains(keyCode)) return true
+        val id = keyIdentity(e)
+        if (pressed) {
+            val evdev = resolveEvdev(e)
+            if (evdev <= 0) return false
+            mPressedKeys.add(keyCode)
+            val alreadyHeld = forwardedKeys.containsValue(evdev)
+            forwardedKeys[id] = evdev
+            if (!alreadyHeld) {
+                Log.i(TAG, "key evdev=$evdev android=$keyCode down=true scan=${e.scanCode} dev=${e.deviceId}")
+                runtime.keyEvdev(WdBridge.Input.ACTION_DOWN, evdev)
+            }
+            return true
+        }
 
-        if (pressed) mPressedKeys.add(keyCode) else mPressedKeys.remove(keyCode)
-
-        // 上游最后一行：mInjector.sendKeyEvent(scancode, keyCode, pressed)
-        val scancode = evdevKeyCode(e)
-        if (scancode <= 0) return true
-        Log.i(TAG, "key evdev=$scancode android=$keyCode down=$pressed scan=${e.scanCode}")
-        runtime.keyEvdev(
-            if (pressed) WdBridge.Input.ACTION_DOWN else WdBridge.Input.ACTION_UP,
-            scancode,
-        )
+        val downEvdev = forwardedKeys.remove(id)
+        val evdev = downEvdev ?: resolveEvdev(e)
+        if (evdev <= 0) return false
+        mPressedKeys.remove(keyCode)
+        // 同一 evdev 还被别的键盘按着：先不抬（上游同款）。
+        if (downEvdev != null && forwardedKeys.containsValue(downEvdev)) return true
+        Log.i(TAG, "key evdev=$evdev android=$keyCode down=false scan=${e.scanCode} dev=${e.deviceId}")
+        runtime.keyEvdev(WdBridge.Input.ACTION_UP, evdev)
         return true
     }
-
 }

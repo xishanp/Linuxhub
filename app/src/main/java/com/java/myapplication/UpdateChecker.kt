@@ -1,0 +1,273 @@
+package com.java.myapplication
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** 一次检查更新的结果。 */
+internal sealed interface UpdateCheckResult {
+    data class Available(val info: UpdateInfo) : UpdateCheckResult
+    data object UpToDate : UpdateCheckResult
+    data object Failed : UpdateCheckResult
+}
+
+/** 远端 `update.json` 解析出来的可用更新。 */
+internal data class UpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    /** 点「前往下载」时打开的地址：优先 APK 直链，缺省回落 release 页面。 */
+    val downloadUrl: String,
+    /** release 里写的一两句更新说明，可为空。 */
+    val notes: String,
+)
+
+/**
+ * 自动检查更新（走 GitHub Releases）。
+ *
+ * 发布端每次 Release 额外挂一个 `update.json`：
+ * `{"versionCode":210,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"…"}`
+ * app 读最新 release 的资产、拿 `update.json` 比较 versionCode（不比版本名字符串）。
+ * 自动检查每天最多一次；断网/超时/接口报错全部静默，不影响启动。
+ */
+internal object UpdateCenter {
+    private const val PREFS = "linuxhub-update"
+    private const val KEY_LAST_CHECK = "last_check_ms"
+    private const val KEY_MUTED_CODE = "muted_version_code"
+    private const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    private const val TIMEOUT_MS = 5_000
+    private const val MAX_BODY_BYTES = 256 * 1024
+    private const val RELEASES_LATEST =
+        "https://api.github.com/repos/xishanp/Linuxhub/releases/latest"
+    internal const val UPDATE_ASSET = "update.json"
+    private const val USER_AGENT = "LinuxHub-UpdateCheck"
+
+    /** 进程内共享：本次运行里弹窗关掉后，切回主页不再重复弹。 */
+    var available: UpdateInfo? by mutableStateOf(null)
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun currentVersionCode(context: Context): Int = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt()
+        else @Suppress("DEPRECATION") info.versionCode
+    }.getOrDefault(0)
+
+    fun mutedVersionCode(context: Context): Int = prefs(context).getInt(KEY_MUTED_CODE, -1)
+
+    /** 「不再提醒」只对这一个 versionCode 生效；更晚的版本照常弹。 */
+    fun mute(context: Context, versionCode: Int) {
+        prefs(context).edit().putInt(KEY_MUTED_CODE, versionCode).apply()
+    }
+
+    /** 自动检查节流：距上次检查超过 24 小时（或从没检查过）。 */
+    fun shouldAutoCheck(context: Context): Boolean {
+        val last = prefs(context).getLong(KEY_LAST_CHECK, 0L)
+        return last <= 0L || System.currentTimeMillis() - last >= CHECK_INTERVAL_MS
+    }
+
+    fun shouldPrompt(remoteCode: Int, currentCode: Int, mutedCode: Int): Boolean =
+        remoteCode > currentCode && remoteCode != mutedCode
+
+    /** 解析 `update.json`；纯函数，方便单测。 */
+    internal fun parseManifest(
+        manifestJson: String,
+        assetUrls: Map<String, String>,
+        releasePageUrl: String,
+    ): UpdateInfo? {
+        val manifest = runCatching { JSONObject(manifestJson) }.getOrNull() ?: return null
+        val code = manifest.optInt("versionCode", 0)
+        if (code <= 0) return null
+        val apk = manifest.optString("apk").trim()
+        val downloadUrl = manifest.optString("apkUrl").trim().takeIf { it.startsWith("http") }
+            ?: assetUrls[apk]
+            ?: releasePageUrl.takeIf { it.isNotBlank() }
+            ?: return null
+        val name = manifest.optString("versionName").trim().ifBlank { "versionCode $code" }
+        return UpdateInfo(
+            versionCode = code,
+            versionName = name,
+            downloadUrl = downloadUrl,
+            notes = manifest.optString("notes").trim(),
+        )
+    }
+
+    /**
+     * 查一次更新。无论成功失败都会记下这次检查时间（手动调用也会刷新自动检查的节流）。
+     * [respectMute] = false 用于关于页的手动检查：用户主动点的，被「不再提醒」的版本也给结果。
+     */
+    suspend fun check(context: Context, respectMute: Boolean = true): UpdateCheckResult =
+        withContext(Dispatchers.IO) {
+            prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            val remote = runCatching { fetchLatest() }.getOrNull()
+                ?: return@withContext UpdateCheckResult.Failed
+            val current = currentVersionCode(context)
+            when {
+                remote.versionCode <= current -> UpdateCheckResult.UpToDate
+                respectMute && remote.versionCode == mutedVersionCode(context) ->
+                    UpdateCheckResult.UpToDate
+                else -> UpdateCheckResult.Available(remote)
+            }
+        }
+
+    private fun fetchLatest(): UpdateInfo? {
+        val release = getJson(RELEASES_LATEST) ?: return null
+        val assets = release.optJSONArray("assets") ?: return null
+        val urls = LinkedHashMap<String, String>()
+        for (index in 0 until assets.length()) {
+            val asset = assets.optJSONObject(index) ?: continue
+            val name = asset.optString("name").trim()
+            val url = asset.optString("browser_download_url").trim()
+            if (name.isNotEmpty() && url.isNotEmpty()) urls[name] = url
+        }
+        val manifestUrl = urls[UPDATE_ASSET] ?: return null
+        val manifestJson = getText(manifestUrl) ?: return null
+        return parseManifest(manifestJson, urls, release.optString("html_url").trim())
+    }
+
+    private fun getJson(url: String): JSONObject? =
+        getText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    private fun getText(url: String): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "application/json")
+            }
+            if (connection.responseCode !in 200..299) return null
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8 * 1024)
+                val out = java.io.ByteArrayOutputStream()
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    if (out.size() >= MAX_BODY_BYTES) break
+                }
+                out.toString("UTF-8")
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /** 打开下载地址；失败时静默（例如设备上没有浏览器）。 */
+    fun openDownload(context: Context, info: UpdateInfo) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+}
+
+/**
+ * 主页「发现新版本」小弹窗：和文件传输页那套弹层同一个材质
+ * （`GlassStyle.elevatedBlurRadius` 模糊玻璃），左「不再提醒」右「前往下载」。
+ */
+@Composable
+internal fun LinuxHubUpdateDialog(
+    info: UpdateInfo,
+    onDismiss: () -> Unit,
+    onDownload: (UpdateInfo) -> Unit,
+    onMute: (UpdateInfo) -> Unit,
+) {
+    GlassDialog(
+        onDismiss = onDismiss,
+        strength = GlassStyle.strength,
+        blurRadius = GlassStyle.elevatedBlurRadius,
+    ) {
+        Text(
+            text = "发现新版本",
+            color = AppleInk,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = info.versionName,
+            color = AppleSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (info.notes.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            // 更新说明只占最多 4 行：发布页/说明再长也不会把玻璃弹窗撑爆。
+            Text(
+                text = info.notes,
+                color = AppleSecondary,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            UpdateGlassAction("不再提醒", Modifier.weight(1f)) { onMute(info) }
+            UpdateGlassAction("前往下载", Modifier.weight(1f)) { onDownload(info) }
+        }
+    }
+}
+
+@Composable
+private fun UpdateGlassAction(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    LinuxHubPressable(
+        onClick = onClick,
+        modifier = modifier.height(42.dp),
+        pressedScale = 0.96f,
+    ) {
+        GlassPane(
+            modifier = Modifier.fillMaxSize(),
+            shape = continuousRoundedShape(14.dp),
+            surfaceTint = Color.Transparent,
+            blurRadius = GlassStyle.elevatedBlurRadius,
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(label, color = AppleInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}

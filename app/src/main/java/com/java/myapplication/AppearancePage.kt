@@ -2,7 +2,6 @@ package com.java.myapplication
 
 import android.graphics.Bitmap
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -84,7 +83,6 @@ internal fun AppearancePage(
     onBack: () -> Unit,
     onOpenCrop: () -> Unit,
 ) {
-    BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val wallpaperBitmap = rememberWallpaperBitmap(AppWallpaper.path, AppWallpaper.revision)
@@ -300,7 +298,6 @@ internal fun AppearanceCropPage(
     onCancel: () -> Unit,
     onDone: () -> Unit,
 ) {
-    BackHandler(onBack = onCancel)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current

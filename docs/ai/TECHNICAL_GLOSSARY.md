@@ -16,7 +16,7 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **Turnip / KGSL / Adreno** | 高通 Adreno 的 Vulkan 驱动与内核 GPU 接口；LinuxHub 同时保留这条本地 GPU 路线。 |
 | **PRoot / 虚拟机** | 都不是 LinuxHub 的本地桌面路径；Android 是唯一内核，Husk 直接加载 glibc 用户态。 |
 | **硬键盘 / 软键盘（输入层）** | 两条独立通道：硬键盘由无障碍在窗口有焦点时全拦，scanCode→evdev 直通 guest，不经 Android 输入法；软键盘走 Android 输入法（含语音/手写），只同步本次组字的增量。 |
-| **update.json / 自动检查更新** | GitHub Release 附带的更新清单；app 进主页读取并比较 `versionCode`，有新版本弹玻璃小窗（前往下载 / 不再提醒），关于页可手动检查。 |
+| **update.json / 自动检查更新** | GitHub Release 附带的更新清单；app 进主页读取并比较 `versionCode`，有新版本弹玻璃小窗（前往下载 / 不再提醒），关于页点版本号可手动检查。 |
 
 | Term | Meaning in LinuxHub |
 | --- | --- |

@@ -187,8 +187,6 @@ fun TerminalSettingsPage(
                     SettingDivider()
                     NoteSetting("上屏", gpuPresentPath(gpu))
                 }
-                SettingDivider()
-                SwitchSetting("应用 GPU 加速（默认开启；关闭后强制软件渲染）", "gpuAcceleration", true, prefs)
             }
 
             SettingSection("显示输出（WD 直连）")
@@ -246,6 +244,8 @@ fun TerminalSettingsPage(
                     SettingDivider()
                     SwitchSetting("缩放触摸板", "scaleTouchpad", true, prefs)
                 }
+                SettingDivider()
+                SwitchSetting("自然滚动", "naturalScroll", true, prefs)
                 // 只留 WD 真读的项：手写笔/轻触移动/忽略手柄/指针捕获/捕获变换在 WD 路径没有消费者，
                 // 已从页面摘掉（选了不生效的开关比没有更糟），差异记录见 husk-wd 账本。
                 SettingDivider()
@@ -359,7 +359,6 @@ internal fun LabsPage(
 ) {
     val context = LocalContext.current
     val selectedCount = AndroidAppsToDesktop.selected(context).size
-    BackHandler(onBack = onBack)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -603,7 +602,6 @@ internal fun LabsTapKeyboardPage(onBack: () -> Unit) {
     var enabled by remember {
         mutableStateOf(prefs.getBoolean("experimentalTapInputKeyboard", true))
     }
-    BackHandler(onBack = onBack)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -669,7 +667,6 @@ internal fun LabsTapKeyboardPage(onBack: () -> Unit) {
  */
 @Composable
 internal fun LabsStageManagerPage(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 720.dp)
@@ -731,7 +728,6 @@ internal fun LabsIslandPage(onBack: () -> Unit) {
     var promotionAllowed by remember { mutableStateOf(PublicIslandNotifier.canPostPromoted(context)) }
     var permissionNote by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    BackHandler(onBack = onBack)
 
     fun refreshPromotionState() {
         promotionAllowed = PublicIslandNotifier.canPostPromoted(context)
@@ -874,7 +870,6 @@ internal fun LabsNativeApkPage(
     var shizuku by remember { mutableStateOf(ShizukuBridge.state(context)) }
     var selectedCount by remember { mutableStateOf(AndroidAppsToDesktop.selected(context).size) }
     var note by remember { mutableStateOf<String?>(null) }
-    BackHandler(onBack = onBack)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -993,7 +988,6 @@ internal fun LabsNativeApkPickerPage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { scanApps() }
-    BackHandler(onBack = onBack)
 
     val normalizedQuery = query.trim()
     val filteredApps = remember(apps, normalizedQuery) {
@@ -1517,7 +1511,6 @@ internal fun LabsAndroidBridgePage(
     var selected by remember { mutableStateOf(AndroidBridgeSettings.selected(context)) }
     var independent by remember { mutableStateOf(GuestGuiApps.selected(context)) }
     var apps by remember { mutableStateOf<List<GuestGuiApps.Entry>?>(null) }
-    BackHandler(onBack = onBack)
 
     LaunchedEffect(Unit) {
         if (rootOk == null) {
@@ -1738,7 +1731,6 @@ internal fun LabsGuestAppsPage(
         }
     }
 
-    BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { migrateGuestLegacyPreferences(prefs) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -1793,6 +1785,8 @@ internal fun LabsGuestAppsPage(
                         listOf("触控板" to "1", "模拟触摸" to "2", "直接触摸" to "3"),
                         prefs,
                     )
+                    SettingDivider()
+                    SwitchSetting("自然滚动", "naturalScroll", true, prefs)
                 }
 
                 SettingSection("④ 安卓直通")

@@ -59,11 +59,11 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.58" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.59" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.58" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
@@ -75,12 +75,12 @@ def check_runtime_assets() -> None:
     require('versionName = "Myth-NewYearsDay"' in gradle,
             "app versionName is not Myth-NewYearsDay")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.58"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.58")
+    require('HuskCoreVersion = "0.0.59"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.59")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.58"' in text, "HuskRuntime.VERSION != 0.0.58")
-    require('husk-runtime-0.0.58-20261231-r228' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r228"' in text,
-            "HuskRuntime asset revision is not 0.0.58")
+    require('const val VERSION = "0.0.59"' in text, "HuskRuntime.VERSION != 0.0.59")
+    require('husk-runtime-0.0.59-20261231-r231' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r231"' in text,
+            "HuskRuntime asset revision is not 0.0.59")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -220,7 +220,7 @@ def main() -> int:
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
         print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.58, 10/10 hashes match")
+    print("  APK runtime assets: Husk 0.0.59, 10/10 hashes match")
     delta_count = sum(1 for line in MANIFEST.read_text().splitlines() if line.startswith("file\t"))
     print(f"  container delta: {delta_count}/{delta_count} payloads match manifest")
     return 0

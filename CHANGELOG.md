@@ -4,7 +4,7 @@
 
 ## 12 月 31 日 · Myth-NewYearsDay（versionCode 209）
 
-本轮升级底座：运行时从 **Husk 0.0.56** 换到 **Husk 0.0.58**（0.0.57 的 exec 热路径与加载器启动优化：每次 exec 只解析 / 打开目标 ELF 一次、`nr_boot` 符号查找改开放定址哈希、GOT `mprotect` 按页缓存、`getcwd(2)` 取代 `/proc/self/cwd`；0.0.58 撤回 0.0.57 的 `openat2(RESOLVE_IN_ROOT)` 快路并修 `SIGSYS` handler——Android 13 app 域 seccomp 把 `openat2` 拦成 `SIGSYS`：屏蔽信号的线程被内核直接杀（退出码 159），handler 无条件 `pc+4` 还会跳过一条指令把 ROOTFD 关掉）；此前 0.0.55→0.0.56 已完成路径层缓存第二轮 + `open` 快路。loader 为 `67755371a14e…`（SHA-256 `67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa`），资产修订 `husk-runtime-0.0.58-20261231-r228`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。
+本轮升级底座：运行时从 **Husk 0.0.56** 换到 **Husk 0.0.59**（0.0.57 的 exec 热路径与加载器启动优化：每次 exec 只解析 / 打开目标 ELF 一次、`nr_boot` 符号查找改开放定址哈希、GOT `mprotect` 按页缓存、`getcwd(2)` 取代 `/proc/self/cwd`；0.0.58 撤回 0.0.57 的 `openat2(RESOLVE_IN_ROOT)` 快路并修 `SIGSYS` handler——Android 13 app 域 seccomp 把 `openat2` 拦成 `SIGSYS`：屏蔽信号的线程被内核直接杀（退出码 159），handler 无条件 `pc+4` 还会跳过一条指令把 ROOTFD 关掉）；0.0.59 补齐系统监视器所需的 `/proc` 观测面（CPU、内存、进程、磁盘、网络、文件系统）；此前 0.0.55→0.0.56 已完成路径层缓存第二轮 + `open` 快路。loader 为 `8c01dc1e5b13…`（SHA-256 `8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225`），资产修订 `husk-runtime-0.0.59-20261231-r231`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。
 
 ### 一、输入层重构：硬键盘与软键盘彻底分开
 

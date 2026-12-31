@@ -15,9 +15,9 @@ import android.provider.Settings
 import android.util.Log
 import android.util.Rational
 import android.view.KeyEvent
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationManagerCompat
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity() {
         pipEnabled = allowPip
         if (visibilityChanged) {
             if (!visible) com.doro.terminal.shell.wd.WdIme.cancelComposing("desktop-hidden")
+            if (!visible) com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
             desktopRuntime()?.setVisibleSurfaceActive(visible, this)
             applyPreferredRefreshRate(visible)
         }
@@ -327,6 +328,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) com.doro.terminal.shell.wd.WdIme.cancelComposing("window-blur")
+        if (!hasFocus) com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
         com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = hasFocus
         com.doro.terminal.shell.wd.KeyInterceptor.recheck()
         if (hasFocus && desktopVisible) {
@@ -635,6 +637,13 @@ private fun SetupApp(
             }
         )
     }
+    // 预测性返回的来向：右缘返回时父页从右边进入，提交后才复位成默认左缘。
+    val backEdgeState = remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    LaunchedEffect(page) {
+        // 等当前转场读完方向后再复位，避免右缘返回的提交瞬间被改成左缘方向。
+        delay(360)
+        backEdgeState.intValue = BackEventCompat.EDGE_LEFT
+    }
     // 每次切页都换一份新的 overlap state：新页首帧从“无重叠”开始，
     // 旧页在 AnimatedContent 退场动画里写到它自己的 detached state，绝不污染新页。
     val scrollOverlapState = remember(page) { LinuxHubScrollOverlapState() }
@@ -826,50 +835,6 @@ private fun SetupApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 主页下面的二级页面都要吃掉系统返回键，回到主页。
-    // 之前漏了文件传输、修复和两种远程桌面：它们是纯 Compose 页面，内部没有
-    // BackHandler，SwipeBack 只管手势，于是按返回键会直接结束 Activity，落到
-    // 安卓桌面。桌面（LOCAL_DESKTOP）自己管返回（默认呼出软键盘），不在这里列。
-    BackHandler(
-        enabled = page == SetupPage.UPDATE_COMPLETE ||
-            page == SetupPage.SETTINGS ||
-            page == SetupPage.APPEARANCE ||
-            page == SetupPage.APPEARANCE_CROP ||
-            page == SetupPage.LABS ||
-            page == SetupPage.LAB_NATIVE_APPS ||
-            page == SetupPage.LAB_NATIVE_APP_PICKER ||
-            page == SetupPage.LAB_GUEST_APPS ||
-            page == SetupPage.LAB_GUEST_APP_PICKER ||
-            page == SetupPage.LAB_ANDROID_BRIDGE ||
-            page == SetupPage.LAB_STAGE_MANAGER ||
-            page == SetupPage.LAB_ISLAND ||
-            page == SetupPage.LAB_TAP_KEYBOARD ||
-            page == SetupPage.TERMINAL ||
-            page == SetupPage.ABOUT ||
-            page == SetupPage.FILE_TRANSFER ||
-            page == SetupPage.REPAIR ||
-            page == SetupPage.USB_DESKTOP ||
-            page == SetupPage.LAN_DESKTOP
-    ) {
-        page = when (page) {
-            SetupPage.LAB_NATIVE_APP_PICKER -> SetupPage.LAB_NATIVE_APPS
-            SetupPage.LAB_NATIVE_APPS -> SetupPage.LABS
-            SetupPage.LAB_GUEST_APP_PICKER -> SetupPage.LAB_GUEST_APPS
-            SetupPage.LAB_GUEST_APPS -> SetupPage.LABS
-            SetupPage.LAB_ANDROID_BRIDGE -> SetupPage.LAB_GUEST_APPS
-            SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
-            SetupPage.LAB_ISLAND -> SetupPage.LABS
-            SetupPage.LAB_TAP_KEYBOARD -> SetupPage.LABS
-            SetupPage.LABS -> SetupPage.SETTINGS
-            SetupPage.APPEARANCE -> SetupPage.SETTINGS
-            SetupPage.APPEARANCE_CROP -> {
-                AppearanceCropSession.clear()
-                SetupPage.APPEARANCE
-            }
-            else -> SetupPage.HOME
-        }
-    }
-
     AppleLiquidGlassScene(
         backgroundArt = {
             // 全应用共用：主页 / 设置 / 关于 / 文件传输 都吃同一张默认背景。
@@ -882,9 +847,12 @@ private fun SetupApp(
                 color = Color.Transparent,
                 contentColor = MainText,
             ) {
+                CompositionLocalProvider(LocalLinuxHubBackEdge provides backEdgeState) {
                 androidx.compose.animation.AnimatedContent(
                     targetState = page,
-                    transitionSpec = { linuxHubPageTransition(initialState, targetState) },
+                    transitionSpec = {
+                        linuxHubPageTransition(initialState, targetState, backEdgeState.intValue)
+                    },
                     label = "linuxhub-page",
                 ) { current ->
                 val detachedOverlapState = remember(current) { LinuxHubScrollOverlapState() }
@@ -1027,10 +995,12 @@ private fun SetupApp(
                 },
             )
             SetupPage.COMPLETE -> CompletePage { page = SetupPage.HOME }
-            SetupPage.UPDATE_COMPLETE -> UpdateCompletePage(
-                result = containerAssetUpdate ?: ContainerAssetUpdateResult(),
-                onEnter = { page = SetupPage.HOME },
-            )
+            SetupPage.UPDATE_COMPLETE -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                UpdateCompletePage(
+                    result = containerAssetUpdate ?: ContainerAssetUpdateResult(),
+                    onEnter = { page = SetupPage.HOME },
+                )
+            }
             SetupPage.HOME -> HomePage(
                 username = username.ifBlank { "ubuntu" },
                 config = containerConfig,
@@ -1050,13 +1020,15 @@ private fun SetupApp(
                     onBack = { page = SetupPage.HOME },
                 )
             }
-            SetupPage.TERMINAL -> TerminalPage(
-                username = username.ifBlank { "ubuntu" },
-                manager = terminalManager,
-                workspace = terminalWorkspace,
-                ctrlLocked = terminalCtrlLocked,
-                altLocked = terminalAltLocked,
-            )
+            SetupPage.TERMINAL -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+                TerminalPage(
+                    username = username.ifBlank { "ubuntu" },
+                    manager = terminalManager,
+                    workspace = terminalWorkspace,
+                    ctrlLocked = terminalCtrlLocked,
+                    altLocked = terminalAltLocked,
+                )
+            }
             SetupPage.SETTINGS -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 TerminalSettingsPage(
                     onOpenLabs = { page = SetupPage.LABS },
@@ -1154,6 +1126,7 @@ private fun SetupApp(
                 }
                 }
             }
+                }
             }
         },
         overlay = {
@@ -2697,7 +2670,11 @@ private fun setupStep(page: SetupPage): Int? = when (page) {
     else -> null
 }
 
-private fun linuxHubPageTransition(initial: SetupPage, target: SetupPage): ContentTransform {
+private fun linuxHubPageTransition(
+    initial: SetupPage,
+    target: SetupPage,
+    backEdge: Int = BackEventCompat.EDGE_LEFT,
+): ContentTransform {
     val fromStep = setupStep(initial)
     val toStep = setupStep(target)
     if (fromStep != null && toStep != null) {
@@ -2721,7 +2698,11 @@ private fun linuxHubPageTransition(initial: SetupPage, target: SetupPage): Conte
             ).togetherWith(
             slideOutHorizontally(tween(300)) { full -> -full / 4 } + fadeOut(tween(180))
         )
-        backward -> (
+        backward -> if (backEdge == BackEventCompat.EDGE_RIGHT) (
+            slideInHorizontally(tween(300)) { full -> full / 4 } + fadeIn(tween(220))
+            ).togetherWith(
+            slideOutHorizontally(tween(300)) { full -> -full } + fadeOut(tween(180))
+        ) else (
             slideInHorizontally(tween(300)) { full -> -full / 4 } + fadeIn(tween(220))
             ).togetherWith(
             slideOutHorizontally(tween(300)) { full -> full } + fadeOut(tween(180))

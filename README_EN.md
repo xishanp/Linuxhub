@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.58 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.58%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.59 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.59%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,7 +55,7 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.58 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.59 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.58)
+### Runtime mechanisms (Husk 0.0.59)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -226,7 +226,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.58 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.59 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -288,7 +288,7 @@ flowchart TB
 
 The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash. This round Husk is also faster on fork/exec loops (3.9×; 0.0.57 cut the per-exec fixed cost — same-machine A/B 4.36→2.98 ms/exec — and 0.0.58 keeps it). Per-call cost under Husk 0.0.58 (`stat` 2.51 µs, `open` + `close` 3.69 µs), cold start, `apt-get update` and the full methodology live in the Husk repository's [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md).
 
-> Methodology: only same-round numbers are compared; the 0.0.56 / 0.0.57 rounds are retired. This is a single round-robin round (median of 3). husk58 rep 1 had outliers (`find` 943 ms, `grep` 1,442 ms, `git clone` 1,796 ms, `apt-get update` 22,985 ms); medians are used and the raw logs are kept.
+> Methodology: only same-round numbers are compared; the 0.0.56 / 0.0.57 rounds are retired. This is a single round-robin round (median of 3). husk58 rep 1 had outliers (`find` 943 ms, `grep` 1,442 ms, `git clone` 1,796 ms, `apt-get update` 22,985 ms); medians are used and the raw logs are kept. 0.0.59 only adds the /proc observability surface for the system monitor and does not change the path-layer hot path, so the same 0.0.58 measured baseline applies.
 
 ## GPU compatibility
 
@@ -415,21 +415,21 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 - Display name `LinuxHub`; desktop family `Myth`; version name `Myth-NewYearsDay`
 - Package `com.linuxhub.myth`, versionCode `209`, ARM64 only
-- APK Signature Scheme v3, installer size 1,887,276,315 bytes (about 1.76 GiB)
-- APK SHA-256: 4ff9dc031cd51873e84b4862d713cb1ced2295f89e5ccde9ceab3f0761bdcd9b
+- APK Signature Scheme v3, installer size 1,887,283,593 bytes (about 1.76 GiB)
+- APK SHA-256: a80a19d919c107a1c925f1c9d6ba423535953ece7f7f7bf97317929acd8fa89e
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.58 (asset revision husk-runtime-0.0.58-20261231-r228)
-Husk loader SHA-256  67755371a14ec4cce41346f6b381debf16084a2cf3b5ee2efc2fd49500db8aaa
+Husk runtime         0.0.59 (asset revision husk-runtime-0.0.59-20261231-r231)
+Husk loader SHA-256  8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.58. The untouched base image is not mislabeled as 0.0.58.
+> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59. The untouched base image is not mislabeled as 0.0.59.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.58).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.59).
 
 ## More documentation
 
