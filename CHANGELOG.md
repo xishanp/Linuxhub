@@ -4,7 +4,7 @@
 
 ## 12 月 31 日 · Myth-NewYearsDay（versionCode 209）
 
-本轮升级底座：运行时从 **Husk 0.0.55** 换到 **Husk 0.0.56**（路径层缓存第二轮 + `open` 快路），loader 为 `10ae1f44f8aa…`（SHA-256 `10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc`），资产修订 `husk-runtime-0.0.56-20261231-r226`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。
+本轮升级底座：运行时从 **Husk 0.0.56** 换到 **Husk 0.0.57**（exec 热路径与加载器启动优化：每次 exec 只解析 / 打开目标 ELF 一次、固定内部文件走 `openat2(RESOLVE_IN_ROOT)`、`nr_boot` 符号查找改开放定址哈希、GOT `mprotect` 按页缓存、`getcwd(2)` 取代 `/proc/self/cwd`）；此前 0.0.55→0.0.56 已完成路径层缓存第二轮 + `open` 快路。loader 为 `f39c4e848783…`（SHA-256 `f39c4e848783099f47613871fdfa373414558727157e42638e24bb4ce0bfc76b`），资产修订 `husk-runtime-0.0.57-20261231-r227`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。
 
 ### 一、输入层重构：硬键盘与软键盘彻底分开
 
@@ -42,8 +42,9 @@
 ### 四、Husk 运行时与镜像
 
 - 承接 208 V2 的 `/etc/group` 镜像修复与容器增量更新。
-- Husk 0.0.56 路径层缓存第二轮：同设备、同 rootfs 下 `stat` / `lstat` / `open+close` 与 `find` / `tar` / `git` / `make` 等路径密集负载的性能对比已重测并写入 Husk 仓库 `docs/BENCHMARKS.md`。
-- 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.56。
+- **Husk 0.0.57**（exec 热路径与加载器启动）：同机 exec A/B `/usr/bin/true` × 50 从 0.0.56 的 4.36 ms/次降到 2.98 ms/次（−31%）；同机轮转基准（vs PRoot / proot-distro，同 rootfs 同脚本 3 轮中位数）`stat` × 20,000 27.2×、`open`+`close` × 20,000 17.6×、`find /usr` 21.6×、`tar` 18.7×、`git clone`+`status` 9.4×、`make -j4` 3.6×、fork+exec × 100 3.1×、顺序写 256 MB 1.0×；路径层单次成本与 0.0.56 持平（`stat` 2.56 µs、`open`+`close` 3.79 µs）。
+- Husk 0.0.56 路径层缓存第二轮：`stat` / `lstat` / `open+close` 与 `find` / `tar` / `git` / `make` 等路径密集负载的性能对比已重测并写入 Husk 仓库 `docs/BENCHMARKS.md`。
+- 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.57。
 
 ## 12 月 30 日 · Myth-Cronus 208 V2（同版本修订）
 

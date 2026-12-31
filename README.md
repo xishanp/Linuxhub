@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.56 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.56%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.57 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.57%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,7 +55,7 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.56 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.57 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.56）
+### 运行时机制（Husk 0.0.57）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -226,7 +226,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.56 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.57 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -419,16 +419,16 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.56（资产修订 husk-runtime-0.0.56-20261231-r226）
-Husk loader SHA-256  10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc
+Husk 运行时          0.0.57（资产修订 husk-runtime-0.0.57-20261231-r227）
+Husk loader SHA-256  f39c4e848783099f47613871fdfa373414558727157e42638e24bb4ce0bfc76b
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.56；安装或覆盖后由 APK 运行时层写入 0.0.56，不把未重打的根镜像伪写成 0.0.56。
+> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.57；安装或覆盖后由 APK 运行时层写入 0.0.57，不把未重打的根镜像伪写成 0.0.57。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.56) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.57) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 

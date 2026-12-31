@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.56 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.56%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.57 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.57%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,7 +55,7 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.56 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.57 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.56)
+### Runtime mechanisms (Husk 0.0.57)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -226,7 +226,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.56 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.57 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -419,16 +419,16 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.56 (asset revision husk-runtime-0.0.56-20261231-r226)
-Husk loader SHA-256  10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc
+Husk runtime         0.0.57 (asset revision husk-runtime-0.0.57-20261231-r227)
+Husk loader SHA-256  f39c4e848783099f47613871fdfa373414558727157e42638e24bb4ce0bfc76b
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.56. The untouched base image is not mislabeled as 0.0.56.
+> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.57. The untouched base image is not mislabeled as 0.0.57.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.56).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.57).
 
 ## More documentation
 
