@@ -272,19 +272,22 @@ flowchart TB
 
 ## 性能
 
-**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs（Ubuntu 24.04），**Husk 0.0.56**、PRoot、proot-distro 三个运行器轮转执行 3 轮取中位数（2026-12-31）：
+**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs（Ubuntu 24.04）、同一份脚本，**Husk 0.0.57**、PRoot、proot-distro 三个运行器轮转执行 3 轮取中位数（2026-12-31 18:26 轮；18:16 同脚本复跑一致）：
 
-| 工作量 | Husk 0.0.56 | PRoot | proot-distro | Husk 相对 PRoot |
+| 工作量 | Husk 0.0.57 | PRoot | proot-distro | Husk 相对 PRoot |
 |---|---:|---:|---:|---:|
-| `stat` × 20,000 | 250 ms | 15,431 ms | 9,824 ms | **61.7×** |
-| `open` + `close` × 20,000 | 682 ms | 14,308 ms | 10,709 ms | **21.0×** |
-| `find /usr` | 354 ms | 20,617 ms | 14,853 ms | **58.2×** |
-| `tar` 打包 `/usr/share/doc` | 136 ms | 9,462 ms | 8,216 ms | **69.6×** |
-| `git clone` + `status` | 849 ms | 6,854 ms | 7,244 ms | **8.1×** |
-| `make -j4`，200 目标链接 | 9,005 ms | 12,481 ms | 12,237 ms | **1.4×** |
-| 顺序写 256 MB | 1,209 ms | 1,268 ms | 1,222 ms | **1.0×** |
+| `stat` × 20,000 | 104 ms | 2,831 ms | 2,907 ms | **27.2×** |
+| `open` + `close` × 20,000 | 433 ms | 7,625 ms | 7,746 ms | **17.6×** |
+| `find /usr` | 221 ms | 4,774 ms | 4,850 ms | **21.6×** |
+| `tar` 打包 `/usr/share/doc` | 137 ms | 2,557 ms | 2,627 ms | **18.7×** |
+| `git clone` + `status` | 459 ms | 4,305 ms | 3,684 ms | **9.4×** |
+| `make -j4`，200 目标链接 | 3,881 ms | 14,047 ms | 14,762 ms | **3.6×** |
+| fork+exec × 100 | 210 ms | 656 ms | 705 ms | **3.1×** |
+| 顺序写 256 MB | 1,135 ms | 1,185 ms | 1,189 ms | **1.0×** |
 
-路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平；纯 fork/exec 循环 PRoot 反而更快（0.8× / 0.7×），照实写。Husk 0.0.56 的单次调用成本（`stat` 2.51 µs、`open` + `close` 3.66 µs）、冷启动、`apt-get update` 与完整口径见 Husk 仓库 [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md)。
+路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平。本轮 fork+exec 循环 Husk 也快于 PRoot（3.1×，0.0.57 把每次 exec 的固定开销压了一轮：同机 A/B 4.36→2.98 ms/次）。Husk 0.0.57 的单次调用成本（`stat` 2.56 µs、`open` + `close` 3.79 µs）、冷启动、`apt-get update` 与完整口径见 Husk 仓库 [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md)。
+
+> 口径：只与同轮实测对比。同日 10:46 的 0.0.56 那一轮 PRoot 自身不稳定（同一二进制 `stat` × 20,000 三轮 8,134 → 15,431 → 16,423 ms，18:16 / 18:26 两轮与 18:50 抽查都是 ~2.8 s），已作废，不再引用那一轮的 61.7× / 69.6×。
 
 ## GPU 兼容性
 

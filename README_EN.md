@@ -272,19 +272,22 @@ flowchart TB
 
 ## Performance
 
-**Device: RMX3357 (Dimensity / Mali-G77).** Same phone, same Ubuntu 24.04 rootfs, **Husk 0.0.56**, PRoot and proot-distro run round-robin for 3 rounds, median reported (2026-12-31):
+**Device: RMX3357 (Dimensity / Mali-G77).** Same phone, same Ubuntu 24.04 rootfs, same scripts, **Husk 0.0.57**, PRoot and proot-distro run round-robin for 3 rounds, median reported (2026-12-31, 18:26 round; the 18:16 rerun agrees):
 
-| Workload | Husk 0.0.56 | PRoot | proot-distro | Husk vs PRoot |
+| Workload | Husk 0.0.57 | PRoot | proot-distro | Husk vs PRoot |
 |---|---:|---:|---:|---:|
-| `stat` × 20,000 | 250 ms | 15,431 ms | 9,824 ms | **61.7×** |
-| `open` + `close` × 20,000 | 682 ms | 14,308 ms | 10,709 ms | **21.0×** |
-| `find /usr` | 354 ms | 20,617 ms | 14,853 ms | **58.2×** |
-| `tar` `/usr/share/doc` | 136 ms | 9,462 ms | 8,216 ms | **69.6×** |
-| `git clone` + `status` | 849 ms | 6,854 ms | 7,244 ms | **8.1×** |
-| `make -j4`, 200 link targets | 9,005 ms | 12,481 ms | 12,237 ms | **1.4×** |
-| Sequential 256 MB write | 1,209 ms | 1,268 ms | 1,222 ms | **1.0×** |
+| `stat` × 20,000 | 104 ms | 2,831 ms | 2,907 ms | **27.2×** |
+| `open` + `close` × 20,000 | 433 ms | 7,625 ms | 7,746 ms | **17.6×** |
+| `find /usr` | 221 ms | 4,774 ms | 4,850 ms | **21.6×** |
+| `tar` `/usr/share/doc` | 137 ms | 2,557 ms | 2,627 ms | **18.7×** |
+| `git clone` + `status` | 459 ms | 4,305 ms | 3,684 ms | **9.4×** |
+| `make -j4`, 200 link targets | 3,881 ms | 14,047 ms | 14,762 ms | **3.6×** |
+| fork+exec × 100 | 210 ms | 656 ms | 705 ms | **3.1×** |
+| Sequential 256 MB write | 1,135 ms | 1,185 ms | 1,189 ms | **1.0×** |
 
-The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash, and pure fork/exec loops are actually faster under PRoot (0.8× / 0.7×), reported as measured. Per-call cost under Husk 0.0.56 (`stat` 2.51 µs, `open` + `close` 3.66 µs), cold start, `apt-get update` and the full methodology live in the Husk repository's [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md).
+The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash. This round Husk is also faster on fork/exec loops (3.1×; 0.0.57 cut the per-exec fixed cost — same-machine A/B 4.36→2.98 ms/exec). Per-call cost under Husk 0.0.57 (`stat` 2.56 µs, `open` + `close` 3.79 µs), cold start, `apt-get update` and the full methodology live in the Husk repository's [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md).
+
+> Methodology: only same-round numbers are compared. The earlier 10:46 round (0.0.56) was unstable for PRoot itself (same binary `stat` × 20,000: 8,134 → 15,431 → 16,423 ms across its three rounds; the 18:16 / 18:26 rounds and an 18:50 spot check are all ~2.8 s), so that round is retired and its 61.7× / 69.6× figures are no longer cited.
 
 ## GPU compatibility
 
