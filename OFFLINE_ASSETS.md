@@ -1,6 +1,6 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 当前主线（Myth-Cronus / versionCode 208）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
+LinuxHub 2.0 当前主线（Myth-Persephone / versionCode 209）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
 > 当前发布口径：整包镜像约 **1.53 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
@@ -11,7 +11,7 @@ LinuxHub 2.0 当前主线（Myth-Cronus / versionCode 208）从一份压缩系�
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
 | 大小 / Size | `1,532,213,680` B（约 1.53 GB） |
 | SHA-256 | `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3` |
-| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.55 |
+| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.56 |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
 | 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、37 个桌面应用、系统依赖与 Mesa GPU 运行库（不含 Linux 侧 fcitx5 输入法） |
 | 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |

@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus"><img alt="Release: Myth-Cronus" src="https://img.shields.io/badge/release-Myth-Cronus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 208" src="https://img.shields.io/badge/versionCode-208-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-persephone"><img alt="Release: Myth-Persephone" src="https://img.shields.io/badge/release-Myth-Persephone-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 209" src="https://img.shields.io/badge/versionCode-209-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.55 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.55%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.56 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.56%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.55 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.56 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Cronus | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `208` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Persephone | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `209` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -161,7 +161,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.55)
+### Runtime mechanisms (Husk 0.0.56)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -226,7 +226,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.55 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.56 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -272,27 +272,19 @@ flowchart TB
 
 ## Performance
 
-**Device: RMX3357 (Dimensity / Mali-G77).** Same phone, same rootfs, same app sandbox, Husk and PRoot run round-robin for 5 rounds, median reported (**the 2026-11-24 baseline**):
+**Device: RMX3357 (Dimensity / Mali-G77).** Same phone, same Ubuntu 24.04 rootfs, **Husk 0.0.56**, PRoot and proot-distro run round-robin for 3 rounds, median reported (2026-12-31):
 
-| Workload | Husk | PRoot | Husk vs PRoot |
-|---|---:|---:|---:|
-| `stat` × 20,000 | 650 ms | 3,734 ms | **5.7×** |
-| `open` + `close` × 20,000 | 1,252 ms | 8,481 ms | **6.8×** |
-| `make -j4`, 200 link targets | 5,194 ms | 24,182 ms | **4.7×** |
-| Sequential 256 MB write | 1,294 ms | 1,321 ms | **1.0×** |
+| Workload | Husk 0.0.56 | PRoot | proot-distro | Husk vs PRoot |
+|---|---:|---:|---:|---:|
+| `stat` × 20,000 | 250 ms | 15,431 ms | 9,824 ms | **61.7×** |
+| `open` + `close` × 20,000 | 682 ms | 14,308 ms | 10,709 ms | **21.0×** |
+| `find /usr` | 354 ms | 20,617 ms | 14,853 ms | **58.2×** |
+| `tar` `/usr/share/doc` | 136 ms | 9,462 ms | 8,216 ms | **69.6×** |
+| `git clone` + `status` | 849 ms | 6,854 ms | 7,244 ms | **8.1×** |
+| `make -j4`, 200 link targets | 9,005 ms | 12,481 ms | 12,237 ms | **1.4×** |
+| Sequential 256 MB write | 1,209 ms | 1,268 ms | 1,222 ms | **1.0×** |
 
-The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash.
-
-Loader-vs-loader micro-benchmarks are a different method and are **never mixed with PRoot numbers**:
-
-| Test | Old loader (0.0.39) | New loader | Gain | Note |
-|---|---:|---:|---:|---|
-| Absolute-path `stat` | 19.13 µs | 3.77 µs | 5.1× | 2026-12-03, **not reproduced on the same device** |
-| Absolute-path `stat` | 23.63 µs | 13.39 µs | **1.76×** | 2026-12-06, RMX3357 re-run (cache 0 → 7) |
-| Absolute-path `stat` | 22.73 µs | 15.67 µs | **1.45×** | PLE110 (SM8735 / Android 16) re-run |
-| Bare `getpid()` (control) | 0.26 µs | 0.26 µs | none | the gain is in the path layer, not the whole machine |
-
-**Scope:** `5.1×` is a historical number from one specific build and could not be reproduced on the same RMX3357 on 2026-12-06; what reproduces today is **1.76×**. Syscall floors differ by more than 2× across SoCs (Android 16 here ≈ 15.7 µs, four times RMX3357), which eats most of the cache gain. **So the claim is "N× faster on device X", never "5× faster".**
+The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash, and pure fork/exec loops are actually faster under PRoot (0.8× / 0.7×), reported as measured. Per-call cost under Husk 0.0.56 (`stat` 2.51 µs, `open` + `close` 3.66 µs), cold start, `apt-get update` and the full methodology live in the Husk repository's [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md).
 
 ## GPU compatibility
 
@@ -417,23 +409,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Cronus`
-- Package `com.linuxhub.myth`, versionCode `208`, ARM64 only
-- APK Signature Scheme v3, installer size 1,886,917,335 bytes (about 1.76 GiB)
-- APK SHA-256: a2d7a092b355953ea8e35e1aa967e5f716f72a40225d0660c79842d21cd76e9b
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Persephone`
+- Package `com.linuxhub.myth`, versionCode `209`, ARM64 only
+- APK Signature Scheme v3, installer size 1,886,918,739 bytes (about 1.76 GiB)
+- APK SHA-256: 5ff2b6d8f7057cfa4f9da896a14c5f7f868e70b53dc246a22365eab662c686c1
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.55 (asset revision husk-runtime-0.0.55-20261228-r225)
-Husk loader SHA-256  a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e
+Husk runtime         0.0.56 (asset revision husk-runtime-0.0.56-20261231-r226)
+Husk loader SHA-256  10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55. The untouched base image is not mislabeled as 0.0.55.
+> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.56. The untouched base image is not mislabeled as 0.0.56.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.55).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.56).
 
 ## More documentation
 
@@ -459,6 +451,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Cronus</strong><br>
+  <strong>LinuxHub · Myth-Persephone</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

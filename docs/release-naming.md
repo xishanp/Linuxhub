@@ -5,9 +5,9 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Cronus`
+- Current version name: `Myth-Persephone`
 
-`Myth-Cronus` identifies the current GNOME desktop release; the app display name
+`Myth-Persephone` identifies the current GNOME desktop release; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -29,7 +29,7 @@ mythological order does not determine Android upgrade order.
 Current version:
 
 ```text
-Myth-Cronus
+Myth-Persephone
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

@@ -59,28 +59,28 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.55" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.56" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.55" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.56" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*208\b", gradle) is not None,
-            "app versionCode is not 208")
-    require('versionName = "Myth-Cronus"' in gradle,
-            "app versionName is not Myth-Cronus")
+    require(re.search(r"versionCode\s*=\s*209\b", gradle) is not None,
+            "app versionCode is not 209")
+    require('versionName = "Myth-Persephone"' in gradle,
+            "app versionName is not Myth-Persephone")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.55"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.55")
+    require('HuskCoreVersion = "0.0.56"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.56")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.55"' in text, "HuskRuntime.VERSION != 0.0.55")
-    require('husk-runtime-0.0.55-20261228-r225' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261228-r225"' in text,
-            "HuskRuntime asset revision is not 0.0.55")
+    require('const val VERSION = "0.0.56"' in text, "HuskRuntime.VERSION != 0.0.56")
+    require('husk-runtime-0.0.56-20261231-r226' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r226"' in text,
+            "HuskRuntime asset revision is not 0.0.56")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -201,8 +201,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Cronus", "lock release is not Myth-Cronus")
-    require(lock.get("version_code") == 208, "lock version_code is not 208")
+    require(lock.get("release") == "Myth-Persephone", "lock release is not Myth-Persephone")
+    require(lock.get("version_code") == 209, "lock version_code is not 209")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
@@ -220,7 +220,7 @@ def main() -> int:
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
         print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.55, 10/10 hashes match")
+    print("  APK runtime assets: Husk 0.0.56, 10/10 hashes match")
     delta_count = sum(1 for line in MANIFEST.read_text().splitlines() if line.startswith("file\t"))
     print(f"  container delta: {delta_count}/{delta_count} payloads match manifest")
     return 0

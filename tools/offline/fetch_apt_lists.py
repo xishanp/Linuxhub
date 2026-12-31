@@ -12,7 +12,7 @@ def fetch(url, retries=4):
     last = None
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "LinuxHub-Myth-Cronus-build/1"})
+            req = urllib.request.Request(url, headers={"User-Agent": "LinuxHub-Myth-Persephone-build/1"})
             with urllib.request.urlopen(req, timeout=45) as response:
                 return response.read()
         except Exception as exc:

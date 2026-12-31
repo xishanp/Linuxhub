@@ -53,8 +53,8 @@ class RootfsImageLockTest(unittest.TestCase):
         self.assertIn("./usr/bin/husk-init", required)
         self.assertIn("./usr/sbin/husk-ldconfig", required)
         self.assertEqual(self.lock["runtime_version"], "0.0.45")
-        self.assertEqual(self.lock["release"], "Myth-Cronus")
-        self.assertEqual(self.lock["version_code"], 208)
+        self.assertEqual(self.lock["release"], "Myth-Persephone")
+        self.assertEqual(self.lock["version_code"], 209)
 
 
 if __name__ == "__main__":

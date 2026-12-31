@@ -2,6 +2,14 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 12 月 31 日 · Myth-Persephone（versionCode 209）
+
+本轮升级底座：运行时从 **Husk 0.0.55** 换到 **Husk 0.0.56**（路径层缓存第二轮 + `open` 快路），loader 为 `10ae1f44f8aa…`（SHA-256 `10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc`），资产修订 `husk-runtime-0.0.56-20261231-r226`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。
+
+- 承接 208 V2 的输入法/回车路由、`/etc/group` 镜像修复与容器增量更新。
+- Husk 0.0.56 路径层缓存第二轮：同设备、同 rootfs 下 `stat` / `lstat` / `open+close` 与 `find` / `tar` / `git` / `make` 等路径密集负载的性能对比已重测并写入 Husk 仓库 `docs/BENCHMARKS.md`。
+- 本轮不重打 rootfs 镜像：基线仍为 0.0.45，由 APK 运行时层覆盖到 0.0.56。
+
 ## 12 月 30 日 · Myth-Cronus 208 V2（同版本修订）
 
 本轮版本号保持 **versionCode 208 / Myth-Cronus**，不改变更新机制：仍由 `container-assets.manifest` / `container-assets.tar` 增量更新已有容器，基线镜像仍为 `rootfs-gnome-arm64.bin`。

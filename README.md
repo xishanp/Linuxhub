@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-cronus"><img alt="Release: Myth-Cronus" src="https://img.shields.io/badge/release-Myth-Cronus-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 208" src="https://img.shields.io/badge/versionCode-208-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-persephone"><img alt="Release: Myth-Persephone" src="https://img.shields.io/badge/release-Myth-Persephone-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 209" src="https://img.shields.io/badge/versionCode-209-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.55 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.55%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.56 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.56%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.55 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.56 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Cronus | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `208` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Persephone | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `209` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -161,7 +161,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.55）
+### 运行时机制（Husk 0.0.56）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -226,7 +226,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.55 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.56 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -272,27 +272,19 @@ flowchart TB
 
 ## 性能
 
-**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs、同一个 App 沙箱，Husk 与 PRoot 轮转执行 5 轮取中位数（**2026-11-24 的对照基准**）：
+**设备：RMX3357（天玑 / Mali-G77）。** 同一台手机、同一份 rootfs（Ubuntu 24.04），**Husk 0.0.56**、PRoot、proot-distro 三个运行器轮转执行 3 轮取中位数（2026-12-31）：
 
-| 工作量 | Husk | PRoot | Husk 相对 PRoot |
-|---|---:|---:|---:|
-| `stat` × 20,000 | 650 ms | 3,734 ms | **5.7×** |
-| `open` + `close` × 20,000 | 1,252 ms | 8,481 ms | **6.8×** |
-| `make -j4`，200 目标链接 | 5,194 ms | 24,182 ms | **4.7×** |
-| 顺序写 256 MB | 1,294 ms | 1,321 ms | **1.0×** |
+| 工作量 | Husk 0.0.56 | PRoot | proot-distro | Husk 相对 PRoot |
+|---|---:|---:|---:|---:|
+| `stat` × 20,000 | 250 ms | 15,431 ms | 9,824 ms | **61.7×** |
+| `open` + `close` × 20,000 | 682 ms | 14,308 ms | 10,709 ms | **21.0×** |
+| `find /usr` | 354 ms | 20,617 ms | 14,853 ms | **58.2×** |
+| `tar` 打包 `/usr/share/doc` | 136 ms | 9,462 ms | 8,216 ms | **69.6×** |
+| `git clone` + `status` | 849 ms | 6,854 ms | 7,244 ms | **8.1×** |
+| `make -j4`，200 目标链接 | 9,005 ms | 12,481 ms | 12,237 ms | **1.4×** |
+| 顺序写 256 MB | 1,209 ms | 1,268 ms | 1,222 ms | **1.0×** |
 
-路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平。
-
-**loader 自身前后**还有一组微基准，方法不同，**不和 PRoot 混算**：
-
-| 测试项目 | 旧 loader（0.0.39 出厂） | 新 loader | 提升 | 备注 |
-|---|---:|---:|---:|---|
-| 绝对路径 `stat` | 19.13 µs | 3.77 µs | 5.1× | 2026-12-03，**同机未复现** |
-| 绝对路径 `stat` | 23.63 µs | 13.39 µs | **1.76×** | 2026-12-06，RMX3357 复测（缓存 0 → 7） |
-| 绝对路径 `stat` | 22.73 µs | 15.67 µs | **1.45×** | PLE110（SM8735 / Android 16）复测 |
-| 裸 `getpid()`（对照） | 0.26 µs | 0.26 µs | 无变化 | 收益来自路径层，不是整机虚标 |
-
-**口径**：`5.1×` 是某一轮特定构建的历史数字，2026-12-06 在同一台 RMX3357 上复现不出来，现网可复现的是 **1.76×**。不同 SoC 的 syscall 地板差一倍以上（Android 16 那台单次 syscall ≈15.7 µs，是 RMX3357 的 4 倍），缓存收益会被吃掉大半。**所以只能说“某机型上快 N 倍”，不能说“Husk 快 5 倍”。**
+路径和 syscall 越密集差距越明显；顺序大块 I/O 基本持平；纯 fork/exec 循环 PRoot 反而更快（0.8× / 0.7×），照实写。Husk 0.0.56 的单次调用成本（`stat` 2.51 µs、`open` + `close` 3.66 µs）、冷启动、`apt-get update` 与完整口径见 Husk 仓库 [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md)。
 
 ## GPU 兼容性
 
@@ -417,23 +409,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Cronus`
-- 包名 `com.linuxhub.myth`，versionCode `208`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,886,917,335 字节（约 1.76 GiB）
-- APK SHA-256：a2d7a092b355953ea8e35e1aa967e5f716f72a40225d0660c79842d21cd76e9b
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Persephone`
+- 包名 `com.linuxhub.myth`，versionCode `209`，仅 ARM64
+- APK Signature Scheme v3 签名，安装包大小 1,886,918,739 字节（约 1.76 GiB）
+- APK SHA-256：5ff2b6d8f7057cfa4f9da896a14c5f7f868e70b53dc246a22365eab662c686c1
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.55（资产修订 husk-runtime-0.0.55-20261228-r225）
-Husk loader SHA-256  a81da350b18ccfdd0b5112d1528a0f22a428f11b55417750320e073d8e1e969e
+Husk 运行时          0.0.56（资产修订 husk-runtime-0.0.56-20261231-r226）
+Husk loader SHA-256  10ae1f44f8aa9b63480d4731ec357b812eded1a495e9127adaea1e380e8873cc
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.55；安装或覆盖后由 APK 运行时层写入 0.0.55，不把未重打的根镜像伪写成 0.0.55。
+> 镜像基线说明：随包 rootfs 内建的 runtime-identity 仍为镜像基线 0.0.45，APK 运行时覆盖为 0.0.56；安装或覆盖后由 APK 运行时层写入 0.0.56，不把未重打的根镜像伪写成 0.0.56。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.55) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.56) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
@@ -459,6 +451,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Cronus</strong><br>
+  <strong>LinuxHub · Myth-Persephone</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>
