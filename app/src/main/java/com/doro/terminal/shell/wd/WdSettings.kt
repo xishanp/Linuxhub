@@ -44,6 +44,8 @@ object WdSettings {
     // ---- 键盘输入 ----
     const val PREFER_SCANCODES = "preferScancodes"
     const val HARDWARE_KBD_SCANCODES_WORKAROUND = "hardwareKbdScancodesWorkaround"
+    /** 外接硬键盘是否优先交给 Android 系统输入法（非上游键名，WD 自己加的开关）。 */
+    const val HARDWARE_KBD_USE_IME = "hardwareKbdUseIme"
     const val DEX_META_KEY_CAPTURE = "dexMetaKeyCapture"
     const val PAUSE_KEY_INTERCEPTING_WITH_ESC = "pauseKeyInterceptingWithEsc"
     const val ENFORCE_CHAR_BASED_INPUT = "enforceCharBasedInput"
@@ -92,4 +94,14 @@ object WdSettings {
 
     fun pointerSpeedFactor(prefs: SharedPreferences): Int =
         prefs.getInt(CAPTURED_POINTER_SPEED_FACTOR, 100)
+
+    /**
+     * 外接硬键盘优先走 Android 系统输入法（Termux:X11 `hardwareKbdScancodesWorkaround`
+     * 的同一开关，默认 true）：
+     *   true  = 硬键先给输入法，输入法不收再落回 evdev（`WdKeyRouter.shouldIntercept` 让路）；
+     *   false = 纯 evdev 直通 guest，等于 Anland 原样。
+     * 没有输入法会话（没启用任何输入法）时也会自动回到纯 evdev。
+     */
+    fun hardwareKbdUseIme(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(HARDWARE_KBD_USE_IME, true)
 }

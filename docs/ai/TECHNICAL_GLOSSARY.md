@@ -15,7 +15,7 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **PanVK / kbase / Zink** | MediaTek Mali 的 Vulkan 驱动、内核 GPU 接口和 OpenGL-on-Vulkan 层。 |
 | **Turnip / KGSL / Adreno** | 高通 Adreno 的 Vulkan 驱动与内核 GPU 接口；LinuxHub 同时保留这条本地 GPU 路线。 |
 | **PRoot / 虚拟机** | 都不是 LinuxHub 的本地桌面路径；Android 是唯一内核，Husk 直接加载 glibc 用户态。 |
-| **硬键盘 / 软键盘（输入层）** | 两条独立通道：硬键盘由无障碍在窗口有焦点时全拦，scanCode→evdev 直通 guest，不经 Android 输入法；软键盘走 Android 输入法（含语音/手写），只同步本次组字的增量。 |
+| **硬键盘 / 软键盘（输入层）** | 硬键盘会话活着时先让路给 Android 外部输入法（Termux:X11 模型：锚点常驻焦点、IME 先看、上屏文字走 `textInput`、输入法不收的键回落 evdev）；Ctrl/Alt/Meta 组合与 CapsLock 永不让路。软键盘走 Android 输入法（含语音/手写），只同步本次组字的增量。设置 `hardwareKbdUseIme` 可关回纯 evdev。 |
 | **update.json / 自动检查更新** | GitHub Release 附带的更新清单；app 进主页读取并比较 `versionCode`，有新版本弹玻璃小窗（前往下载 / 不再提醒），关于页点版本号可手动检查。 |
 
 | Term | Meaning in LinuxHub |
@@ -42,8 +42,8 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **MediaCodec** | Android hardware media codec used for the optional Android app GNOME window-view stream and remote desktop video. |
 | **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays for running Android apps as GNOME window views. It is not required for the Linux desktop itself. |
 | **`.lhapp`** | Optional application package format distributed through `linuxhub-apps`; used for Electron-family and other applications that are not baked into the system image. |
-| **Myth-NewYearsDay** | Current GNOME desktop release name (`versionCode 209`) for LinuxHub 2.0. |
-| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public release name. The current pair is `209` / `Myth-NewYearsDay`. |
+| **Myth-Horae** | Current GNOME desktop release name (`versionCode 210`) for LinuxHub 2.0. |
+| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public release name. The current pair is `210` / `Myth-Horae`. |
 | **KDE line** | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland output backend sharing HuskWD. It is in grayscale testing and is not the stable shipping desktop. |
 | **Universal PanVK** | The new-generation `panvk-kbase-android` Mali Vulkan driver asset covering Mali arch v6–v14; used by default, with legacy FristOneRR only for authoritative `arch <= 9`. v9–v14 are confirmed by real-device tests or user feedback; v6/v7 Helio remains untested. |
 | **Authoritative probe** | The LinuxHub kbase probe that reads `RAW_GPU_ID` and reports arch with `authority=authoritative_arch`. Device-name fallback is diagnostic only. |

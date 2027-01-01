@@ -70,10 +70,10 @@ def check_shipping_docs(lock: dict) -> None:
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*209\b", gradle) is not None,
-            "app versionCode is not 209")
-    require('versionName = "Myth-NewYearsDay"' in gradle,
-            "app versionName is not Myth-NewYearsDay")
+    require(re.search(r"versionCode\s*=\s*210\b", gradle) is not None,
+            "app versionCode is not 210")
+    require('versionName = "Myth-Horae"' in gradle,
+            "app versionName is not Myth-Horae")
     about = ABOUT.read_text()
     require('HuskCoreVersion = "0.0.59"' in about,
             "AboutPage HuskCoreVersion is not 0.0.59")
@@ -201,8 +201,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-NewYearsDay", "lock release is not Myth-NewYearsDay")
-    require(lock.get("version_code") == 209, "lock version_code is not 209")
+    require(lock.get("release") == "Myth-Horae", "lock release is not Myth-Horae")
+    require(lock.get("version_code") == 210, "lock version_code is not 210")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)

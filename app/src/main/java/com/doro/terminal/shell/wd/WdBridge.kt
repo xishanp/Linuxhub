@@ -21,6 +21,8 @@ internal object WdBridge {
         const val BTN_LEFT = 0x110
         const val BTN_RIGHT = 0x111
         const val BTN_MIDDLE = 0x112
+        const val BTN_SIDE = 0x113      // 鼠标侧键「后退」；上游 Anland BUTTON_MAP 同款
+        const val BTN_EXTRA = 0x114     // 鼠标侧键「前进」
         const val AXIS_VERTICAL = 0
         const val AXIS_HORIZONTAL = 1
         const val ACTION_DOWN = 0
@@ -130,7 +132,7 @@ internal object WdBridge {
         runCatching { nativePointerMotion(x, y, dx, dy, sessionId) }
     }
 
-    /** [button] 用 Linux input 码：左键 0x110(272)、右键 0x111、中键 0x112。 */
+    /** [button] 用 Linux input 码：左键 0x110(272)、右键 0x111、中键 0x112、侧键 0x113/0x114。 */
     fun pointerButton(button: Int, pressed: Boolean, sessionId: Long = 0) {
         if (loadResult.isFailure) return
         runCatching { nativePointerButton(button, pressed, sessionId) }

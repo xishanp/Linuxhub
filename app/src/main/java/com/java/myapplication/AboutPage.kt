@@ -82,7 +82,7 @@ internal fun LinuxHubAboutPage(
     val packageInfo = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-NewYearsDay" }
+    val versionName = packageInfo.versionName.orEmpty().ifBlank { "Myth-Horae" }
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->

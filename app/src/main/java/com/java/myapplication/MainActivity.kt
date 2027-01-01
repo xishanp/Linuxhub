@@ -198,6 +198,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleWdKey(event: KeyEvent): Boolean {
+        // 上游 Anland：鼠标右键/侧键常被 ROM 合成成 KEYCODE_BACK，必须吞掉。
+        // 鼠标按键本身已经走 MotionEvent（BUTTON_SECONDARY/BACK → BTN_RIGHT/SIDE），
+        // 这里再当返回键处理就会退出桌面，桌面没显示时甚至会直接 finish 整个应用。
+        if (event.keyCode == KeyEvent.KEYCODE_BACK &&
+            com.doro.terminal.shell.wd.WdKeyRouter.isMouseKeyEvent(event)
+        ) {
+            Log.i("LinuxHubWD", "swallow mouse KEYCODE_BACK source=${event.source}")
+            return true
+        }
         if (desktopVisible && event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 desktopBackAction?.invoke()
@@ -248,6 +257,9 @@ class MainActivity : ComponentActivity() {
         if (visibilityChanged) {
             if (!visible) com.doro.terminal.shell.wd.WdIme.cancelComposing("desktop-hidden")
             if (!visible) com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
+            // 硬键盘走外部输入法：桌面可见就 arm 锚点（会话常驻），离开桌面就放下。
+            if (visible) com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
+            else com.doro.terminal.shell.wd.WdIme.disarmForHardwareIme()
             desktopRuntime()?.setVisibleSurfaceActive(visible, this)
             applyPreferredRefreshRate(visible)
         }
@@ -332,12 +344,22 @@ class MainActivity : ComponentActivity() {
         com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = hasFocus
         com.doro.terminal.shell.wd.KeyInterceptor.recheck()
         if (hasFocus && desktopVisible) {
+            // 硬键盘先给 Android 外部输入法：窗口一有焦点就把 WdIme 锚点拿住焦点
+            // （不弹软键盘），输入法会话常驻（Termux:X11 onWindowFocusChanged 同款）。
+            com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
             window.decorView.postDelayed({
                 desktopRuntime()?.requestVisibleRedraw("windowFocusGained", this)
                 notifyDesktopMetricsChanged("windowFocusGained")
                 wdRuntime()?.syncClipboardFromAndroid("windowFocusGained")
             }, 100L)
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // 上游 Anland onPause：窗口离开前台时把还按着的键/鼠标键全部抬起。
+        com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = false
+        com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
     }
 
     override fun onStop() {
@@ -562,6 +584,10 @@ private fun SetupApp(
         context.checkSelfPermission(Manifest.permission.CAMERA) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    fun microphoneGranted(): Boolean =
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
     fun locationGranted(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -569,12 +595,14 @@ private fun SetupApp(
             android.content.pm.PackageManager.PERMISSION_GRANTED
 
     val hasCameraAccess = remember { mutableStateOf(cameraGranted()) }
+    val hasMicrophoneAccess = remember { mutableStateOf(microphoneGranted()) }
     val hasLocationAccess = remember { mutableStateOf(locationGranted()) }
     // 相册路径跟着「所有文件访问」走：MANAGE_EXTERNAL_STORAGE 已覆盖 DCIM / Pictures /
     // Download，Android 13+ 也不再单独要 READ_MEDIA_*，所以这里不重复申请。
     val hardwarePermissions = remember {
         arrayOf(
             Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         )
@@ -583,6 +611,7 @@ private fun SetupApp(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         hasCameraAccess.value = cameraGranted()
+        hasMicrophoneAccess.value = microphoneGranted()
         hasLocationAccess.value = locationGranted()
     }
     val permissionPrefs = remember {
@@ -744,8 +773,9 @@ private fun SetupApp(
     LaunchedEffect(page) {
         if (page != SetupPage.PERMISSIONS) return@LaunchedEffect
         hasCameraAccess.value = cameraGranted()
+        hasMicrophoneAccess.value = microphoneGranted()
         hasLocationAccess.value = locationGranted()
-        if (hasCameraAccess.value && hasLocationAccess.value) return@LaunchedEffect
+        if (hasCameraAccess.value && hasMicrophoneAccess.value && hasLocationAccess.value) return@LaunchedEffect
         if (permissionPrefs.getBoolean("hardware_requested", false)) return@LaunchedEffect
         permissionPrefs.edit().putBoolean("hardware_requested", true).apply()
         hardwarePermissionLauncher.launch(hardwarePermissions)
@@ -866,12 +896,14 @@ private fun SetupApp(
                 batteryWhitelisted = batteryWhitelisted.value,
                 keyboardAccess = hasKeyboardAccess.value,
                 cameraGranted = hasCameraAccess.value,
+                microphoneGranted = hasMicrophoneAccess.value,
                 locationGranted = hasLocationAccess.value,
                 selectedGpuProfile = selectedGpuProfile,
                 onGpuProfileSelected = { selectedGpuProfileId = it.id },
                 onRequestHardware = {
                     val missing = buildList {
                         if (!hasCameraAccess.value) add(Manifest.permission.CAMERA)
+                        if (!hasMicrophoneAccess.value) add(Manifest.permission.RECORD_AUDIO)
                         if (!hasLocationAccess.value) {
                             add(Manifest.permission.ACCESS_FINE_LOCATION)
                             add(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -1407,6 +1439,7 @@ private fun PermissionPage(
     batteryWhitelisted: Boolean,
     keyboardAccess: Boolean,
     cameraGranted: Boolean,
+    microphoneGranted: Boolean,
     locationGranted: Boolean,
     selectedGpuProfile: GpuProfile?,
     onGpuProfileSelected: (GpuProfile) -> Unit,
@@ -1517,6 +1550,14 @@ private fun PermissionPage(
                 detail = "桌面应用通过同 UID 硬件端点取画面",
                 passed = cameraGranted,
                 action = if (cameraGranted) "已授权" else "授权",
+                onAction = onRequestHardware,
+            )
+            Spacer(Modifier.height(7.dp))
+            PermissionCard(
+                title = "麦克风",
+                detail = "桌面里的通话、录音与会议应用共用一个系统麦克风",
+                passed = microphoneGranted,
+                action = if (microphoneGranted) "已授权" else "授权",
                 onAction = onRequestHardware,
             )
             Spacer(Modifier.height(7.dp))

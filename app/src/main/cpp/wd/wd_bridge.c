@@ -1491,12 +1491,11 @@ static void *remote_present_main(struct session *s, ANativeWindow *win, int is_e
     }
     LOGI("已交付 %d 个自有线性 dmabuf 给 producer", s->remote_ahb_count);
 
-    s->audio_running = 1;
-    if (pthread_create(&s->audio_thread, NULL, audio_main, s) != 0) {
-        LOGW("audio: 线程起不来");
-    } else {
-        s->audio_thread_up = 1;
-    }
+    /* WD 音频通道已停用：现在桌面声音/麦克风统一走 guest 的
+     * PulseAudio/PipeWire（宿主 ContainerAudioBridge / ContainerAudioInputBridge），
+     * 打包的 mutter 46 也没有 Anland audio producer。以前这里无条件起
+     * AAudio 输入流（VOICE_RECOGNITION），只要桌面会话活着就常驻占用麦克风、
+     * 右上角一直显示麦克风指示；present 生命周期不再启动它。 */
 
     /* 编码器只接受可转换的 RGBA（RGBX 会被高通 C2 拒），EGL 的画布也要
      * 跟它对上；这一步在 eglCreateWindowSurface 之前做完。
@@ -1836,13 +1835,7 @@ static void *present_main_body(void *arg)
     }
     LOGI("已交付 %d 个 dmabuf 给 producer", s->buf_count);
 
-    /* 音频线程与呈现线程同寿：consumer 什么时候在，音频就接到什么时候。 */
-    s->audio_running = 1;
-    if (pthread_create(&s->audio_thread, NULL, audio_main, s) != 0) {
-        LOGW("audio: 线程起不来");
-    } else {
-        s->audio_thread_up = 1;
-    }
+    /* 同上：不再启动旧的 WD AAudio 音频线程。 */
 
     /* 诊断心跳：每秒打一行，能区分"guest 不出帧"和"出了帧我们没上屏"。 */
     unsigned long long hb_frames = 0, hb_stall = 0, hb_drop = 0;

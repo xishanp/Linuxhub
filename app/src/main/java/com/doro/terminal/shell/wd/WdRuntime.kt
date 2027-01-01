@@ -560,6 +560,13 @@ class WdRuntime(
         pointerTo(x, y)
     }
 
+    /** 绝对位置 + 相对位移（上游 Anland `sendMouseMotion(x, y, dx, dy)` 同款）。 */
+    fun moveCursorTo(x: Float, y: Float, dx: Float, dy: Float) {
+        cursorX = x
+        cursorY = y
+        pointerMove(x, y, dx, dy)
+    }
+
     /** 相对移动并夹在 [width]×[height] 内；位置未知时先落到中心再累加。 */
     fun moveCursorBy(dx: Float, dy: Float, width: Float, height: Float) {
         val base = cursor() ?: (width / 2f to height / 2f)

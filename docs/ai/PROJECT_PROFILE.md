@@ -23,10 +23,10 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-NewYearsDay |
-| `versionCode` | 209 |
-| Current public APK | LinuxHub-Myth-NewYearsDay.apk, 1,887,286,077 bytes |
-| APK SHA-256 | `8c9cdf161b53131426600a71472a20a206f209548cd0b9bf234f91c86b281841` |
+| GNOME release name | Myth-Horae |
+| `versionCode` | 210 |
+| Current public APK | LinuxHub-Myth-Horae.apk, 1,887,312,723 bytes |
+| APK SHA-256 | `2153596e4759b2376da815683b2227f58fc9e53454f337bcff3a653b68f78287` |
 | Runtime | Husk 0.0.59 from the APK runtime overlay (asset revision `husk-runtime-0.0.59-20261231-r231`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
@@ -57,7 +57,7 @@ Android app process (LinuxHub)
 
 - Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
 - The optional feature runs Android apps as GNOME window views via Shizuku + VirtualDisplay + MediaCodec; requires user authorization, and is not merely launcher shortcuts or a mirrored phone screen.
-- Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard channel forwarded straight to the guest as evdev (bypassing the Android IME) and a separate soft-keyboard channel through the Android IME, voice / handwriting included. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
+- Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard path that is offered to the Android IME first while the IME session is alive and falls back to evdev for unconsumed keys (Ctrl/Alt/Meta chords never yield), and a soft-keyboard channel through the Android IME with voice / handwriting round-trip kept. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
 - Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual check by tapping the version row on the About page.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.

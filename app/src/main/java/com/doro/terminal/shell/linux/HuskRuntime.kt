@@ -1,5 +1,6 @@
 package com.doro.terminal.shell.linux
 
+import android.os.Build
 import android.util.Log
 
 import android.system.Os
@@ -9,6 +10,35 @@ import java.security.MessageDigest
 
 /** Guest-visible host identity; keep the lowercase h to match the repository name. */
 internal const val LINUXHUB_HOSTNAME = "Linuxhub"
+
+/** `Adreno825` / `Adreno (TM) 825` / `adreno-825` 都归到 `adreno825`。 */
+internal fun huskNormalizeGpuModel(model: String): String =
+    model.lowercase().filter { it.isLetterOrDigit() }.replace("tm", "")
+
+/**
+ * 按芯片 GPU 补丁表 —— 与 Husk `runtime/crates/gpu-env` 的 `CHIP_PATCHES` 保持一致。
+ * 只有命中型号（以及最低 Android SDK）才追加，不按应用写特判。
+ *
+ * [androidSdk] 是 `Build.VERSION.SDK_INT`；guest 内读不到 Build，因此由 App 侧判定，
+ * 并把 Android SDK 与 GPU 型号落盘给 Rust/loader 使用。
+ */
+internal fun huskChipPatchLines(gpuModel: String, androidSdk: Int): List<String> {
+    val model = huskNormalizeGpuModel(gpuModel)
+    if (model.isBlank()) return emptyList()
+    val out = mutableListOf<String>()
+    // H67：825 的 gmem/sysmem 参数上游与 mesa-tu8 都没在实机验过，横屏 2362x1080
+    // 下最左 ~65px 会出现整屏高的半透明脏柱 + 圆角黑块，把 dock 整列挡住；
+    // 关掉 GMEM 平铺（sysmem）后症状完全消失。代价是失去 GMEM 加速，故只对 825 生效。
+    if (model.contains("adreno825")) out += "!TU_DEBUG=sysmem"
+    // 骁龙 8 Gen 2（Adreno 740）：Android 15（API 35）及以上的新固件系统驱动会设置
+    // TPL1_DBG_ECO_CNTL1.TP_UBWC_FLAG_HINT，而 Turnip 对 a740 默认关闭该 hint
+    // （对齐旧 v6xx 系统驱动）。两边不一致时，系统小窗/状态栏等 GPU 合成场景会闪屏。
+    // 开启后与系统驱动对齐。
+    if (model.contains("adreno740") && androidSdk >= 35) {
+        out += "!FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1"
+    }
+    return out
+}
 
 /**
  * The Husk runtime: our own loader + path shim (see the Husk repository) used in
@@ -478,6 +508,12 @@ class HuskRuntime(
      */
     fun writeGpuEnv(): String {
         val gpuModel = readGpuModel()
+        // Android API level 落盘：guest 里没有 Build，Rust 的 gpu-env 表按这个文件
+        // 判定「Android 15+」条件（与 huskChipPatchLines 保持一致）。
+        runCatching {
+            File(rootfsDir, "etc/husk/android-sdk").apply { parentFile?.mkdirs() }
+                .writeText("${Build.VERSION.SDK_INT}\n")
+        }
         val icdDir = File(rootfsDir, "usr/share/vulkan/icd.d")
         val libDir = File(rootfsDir, "usr/lib/aarch64-linux-gnu")
         fun icd(name: String) = File(icdDir, name).takeIf { it.isFile }?.let { "/usr/share/vulkan/icd.d/$name" }
@@ -666,29 +702,18 @@ class HuskRuntime(
                 runCatching { File(rootfsDir, "etc/husk/gpu-model").readText().trim() }.getOrDefault("")
             }
 
-    /** `Adreno825` / `Adreno (TM) 825` / `adreno-825` 都归到 `adreno825`。 */
-    private fun normalizeGpuModel(model: String): String =
-        model.lowercase().filter { it.isLetterOrDigit() }.replace("tm", "")
-
     /**
-     * 每芯片补丁表 —— **唯一**入口，新增芯片只在这里加一条，不要写成散落的 if，
-     * 也不要写进 `gpu-env.extra`（那个文件对所有设备生效）。
-     * 与 runtime/crates/gpu-env 的 `CHIP_PATCHES` 保持一致。
+     * 每芯片补丁表入口（实际表在 [huskChipPatchLines]，与 Husk `CHIP_PATCHES` 一致）。
+     * 同时落盘 GPU 型号，方便 guest 侧脚本/诊断查（runtime 的 gpu-env crate 也读这个文件）。
      */
     private fun chipPatchLines(gpuModel: String): List<String> {
-        val model = normalizeGpuModel(gpuModel)
-        if (model.isBlank()) return emptyList()
-        val out = mutableListOf<String>()
-        // H67：825 的 gmem/sysmem 参数上游与 mesa-tu8 都没在实机验过，横屏 2362x1080
-        // 下最左 ~65px 会出现整屏高的半透明脏柱 + 圆角黑块，把 dock 整列挡住；
-        // 关掉 GMEM 平铺（sysmem）后症状完全消失。代价是失去 GMEM 加速，故只对 825 生效。
-        if (model.contains("adreno825")) out += "!TU_DEBUG=sysmem"
-        // 落盘型号，方便 guest 侧脚本/诊断查（runtime 的 gpu-env crate 也读这个文件）
-        runCatching {
-            File(rootfsDir, "etc/husk/gpu-model").apply { parentFile?.mkdirs() }
-                .writeText(gpuModel.trim() + "\n")
+        if (huskNormalizeGpuModel(gpuModel).isNotBlank()) {
+            runCatching {
+                File(rootfsDir, "etc/husk/gpu-model").apply { parentFile?.mkdirs() }
+                    .writeText(gpuModel.trim() + "\n")
+            }
         }
-        return out
+        return huskChipPatchLines(gpuModel, Build.VERSION.SDK_INT)
     }
 
     /**

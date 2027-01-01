@@ -25,7 +25,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * 手机系统输入法（软键盘 / 语音 / 手写）→ anland `INPUT_TYPE_TEXT_INPUT`。
+ * 手机系统输入法（软键盘 / 语音 / 手写）与让路给外部输入法的外接硬键盘 →
+ * anland `INPUT_TYPE_TEXT_INPUT`。
  *
  * 同步内核照 SuperTurtleDev/anland v5 的 `SystemIME.java`：
  *   - 1x1 隐藏 EditText 只当输入法锚点；
@@ -42,8 +43,12 @@ import androidx.core.view.WindowInsetsCompat
  * getTextBeforeCursor / getSurroundingText / getExtractedText 读到的都是真实上文，
  * 语音和手写才能「回读 + 改前面已经上屏的字」。
  *
- * 硬键盘是另一条互不相交的道（`WdKeyInput.send`，照 Anland 的 forwardKeyToLinux），
- * 从不经过这里；硬键进来时会调 [onHardwareKey] 把这里的组字跟踪作废，两条道不交错。
+ * 外接硬键盘（210 起）照 Termux:X11 的「输入法优先、不收回落」：桌面有焦点时锚点
+ * 常驻焦点（[armForHardwareIme]，不弹软键盘），输入法会话活着时普通打字键在
+ * `WdKeyRouter.shouldIntercept` 让路，输入法组字后同样从这里（commitText /
+ * setComposingText）→ `WdBridge.textInput` 进 guest；输入法不收的键才回落
+ * `WdKeyInput.send` 的 evdev 直通（照 Anland 的 forwardKeyToLinux），回落时仍调
+ * [onHardwareKey] 把这里的组字跟踪作废，避免下一次 commit 的退格删错位置。
  */
 private const val TAG_IME = "LinuxHubIME"
 
@@ -94,6 +99,36 @@ internal class WdIme(
             val ime = synchronized(instances) { instances[host]?.get() } ?: return false
             ime.hideSoftKeyboard()
             return true
+        }
+
+        /**
+         * 桌面窗口拿到焦点时调用：把 WdIme 的 1x1 锚点拿住焦点（不弹软键盘），让
+         * Android 输入法会话常驻。
+         *
+         * 对应 Termux:X11 `LorieView.onWindowFocusChanged` 里的 `requestFocus()`：
+         * 视图一直有焦点 + 一直提供 InputConnection，输入法才是「会话在、窗口不显示」
+         * 的状态；硬键盘「先给输入法」那条路（`WdKeyRouter.shouldIntercept` 的让路）
+         * 只有会话活着才成立。showSoftInput 仍然只由 [showForHost] 负责。
+         */
+        fun armForHardwareIme() {
+            val live = synchronized(instances) { instances.values.mapNotNull { it.get() } }
+            live.forEach { ime -> ime.host.post { ime.armAnchor() } }
+        }
+
+        /** 桌面隐藏 / 离开桌面页：把锚点焦点放掉，输入法会话让回给其它页面。 */
+        fun disarmForHardwareIme() {
+            val live = synchronized(instances) { instances.values.mapNotNull { it.get() } }
+            live.forEach { it.disarmAnchor() }
+        }
+
+        /**
+         * 硬键盘能不能先交给 Android 输入法（`WdKeyRouter.shouldIntercept` 的让路判据）：
+         * 设置开着（[WdSettings.hardwareKbdUseIme]）+ 输入法会话活着（连接在、锚点挂着、
+         * 锚点有焦点、窗口有焦点）。任一条不满足 → 全部回落 evdev，等于 Anland 原样。
+         */
+        fun hardwareImeReady(): Boolean {
+            val live = synchronized(instances) { instances.values.mapNotNull { it.get() } }
+            return live.any { it.isHardwareImeSessionReady() }
         }
 
         /** 系统软键盘此刻是否真的显示着（点按弹键盘的判据）。 */
@@ -271,6 +306,47 @@ internal class WdIme(
         (hiddenInput.parent as? ViewGroup)?.removeView(hiddenInput)
         anchorFocused = false
         if (target === hiddenInput) target = null
+    }
+
+    /** 设置页开关「外接键盘使用系统输入法」（Termux:X11 `hardwareKbdScancodesWorkaround`）。 */
+    private fun hardwareImeEnabled(): Boolean =
+        WdSettings.hardwareKbdUseIme(
+            context.getSharedPreferences(
+                context.packageName + "_preferences",
+                Context.MODE_PRIVATE,
+            )
+        )
+
+    /** 输入法会话活着：当前连接在、锚点挂在窗口上、锚点有焦点、窗口有焦点。 */
+    private fun isHardwareImeSessionReady(): Boolean =
+        hardwareImeEnabled() &&
+            activeConnection != null &&
+            hiddenInput.isAttachedToWindow &&
+            hiddenInput.hasFocus() &&
+            hiddenInput.hasWindowFocus()
+
+    /**
+     * 拿住锚点焦点（不弹软键盘）。对应 Termux:X11 的 LorieView 一直持有焦点：
+     * 输入法会话常驻，硬键才会先送给 Android 输入法。
+     * 窗口还没焦点（后台 / 锁屏）时什么都不做，等下一次 onWindowFocusChanged 再来。
+     */
+    private fun armAnchor() {
+        if (!hiddenInput.isAttachedToWindow && !attachAnchor()) return
+        if (!hiddenInput.hasWindowFocus()) return
+        if (hiddenInput.hasFocus()) return
+        val ok = hiddenInput.requestFocus()
+        Log.i(
+            TAG_IME,
+            "armAnchor attached=${hiddenInput.isAttachedToWindow} focused=${hiddenInput.hasFocus()} ok=$ok",
+        )
+    }
+
+    /** 桌面隐藏 / 离开桌面页：把锚点焦点放掉。 */
+    private fun disarmAnchor() {
+        if (hiddenInput.hasFocus()) {
+            hiddenInput.clearFocus()
+            Log.i(TAG_IME, "disarmAnchor")
+        }
     }
 
     private fun requestSoftKeyboard() {

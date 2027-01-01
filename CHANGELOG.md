@@ -2,6 +2,43 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 1 月 1 日 · Myth-Horae（versionCode 210）
+
+运行时底座继续使用 **Husk 0.0.59**（loader `8c01dc1e5b13…`）与 **HuskWD 1.0.0**，本轮只修桌面硬件中转与权限流程，不更换镜像、不改内核/root 语义。
+
+### 硬件中转改为「全应用通吃」
+
+- **声音输出**：桌面会话改由 PulseAudio 作为唯一混音器，PipeWire 通过 `libpipewire-module-pulse-tunnel` 把 PulseAudio 的默认输出发布成标准 PipeWire `Audio/Sink`（桌面里显示为「Husk 扬声器」）。PulseAudio 客户端（QQ/Electron/OBS 等）、ALSA（`/etc/asound.conf` 把 `default` 指向 pulse 插件）和 PipeWire/GStreamer 应用从此看到同一个扬声器；宿主仍由现有 `ContainerAudioBridge`（FIFO → AudioTrack）出声，播放链路已真机实测。
+- **麦克风**：`pulseaudio.pa` 增加 `module-pipe-source`（`doro_mic`，48 kHz 单声道 S16），PipeWire 通过同一条 tunnel 以 `Audio/Source`（「Husk 麦克风」）暴露给全部应用；宿主新增 `ContainerAudioInputBridge`，用 `AudioRecord` 采集 PCM 写入 `/run/doro-audio/pulse-input.pcm`，并只在确有应用录音时启动采集（连续探测 FIFO 确被消费才启动 AudioRecord，停录后释放），待机不常亮麦克风指示；同时停用旧 WD 通道里常驻打开的 AAudio 输入线程（之前桌面活着就一直显示麦克风绿点）。
+- **会话启动顺序**：`husk-media-session` 先启动 PulseAudio 并等待其 socket，再启动 PipeWire/WirePlumber（`pulse-tunnel` 只在模块加载时连接一次，不重试）；独立应用会话把输出、输入两条 FIFO 一并改写到各自的 `$XDG_RUNTIME_DIR`。
+- **权限**：正式包主清单补上 `RECORD_AUDIO`（此前只在 debug 清单里），权限页新增「麦克风」卡片并纳入初始化硬件授权；相机沿用 `/dev/video*` + PipeWire 视频节点，授予 `CAMERA` 后所有桌面应用可见。
+- 以上均不按应用写特判：所有桌面应用走同一套系统级设备节点与权限。
+
+### GPU 按芯片补丁
+
+- **骁龙 8 Gen 2（Adreno 740）+ Android 15 及以上**：新增按芯片补丁，`HuskRuntime` 写 `etc/husk/gpu-env` 时注入 `FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1`，让 Turnip 的 `TPL1_DBG_ECO_CNTL1.TP_UBWC_FLAG_HINT` 与 Android 15+ 新固件系统驱动一致，修复系统小窗、状态栏等由系统合成器参与 GPU 合成的场景闪屏。只在归一化型号命中 `adreno740`（`Adreno740` / `Adreno (TM) 740`）且 `Build.VERSION.SDK_INT >= 35` 时生效；Android SDK 同时落盘到 `etc/husk/android-sdk`，与 Husk `runtime/crates/gpu-env` 的 `CHIP_PATCHES` 保持一致。其他 GPU、旧 Android 不命中，不按应用写特判。
+
+### 外接鼠标：统一照 Anland 上游
+
+- `WdTouchInput` 的真实鼠标普通指针路径按 Anland v5 `MainActivity` 改写：`isMouseEvent` 只认 `SOURCE_MOUSE`（含 Android 14+ 物理触控板合成的 `toolType=FINGER` 事件，排除触控笔/触摸屏）；`ACTION_BUTTON_PRESS/RELEASE` 用 `actionButton` 修正部分驱动过期的 `buttonState`；五键映射补上侧键 `BTN_SIDE`/`BTN_EXTRA`；`ACTION_CANCEL` / 失焦 / `onPause` 只把 `savedBS` 中确实按着的鼠标键补抬；删掉自写的 `trackMouseTap()` 合成点击（它会把部分驱动的右键再补成一次左键，鼠标事件没被识别时还会落进触摸路径触发 `onTextInputTap` 弹软键盘）。
+- 复查补齐的细节：物理触控板双指滑动的 Y 轴在自然滚动开/关时符号写反，已按上游 `Y = scrollY、X = -scrollX` 基准修正；鼠标事件不再触发 `releaseStuckModifiers`（部分鼠标/触控板 MotionEvent 的 `metaState` 为 0，会误抬还按着的 Shift/Ctrl）；`releaseAllMouseButtons` 只释放 `savedBS` 中确实按着的键，并在 `onPause` 也补一次释放。
+- **右键不再退出桌面/应用**：很多 ROM 会把鼠标右键或侧键合成成 `KEYCODE_BACK`；照上游 Anland `isMouseKeyEvent`，`MainActivity.handleWdKey` / `GuestAppActivity.dispatchKeyEvent` 现在直接吞掉鼠标来源的 `KEYCODE_BACK`（鼠标键本身走 MotionEvent → `BTN_RIGHT`/`BTN_SIDE`），不再落进返回逻辑（双击返回退出桌面 / 桌面未显示时 finish 整个应用）。
+- 设置页「自然滚动」此前只作用于屏幕双指滚动，现在真正映射到外接鼠标滚轮：开 = 双轴取反（内容跟手），关 = 上游 Anland 的传统滚轮方向；物理触控板双指滑动同样跟随该开关。
+- **实体触控板多指手势**：按上游 `MainActivity.onTouchEvent` 分流，`MULTI_FINGER_SWIPE` / `PINCH` 转入独立的触摸转发账本送给 guest；`TWO_FINGER_SWIPE` 仍走滚轮，`HOVER_MOVE` 仍按普通鼠标处理。这条通道和手机屏幕触摸的 `rawTouch`、捏合呼出键条、软键盘逻辑完全分开，不互相影响。
+- 尚未搬的上游能力：指针捕获 / 相对鼠标（`SOURCE_MOUSE_RELATIVE`、`CONSUMER_VAR_CAPTURE_MOUSE`，游戏和 3D 应用的鼠标锁定需要）以及捕获态下的原始 `SOURCE_TOUCHPAD` 触控板手势。普通桌面鼠标和 Android 14+ 实体触控板不走这条捕获路径，本轮未改。
+
+### 硬件键盘：按键配对严格对齐上游 Anland v5
+
+- `WdKeyInput.send` 收回到上游 `forwardKeyToLinux` 的规则：不再吞 `FLAG_CANCELED` 的事件（窗口失焦时系统补发的 `ACTION_UP` 会带该标志，吞掉会让 guest 永远收不到抬起，Shift/Ctrl 卡在按下态，表现为之后只能输大写字母、Shift+数字打不出上档）；按键路径不再调用从 Termux:X11 带过来的 `releaseStuckModifiers(e.metaState)`（部分蓝牙键盘 KeyEvent 的 metaState 不可靠，会把还按着的修饰键误抬掉）；没有配对 `DOWN` 的 `UP` 也不再发送（上游只发配对过的 release，避免撞上 guest XKB 对重复抬键的处理）。
+- 失焦 / 隐藏时 `releaseAllForwardedKeys()` 逆序抬键、长按 `repeatCount > 0` 吞掉、`scanCode` 优先的 evdev 解析保持不变；这一处只改硬键盘，手机触摸板、软键盘、捏合键条的代码路径未动。
+
+### 硬件键盘走 Android 外部输入法（照 Termux:X11，默认开）
+
+- **硬键「输入法优先、不收回落」**：桌面窗口有焦点时 `WdIme` 的 1×1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活（等价 Termux:X11 `LorieView` 一直 `requestFocus` + 提供 InputConnection）；`WdKeyRouter.shouldIntercept` 对普通打字键返回 false 让路 → 系统 `ImeInputStage` 先交给输入法（Gboard / 搜狗 / 讯飞…）组字、候选、上屏，文字经现有 `WdIme` 的 `commitText` / `setComposingText` → `WdBridge.textInput` 进 guest（软键盘中文用的同一条文本通道）；输入法不收的键从窗口回调落回 `WdKeyInput.send` → evdev，与 Anland 原样一致。
+- **Ctrl / Alt / Meta 命令组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路**（`WdKeyPolicy.shouldYieldToIme`，同 Termux:X11 `no_modifiers` 语义）：Ctrl+C 之类直接 evdev；Shift 组合仍交给输入法完成大写/上档；BACK / HOME / APP_SWITCH / 音量 / 媒体键仍留给 Android 系统。本节的硬键盘路线取代 209 的「硬键盘纯 evdev 直通」，软键盘路径不变。
+- 照 Termux:X11 补三处硬键规则：① 让路给输入法的键 UP 被输入法吃掉时 50ms 补抬（`WdKeyInput.onKeyYieldedToIme`，对应 `imeBuggyKeys`）；② `shouldBlockKeyEvent` 过滤键盘+触控板合体设备的杂散键；③ 长按 repeat 只在账本里按着时才吞。`releaseStuckModifiers(e.metaState)` 仍**不调用**（上轮实测会让部分蓝牙键盘误抬修饰键）。
+- 设置页新增「外接键盘使用系统输入法」（`hardwareKbdUseIme`，默认开；关掉 = 纯 evdev 直通，Anland 原样）。没启用任何 Android 输入法、会话不在时自动退回纯 evdev。软键盘（语音/手写回读）、触摸板、鼠标、捏合键条未动。
+
 ## 12 月 31 日 · Myth-NewYearsDay（versionCode 209）
 
 本轮升级底座：运行时从 **Husk 0.0.56** 换到 **Husk 0.0.59**（0.0.57 的 exec 热路径与加载器启动优化：每次 exec 只解析 / 打开目标 ELF 一次、`nr_boot` 符号查找改开放定址哈希、GOT `mprotect` 按页缓存、`getcwd(2)` 取代 `/proc/self/cwd`；0.0.58 撤回 0.0.57 的 `openat2(RESOLVE_IN_ROOT)` 快路并修 `SIGSYS` handler——Android 13 app 域 seccomp 把 `openat2` 拦成 `SIGSYS`：屏蔽信号的线程被内核直接杀（退出码 159），handler 无条件 `pc+4` 还会跳过一条指令把 ROOTFD 关掉）；0.0.59 补齐系统监视器所需的 `/proc` 观测面（CPU、内存、进程、磁盘、网络、文件系统）；此前 0.0.55→0.0.56 已完成路径层缓存第二轮 + `open` 快路。loader 为 `8c01dc1e5b13…`（SHA-256 `8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225`），资产修订 `husk-runtime-0.0.59-20261231-r231`；呈现层保持 **HuskWD 1.0.0**。包名仍为 `com.linuxhub.myth`，可直接覆盖安装并保留容器数据。版本名由 Myth-Persephone 改为 **Myth-NewYearsDay**（元旦版）。

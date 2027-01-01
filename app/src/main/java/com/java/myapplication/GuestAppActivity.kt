@@ -113,6 +113,9 @@ class GuestAppActivity : ComponentActivity() {
                         if (!visible) com.doro.terminal.shell.wd.WdIme.cancelComposing("guest-hidden")
                         if (!visible) com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
                         com.doro.terminal.shell.wd.WdKeyRouter.desktopVisible = visible
+                        // 硬键盘走外部输入法：可见就 arm 锚点（会话常驻），隐藏就放下。
+                        if (visible) com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
+                        else com.doro.terminal.shell.wd.WdIme.disarmForHardwareIme()
                     },
                 )
             }
@@ -166,6 +169,10 @@ class GuestAppActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // 上游 Anland：鼠标合成的 KEYCODE_BACK 直接吞掉，鼠标键已走 MotionEvent。
+        if (event.keyCode == KeyEvent.KEYCODE_BACK &&
+            com.doro.terminal.shell.wd.WdKeyRouter.isMouseKeyEvent(event)
+        ) return true
         if (desktopVisible && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE &&
             (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
@@ -248,6 +255,8 @@ class GuestAppActivity : ComponentActivity() {
         com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = hasFocus
         if (!hasFocus) com.doro.terminal.shell.wd.WdIme.cancelComposing("guest-window-blur")
         if (!hasFocus) com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
+        // 硬键盘先给 Android 外部输入法：窗口一有焦点就 arm 锚点（不弹软键盘）。
+        if (hasFocus && desktopVisible) com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
         // Android 10+ 只有拿到输入焦点的应用才能读剪贴板。回到前台时 ON_START
         // 可能早于窗口焦点，这里补一次同步，避免安卓剪贴板 → 独立应用贴不进来。
         if (hasFocus) {
@@ -260,6 +269,8 @@ class GuestAppActivity : ComponentActivity() {
     override fun onPause() {
         isForeground = false
         super.onPause()
+        com.doro.terminal.shell.wd.WdKeyRouter.windowFocused = false
+        com.doro.terminal.shell.wd.WdKeyRouter.releaseForwardedKeys()
     }
 
     override fun onDestroy() {
@@ -585,6 +596,8 @@ private fun GuestAppScreen(
                     }
                     attachNow()
                     view.requestFocus()
+                    // 画布刚抢过焦点：把 WdIme 锚点焦点拿回来（硬键盘走外部输入法）。
+                    com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
                 }
             },
             modifier = Modifier.fillMaxSize(),

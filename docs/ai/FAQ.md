@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-NewYearsDay / versionCode 209 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Horae / versionCode 210 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -38,7 +38,7 @@ LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera
 
 ### 硬键盘和软键盘是怎么处理的？
 
-两条独立通道，互不干扰。外接 / 蓝牙硬键盘由无障碍服务在窗口获得焦点时全部拦截，直接把扫描码转 evdev 送进 guest，不经过 Android 输入法；Android 软键盘走输入法通道，保留语音 / 手写回读，只对本次组字做增量同步（所以不会出现输入 `【】(){}` 之后文本重复）。
+硬键盘走 **Android 外部输入法**（照 Termux:X11 的「输入法优先、不收回落」）：桌面窗口有焦点时 `WdIme` 的 1×1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活；外接 / 蓝牙硬键盘的打字键先在 `WdKeyRouter.shouldIntercept` 让路给系统输入法（Gboard / 搜狗 / 讯飞…）组字上屏，文字经 `WdIme` 的 InputConnection → `WdBridge.textInput` 进 guest（软键盘中文用的同一条文本通道）。输入法不收的键（Esc、方向、功能键…）落回无障碍拦截的 evdev 直通通道，与 Anland 原样一致。Ctrl / Alt / Meta 命令组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路，直接 evdev（Ctrl+C 不会变成字符；Shift 组合仍交给输入法完成大写/上档）；BACK / HOME / APP_SWITCH / 音量 / 媒体键留给 Android。设置页「外接键盘使用系统输入法」（`hardwareKbdUseIme`，默认开）可关回纯 evdev，没启用任何 Android 输入法时也会自动退回纯 evdev。Android 软键盘走输入法通道，保留语音 / 手写回读，只对本次组字做增量同步（所以不会出现输入 `【】(){}` 之后文本重复）。
 
 ## English FAQ
 
@@ -155,13 +155,13 @@ On entering the home page the app checks GitHub Releases once (it reads the rele
 
 ## How are hardware and soft keyboards handled?
 
-As two independent channels. A USB / Bluetooth hardware keyboard is fully intercepted by the accessibility service while the window has focus and its scan codes are translated to evdev straight into the guest, never through the Android IME. The Android soft keyboard goes through the IME channel with voice / handwriting round-trip kept, and only the current composing text is synced incrementally (so typing `【】(){}` no longer duplicates earlier text).
+The hardware keyboard follows Termux:X11's IME-first model: while the desktop window has focus the 1x1 `WdIme` anchor holds focus (without showing the soft keyboard) so the Android IME session stays alive; ordinary typing keys yield to the system IME (Gboard / Sogou / iFlytek...) for composing and commit their text through `WdIme` -> `WdBridge.textInput`. Keys the IME does not consume (Esc, arrows, function keys, ...) fall back to the accessibility evdev path exactly as in Anland. Ctrl / Alt / Meta chords, the Ctrl / Alt / Meta keys themselves and CapsLock never yield (Ctrl+C stays evdev); BACK / HOME / APP_SWITCH / volume / media keys stay with Android. The soft keyboard uses the same text channel with voice / handwriting round-trip kept, and only the current composing text is synced incrementally (so typing `【】(){}` no longer duplicates earlier text). The setting `hardwareKbdUseIme` (default on) turns the hardware keyboard back to pure evdev, and with no IME session it also falls back automatically.
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-NewYearsDay**, `versionCode 209`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Horae**, `versionCode 210`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-newyearsday).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-horae).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

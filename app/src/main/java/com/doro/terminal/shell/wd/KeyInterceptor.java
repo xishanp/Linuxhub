@@ -15,9 +15,14 @@ import java.util.LinkedHashSet;
 /**
  * 无障碍按键拦截（硬键盘路线）。
  *
- * 照 SuperTurtleDev/anland v5 的 KeyInterceptor：**窗口有焦点就全拦**，
- * 按键身份按 deviceId + keyCode + scanCode 记账。被它吃掉的键由
- * WdKeyRouter.sink（WdKeyInput.send）直接按 evdev 送进 guest，不经过 Android 输入法。
+ * 照 SuperTurtleDev/anland v5 的 KeyInterceptor：按键身份按 deviceId + keyCode + scanCode 记账。
+ * 210 起叠加 Termux:X11 的「输入法优先、不收回落」：
+ *   - 系统键（BACK/HOME/APP_SWITCH/音量/媒体）放行；
+ *   - 输入法会话活着且不是 Ctrl/Alt/Meta 命令组合时，`WdKeyRouter.shouldIntercept`
+ *     返回 false 让路给 Android 系统输入法（事件经 ImeInputStage，上屏文字走 WdIme
+ *     → WdBridge.textInput）；
+ *   - 其余键被它吃掉，由 WdKeyRouter.sink（WdKeyInput.send）按 evdev 送进 guest；
+ *   - 让路键的 UP 交给 `onKeyYieldedToIme` 挂 50ms 补抬（Termux:X11 imeBuggyKeys）。
  */
 public class KeyInterceptor extends AccessibilityService {
     private static final String PREFS_NAME = "anland_settings";
@@ -232,6 +237,10 @@ public class KeyInterceptor extends AccessibilityService {
         // DOWN 被吃掉的键，即使中途关了拦截，UP 也必须继续路由过去。
         if (intercept || releaseTrackedKey)
             ret = instance.handleAccessibilityKey(event);
+        else if (event.getAction() == KeyEvent.ACTION_UP)
+            // 放行（让路给 Android 输入法）的 UP：输入法有时只吃 DOWN 不吃 UP，
+            // 照 Termux:X11 imeBuggyKeys 的 50ms 补发挂一个延迟补抬。
+            WdKeyRouter.INSTANCE.onKeyYieldedToIme(event);
 
         if (intercept && ret && event.getAction() == KeyEvent.ACTION_DOWN)
             pressedKeys.add(identity);

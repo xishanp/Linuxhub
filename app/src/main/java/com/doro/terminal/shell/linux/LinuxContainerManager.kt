@@ -51,6 +51,16 @@ class LinuxContainerManager(private val context: Context) {
         // 看到 underrun 和最长读间隔——「每隔几秒响一下」需要这个数才能定位。
         File(paths.rootfsDir, "tmp/doro-audio-bridge.log"),
     )
+    /**
+     * 麦克风桥：AudioRecord → guest PulseAudio 的 module-pipe-source FIFO。
+     * 与 [audioBridge] 配对，桌面会话里所有 PulseAudio / ALSA / PipeWire 应用共用。
+     * FIFO 由 PulseAudio 自己创建（见 pulseaudio.pa 的 module-pipe-source），
+     * 这里不能预建文件。
+     */
+    private val audioInputBridge = ContainerAudioInputBridge(
+        File(paths.audioDir, "pulse-input.pcm"),
+        File(paths.rootfsDir, "tmp/doro-audio-input-bridge.log"),
+    )
     private val virglServer = VirglServerController(context, paths)
     // Bridge process state is shared in the companion object below.
     /** 这一次初始化的进度回调，长步骤心跳要用。 */
@@ -1033,6 +1043,11 @@ class LinuxContainerManager(private val context: Context) {
             "desktop/gnome/pulseaudio.pa",
             File(share, "pulseaudio.pa"),
         )
+        // ALSA-only clients (Wine/old games/SDL) must also reach the same
+        // PulseAudio graph; otherwise only Pulse/PipeWire/GLib clients work.
+        val asoundConf = File(paths.rootfsDir, "etc/asound.conf")
+        copyAsset("desktop/gnome/asound.conf", asoundConf)
+        asoundConf.setReadable(true, false)
         // Snapshot uses GStreamer -> PipeWire -> WirePlumber, not camera.sock.
         // The distro default config probes /proc/<pid>/root for Flatpak; Husk
         // deliberately does not expose that path, so the probe's ENOENT leaves
@@ -1789,6 +1804,7 @@ class LinuxContainerManager(private val context: Context) {
 
 
     private val guestAudioBridges = java.util.concurrent.ConcurrentHashMap<String, ContainerAudioBridge>()
+    private val guestAudioInputBridges = java.util.concurrent.ConcurrentHashMap<String, ContainerAudioInputBridge>()
 
     /** 每个独立应用会话自己的音频 FIFO，避免多个应用抢同一条 PCM 管道。 */
     private fun guestAudioBridge(runtimeDir: String): ContainerAudioBridge {
@@ -1801,15 +1817,28 @@ class LinuxContainerManager(private val context: Context) {
         }
     }
 
+    /** 独立应用会话的麦克风 FIFO（与 `pulseaudio.pa` 的 module-pipe-source 配对）。 */
+    private fun guestAudioInputBridge(runtimeDir: String): ContainerAudioInputBridge {
+        val key = runtimeDir.ifBlank { "/tmp/runtime-${loadConfig()?.username ?: "user"}" }
+        return guestAudioInputBridges.computeIfAbsent(key) {
+            val dir = File(paths.rootfsDir, key.removePrefix("/"))
+            val pipe = File(dir, "pulse-input.pcm")
+            val log = File(dir, "doro-audio-input-bridge.log")
+            ContainerAudioInputBridge(pipe, log)
+        }
+    }
+
     internal fun stopGuestAudio(runtimeDir: String) {
         val key = runtimeDir.ifBlank { "/tmp/runtime-${loadConfig()?.username ?: "user"}" }
         guestAudioBridges.remove(key)?.let { runCatching { it.close() } }
+        guestAudioInputBridges.remove(key)?.let { runCatching { it.close() } }
     }
 
     fun stopDesktopServices() {
         // 只关闭完整桌面自己的服务；独立应用会话各自有隔离的音频桥。
         SystemControlBridge.stop()
         audioBridge.close()
+        audioInputBridge.close()
         virglServer.close()
     }
 
@@ -2001,6 +2030,8 @@ class LinuxContainerManager(private val context: Context) {
         // without making desktop launch depend on a working AudioTrack.
         runCatching { audioBridge.start() }
             .onFailure { appendLog("WARN audio bridge unavailable: ${it.message}") }
+        runCatching { audioInputBridge.start() }
+            .onFailure { appendLog("WARN mic bridge unavailable: ${it.message}") }
 
         // 会话脚本在 `set -e` 下运行，任何一条铺垫命令（mkdir/chmod/sed 之类）
         // 在 shim 下偶发失败都会把整个会话带走，界面就显示“退出码 1”，而
@@ -2013,6 +2044,7 @@ class LinuxContainerManager(private val context: Context) {
         // Audio is optional for a single app, but starting the host bridge before
         // the guest script runs closes the first-open PulseAudio race.
         runCatching { audioBridge.start() }
+        runCatching { audioInputBridge.start() }
         val script = "printf 'stage=session-user\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             GnomeDesktopCompatibility.sessionScript(
                 display,
@@ -2101,6 +2133,8 @@ class LinuxContainerManager(private val context: Context) {
         File(runtimeDirFile, "husk-media").mkdirs()
         runCatching { guestAudioBridge(effectiveRuntimeDir).start() }
             .onFailure { appendLog("WARN guest audio bridge unavailable: ${it.message}") }
+        runCatching { guestAudioInputBridge(effectiveRuntimeDir).start() }
+            .onFailure { appendLog("WARN guest mic bridge unavailable: ${it.message}") }
         ensureGuestSessionBusAssets()
         val script = guestAppSessionScript(
             username = config.username,
@@ -2255,6 +2289,7 @@ class LinuxContainerManager(private val context: Context) {
             if [ -f /usr/local/share/linuxhub/pulseaudio.pa ]; then
               sed -e "s|@PULSE_SOCKET@|§XDG_RUNTIME_DIR/pulse/native|g" \
                   -e "s|/run/doro-audio/pulse-output.pcm|§doro_audio_pipe|g" \
+                  -e "s|/run/doro-audio/pulse-input.pcm|§XDG_RUNTIME_DIR/pulse-input.pcm|g" \
                   /usr/local/share/linuxhub/pulseaudio.pa > "§doro_pulse_config" 2>/dev/null || true
             fi
             export PULSE_SERVER="unix:§XDG_RUNTIME_DIR/pulse/native"
@@ -2452,7 +2487,7 @@ class LinuxContainerManager(private val context: Context) {
               XDG_RUNTIME_DIR="§XDG_RUNTIME_DIR" /usr/local/bin/husk-media-session start \
                 >>/tmp/doro-media-session.log 2>&1 || true
             fi
-            if command -v pulseaudio >/dev/null 2>&1; then
+            if command -v pulseaudio >/dev/null 2>&1 && ! pactl info >/dev/null 2>&1; then
               pulseaudio --daemonize=yes --exit-idle-time=-1 \
                 --log-target=file:/tmp/doro-pulseaudio.log --log-time=yes \
                 -nF "§doro_pulse_config" >/dev/null 2>&1 || true

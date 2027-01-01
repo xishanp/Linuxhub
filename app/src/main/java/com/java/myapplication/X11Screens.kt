@@ -259,8 +259,15 @@ fun TerminalSettingsPage(
                 )
             }
 
-            // 键盘：「优先扫描码 / 硬件键盘兼容 / DeX Meta / Esc 拦截 / 强制字符输入」五项是
-            // Termux:X11 的遗留开关，WD 键盘通道（evdev 直投）不读这些偏好，已摘掉。
+            SettingSection("键盘")
+            SettingGlassGroup {
+                // 硬键盘先给 Android 系统输入法（Termux:X11 hardwareKbdScancodesWorkaround
+                // 同款，默认开）：开 = 外部输入法直接打中文（输入法不收的键回落 evdev）；
+                // 关 = 纯 evdev 直通 guest（Anland 原样）。没启用任何输入法时也会自动回落。
+                SwitchSetting("外接键盘使用系统输入法", "hardwareKbdUseIme", true, prefs)
+            }
+            // 其余 Termux:X11 键盘开关（优先扫描码 / DeX Meta / Esc 拦截 / 强制字符输入）是
+            // 它的遗留项，WD 键盘通道不读，已摘掉。
             // 其他行为：「同步剪贴板 / 上滑动作 / 下滑动作」同理——剪贴板桥常开，
             // 上滑手势由固定语义接管，故不再给开关。
             Spacer(Modifier.height(112.dp))
@@ -1789,7 +1796,13 @@ internal fun LabsGuestAppsPage(
                     SwitchSetting("自然滚动", "naturalScroll", true, prefs)
                 }
 
-                SettingSection("④ 安卓直通")
+                SettingSection("④ 键盘")
+                SettingGlassGroup {
+                    // 与完整桌面同一个键：外接硬键盘先给 Android 系统输入法（默认开）。
+                    SwitchSetting("外接键盘使用系统输入法", "hardwareKbdUseIme", true, prefs)
+                }
+
+                SettingSection("⑤ 安卓直通")
                 SettingGlassGroup {
                     ActionSetting(
                         "安卓直通",
@@ -2738,6 +2751,8 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                                 transport.markInputControllerReady(true)
                                 inputController?.reloadPreferences()
                                 view.requestFocus()
+                                // 画布刚抢过焦点：把 WdIme 锚点焦点拿回来（硬键盘走外部输入法）。
+                                com.doro.terminal.shell.wd.WdIme.armForHardwareIme()
                             }.onFailure {
                                 transport.markInputControllerReady(false)
                                 error = it.message ?: "桌面画面绑定失败"

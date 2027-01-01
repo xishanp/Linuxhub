@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-NewYearsDay",
-  "version_code": 209,
+  "release": "Myth-Horae",
+  "version_code": 210,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
   "sha256": "18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3",

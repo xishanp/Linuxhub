@@ -1,23 +1,33 @@
 package com.doro.terminal.shell.wd
 
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent as AndroidKeyEvent
 
 /**
  * 键盘：**硬键盘路线** —— 照 SuperTurtleDev/anland v5 `MainActivity.forwardKeyToLinux`
- * 与 `KeyResolver` / `KeyPresses`：
+ * 与 `KeyResolver` / `KeyPresses`，叠加 Termux:X11 的「输入法优先、不收回落」：
  *
- *   - 实体键（USB / 蓝牙 / 机身键）与键条合成键都从 [send] 进来，
- *     **不看输入法是否可见、不看 composing、绝不交给 Android IME**；
+ *   - 实体键（USB / 蓝牙 / 机身键）与键条合成键都从 [send] 进来；
+ *   - 输入法会话活着时，普通打字键在 `WdKeyRouter.shouldIntercept` 那一层先**让路**
+ *     给 Android 系统输入法（Gboard / 搜狗 / 讯飞…），输入法上屏的文字走 `WdIme`
+ *     → `WdBridge.textInput`；输入法不收的键才落回这里；
+ *   - Ctrl / Alt / Meta 命令组合、Ctrl/Alt/Meta 键本身、CapsLock 永远不让路，直接 evdev
+ *     （Termux:X11 `no_modifiers` 的同一语义：Ctrl+C 不能变成字符 'c'）；
  *   - Android KeyEvent → evdev（scanCode 优先，保留键用映射表），
- *     按下/抬起按 `deviceId + scanCode` 账本配对，长按重复直接吞掉（guest 自己 repeat）；
+ *     按下/抬起按 `deviceId + scanCode` 账本配对，长按重复吞掉（guest 自己 repeat）；
  *   - 失焦/隐藏时用 [releaseAllForwardedKeys] 把还按着的键全部抬起；
- *   - [releaseStuckModifiers] 照 X11 `InputEventSender` 清残留修饰键。
+ *   - 严格跟上游 `forwardKeyToLinux`：不吞 FLAG_CANCELED（吞了 UP 会让 guest 卡键）、
+ *     按键路径不调用 [releaseStuckModifiers]（部分蓝牙键盘事件 metaState 不可靠，
+ *     误抬 Shift/Ctrl 反而打乱 guest 的按下账本）、没有配对 DOWN 的 UP 不发；
+ *   - 照 Termux:X11 补两条：`shouldBlockKeyEvent` 过滤键盘+触控板合体设备的杂散键；
+ *     让路给输入法的键 UP 被吃掉时 50ms 补抬（[onKeyYieldedToIme]，对应 `imeBuggyKeys`）。
  *
- * 软键盘（含语音/手写）是另一条完全独立的路（`WdIme` → TEXT_INPUT / evdev），
- * 两条道互不判断对方状态。唯一交汇：硬键进来时 [send] 调 `WdIme.onHardwareKey()`
- * 把软键盘那条道的组字跟踪作废，避免下一次软键盘 commit 的退格删错位置。
+ * 软键盘（含语音/手写）是另一条独立的路（`WdIme` → TEXT_INPUT / evdev），
+ * 两条道共用同一条文本出口。唯一交汇：硬键回落进来时 [send] 调
+ * `WdIme.onHardwareKey()` 把组字跟踪作废，避免下一次 commit 的退格删错位置。
  *
  * anland 协议里 KEY 事件只有 keycode + state（没有 unicode 字段），字符由 guest 的
  * keymap 决定 —— 与上游 preferScancodes = true 等价。
@@ -33,6 +43,18 @@ internal object WdKeyInput {
 
     /** 本窗口按下还没抬起的键：KeyIdentity → evdev（保持按下顺序）。 */
     private val forwardedKeys = java.util.LinkedHashMap<Long, Int>()
+
+    /** 最近一次 send 的运行时：给延迟补抬 [onKeyYieldedToIme] 用。 */
+    @Volatile
+    private var runtimeRef: WdRuntime? = null
+
+    /**
+     * 让路给输入法的键：UP 被输入法吃掉时的补抬账本（Termux:X11 `imeBuggyKeys` 同款）。
+     * KeyIdentity → 挂着的 Runnable，50ms 到点还在账本里就补抬。
+     */
+    private val stuckGuards = java.util.concurrent.ConcurrentHashMap<Long, Runnable>()
+    private val stuckGuardHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private const val STUCK_KEY_RELEASE_MS = 50L
 
     private val MODIFIER_KEYS = arrayOf(
         intArrayOf(
@@ -58,9 +80,9 @@ internal object WdKeyInput {
     )
 
     /**
-     * 上游 `InputEventSender.releaseStuckModifiers(int eventMetaState)` 原样照搬：
-     * 键抬起被系统吞掉（例如 Alt+Tab 切走再回来）时会留下"卡住的修饰键"，
-     * 每次真实（deviceId >= 0）运动事件的开始都要清一次。
+     * 旧 Termux:X11 `InputEventSender.releaseStuckModifiers`：清掉触摸路径里
+     * 残留的修饰键。**硬键盘路径不再调用它**（上游 Anland v5 的
+     * `forwardKeyToLinux` 没有这一步；按键事件 metaState 不可靠时会误发 UP）。
      */
     fun releaseStuckModifiers(runtime: WdRuntime, eventMetaState: Int) {
         for (mod in MODIFIER_KEYS) {
@@ -308,41 +330,97 @@ internal object WdKeyInput {
         mPressedKeys.clear()
     }
 
+    private fun cancelStuckGuard(id: Long) {
+        stuckGuards.remove(id)?.let { stuckGuardHandler.removeCallbacks(it) }
+    }
+
     /**
-     * 硬键盘唯一的入口（无障碍 KeyInterceptor / Activity 窗口回调 / OnKeyListener /
-     * 键条共用）。照 Anland v5 `MainActivity.forwardKeyToLinux`：
-     *   - 不看输入法是否可见、不看 composing、绝不交给 IME；
+     * 由 `WdKeyRouter.onKeyYieldedToIme`（无障碍放行）调用：这条 UP 已经让路给
+     * Android 输入法。
+     *
+     * 照 Termux:X11 `LorieView.dispatchKeyEventPreIme` 的 `imeBuggyKeys` 补发：
+     * 输入法有时只吃 DOWN 不吃 UP（或反之），guest 那头这个键就永远按着
+     * （Shift/Ctrl 卡住、后面只能输大写就是这一类）。UP 之后 50ms 如果这条键的
+     * UP 还没从窗口回调回到 [send]（输入法吃掉了），就替它把 guest 那头抬起。
+     * 正常回落时 [send] 会先 [cancelStuckGuard] 撤掉它，不会重复抬。
+     */
+    fun onKeyYieldedToIme(e: android.view.KeyEvent) {
+        if (e.action != AndroidKeyEvent.ACTION_UP) return
+        val rt = runtimeRef ?: return
+        val id = keyIdentity(e)
+        cancelStuckGuard(id)
+        val task = Runnable {
+            stuckGuards.remove(id)
+            val evdev = forwardedKeys.remove(id) ?: return@Runnable
+            if (forwardedKeys.containsValue(evdev)) return@Runnable
+            mPressedKeys.remove(e.keyCode)
+            Log.i(TAG, "ime-yield guard release evdev=$evdev android=${e.keyCode}")
+            rt.keyEvdev(WdBridge.Input.ACTION_UP, evdev)
+        }
+        stuckGuards[id] = task
+        stuckGuardHandler.postDelayed(task, STUCK_KEY_RELEASE_MS)
+    }
+
+    /**
+     * 照 Termux:X11 `InputEventSender.shouldBlockKeyEvent`：
+     * 键盘+触摸板一体的设备（部分蓝牙键盘的触控板）偶尔在触摸流里带出杂散按键，
+     * 过滤掉别当真实键盘事件。字母键盘不拦；BACK/HOME/APP_SWITCH 不拦；带 STYLUS
+     * 源的不拦。`InputDevice.getKeyboardType()` 是 API 29，旧系统不拦。
+     */
+    private fun shouldBlockKeyEvent(e: android.view.KeyEvent): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val device = e.device ?: return false
+        if (device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC) return false
+        val sources = device.sources
+        return (sources and InputDevice.SOURCE_KEYBOARD) != 0 &&
+            (sources and (InputDevice.SOURCE_TOUCHSCREEN or InputDevice.SOURCE_TOUCHPAD)) != 0 &&
+            (sources and InputDevice.SOURCE_STYLUS) == 0 &&
+            e.keyCode != AndroidKeyEvent.KEYCODE_BACK &&
+            e.keyCode != AndroidKeyEvent.KEYCODE_HOME &&
+            e.keyCode != AndroidKeyEvent.KEYCODE_APP_SWITCH
+    }
+
+    /**
+     * 硬键盘的 evdev 回落入口（无障碍 KeyInterceptor / Activity 窗口回调 /
+     * OnKeyListener / 键条共用）。照 Anland v5 `MainActivity.forwardKeyToLinux`：
+     *   - 只处理「输入法没接走」的键（让路规则在 `WdKeyRouter.shouldIntercept`）；
      *   - scancode 优先，down/up 按 KeyIdentity 账本配对；
-     *   - 长按重复事件直接吞掉（键已经按住，guest 自己会 repeat）。
+     *   - 长按重复事件吞掉（键已经按住，guest 自己会 repeat；只吞账本里按着的）；
+     *   - 不吞 FLAG_CANCELED、不调 releaseStuckModifiers（实测会回归）。
      */
     fun send(runtime: WdRuntime, e: android.view.KeyEvent): Boolean {
         val keyCode = e.keyCode
         val pressed = e.action == AndroidKeyEvent.ACTION_DOWN
 
-        if ((e.flags and AndroidKeyEvent.FLAG_CANCELED) == AndroidKeyEvent.FLAG_CANCELED) {
-            // 用 Log.i 而不是 Log.d：ColorOS 会丢弃 debug 级日志，排查时看不见。
-            Log.i(TAG, "FLAG_CANCELED key ignored: $e")
-            return true
-        }
         // anland 协议没有文本通道（keycode 之外无 unicode），ACTION_MULTIPLE 无意义。
         if (e.action == AndroidKeyEvent.ACTION_MULTIPLE) return true
         if (e.action != AndroidKeyEvent.ACTION_DOWN && e.action != AndroidKeyEvent.ACTION_UP) return false
 
+        runtimeRef = runtime
+
+        // 照 Termux:X11 InputEventSender.shouldBlockKeyEvent：合体触控板的杂散键。
+        if (shouldBlockKeyEvent(e)) {
+            Log.i(TAG, "blocked stray key code=$keyCode dev=${e.deviceId} src=${e.source}")
+            return true
+        }
+
         // 硬键直接改 guest 的光标/文本：先作废软键盘那条道的组字跟踪，两条道不交错。
         WdIme.onHardwareKey()
 
-        // Android 的自动重复：DOWN 已经发给 guest 并按住了，guest 自己会连发。
-        if (e.repeatCount > 0) return true
-
-        // metaState 里没有的修饰键，清掉上一轮可能丢失 keyup 的残留
-        // （Ctrl+CapsLock 被系统吃掉 keyup 后，guest 会以为 Ctrl 一直按着）。
-        // 修饰键本身不跑这一条，避免正常抬键被重复发一次 keyup。
-        if (e.deviceId >= 0 && !WdKeyPolicy.isModifierKey(keyCode)) {
-            releaseStuckModifiers(runtime, e.metaState)
-        }
-
         val id = keyIdentity(e)
+
+        // 照 Termux:X11 InputEventSender.sendKeyEvent：
+        //   if (e.getRepeatCount() > 0 && mPressedKeys.contains(keyCode)) return true;
+        // 账本里按着的键：自动重复直接吞（guest 自己 repeat）。账本里没有的重复
+        // 事件（输入法吃了 DOWN、只有重复回落过来）照常往下发。
+        if (e.repeatCount > 0 && forwardedKeys.containsKey(id)) return true
+
+        // 不检查 FLAG_CANCELED：上游 forwardKeyToLinux 不检查。系统在窗口失焦时
+        // 发的 ACTION_UP 会带这个标志，吞掉它 guest 就永远收不到那个键的抬起，
+        // XKB 会把 Shift/Ctrl 当成一直按着（表现为后面只能输大写）。
         if (pressed) {
+            // 新的一轮按下：撤掉上一轮 UP 挂着的补抬（Termux:X11 dispatchKeyEvent 同款）。
+            cancelStuckGuard(id)
             val evdev = resolveEvdev(e)
             if (evdev <= 0) return false
             mPressedKeys.add(keyCode)
@@ -355,14 +433,17 @@ internal object WdKeyInput {
             return true
         }
 
+        // UP 正常回来了：撤掉让路时挂的补抬（Termux:X11 dispatchKeyEvent 同款）。
+        cancelStuckGuard(id)
+        // 上游配对规则：只有本窗口发过 DOWN 的键才发 UP；没有配对的不发，
+        // 否则多出来的 release 会撞上 guest XKB 对重复抬键的处理。
         val downEvdev = forwardedKeys.remove(id)
-        val evdev = downEvdev ?: resolveEvdev(e)
-        if (evdev <= 0) return false
         mPressedKeys.remove(keyCode)
+        if (downEvdev == null) return true
         // 同一 evdev 还被别的键盘按着：先不抬（上游同款）。
-        if (downEvdev != null && forwardedKeys.containsValue(downEvdev)) return true
-        Log.i(TAG, "key evdev=$evdev android=$keyCode down=false scan=${e.scanCode} dev=${e.deviceId}")
-        runtime.keyEvdev(WdBridge.Input.ACTION_UP, evdev)
+        if (forwardedKeys.containsValue(downEvdev)) return true
+        Log.i(TAG, "key evdev=$downEvdev android=$keyCode down=false scan=${e.scanCode} dev=${e.deviceId}")
+        runtime.keyEvdev(WdBridge.Input.ACTION_UP, downEvdev)
         return true
     }
 }

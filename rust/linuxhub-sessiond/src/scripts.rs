@@ -301,9 +301,11 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
             string:org.gnome.Shell 2>/dev/null | grep -q 'boolean true'; then \
             exec /usr/libexec/gsd-xsettings >/tmp/doro-gsd-xsettings.log 2>&1; fi; \
            doro_xsettings_try=$((doro_xsettings_try + 1)); sleep 0.1; done) & fi; \
-         pulseaudio --daemonize=yes --exit-idle-time=-1 \
-         --log-target=file:/tmp/doro-pulseaudio.log --log-time=yes \
-         -nF \"$doro_pulse_config\" >/dev/null 2>&1 || true; \
+         if ! pactl info >/dev/null 2>&1; then \
+          pulseaudio --daemonize=yes --exit-idle-time=-1 \
+          --log-target=file:/tmp/doro-pulseaudio.log --log-time=yes \
+          -nF \"$doro_pulse_config\" >/dev/null 2>&1 || true; \
+         fi; \
          sleep 0.2; \
          exec /usr/bin/gnome-shell --x11 --replace --mode=linuxhub-ubuntu-min \
          >/tmp/doro-gnome-shell.log 2>&1"

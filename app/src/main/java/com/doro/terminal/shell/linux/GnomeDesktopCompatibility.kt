@@ -323,9 +323,10 @@ internal object GnomeDesktopCompatibility {
             "2>/dev/null | grep -q 'boolean true'; then " +
             "exec /usr/libexec/gsd-xsettings >/tmp/doro-gsd-xsettings.log 2>&1; fi; " +
             "doro_xsettings_try=\$((doro_xsettings_try + 1)); sleep 0.1; done) & fi; " +
+            "if ! pactl info >/dev/null 2>&1; then " +
             "pulseaudio --daemonize=yes --exit-idle-time=-1 " +
             "--log-target=file:/tmp/doro-pulseaudio.log --log-time=yes " +
-            "-nF \"\$doro_pulse_config\" >/dev/null 2>&1 || true; " +
+            "-nF \"\$doro_pulse_config\" >/dev/null 2>&1 || true; fi; " +
             "sleep 0.2; " +
             // pulse 起没起来、sink 有没有建出来，以前全靠 `|| true` 吞掉，界面上
             // 只有「设置里看不到设备」这一个症状。这里落一份可读的状态文件，

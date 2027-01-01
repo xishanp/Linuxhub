@@ -3,9 +3,10 @@ package com.doro.terminal.shell.wd
 /**
  * 键盘判定纯函数（不引用 Android 类，JVM 单测直接覆盖）。
  *
- * 硬键盘路线已照 Anland v5 改成「窗口有焦点就全拦、直通 guest」，不再有
- * 「这条键交给 guest 还是输入法」的判定；这里只留下修饰键识别，以及
- * 输入法回传按键（`WdIme.sendKeyEvent`）用的组合键判定。
+ * 纯函数判定：修饰键识别、输入法回传按键（`WdIme.sendKeyEvent`）的组合键判定，
+ * 以及 210 起外接硬键盘「先让路给 Android 外部输入法还是直接 evdev」的判定
+ * （照 Termux:X11 `InputEventSender.no_modifiers` 语义：Ctrl/Alt/Meta 组合、
+ * Ctrl/Alt/Meta 键本身与 CapsLock 永不让路）。
  */
 internal object WdKeyPolicy {
     // Android KeyEvent metaState 位（避免 JVM 单测依赖 android.jar 桩实现）。
@@ -54,4 +55,18 @@ internal object WdKeyPolicy {
         hasGuestCommandModifier(metaState) ||
             isGuestCommandModifierKey(keyCode) ||
             keyCode == KEYCODE_CAPS_LOCK
+
+    /**
+     * 硬键盘这条键要不要「让路」给 Android 系统输入法先看（Termux:X11
+     * `InputEventSender.sendKeyEvent` 里 `no_modifiers` 判定的同一语义）：
+     *
+     *   - Ctrl / Alt / Meta 组合（Ctrl+C、Alt+Tab 之类）不走输入法 → false，直接 evdev；
+     *   - Ctrl / Alt / Meta 修饰键本身、CapsLock 也不交给输入法 → false；
+     *   - 其余（字母、数字、Shift 组合、退格、方向、功能键……）→ true：
+     *     先给输入法，输入法不收再由窗口回调落回 `WdKeyInput.send` → evdev。
+     */
+    fun shouldYieldToIme(keyCode: Int, metaState: Int): Boolean =
+        !hasGuestCommandModifier(metaState) &&
+            !isGuestCommandModifierKey(keyCode) &&
+            keyCode != KEYCODE_CAPS_LOCK
 }

@@ -1,13 +1,16 @@
 package com.doro.terminal.shell.wd
 
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -31,6 +34,9 @@ import kotlin.math.sqrt
  *   * `2` 模拟触摸：指针跟手指走（绝对定位），轻点 = 左键
  *   * `3` 直接触摸（平板主力）：不合成指针，忠实镜像触摸事件；单指长按 = 右键菜单
  */
+/** 实体触控板手势分类的上游路由：普通鼠标、双指滚动、转触摸。 */
+internal enum class TouchpadGestureKind { MOUSE, SCROLL, TOUCH }
+
 class WdTouchInput(
     private val runtime: WdRuntime,
     private val view: View,
@@ -72,6 +78,49 @@ class WdTouchInput(
         /** 两指间距相对起始值变化到这个倍数才算捏合（避免手指微抖误触）。 */
         private const val PINCH_IN_RATIO = 0.86f
         private const val PINCH_OUT_RATIO = 1.16f
+
+        // MotionEvent 里部分 classification 常量是 @hide；照 Anland 上游用字面值。
+        private const val CLASSIFICATION_TWO_FINGER_SWIPE = 3
+        private const val CLASSIFICATION_MULTI_FINGER_SWIPE = 4
+        private const val CLASSIFICATION_PINCH = 5
+
+        /**
+         * 真实鼠标滚轮 → anland/Clutter 连续轴值（单位：一格 = 10）。
+         * 基准照 Anland 上游 onGenericMotionEvent：
+         *   vertical   = -vScroll * 10  （AXIS_VSCROLL +1 = 向上，Clutter 正 = 向下）
+         *   horizontal =  hScroll * 10  （AXIS_HSCROLL +1 = 向右，Clutter 正 = 向右）
+         * [natural] = 设置页「自然滚动」：开 = 双轴取反（内容跟手）；关 = 上游传统方向。
+         */
+        internal fun mouseWheelValues(
+            vScroll: Float,
+            hScroll: Float,
+            natural: Boolean,
+        ): Pair<Float, Float> {
+            val dir = if (natural) -1f else 1f
+            return (-vScroll * UNITS_PER_NOTCH * dir) to (hScroll * UNITS_PER_NOTCH * dir)
+        }
+
+        /**
+         * 物理触控板双指滑动（AXIS_GESTURE_SCROLL_*_DISTANCE）→ 连续轴值。
+         * 上游 `handleTouchpadScroll` 基准：Y 直接发、X 取反；
+         * 自然滚动开 = 双轴取反，关 = 上游传统方向。
+         */
+        internal fun touchpadGestureScrollValues(
+            scrollX: Float,
+            scrollY: Float,
+            natural: Boolean,
+        ): Pair<Float, Float> {
+            val vy = if (natural) -scrollY else scrollY
+            val hx = if (natural) scrollX else -scrollX
+            return vy to hx
+        }
+
+        /** 上游 MainActivity.onTouchEvent 对实体触控板 classification 的分流。 */
+        internal fun touchpadGestureKind(classification: Int): TouchpadGestureKind = when (classification) {
+            CLASSIFICATION_TWO_FINGER_SWIPE -> TouchpadGestureKind.SCROLL
+            CLASSIFICATION_MULTI_FINGER_SWIPE, CLASSIFICATION_PINCH -> TouchpadGestureKind.TOUCH
+            else -> TouchpadGestureKind.MOUSE
+        }
     }
 
     init {
@@ -82,7 +131,12 @@ class WdTouchInput(
         view.setOnKeyListener { _, _, event -> WdKeyInput.send(runtime, event) }
         // 不依赖 SurfaceView 生命周期：一建好就把键盘通道挂上（Activity 级通路用）。
         WdKeyRouter.sink = { event -> WdKeyInput.send(runtime, event) }
-        WdKeyRouter.releaseSink = { WdKeyInput.releaseAllForwardedKeys(runtime) }
+        WdKeyRouter.releaseSink = {
+            WdKeyInput.releaseAllForwardedKeys(runtime)
+            releaseAllMouseButtons()
+            releasePhysicalTouchpadTouches()
+            physicalTouchpadGestureActive = false
+        }
         // 隐藏 Android 自己的鼠标指针，让 guest（GNOME）画它的光标。
         // 照抄上游 X11：
         //   EmbeddedInputController.java:40 / MainActivity.java:866
@@ -200,200 +254,343 @@ class WdTouchInput(
         }
     }
 
-    /* ── 真实鼠标：逐行照 X11（Lorie / Termux:X11）`TouchInputHandler.HardwareMouseListener` ──
+    /* ── 真实鼠标：照 Anland 上游（SuperTurtleDev/anland v5）的普通指针路径 ──
      *
-     * 上游原文（TouchInputHandler.java:917-964）：
-     *   boolean onTouch(View v, MotionEvent e) {
-     *       if (e.getAction() == MotionEvent.ACTION_SCROLL) {
-     *           float scrollY = -100 * e.getAxisValue(MotionEvent.AXIS_VSCROLL);
-     *           float scrollX = -100 * e.getAxisValue(MotionEvent.AXIS_HSCROLL);
-     *           mInjector.sendMouseWheelEvent(scrollX, scrollY);
-     *           return true;
-     *       }
-     *       if (!v.hasPointerCapture()) {
-     *           mRenderData.mapScreenPoint(e.getX(), e.getY(), mappedPoint);
-     *           if (mRenderData.setCursorPosition(mappedPoint[0], mappedPoint[1]))
-     *               mInjector.sendCursorMove(mappedPoint[0], mappedPoint[1], false);
-     *       }
-     *       currentBS = e.getButtonState();
-     *       for (int[] button: buttons)
-     *           if (isMouseButtonChanged(button[0]))
-     *               mInjector.sendMouseEvent(null, button[1], mouseButtonDown(button[0]), true);
-     *       savedBS = currentBS;
-     *       return true;
-     *   }
+     * 上游源码（consumers/anland_v5/android_consumer/.../MainActivity.java）：
+     *   isMouseEvent()         只认 SOURCE_MOUSE（外接鼠标、以及 Android 14+ 物理触控板
+     *                          合成的 toolType=FINGER 事件），排除触控笔与触摸屏；
+     *   handleMouseEvent()     ACTION_DOWN/MOVE/UP → sendMouseMotion(x, y, dx, dy)
+     *                          + updateMouseButtonStateFromEvent()；
+     *   onGenericMotionEvent() ACTION_HOVER_MOVE → 绝对移动；ACTION_SCROLL → 滚轮；
+     *                          ACTION_BUTTON_PRESS/RELEASE → effectiveButtonState() 修正；
+     *   BUTTON_MAP             PRIMARY/SECONDARY/TERTIARY/BACK/FORWARD →
+     *                          BTN_LEFT/RIGHT/MIDDLE/SIDE/EXTRA（五键，含侧键）；
+     *   releaseAllMouseButtons() 在 CANCEL / 失焦时把还按着的鼠标键全部抬起。
      *
-     * 三个注入点一一对应，语义不变（我们只有 anland 协议，没有 X server）：
-     *   mInjector.sendCursorMove(x, y, false)  → runtime.moveCursorTo(x, y)   —— 绝对定位
-     *   mInjector.sendMouseEvent(null,b,d,true)→ runtime.button(b, d)         —— 不带坐标
-     *   mInjector.sendMouseWheelEvent(x, y)    → sendMouseWheelEvent(x, y)    —— 只换单位
-     *
-     * **绝对定位**（`POINTER_ABSOLUTE | POINTER_SCREEN`），不是相对累加。这是上游写法。
-     *
-     * 入口也照上游 `MainActivity.java:200-203`：
-     *   lorieParent.setOnTouchListener(... handleTouchEvent ...)
-     *   lorieParent.setOnHoverListener(... handleTouchEvent ...)
-     *   lorieParent.setOnGenericMotionListener(... handleTouchEvent ...)
-     * 鼠标的 HOVER_MOVE 是 generic motion / hover 事件，**不走 OnTouchListener**；
-     * 只挂 OnTouchListener 就会出现"必须按住左键才能拖动鼠标"。
+     * 以前这里是照 Termux:X11 的 HardwareMouseListener 抄的：只看 getButtonState()、
+     * 不处理 ACTION_BUTTON_PRESS/RELEASE 的 actionButton 修正、不认侧键，还叠了一层
+     * 自己写的 trackMouseTap()。结果右键在部分驱动上会被补成一次左键，甚至落进触摸
+     * 路径触发 onTextInputTap 把软键盘弹出来。现在整块换成上游写法，不再自己加逻辑；
+     * 唯一新增的是把设置页「自然滚动」真正映射到滚轮方向（上游没有这个开关）。
      */
     private var savedBS = 0
-    private var currentBS = 0
 
-    /* 触控板轻触（tap-to-click）——见 trackMouseTap() 的注释。
-     *
-     * 轻触与物理按压的唯一可靠区别：轻触**不改变 buttonState**，按压一定改变。
-     * 所以不能用「有没有 buttonState 变化」来触发点击，得反过来用它来**排除**按压。
-     */
-    private var tapGateTime = 0L
-    private var tapGateX = 0f
-    private var tapGateY = 0f
-    private var tapGateMoved = false
-    private var tapGateButtonHeld = false
-    private var tapGateMaxPointers = 0
-    /** 轻触判定上限。真轻触一般 60~150 ms；超过这个值就不再算点击（避免「按住不动松手」被当点击）。 */
-    private val tapMaxMs = 220L
+    /** 上一次鼠标位置（桌面缓冲像素）；用于补 native 需要的相对位移。 */
+    private var lastMouseX = Float.NaN
+    private var lastMouseY = Float.NaN
+
+    // 实体触控板多指/捏合转触摸的独立账本。和手机触摸的 activeIds / raw* 完全分开，
+    // 不会触发手机触摸板、捏合呼出键条或软键盘逻辑。
+    private val physicalTouchpadHeld = LinkedHashMap<Int, FloatArray>()
+    private var physicalTouchpadPendingFrame = false
+    private var physicalTouchpadGestureActive = false
 
     private val buttons = arrayOf(
         intArrayOf(MotionEvent.BUTTON_PRIMARY, WdBridge.Input.BTN_LEFT),
-        intArrayOf(MotionEvent.BUTTON_TERTIARY, WdBridge.Input.BTN_MIDDLE),
         intArrayOf(MotionEvent.BUTTON_SECONDARY, WdBridge.Input.BTN_RIGHT),
+        intArrayOf(MotionEvent.BUTTON_TERTIARY, WdBridge.Input.BTN_MIDDLE),
+        intArrayOf(MotionEvent.BUTTON_BACK, WdBridge.Input.BTN_SIDE),
+        intArrayOf(MotionEvent.BUTTON_FORWARD, WdBridge.Input.BTN_EXTRA),
     )
 
-    private fun isMouseButtonChanged(mask: Int): Boolean =
-        (savedBS and mask) != (currentBS and mask)
-
-    private fun mouseButtonDown(mask: Int): Boolean =
-        ((currentBS and mask) != 0)
-
     /**
-     * 上游判据（TouchInputHandler.java:340-346）：
-     *   toolType == TOOL_TYPE_MOUSE
-     *   || (source & SOURCE_MOUSE) == SOURCE_MOUSE
-     *   || (source & SOURCE_MOUSE_RELATIVE) == SOURCE_MOUSE_RELATIVE
+     * 上游 `MainActivity.isMouseEvent` 原样：
+     *   - 排除触控笔 / 橡皮（走平板协议）；
+     *   - 排除 SOURCE_TOUCHSCREEN（屏幕触摸）；
+     *   - 必须含 SOURCE_MOUSE（SOURCE_MOUSE_RELATIVE 只在指针捕获时出现，我们不捕获）；
+     *   - toolType 为 MOUSE（鼠标）或 FINGER（物理触控板合成的指针事件）。
      */
-    private fun isMouseEvent(e: MotionEvent): Boolean =
-        e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_MOUSE ||
-            (e.source and android.view.InputDevice.SOURCE_MOUSE) ==
-            android.view.InputDevice.SOURCE_MOUSE ||
-            (e.source and android.view.InputDevice.SOURCE_MOUSE_RELATIVE) ==
-            android.view.InputDevice.SOURCE_MOUSE_RELATIVE
-
-    /** `mRenderData.setCursorPosition(x, y)`：位置没变就返回 false（不重复注入）。 */
-    private fun setCursorPosition(x: Float, y: Float): Boolean {
-        val cur = runtime.cursor()
-        return cur == null || cur.first != x || cur.second != y
-    }
-
-    /** `mInjector.sendCursorMove(x, y, relative=false)`。 */
-    private fun sendCursorMove(x: Float, y: Float) {
-        runtime.moveCursorTo(x, y)
-    }
-
-    /** `mInjector.sendMouseEvent(null, button, down, relative=true)`：不带坐标。 */
-    private fun sendMouseEvent(button: Int, down: Boolean) {
-        runtime.button(button, down)
+    private fun isMouseEvent(e: MotionEvent): Boolean {
+        val source = e.source
+        if (e.pointerCount == 0) return false
+        val toolType = e.getToolType(min(e.actionIndex, e.pointerCount - 1))
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS ||
+            toolType == MotionEvent.TOOL_TYPE_ERASER
+        ) return false
+        if ((source and InputDevice.SOURCE_TOUCHSCREEN) ==
+            InputDevice.SOURCE_TOUCHSCREEN
+        ) return false
+        if ((source and InputDevice.SOURCE_MOUSE) !=
+            InputDevice.SOURCE_MOUSE
+        ) return false
+        return toolType == MotionEvent.TOOL_TYPE_MOUSE ||
+            toolType == MotionEvent.TOOL_TYPE_FINGER
     }
 
     /**
-     * `mInjector.sendMouseWheelEvent(distanceX, distanceY)`。
-     * 只做单位换算，公式沿用上游 `-100 * getAxisValue(...)`：
-     *   X11 侧：valuator = distance / 120（一格 120，cmdentrypoint.c:371）
-     *   我们侧：clutter 一格 = 10 连续单位 + 1 整格（meta-anland-input.c:handle_pointer_axis）
-     * 符号：XI2 正值 = 向上滚，clutter 正值 = 向下滚 → 取反。
+     * 上游 `effectiveButtonState`：部分触控板驱动的 ACTION_BUTTON_RELEASE 会带过期的
+     * buttonState，用事件自带的 actionButton 修正一次。
      */
-    private fun sendMouseWheelEvent(distanceX: Float, distanceY: Float) {
-        if (distanceY != 0f) {
-            val notches = -distanceY / 100f
-            runtime.scrollUnits(notches * 10f, notches.toInt(), WdBridge.Input.AXIS_VERTICAL)
+    private fun effectiveButtonState(e: MotionEvent): Int {
+        var bs = e.buttonState
+        when (e.actionMasked) {
+            MotionEvent.ACTION_BUTTON_PRESS -> bs = bs or e.actionButton
+            MotionEvent.ACTION_BUTTON_RELEASE -> bs = bs and e.actionButton.inv()
         }
-        if (distanceX != 0f) {
-            val notches = -distanceX / 100f
-            runtime.scrollUnits(notches * 10f, notches.toInt(), WdBridge.Input.AXIS_HORIZONTAL)
-        }
+        return bs
     }
 
-    private fun handleMouse(e: MotionEvent): Boolean {
-        hideSystemPointerIcon()
-        if (e.action == MotionEvent.ACTION_SCROLL) {
-            val scrollY = -100 * e.getAxisValue(MotionEvent.AXIS_VSCROLL)
-            val scrollX = -100 * e.getAxisValue(MotionEvent.AXIS_HSCROLL)
-            sendMouseWheelEvent(scrollX, scrollY)
-            return true
+    /** 上游 `updateMouseButtonState`：按位差补发按下 / 抬起。 */
+    private fun updateMouseButtonState(currentBS: Int) {
+        for (btn in buttons) {
+            val wasDown = (savedBS and btn[0]) != 0
+            val isDown = (currentBS and btn[0]) != 0
+            if (wasDown != isDown) runtime.button(btn[1], isDown)
         }
-
-        if (desktopW <= 0f || viewW <= 0f) refreshGeometry()
-        // if (!v.hasPointerCapture()) —— 我们不启用 Android 指针捕获，这一支恒成立
-        val mx = clampX(toDesktopX(e.x))
-        val my = clampY(toDesktopY(e.y))
-        if (setCursorPosition(mx, my)) sendCursorMove(mx, my)
-
-        currentBS = e.buttonState
-        // 物理按压一定带来 buttonState 变化；轻触不会。这条差异是下面判定轻触的依据。
-        val bsChanged = currentBS != savedBS
-        for (button in buttons)
-            if (isMouseButtonChanged(button[0]))
-                sendMouseEvent(button[1], mouseButtonDown(button[0]))
         savedBS = currentBS
-        trackMouseTap(e, bsChanged)
+    }
+
+    private fun updateMouseButtonStateFromEvent(e: MotionEvent) {
+        updateMouseButtonState(effectiveButtonState(e))
+    }
+
+    /** 上游 `releaseAllMouseButtons`：只补抬确实按着的键，并清掉相对位移基准。 */
+    private fun releaseAllMouseButtons() {
+        if (savedBS != 0) {
+            for (btn in buttons) {
+                if ((savedBS and btn[0]) != 0) runtime.button(btn[1], false)
+            }
+            savedBS = 0
+        }
+        lastMouseX = Float.NaN
+        lastMouseY = Float.NaN
+    }
+
+    /** 上游 `sendMouseMotion`：绝对位置 + 相对位移；dx/dy 为 0 时用上一次位置补。 */
+    private fun sendMouseMotion(mx: Float, my: Float, dx0: Float, dy0: Float) {
+        var dx = dx0
+        var dy = dy0
+        if (dx == 0f && dy == 0f && !lastMouseX.isNaN() && !lastMouseY.isNaN()) {
+            dx = mx - lastMouseX
+            dy = my - lastMouseY
+        }
+        lastMouseX = mx
+        lastMouseY = my
+        runtime.moveCursorTo(mx, my, dx, dy)
+    }
+
+    /**
+     * 滚轮。上游 `onGenericMotionEvent` 的基准方向：
+     *   vertical   = -vScroll * 10   （AXIS_VSCROLL +1 = 向上，Clutter 正 = 向下）
+     *   horizontal =  hScroll * 10   （AXIS_HSCROLL +1 = 向右，Clutter 正 = 向右）
+     * 再叠加设置页「自然滚动」：开 = 内容跟手（双轴取反），关 = 上游传统方向。
+     */
+    private fun sendMouseWheelEvent(vScroll: Float, hScroll: Float) {
+        val (vy, hx) = mouseWheelValues(vScroll, hScroll, WdSettings.naturalScroll(prefs))
+        if (vy != 0f) {
+            runtime.scrollUnits(vy, (vy / UNITS_PER_NOTCH).toInt(), WdBridge.Input.AXIS_VERTICAL)
+        }
+        if (hx != 0f) {
+            runtime.scrollUnits(hx, (hx / UNITS_PER_NOTCH).toInt(), WdBridge.Input.AXIS_HORIZONTAL)
+        }
+    }
+
+    /**
+     * 物理触控板双指滑动（Android 14+，SOURCE_MOUSE + classification=TWO_FINGER_SWIPE）。
+     * 上游 `handleTouchpadScroll` 原样：Y 直接发、X 取反；这里同样把「自然滚动」映射到
+     * 两个轴（开 = 自然方向；关 = 传统方向）。
+     */
+    private fun handleTouchpadGestureScroll(e: MotionEvent) {
+        if (e.actionMasked != MotionEvent.ACTION_MOVE) return
+        val (vy, hx) = touchpadGestureScrollValues(
+            e.getAxisValue(MotionEvent.AXIS_GESTURE_SCROLL_X_DISTANCE),
+            e.getAxisValue(MotionEvent.AXIS_GESTURE_SCROLL_Y_DISTANCE),
+            WdSettings.naturalScroll(prefs),
+        )
+        if (vy != 0f) runtime.scrollUnits(vy, 0, WdBridge.Input.AXIS_VERTICAL)
+        if (hx != 0f) runtime.scrollUnits(hx, 0, WdBridge.Input.AXIS_HORIZONTAL)
+    }
+
+    /**
+     * 实体触控板多指滑动 / 捏合：照上游 `MainActivity.handleTouchEvent`，把触点原样转给
+     * guest 触摸通道。只用于实体触控板（SOURCE_MOUSE + TOOL_TYPE_FINGER 且带
+     * classification），不碰手机屏幕触摸的 rawTouch / 键条逻辑。
+     */
+    private fun forwardPhysicalTouchpadTouch(e: MotionEvent): Boolean {
+        if (desktopW <= 0f || viewW <= 0f) refreshGeometry()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                releasePhysicalTouchpadTouches()
+                physicalTouchpadGestureActive = true
+                val idx = e.actionIndex.coerceIn(0, e.pointerCount - 1)
+                physicalTouchpadSend(
+                    WdBridge.Input.ACTION_DOWN,
+                    e.getPointerId(idx),
+                    clampX(toDesktopX(e.getX(idx))),
+                    clampY(toDesktopY(e.getY(idx))),
+                )
+                physicalTouchpadFrame()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                physicalTouchpadGestureActive = true
+                val idx = e.actionIndex.coerceIn(0, e.pointerCount - 1)
+                physicalTouchpadSend(
+                    WdBridge.Input.ACTION_DOWN,
+                    e.getPointerId(idx),
+                    clampX(toDesktopX(e.getX(idx))),
+                    clampY(toDesktopY(e.getY(idx))),
+                )
+                physicalTouchpadFrame()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until e.pointerCount) {
+                    physicalTouchpadSend(
+                        WdBridge.Input.ACTION_MOVE,
+                        e.getPointerId(i),
+                        clampX(toDesktopX(e.getX(i))),
+                        clampY(toDesktopY(e.getY(i))),
+                    )
+                }
+                physicalTouchpadFrame()
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val idx = e.actionIndex.coerceIn(0, e.pointerCount - 1)
+                physicalTouchpadSend(
+                    WdBridge.Input.ACTION_UP,
+                    e.getPointerId(idx),
+                    clampX(toDesktopX(e.getX(idx))),
+                    clampY(toDesktopY(e.getY(idx))),
+                )
+                physicalTouchpadFrame()
+            }
+            MotionEvent.ACTION_UP -> {
+                val idx = e.actionIndex.coerceIn(0, e.pointerCount - 1)
+                physicalTouchpadSend(
+                    WdBridge.Input.ACTION_UP,
+                    e.getPointerId(idx),
+                    clampX(toDesktopX(e.getX(idx))),
+                    clampY(toDesktopY(e.getY(idx))),
+                )
+                releasePhysicalTouchpadTouches(flush = false)
+                physicalTouchpadFrame()
+                physicalTouchpadGestureActive = false
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                releasePhysicalTouchpadTouches()
+                physicalTouchpadGestureActive = false
+            }
+        }
         return true
     }
 
-    /**
-     * 触控板轻触 → 点击（issue #18）。
-     *
-     * Android 把触控板的轻触合成为**普通** `ACTION_DOWN / ACTION_UP`，全程 `buttonState` 不变，
-     * 而上面那段注入只认 `buttonState` 变化 —— 所以轻触永远不产生点击（指针会动、点不了）。
-     *
-     * 判据（与上游 Termux:X11 的 tap→click 同构）：
-     *   * 按下到抬起之间没有超过 touchSlop 的位移
-     *   * 期间没有任何 buttonState 变化（有 = 物理按压，交给上面那段）
-     *   * 时长 < [tapMaxMs]
-     * 满足则合成一次点击：`maxPointers >= 2` → 右键（双指轻触），否则左键。
-     *
-     * 单击不做双击合流：触控板轻触双击由系统/应用侧判定即可，这里注入两次完整点击。
-     */
-    private fun trackMouseTap(e: MotionEvent, bsChanged: Boolean) {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                tapGateTime = SystemClock.uptimeMillis()
-                tapGateX = e.x
-                tapGateY = e.y
-                tapGateMoved = false
-                // 按下这一瞬间就已经有键held（真按压/拖拽）→ 本次手势不可能是轻触
-                tapGateButtonHeld = bsChanged || currentBS != 0
-                tapGateMaxPointers = 1
+    /** 对应上游 TouchLedger.send：只跟踪真正发过 DOWN 的触点，迟到的 MOVE/UP 不凭空建触点。 */
+    private fun physicalTouchpadSend(action: Int, id: Int, x: Float, y: Float) {
+        val previous = physicalTouchpadHeld[id]
+        if (action == WdBridge.Input.ACTION_DOWN) {
+            if (previous != null) {
+                runtime.touchUp(previous[0], previous[1], id)
+                runtime.touchFrame()
             }
-            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> {
-                tapGateMaxPointers = max(tapGateMaxPointers, e.pointerCount)
-                if (bsChanged) tapGateButtonHeld = true
-                if (!tapGateMoved &&
-                    (abs(e.x - tapGateX) > touchSlop || abs(e.y - tapGateY) > touchSlop)
-                ) tapGateMoved = true
+            physicalTouchpadHeld[id] = floatArrayOf(x, y)
+        } else {
+            if (previous == null) return
+            if (action == WdBridge.Input.ACTION_UP) {
+                physicalTouchpadHeld.remove(id)
+            } else {
+                previous[0] = x
+                previous[1] = y
             }
-            MotionEvent.ACTION_POINTER_UP -> {
-                tapGateMaxPointers = max(tapGateMaxPointers, e.pointerCount)
-                if (bsChanged) tapGateButtonHeld = true
-            }
-            MotionEvent.ACTION_UP -> {
-                val quick = tapGateTime != 0L && SystemClock.uptimeMillis() - tapGateTime < tapMaxMs
-                if (quick && !tapGateMoved && !tapGateButtonHeld) {
-                    val right = tapGateMaxPointers >= 2
-                    Log.i(TAG, "touchpad tap -> ${if (right) "BTN_RIGHT" else "BTN_LEFT"}")
-                    click(if (right) WdBridge.Input.BTN_RIGHT else WdBridge.Input.BTN_LEFT)
-                }
-                tapGateTime = 0L
-                tapGateMaxPointers = 0
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                tapGateTime = 0L
-                tapGateMaxPointers = 0
-                tapGateMoved = false
-                tapGateButtonHeld = false
-            }
+        }
+        when (action) {
+            WdBridge.Input.ACTION_DOWN -> runtime.touchDown(x, y, id)
+            WdBridge.Input.ACTION_MOVE -> runtime.touchMove(x, y, id)
+            WdBridge.Input.ACTION_UP -> runtime.touchUp(x, y, id)
+        }
+        physicalTouchpadPendingFrame = true
+    }
+
+    private fun physicalTouchpadFrame() {
+        if (physicalTouchpadPendingFrame) {
+            runtime.touchFrame()
+            physicalTouchpadPendingFrame = false
         }
     }
 
+    private fun releasePhysicalTouchpadTouches(flush: Boolean = true) {
+        for ((id, pos) in physicalTouchpadHeld) {
+            runtime.touchUp(pos[0], pos[1], id)
+            physicalTouchpadPendingFrame = true
+        }
+        physicalTouchpadHeld.clear()
+        if (flush) physicalTouchpadFrame()
+    }
+
+    private fun handleMouse(e: MotionEvent): Boolean {
+        // 保留之前为“Android 系统光标不重新冒出”加的兜底：每个鼠标事件压一次
+        // TYPE_NULL。上游只设一次；这里不改，避免真机上双光标回归。
+        hideSystemPointerIcon()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_SCROLL -> {
+                sendMouseWheelEvent(
+                    e.getAxisValue(MotionEvent.AXIS_VSCROLL),
+                    e.getAxisValue(MotionEvent.AXIS_HSCROLL),
+                )
+                return true
+            }
+            MotionEvent.ACTION_BUTTON_PRESS,
+            MotionEvent.ACTION_BUTTON_RELEASE -> {
+                updateMouseButtonStateFromEvent(e)
+                return true
+            }
+            MotionEvent.ACTION_HOVER_ENTER,
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                lastMouseX = Float.NaN
+                lastMouseY = Float.NaN
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                releaseAllMouseButtons()
+                releasePhysicalTouchpadTouches()
+                physicalTouchpadGestureActive = false
+                return true
+            }
+        }
+
+        // 实体触控板多指手势：一旦开始转触摸，后续 UP/CANCEL 也继续走同一账本，
+        // 避免 classification 中途变化留下卡住的触点。
+        if (physicalTouchpadGestureActive) return forwardPhysicalTouchpadTouch(e)
+
+        // Android 14+ 实体触控板：TWO_FINGER_SWIPE = 滚轮，MULTI_FINGER_SWIPE / PINCH
+        // = 转触摸。上游 onTouchEvent 的分流顺序；HOVER_MOVE 仍按普通鼠标处理。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            e.actionMasked != MotionEvent.ACTION_HOVER_MOVE
+        ) {
+            when (touchpadGestureKind(e.classification)) {
+                TouchpadGestureKind.SCROLL -> {
+                    handleTouchpadGestureScroll(e)
+                    return true
+                }
+                TouchpadGestureKind.TOUCH -> return forwardPhysicalTouchpadTouch(e)
+                TouchpadGestureKind.MOUSE -> Unit
+            }
+        }
+
+        if (desktopW <= 0f || viewW <= 0f) refreshGeometry()
+        val mx = clampX(toDesktopX(e.x))
+        val my = clampY(toDesktopY(e.y))
+
+        if (e.actionMasked == MotionEvent.ACTION_HOVER_MOVE) {
+            // 上游 HOVER_MOVE：绝对位置 + AXIS_RELATIVE_X/Y（驱动不给就由 sendMouseMotion 补）。
+            sendMouseMotion(
+                mx, my,
+                e.getAxisValue(MotionEvent.AXIS_RELATIVE_X),
+                e.getAxisValue(MotionEvent.AXIS_RELATIVE_Y),
+            )
+            return true
+        }
+
+        // 上游 handleMouseEvent：ACTION_DOWN / MOVE / UP。
+        var dx = 0f
+        var dy = 0f
+        if (e.historySize > 0) {
+            val last = e.historySize - 1
+            dx = (e.x - e.getHistoricalX(0, last)) * desktopW / vpW
+            dy = (e.y - e.getHistoricalY(0, last)) * desktopH / vpH
+        }
+        sendMouseMotion(mx, my, dx, dy)
+        updateMouseButtonStateFromEvent(e)
+        return true
+    }
 
     private fun mode(): String = prefs.getString(touchModeKey, "1") ?: "1"
 
@@ -478,6 +675,10 @@ class WdTouchInput(
                 "x=${e.x.toInt()} y=${e.y.toInt()}")
         }
         if (isMouseEvent(e)) return handleMouse(e)
+        // 鼠标事件不能走 releaseStuckModifiers：部分鼠标/触控板的 MotionEvent
+        // metaState 是 0，会把还按着的 Shift/Ctrl 误抬掉（上游 Anland v5 也没有在
+        // 鼠标路径调用它）。只在真正的触摸路径里保留旧的清理。
+        if (e.deviceId >= 0) WdKeyInput.releaseStuckModifiers(runtime, e.metaState)
         if (mode() == "3") return rawTouch(e)   // 直接触摸：忠实镜像，见 rawTouch()
 
         when (e.actionMasked) {
@@ -499,13 +700,8 @@ class WdTouchInput(
      * 触摸 / 悬停 / 通用运动（含鼠标移动、滚轮）全部走这一个口，行为才和 X11 一致。
      */
     fun handleEvent(v: View, e: MotionEvent): Boolean {
-        // 照上游 TouchInputHandler.java:330-331 —— 触摸一落下就把焦点抢到画布上，
-        // 键盘事件才会送到 view 的 OnKeyListener（否则被上层窗口/输入法吞掉）。
-        // 上游 handleTouchEvent 第一句：if (event.getDeviceId() >= 0)
-        //     mInjector.releaseStuckModifiers(event.getMetaState());
-        if (e.deviceId >= 0) WdKeyInput.releaseStuckModifiers(runtime, e.metaState)
-        // 照上游 TouchInputHandler.java:330-331 —— 触摸一落下就把焦点抢到画布上，
-        // 键盘事件才会送到 view 的 OnKeyListener（否则被上层窗口/输入法吞掉）。
+        // 触摸 / 悬停 / 通用运动（含鼠标移动、滚轮）全部走这一个口；鼠标在 onTouch
+        // 里先分流到 handleMouse，不会走到触摸路径的修饰键清理。
         // 焦点由 WdIme 的 1x1 锚点常驻持有：左滑弹出的输入法把文字交给它，
         // 再经 INPUT_TYPE_TEXT_INPUT 送进 guest。这里不再抢焦点、不弹键盘。
         return onTouch(v, e)

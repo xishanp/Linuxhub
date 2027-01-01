@@ -3,12 +3,12 @@
 > 给下一个会话（和我自己）看的：当前状态、发版铁律、待办清单、踩过的坑。
 > 每次动发版或桌面栈之前，先读这一页。
 
-## 一、当前状态（Myth-NewYearsDay 209）
+## 一、当前状态（Myth-Horae 210）
 
-- 已发布：GitHub Release tag `myth-newyearsday`，versionName **Myth-NewYearsDay**，versionCode **209**
+- 已发布：GitHub Release tag `myth-horae`，versionName **Myth-Horae**，versionCode **210**
 - 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.59**，呈现 **HuskWD 1.0.0**
 - 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
-- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-newyearsday` 为准
+- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-horae` 为准
 - 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 
@@ -18,10 +18,10 @@
    ```sh
    sh ./gradlew :app:assembleRelease -x lintVitalRelease --no-daemon
    ```
-2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 209` / `Myth-NewYearsDay`、Husk `0.0.59`、HuskWD `1.0.0` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
+2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 210` / `Myth-Horae`、Husk `0.0.59`、HuskWD `1.0.0` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
    每次 Release 还必须多挂 `update.json`（`versionCode`/`versionName`/`apk`/`notes`），否则 app 自动检查更新查不到、不弹窗。
-3. 当前版本 tag 为 `myth-newyearsday`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
-4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-newyearsday` 核对 asset 的 `digest=`。
+3. 当前版本 tag 为 `myth-horae`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
+4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-horae` 核对 asset 的 `digest=`。
 5. 旧包不要删；历史 Myth-Prometheus（201）的 X11 构建步骤不再适用于当前 Husk 主线。
 
 ## 三、待办清单（都能做，按优先级；用户说晚点弄）

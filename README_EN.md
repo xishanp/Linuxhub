@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-newyearsday"><img alt="Release: Myth-NewYearsDay" src="https://img.shields.io/badge/release-Myth-NewYearsDay-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 209" src="https://img.shields.io/badge/versionCode-209-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-horae"><img alt="Release: Myth-Horae" src="https://img.shields.io/badge/release-Myth-Horae-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 210" src="https://img.shields.io/badge/versionCode-210-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -59,7 +59,7 @@ One runtime (Husk 0.0.59 + HuskWD 1.0.0), two desktop product lines released in 
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-NewYearsDay | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `209` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Horae | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `210` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -413,10 +413,10 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-NewYearsDay`
-- Package `com.linuxhub.myth`, versionCode `209`, ARM64 only
-- APK Signature Scheme v3, installer size 1,887,286,077 bytes (about 1.76 GiB)
-- APK SHA-256: 8c9cdf161b53131426600a71472a20a206f209548cd0b9bf234f91c86b281841
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Horae`
+- Package `com.linuxhub.myth`, versionCode `210`, ARM64 only
+- APK Signature Scheme v3, installer size 1,887,312,723 bytes (about 1.76 GiB)
+- APK SHA-256: 2153596e4759b2376da815683b2227f58fc9e53454f337bcff3a653b68f78287
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
@@ -455,6 +455,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-NewYearsDay</strong><br>
+  <strong>LinuxHub · Myth-Horae</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

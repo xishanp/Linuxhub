@@ -1,8 +1,19 @@
-# LinuxHub container audio output.
+# LinuxHub container audio.
 #
 # The socket is made user-specific by the session launcher before PulseAudio
-# reads this file. Keep the Android pipe sink fixed: the app binds
-# /run/doro-audio to its private FIFO bridge.
+# reads this file. Both FIFOs stay under /run/doro-audio in the desktop session
+# (standalone app sessions rewrite them to $XDG_RUNTIME_DIR): the host app binds
+# that directory to its private FIFO bridges.
+#
+# Output: PipeWire sinks are tunnelled into this server (libpipewire-module-pulse-tunnel),
+# so every app — PulseAudio, ALSA via the pulse plugin, PipeWire, GStreamer —
+# converges on the same doro_android sink.
 load-module module-native-protocol-unix socket=@PULSE_SOCKET@ auth-anonymous=1
 load-module module-pipe-sink file=/run/doro-audio/pulse-output.pcm sink_name=doro_android format=s16le rate=48000 channels=2
 set-default-sink doro_android
+#
+# Microphone: module-pipe-source creates the FIFO itself (an existing file makes
+# load-module fail) and only reads it while some client is recording. The host
+# side (ContainerAudioInputBridge) feeds 48 kHz mono S16 PCM into it.
+load-module module-pipe-source file=/run/doro-audio/pulse-input.pcm source_name=doro_mic format=s16le rate=48000 channels=1
+set-default-source doro_mic
