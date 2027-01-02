@@ -1,0 +1,84 @@
+#!/bin/sh
+# Husk: systemctl facade for a container that has no systemd as PID 1.
+#
+# Maintainer scripts (spark-store's postinst and many other .deb packages)
+# call systemctl unconditionally.  Without this they print "System has not
+# been booted with systemd as init system (PID 1)" and exit 1, and scripts
+# running under `set -e` abort the package configuration.
+# Mutating verbs succeed (there is no service manager to tell); queries answer
+# like a host whose services are simply not running.
+
+quiet=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --version)
+            echo "systemd 255 (255.4-1ubuntu8.18-husk)"
+            exit 0
+            ;;
+        --help|-h)
+            echo "systemctl (Husk compatibility shim)"
+            exit 0
+            ;;
+        --quiet|-q)
+            quiet=1
+            shift
+            ;;
+        --no-pager|--no-legend|--no-block|--now|--system|--user|--global|--force|--runtime|--full|--all|-a|-l|--failed|--plain|--value|--legend|--no-reload|--no-ask-password)
+            shift
+            ;;
+        -p|--property|-t|--type|-M|--machine|-o|--output|--signal|--kill-whom|--root|--state|--what)
+            shift 2 2>/dev/null || shift
+            ;;
+        --*=*)
+            shift
+            ;;
+        -*)
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+verb=${1:-}
+[ $# -gt 0 ] && shift
+for a in "$@"; do
+    case "$a" in
+        --quiet|-q) quiet=1 ;;
+    esac
+done
+
+case "$verb" in
+    "")
+        echo "systemctl (Husk compatibility shim)"
+        exit 0
+        ;;
+    is-enabled)
+        [ -n "$quiet" ] || echo "disabled"
+        exit 1
+        ;;
+    is-active)
+        [ -n "$quiet" ] || echo "inactive"
+        exit 3
+        ;;
+    is-failed)
+        [ -n "$quiet" ] || echo "inactive"
+        exit 1
+        ;;
+    is-system-running)
+        [ -n "$quiet" ] || echo "offline"
+        exit 1
+        ;;
+    status)
+        [ -n "$quiet" ] || echo "Husk: systemd is not running; service state is not managed here."
+        exit 3
+        ;;
+    list-units|list-unit-files|list-timers|list-sockets|list-jobs|list-dependencies|list-machines|list-automounts|list-paths|show|show-environment|cat|help)
+        exit 0
+        ;;
+    *)
+        # daemon-reload, enable, disable, start, stop, restart, reload, mask,
+        # preset, reset-failed, ... : success no-ops.
+        exit 0
+        ;;
+esac

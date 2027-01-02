@@ -1,0 +1,23 @@
+#!/bin/sh
+# Husk: there is no utmp/logind.  Installer scripts (spark-store's ssinstall
+# among them) read `who | awk '{print $1}'` to find the desktop user, so when
+# the real who has nothing to say report the container's regular account.
+if [ $# -eq 0 ]; then
+    out=
+    if [ -x /usr/bin/who.util-linux ]; then
+        out=$(/usr/bin/who.util-linux 2>/dev/null)
+    fi
+    if [ -n "$out" ]; then
+        printf '%s\n' "$out"
+        exit 0
+    fi
+    user=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $1; exit}' /etc/passwd 2>/dev/null)
+    if [ -n "$user" ]; then
+        printf '%s   tty1         2026-01-01 00:00 (:0)\n' "$user"
+    fi
+    exit 0
+fi
+if [ -x /usr/bin/who.util-linux ]; then
+    exec /usr/bin/who.util-linux "$@"
+fi
+exit 0

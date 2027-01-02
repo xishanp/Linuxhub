@@ -19,6 +19,41 @@ internal object GnomeDesktopCompatibility {
         "/usr/local/share/linuxhub/linuxhub-session-bus.conf.in"
     private const val SESSION_BUS_ABSTRACT_PREFIX = "linuxhub-session-bus-"
 
+    /** Resolve a guest account's numeric uid from /etc/passwd (not `id -u`). */
+    private fun uidLookupSnippet(username: String, varName: String): String {
+        val user = quote(username)
+        return "$varName=\$(awk -F: -v u=$user '\$1==u {print \$3; exit}' /etc/passwd 2>/dev/null || true); " +
+            "case \"\$$varName\" in ''|*[!0-9]*) $varName=\$(awk -F: '\$3>=1000 && \$3<65534 {print \$3; exit}' /etc/passwd 2>/dev/null || true);; esac; " +
+            "case \"\$$varName\" in ''|*[!0-9]*) $varName=1000;; esac; "
+    }
+
+    /**
+     * Start polkitd on the private system bus as the guest root identity and
+     * verify that org.freedesktop.PolicyKit1 is actually owned. A stale
+     * non-owning polkitd used to make the pgrep guard skip the restart forever.
+     */
+    private const val POLKIT_SERVICES_SCRIPT =
+        "doro_polkit_owner() { " +
+            "dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply " +
+            "/ org.freedesktop.DBus.NameHasOwner string:org.freedesktop.PolicyKit1 2>/dev/null " +
+            "| grep -q 'boolean true'; }; " +
+            "if [ -x /usr/lib/polkit-1/polkitd ]; then " +
+            "if ! doro_polkit_owner; then " +
+            "pkill -x polkitd 2>/dev/null || true; " +
+            "NR_FAKE_UID=0 NR_FAKE_GID=0 /usr/lib/polkit-1/polkitd --no-debug " +
+            ">/tmp/doro-polkitd.log 2>&1 & " +
+            "doro_polkit_try=0; " +
+            "while [ \"\$doro_polkit_try\" -lt 30 ]; do " +
+            "if doro_polkit_owner; then break; fi; " +
+            "doro_polkit_try=\$((doro_polkit_try + 1)); sleep 0.1; done; fi; " +
+            "if doro_polkit_owner; then " +
+            "printf 'polkitd=ready owner=org.freedesktop.PolicyKit1\\n' " +
+            ">>/tmp/doro-polkitd-status.log; " +
+            "else printf 'polkitd=unavailable owner=missing\\n' " +
+            ">>/tmp/doro-polkitd-status.log; fi; " +
+            "else printf 'polkitd=missing binary=/usr/lib/polkit-1/polkitd\\n' " +
+            ">>/tmp/doro-polkitd-status.log; fi"
+
     fun systemServicesScript(): String =
         RustSessionControl.systemServicesScript() ?: legacySystemServicesScript()
 
@@ -69,8 +104,7 @@ internal object GnomeDesktopCompatibility {
             ">>/tmp/doro-logind-capability.log; exit 1; fi; " +
             "printf 'logind=unavailable stale_seats=removed logind_features=disabled\\n' " +
             ">>/tmp/doro-logind-capability.log; fi; " +
-            "if [ -x /usr/lib/polkit-1/polkitd ] && ! pgrep -x polkitd >/dev/null 2>&1; then " +
-            "/usr/lib/polkit-1/polkitd --no-debug >/tmp/doro-polkitd.log 2>&1 & fi"
+            POLKIT_SERVICES_SCRIPT
 
     /**
      * 生成桌面会话脚本。**唯一路径是 WD（Wayland 直连）**：X11 已从启动链里移除，
@@ -194,6 +228,15 @@ internal object GnomeDesktopCompatibility {
             // 这里只建目录、归模式。
             "mkdir -p \"\$XDG_RUNTIME_DIR\"; " +
             "chmod 700 \"\$XDG_RUNTIME_DIR\"; " +
+            uidLookupSnippet(username, "doro_session_uid") +
+            "doro_user_run_dir=\"/run/user/\$doro_session_uid\"; " +
+            "doro_session_bus_path=\"\$doro_user_run_dir/bus\"; " +
+            "mkdir -p /run/user \"\$doro_user_run_dir\" 2>/dev/null || true; " +
+            "chmod 755 /run/user 2>/dev/null || true; " +
+            "chmod 700 \"\$doro_user_run_dir\" 2>/dev/null || true; " +
+            "printf '%s\\n' \"\$XDG_RUNTIME_DIR\" > \"\$doro_user_run_dir/.linuxhub-session-owner\" 2>/dev/null || true; " +
+            "ln -sfn \"../../..\$XDG_RUNTIME_DIR/wayland-0\" \"\$doro_user_run_dir/wayland-0\" 2>/dev/null || true; " +
+            "ln -sfn \"../../..\$XDG_RUNTIME_DIR/pulse\" \"\$doro_user_run_dir/pulse\" 2>/dev/null || true; " +
             "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games; " +
             "export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu XDG_SESSION_TYPE=x11 DESKTOP_SESSION=ubuntu; " +
             "export GNOME_SHELL_SESSION_MODE=$SHELL_MODE; " +
@@ -263,9 +306,12 @@ internal object GnomeDesktopCompatibility {
             "kill -KILL \"\$doro_old_session_pid\" 2>/dev/null || true; fi; fi; fi; " +
             "rm -f \"\$XDG_RUNTIME_DIR/linuxhub-session-bus\" " +
             "\"\$XDG_RUNTIME_DIR/linuxhub-session-bus.pid\"; " +
+            "rm -f \"\$doro_session_bus_path\"; " +
             "test -f ${quote(SESSION_BUS_CONFIG_TEMPLATE)} " +
             "|| { printf 'session_bus=config_missing\\n' >>/tmp/doro-session-dbus.log; exit 1; }; " +
-            "sed \"s|@SESSION_BUS_ABSTRACT@|\$doro_session_bus_abstract|g\" ${quote(SESSION_BUS_CONFIG_TEMPLATE)} " +
+            "sed -e \"s|@SESSION_BUS_ABSTRACT@|\$doro_session_bus_abstract|g\" " +
+            "-e \"s|@SESSION_BUS_PATH@|\$doro_session_bus_path|g\" " +
+            "${quote(SESSION_BUS_CONFIG_TEMPLATE)} " +
             "> \"\$XDG_RUNTIME_DIR/linuxhub-session-bus.conf\" " +
             "|| { printf 'session_bus=config_render_failed\\n' >>/tmp/doro-session-dbus.log; exit 1; }; " +
             "doro_session_bus_pid=\$(dbus-daemon " +
@@ -285,6 +331,13 @@ internal object GnomeDesktopCompatibility {
             "printf 'session_bus=ready pid=%s address=%s\\n' " +
             "\"\$DBUS_SESSION_BUS_PID\" \"\$DBUS_SESSION_BUS_ADDRESS\" " +
             ">>/tmp/doro-session-dbus.log; " +
+            "if dbus-send --bus=\"unix:path=\$doro_session_bus_path\" " +
+            "--dest=org.freedesktop.DBus --type=method_call --print-reply " +
+            "/ org.freedesktop.DBus.ListNames >/dev/null 2>&1; then " +
+            "printf 'session_bus_path=ready path=%s\\n' \"\$doro_session_bus_path\" " +
+            ">>/tmp/doro-session-dbus.log; " +
+            "else printf 'session_bus_path=unreachable path=%s\\n' \"\$doro_session_bus_path\" " +
+            ">>/tmp/doro-session-dbus.log; fi; " +
             "doro_release_session_lock; trap - EXIT; " +
             "printf 'stage=exec-shell display=%s runtime=%s gpu=%s\\n' " +
             "\"\$DISPLAY\" \"\$XDG_RUNTIME_DIR\" \"\$doro_gpu_mode\" " +
@@ -366,7 +419,13 @@ internal object GnomeDesktopCompatibility {
             "\"/tmp/runtime-$username/pipewire-0\" " +
             "\"/tmp/runtime-$username/pipewire-0.lock\" " +
             "\"/tmp/runtime-$username/pipewire-0-manager\" " +
-            "\"/tmp/runtime-$username/pipewire-0-manager.lock\""
+            "\"/tmp/runtime-$username/pipewire-0-manager.lock\"; " +
+            uidLookupSnippet(username, "doro_stop_uid") +
+            "doro_user_run_dir=\"/run/user/\$doro_stop_uid\"; " +
+            "doro_owner=\$(cat \"\$doro_user_run_dir/.linuxhub-session-owner\" 2>/dev/null || true); " +
+            "if [ -z \"\$doro_owner\" ] || [ \"\$doro_owner\" = ${quote("/tmp/runtime-$username")} ]; then " +
+            "rm -f \"\$doro_user_run_dir/bus\" \"\$doro_user_run_dir/wayland-0\" " +
+            "\"\$doro_user_run_dir/pulse\" \"\$doro_user_run_dir/.linuxhub-session-owner\"; fi"
 
     private fun mediaSessionStartScript(): String =
         "if [ -x /usr/local/bin/husk-media-session ]; then " +

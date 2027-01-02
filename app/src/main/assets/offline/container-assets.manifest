@@ -1,5 +1,5 @@
 # linuxhub-container-assets-v1
-revision	2026-12-30-group-fix-v1
+revision	2027-01-02-husk062-compat-v1
 file	etc/apt/preferences.d/90-linuxhub-bundled-glibc	0644	35991eb962db426bc5a975d1bfa6f551d707b514294521820d5a6c1b5c70c767
 file	etc/apt/preferences.d/90-linuxhub-no-fcitx5	0644	a89988d757f0b055a750f8c11d9bd51866e32aeedc161cd8e82969cd4b0cd6a2
 file	etc/apt/sources.list	0644	e7b1ed84ab173c99fa37f3263aa1345eb72a66ff1ec23cad126a6223144ac38f
@@ -24,14 +24,47 @@ file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa
 file	usr/share/applications/gnome-network-panel.desktop	0644	50e3efa9cf830094f226f3a350571da00a1b98321d8cb54dd8a2e45d9317f227
 file	usr/share/applications/gnome-wifi-panel.desktop	0644	11af07b6a11e41246b1643dbe5d7483b464b7232b886f238f9464c3612fa5ab2
 file	usr/share/applications/gnome-wwan-panel.desktop	0644	3c9bd3aeb4441f0eac96e074314a71479e8efaf35c57c60f8b5a27f3423189c8
-file	usr/share/glib-2.0/schemas/10_gnome-shell.gschema.override	0644	4146c72eef4d066d2b50c250fe44edfa3df40fcbc6ac796b1ff308bd3e5ad7ed
+file	usr/share/glib-2.0/schemas/10_gnome-shell.gschema.override	0644	2c50899a50fcf6c670ba77232f175aa255fba71794554b6694bff412ba2bce6c
 file	usr/share/glib-2.0/schemas/99-husk-look.gschema.override	0644	303b708b8a03b4ef5f7eec54e932ebd320070b31b51c6d90a8c18fbc8f82ebe2
-file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	e90694c15a2b0a68d07afb5afedc2c05f58dc0931eee94d9eb53796bd65f5b76
+file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	5e8c354e134ab07ad5920049d9019266a0b907561ae868cba249df7b2923b058
 file	usr/share/glib-2.0/schemas/org.gnome.Terminal.gschema.xml	0644	b06cdeaddb2536086eef20e656d50e288b7325fa8d4326e9288f937a8da8baaf
 file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72267d145ef5bff511df20bc336ae6c21855e86e7d23a67d5eae64335297607
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js	0644	fd8497464802bfbc2a65044023ec8eb9c7837004ba4f001b60b97f417ff123f1
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopManager.js	0644	4e5f52969b3323ef074a95e885762265886a9a070c1ebba57825958cd492d1c2
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/stackItem.js	0644	3571d2cc858fc5218d3b82440fa4d67a897f3fb3d0695285eb7d55b29c661ae7
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Clocks.png	0644	dd848d3682b59e58414b8806ba83e0a99d8b4ce7be942503ef7d38a9d21696da
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Gedit.png	0644	33c03bf93189f8c2707647995746ecfce8de229b9a64ec142042ded48cc464c6
+file	usr/share/icons/Yaru/16x16/apps/org.gnome.Tweaks.png	0644	50420ab4ee3de0a0f66fef83a2ec9392b918d085532e0d4fffd1fc373a305dab
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Gedit.png	0644	cd4e52ec57e6c593c73334b2bca4c745a710eba8062a427811d010aba7627191
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Tweaks.png	0644	1cbaf24281b636e72403d335b2e9c646142f23611e69ef3e779f26876d940528
+file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.clocks.png	0644	a0c2b4a38893a2208fe68699a6ce9c344817d2dbfcbb63d8cc9ecb90a89e2666
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.Clocks.png	0644	1ceaf2fc55ae524e662f78058e13ec1ef7417f2bd027fbf2bf0f131fe0bc1c8f
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.gedit.png	0644	d4d8e09561af35091e5ce9c55044b14f9e325b32d3eb8b84a10d267aea79267d
+file	usr/share/icons/Yaru/24x24/apps/org.gnome.tweaks.png	0644	799a2c71fe5d10cf6684f68b9c5f90f9afebfa952cfd413a6d475079c5485582
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.Clocks.png	0644	fb84905fcd533a8eaed572b952b23950d8181f280336d51c74d6c51cdb6812c3
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.gedit.png	0644	b8d85342988e5643250d4a1654e697ed40263a9d6df57495695c2bbb51c0145f
+file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.tweaks.png	0644	e31302c9fbd4a15379b5ed20170b88175812c96ba8903bc4b0c12317579a3d8a
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.Tweaks.png	0644	4228af8cae9f6383579e6fa4afff0b4ad3439a539ac16c42f2045bf2fcc83c7c
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.clocks.png	0644	81a9dae2dd86eb47436d2302b718428b7b72627a10389cd759bbd1300991e738
+file	usr/share/icons/Yaru/256x256/apps/org.gnome.gedit.png	0644	8f289f598fd1b22dc8f0b433c5420b010156cc1ff0e10eba2f20969b42135251
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Clocks.png	0644	9f0f0c6dc0b14c94f0d427d5c06186d3f7e76191b1a71e5dcd23d82eb0bae80b
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Tweaks.png	0644	6586feb2abed90b77611927b9a13001a618e4cb209720adfe3de398bc5678e22
+file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.gedit.png	0644	29c5a2bae7084e13f049a579dd029dbd65d798d170ea027c925e6068ac58607d
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.Clocks.png	0644	df6d53c2ad5133da04a63ac51f517275207561c2fb4defaec3b81f9a5cc7f9e1
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.Gedit.png	0644	064bdf881f7214c3266456037162fb093c85a6fd53794beffc2173817174e808
+file	usr/share/icons/Yaru/32x32/apps/org.gnome.tweaks.png	0644	818d9eb6cc9c6b704e819d7714bd4475c375f79e8044fc88aef4e9e2aec896cb
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Clocks.png	0644	9d0693689a00756d70725f9f1963aa29e996ddd1ea4609787cf552cb594c547a
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Gedit.png	0644	7953de5a5b26c75bee1a3ff3aa3dd978fad9fd22b90ddc789c95dd4da77db5f5
+file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Tweaks.png	0644	476dede189bd34a3d8825ae4b2a11f108a7080c901d9fb25b6c3d85c3d4f9a6f
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.Clocks.png	0644	265418664f67507714c06c69037ad721da8e4fc5fafc8ed3d4833f0f0d4297fd
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.gedit.png	0644	798ea411b1db7a896ddffd2051042454c82df3d77863bb48232e47a508bf2d24
+file	usr/share/icons/Yaru/48x48/apps/org.gnome.tweaks.png	0644	8bde5e577e30efbd6686dbe0c27948fc946d93d50670016cc2554a71d59fffd0
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Gedit.png	0644	b53f5a1b4b441e725ad715b3057ec399ccd429a64d8ec91da07cbd423fafafe0
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Tweaks.png	0644	6ac4ef5975e27d9093e44f9dfe027aad7ad1c3e89c91d436d2aa0be8325e3695
+file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.clocks.png	0644	df9970f0c5c29d89c1d222a1c3ea064e5b0023721bc267db6d2b1448fafff8f5
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.Tweaks-symbolic.svg	0644	17c9c538ed6a6dadce8243d62185bd9f1dfb75d8d0ff8bd49ed737fbf244474f
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.clocks-symbolic.svg	0644	bbd5424c2ce45a155b55eb17ad1a2efbe70a76a7ab9913e2d3935b3efe6012d3
+file	usr/share/icons/Yaru/scalable/apps/org.gnome.gedit-symbolic.svg	0644	b408b17add96ecbacd2d02eead525286c7b5d9f3c700d9ff56adebf5c43534d0
 file	usr/share/icons/Yaru-bark/16x16/apps/org.gnome.Tweaks.png	0644	cf7e424a788adefd6c75309e1f861c6fa0d0a1971cbc5f2bbfdbc4f957955dee
 file	usr/share/icons/Yaru-bark/16x16@2x/apps/org.gnome.Tweaks.png	0644	475fd2a42ed2d15241f25ca904655711c80fead7607c1c8cedee4727a00b54b8
 file	usr/share/icons/Yaru-bark/24x24/apps/org.gnome.Tweaks.png	0644	e244e82ffb860646f769a06ebbeb3b30ad9617ddeab9017bc91fcc71c4a23d20
@@ -122,39 +155,6 @@ file	usr/share/icons/Yaru-viridian/32x32/apps/org.gnome.Tweaks.png	0644	8e10bc0c
 file	usr/share/icons/Yaru-viridian/32x32@2x/apps/org.gnome.Tweaks.png	0644	3c9c22d71c157236baf0d3ee76fd327f09a220a1b114fd6af7003f6876839574
 file	usr/share/icons/Yaru-viridian/48x48/apps/org.gnome.Tweaks.png	0644	5f1ad9124194e6a7034818e4007ec04326c5df515d93fb8d43bdefb08f0a5f77
 file	usr/share/icons/Yaru-viridian/48x48@2x/apps/org.gnome.Tweaks.png	0644	bde253c5149087e9d975b66e9a5c3d9c0d8645441cf8cc52579f4db5ef134894
-file	usr/share/icons/Yaru/16x16/apps/org.gnome.Clocks.png	0644	dd848d3682b59e58414b8806ba83e0a99d8b4ce7be942503ef7d38a9d21696da
-file	usr/share/icons/Yaru/16x16/apps/org.gnome.Gedit.png	0644	33c03bf93189f8c2707647995746ecfce8de229b9a64ec142042ded48cc464c6
-file	usr/share/icons/Yaru/16x16/apps/org.gnome.Tweaks.png	0644	50420ab4ee3de0a0f66fef83a2ec9392b918d085532e0d4fffd1fc373a305dab
-file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Gedit.png	0644	cd4e52ec57e6c593c73334b2bca4c745a710eba8062a427811d010aba7627191
-file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.Tweaks.png	0644	1cbaf24281b636e72403d335b2e9c646142f23611e69ef3e779f26876d940528
-file	usr/share/icons/Yaru/16x16@2x/apps/org.gnome.clocks.png	0644	a0c2b4a38893a2208fe68699a6ce9c344817d2dbfcbb63d8cc9ecb90a89e2666
-file	usr/share/icons/Yaru/24x24/apps/org.gnome.Clocks.png	0644	1ceaf2fc55ae524e662f78058e13ec1ef7417f2bd027fbf2bf0f131fe0bc1c8f
-file	usr/share/icons/Yaru/24x24/apps/org.gnome.gedit.png	0644	d4d8e09561af35091e5ce9c55044b14f9e325b32d3eb8b84a10d267aea79267d
-file	usr/share/icons/Yaru/24x24/apps/org.gnome.tweaks.png	0644	799a2c71fe5d10cf6684f68b9c5f90f9afebfa952cfd413a6d475079c5485582
-file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.Clocks.png	0644	fb84905fcd533a8eaed572b952b23950d8181f280336d51c74d6c51cdb6812c3
-file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.gedit.png	0644	b8d85342988e5643250d4a1654e697ed40263a9d6df57495695c2bbb51c0145f
-file	usr/share/icons/Yaru/24x24@2x/apps/org.gnome.tweaks.png	0644	e31302c9fbd4a15379b5ed20170b88175812c96ba8903bc4b0c12317579a3d8a
-file	usr/share/icons/Yaru/256x256/apps/org.gnome.Tweaks.png	0644	4228af8cae9f6383579e6fa4afff0b4ad3439a539ac16c42f2045bf2fcc83c7c
-file	usr/share/icons/Yaru/256x256/apps/org.gnome.clocks.png	0644	81a9dae2dd86eb47436d2302b718428b7b72627a10389cd759bbd1300991e738
-file	usr/share/icons/Yaru/256x256/apps/org.gnome.gedit.png	0644	8f289f598fd1b22dc8f0b433c5420b010156cc1ff0e10eba2f20969b42135251
-file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Clocks.png	0644	9f0f0c6dc0b14c94f0d427d5c06186d3f7e76191b1a71e5dcd23d82eb0bae80b
-file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.Tweaks.png	0644	6586feb2abed90b77611927b9a13001a618e4cb209720adfe3de398bc5678e22
-file	usr/share/icons/Yaru/256x256@2x/apps/org.gnome.gedit.png	0644	29c5a2bae7084e13f049a579dd029dbd65d798d170ea027c925e6068ac58607d
-file	usr/share/icons/Yaru/32x32/apps/org.gnome.Clocks.png	0644	df6d53c2ad5133da04a63ac51f517275207561c2fb4defaec3b81f9a5cc7f9e1
-file	usr/share/icons/Yaru/32x32/apps/org.gnome.Gedit.png	0644	064bdf881f7214c3266456037162fb093c85a6fd53794beffc2173817174e808
-file	usr/share/icons/Yaru/32x32/apps/org.gnome.tweaks.png	0644	818d9eb6cc9c6b704e819d7714bd4475c375f79e8044fc88aef4e9e2aec896cb
-file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Clocks.png	0644	9d0693689a00756d70725f9f1963aa29e996ddd1ea4609787cf552cb594c547a
-file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Gedit.png	0644	7953de5a5b26c75bee1a3ff3aa3dd978fad9fd22b90ddc789c95dd4da77db5f5
-file	usr/share/icons/Yaru/32x32@2x/apps/org.gnome.Tweaks.png	0644	476dede189bd34a3d8825ae4b2a11f108a7080c901d9fb25b6c3d85c3d4f9a6f
-file	usr/share/icons/Yaru/48x48/apps/org.gnome.Clocks.png	0644	265418664f67507714c06c69037ad721da8e4fc5fafc8ed3d4833f0f0d4297fd
-file	usr/share/icons/Yaru/48x48/apps/org.gnome.gedit.png	0644	798ea411b1db7a896ddffd2051042454c82df3d77863bb48232e47a508bf2d24
-file	usr/share/icons/Yaru/48x48/apps/org.gnome.tweaks.png	0644	8bde5e577e30efbd6686dbe0c27948fc946d93d50670016cc2554a71d59fffd0
-file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Gedit.png	0644	b53f5a1b4b441e725ad715b3057ec399ccd429a64d8ec91da07cbd423fafafe0
-file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.Tweaks.png	0644	6ac4ef5975e27d9093e44f9dfe027aad7ad1c3e89c91d436d2aa0be8325e3695
-file	usr/share/icons/Yaru/48x48@2x/apps/org.gnome.clocks.png	0644	df9970f0c5c29d89c1d222a1c3ea064e5b0023721bc267db6d2b1448fafff8f5
-file	usr/share/icons/Yaru/scalable/apps/org.gnome.Tweaks-symbolic.svg	0644	17c9c538ed6a6dadce8243d62185bd9f1dfb75d8d0ff8bd49ed737fbf244474f
-file	usr/share/icons/Yaru/scalable/apps/org.gnome.clocks-symbolic.svg	0644	bbd5424c2ce45a155b55eb17ad1a2efbe70a76a7ab9913e2d3935b3efe6012d3
-file	usr/share/icons/Yaru/scalable/apps/org.gnome.gedit-symbolic.svg	0644	b408b17add96ecbacd2d02eead525286c7b5d9f3c700d9ff56adebf5c43534d0
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_InRelease	0644	36f1aef93e23f340616aa13d86a4cd6927cd74213e2b0dcd7fb6238140d314b7
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_main_binary-arm64_Packages	0644	0cd332ea62018b423d421c09732fad2daf358cfdd34e08a32e19b75a5124c1f1
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages	0644	fa8e1bf1238b3d4b0e9eb11dddfe67eae6751761c53b2b890f90bd69667fb29a
@@ -658,4 +658,3 @@ delete	usr/share/libime/zrm.main.dict
 delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5-chinese-addons.mo
 delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5.mo
 delete	usr/share/metainfo/org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml
-delete	usr/share/metainfo/org.fcitx.Fcitx5.metainfo.xml

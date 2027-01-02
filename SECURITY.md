@@ -2,9 +2,9 @@
 
 ## Supported version / 支持版本
 
-Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Horae` / `versionCode 210`, running Husk `0.0.59`.
+Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Iris` / `versionCode 211`, running Husk `0.0.62`.
 
-安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Horae` / `versionCode 210`，运行时为 Husk `0.0.59`。
+安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Iris` / `versionCode 211`，运行时为 Husk `0.0.62`。
 
 ## Reporting a vulnerability / 报告安全问题
 

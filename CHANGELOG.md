@@ -2,6 +2,39 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 1 月 2 日 · Myth-Iris（versionCode 211）
+
+运行时升级到 **Husk 0.0.62**（loader `86aadaaf75f2…`，SHA-256 `86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0`；资产修订 `husk-runtime-0.0.62-20270102-r234`，呈现层 **HuskWD 1.0.0**），并**重打 rootfs 镜像**：兼容层与依赖包直接烘焙进镜像，不再只靠 APK 临时注入。本轮补齐无 root 下第三方 `.deb` 的通用安装链兼容层，不按单个应用写特判。
+
+### 零、Husk 0.0.62 与镜像重打
+
+- **loader 自解析 DT_RUNPATH / DT_RPATH**：不再依赖会过期的 `/etc/ld.so.husk-path` 索引，带私有库目录的程序（如 gnome-software 的 `libgnomesoftware.so.20`）在删掉索引后仍可启动；动态 `dlopen` 模块仍保留索引兜底。
+- **镜像重打**：新镜像大小 `1,545,894,350` 字节，SHA-256 `2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393`，115,619 个条目；原生包含 `pkexec` / `systemctl` 等兼容壳、`aria2c` / `notify-send`、18 个 Qt/Deepin 兼容依赖包（`linuxhub-compat-deepin 2.0.0` + 真实依赖）、`linuxhub-no-snap.pref`、`90-linuxhub-compat-pins`，以及被接管的 `pkexec` / `systemd` / `coreutils` hold 状态。
+- **dock 默认加入「软件」**：`favorite-apps` 在文件管理（Nautilus）之后新增 `org.gnome.Software.desktop`，并重编 `gschemas.compiled`。
+- **旧容器升级路径**：container-assets 差异包更新 dock schema 与编译后的 schema；运行时继续用 APK 自带兼容壳/工具与 `linuxhub-compat-deepin` 迁移，并幂等写入 `90-linuxhub-compat-pins` 与 `apt-mark hold pkexec systemd coreutils`，旧容器不丢数据。
+
+### 一、系统集成兼容层（所有 `.deb` / 安装链共用）
+
+- **`pkexec` → `husk-su`**：容器没有 polkitd / logind，`spark-store`、`gdebi`、`spark-update-tool` 等通过 `pkexec` 调起的安装命令直接转交 `husk-su`，保留 `PKEXEC_UID`、`--user`、`--keep-cwd` 等调用方依赖的语义。
+- **systemd 操作兼容壳**：`systemctl`（`daemon-reload` / `enable` / `start` / `stop` 等维护脚本动词成功，查询诚实返回未运行）、`loginctl`（返回桌面账号会话）、`systemd-detect-virt`（按普通主机处理）、`policy-rc.d`（返回 101，阻止无 init 环境下启服务失败），让 `.deb` 的 postinst/prerm 不再因没有 systemd 中止。
+- **polkit 授权链**：guest 内以 fake root 启动 `polkitd`，并用 D-Bus `NameHasOwner` 确认 `org.freedesktop.PolicyKit1` 真正有 owner，避免残留进程让旧 `pgrep` 守卫误判。
+- **标准 per-user runtime 桥**：会话总线同时监听 `/run/user/<uid>/bus`，并把 `wayland-0`、`pulse` 软链到真实 `$XDG_RUNTIME_DIR`，让 `pkexec` / `sudo -u` / 安装脚本在清空环境后仍能找到会话总线、Wayland 和 PulseAudio；独立应用会话只在没有活跃桌面占用时接管标准路径。
+- **安装链工具补齐**：随 APK 补上 `aria2c` / `libaria2.so.0` / `libssh2.so.1` / `notify-send`（镜像或 apt 已有发行版版本时不覆盖）。
+- **APT 层禁止容器内安装 snapd**：`snapd` 的 postinst 在无 `CAP_SETFCAP` 的容器里必然失败；它被 `gnome-software` 的 Recommends 拉入后会长期停在半配置状态，导致之后所有 `apt` 安装以非零退出、商店前端把已经装好的包报成“安装失败”。新增 `/etc/apt/preferences.d/linuxhub-no-snap.pref`，将 `snapd` 与 `gnome-software-plugin-snap` 固定为 `Pin-Priority: -1`（容器里 snap 本来就不可用）。
+
+### 二、包名兼容垫片（dpkg 虚拟包，通用映射）
+
+- 新增随包安装的 `linuxhub-compat-deepin 2.0.0`：星火商店里一批按 Deepin 或旧 Ubuntu 打包的 `.deb` 声明了 Ubuntu 24.04 已改名或不存在的依赖名，apt 会将其判为不可满足并拒绝安装。垫片只做 ABI 兼容的通用映射：
+  - `libqt5qml-graphicaleffects` → `qml-module-qtgraphicaleffects`
+  - `qtbase-abi-5-15-8` → `libqt5core5t64`（提供 `qtbase-abi-5-15-13`）
+  - `libsane` → `libsane1`
+  - `libturbojpeg0` → `libturbojpeg`
+- 真正的缺失共享库 / Deepin 守护进程不做假映射；不改星火仓库、不改第三方 `.deb`。安装失败时不拦桌面启动，下次启动重试；即使 apt 因容器内原有半配置包返回非零，也会以 `dpkg` 最终安装状态为准判断成功。
+
+### 三、已知限制
+
+- **APM（Amber Package Manager）安装方式不可用**：APM 依赖 `bwrap` + `fuse-overlayfs` 的用户命名空间，Android app 域 seccomp 直接拒绝 `unshare(CLONE_NEWUSER)`（真机 `unshare -U` 返回 EINVAL，`bwrap` 报 `Can't read /proc/sys/kernel/overflowuid: Permission denied`）。无 root 下没有可行的用户态绕过；星火商店走 ssinstall/apt 的“商店 / 原本”路径不受影响。
+
 ## 1 月 1 日 · Myth-Horae（versionCode 210）
 
 运行时底座继续使用 **Husk 0.0.59**（loader `8c01dc1e5b13…`）与 **HuskWD 1.0.0**，本轮只修桌面硬件中转与权限流程，不更换镜像、不改内核/root 语义。

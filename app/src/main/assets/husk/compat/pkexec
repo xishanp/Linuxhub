@@ -1,0 +1,63 @@
+#!/bin/sh
+# Husk: pkexec without polkitd.
+#
+# polkit's pkexec needs a running polkit daemon and an authentication agent
+# (logind); the Husk container has neither, and "root" here is a shim identity
+# that husk-su hands over without any privilege.  Keep pkexec's option
+# spelling so callers written for polkit - spark-store's ssinstall, gdebi,
+# spark-update-tool - work unchanged.
+user=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --user|-u)
+            if [ $# -lt 2 ]; then
+                echo "pkexec: option requires an argument: $1" >&2
+                exit 127
+            fi
+            user=$2
+            shift 2
+            ;;
+        --user=*)
+            user=${1#--user=}
+            shift
+            ;;
+        --disable-internal-agent|--enable-internal-agent|--keep-cwd)
+            shift
+            ;;
+        --version)
+            echo "pkexec 124 (husk-su wrapper)"
+            exit 0
+            ;;
+        --help|-h)
+            echo "usage: pkexec [--user USER] PROGRAM [ARGUMENTS...]"
+            exit 0
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            # Unknown pkexec switches: ignore rather than refuse a caller we
+            # could otherwise serve.
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+if [ $# -eq 0 ]; then
+    echo "pkexec: no command specified" >&2
+    exit 127
+fi
+# pkexec exports PKEXEC_UID so the elevated program knows who called it
+# (spark-store's shell-caller.sh reads it first, before SUDO_UID).
+caller_uid=$(id -u 2>/dev/null)
+if [ -n "$caller_uid" ]; then
+    PKEXEC_UID=$caller_uid
+    export PKEXEC_UID
+fi
+if [ -n "$user" ]; then
+    HUSK_SUDO=1 exec /usr/sbin/husk-su -u "$user" "$@"
+fi
+HUSK_SUDO=1 exec /usr/sbin/husk-su "$@"

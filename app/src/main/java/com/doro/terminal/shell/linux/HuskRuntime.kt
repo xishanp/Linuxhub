@@ -92,8 +92,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.59"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r231"
+        const val VERSION = "0.0.62"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r234"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -113,7 +113,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225"
+        const val LOADER_SHA256 = "86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
@@ -124,6 +124,34 @@ class HuskRuntime(
         const val SERVICES_CONF_TEMPLATE_SHA256 = "49076dba4d50f8974387977387f452e6fc00ea2a5ce0812701ce2c83e69f42b2"
         const val GST_PIPEWIRE_SHA256 = "5baacf01e9a98f74a0d3fef88f8da16e9d6e54245b82e871a2b6844665ba7f01"
         const val V4L2_BRIDGE_SHA256 = "568b9f901fe4e4d672de2a55bb849cc996451020c5eb37c558ca8c211906e7a3"
+        // 系统集成兼容壳（app/src/main/assets/husk/compat/，全部是用户态 shell 脚本）。
+        // 见 installCompatWrappers：pkexec→husk-su、systemctl 兼容壳、policy-rc.d、who/loginctl。
+        const val COMPAT_ASSET_DIR = "husk/compat"
+        const val COMPAT_PKEXEC_SHA256 = "44dc78c22849eed164fb1c13e88f8b8396774c3b7b57de439fda47dd447fbecb"
+        const val COMPAT_SYSTEMCTL_SHA256 = "84c9907c40845e98ebc5fe90aaf135e5445d755dbe7c1ed6549483820f7401c4"
+        const val COMPAT_LOGINCTL_SHA256 = "1a138dd19cd735da9edec57edd678bda03b8a8b0994fbec4d53b6be670bc50ef"
+        const val COMPAT_DETECT_VIRT_SHA256 = "fc2117dba2ae3e218e04e5b4575e338d73978c052a82db584ca854b4e94374f6"
+        const val COMPAT_WHO_SHA256 = "ccc42e9c46e6e861230f4a37958ca1d12ef316326de678eaa68fa39894ffe7e2"
+        const val COMPAT_POLICY_RC_D_SHA256 = "8123f07382ad9053aca9f2b1481066b2d270b3df7d1c069f85ebb457abd4917c"
+        // 安装链缺了就会失败的 Ubuntu 发行版工具（源码同上，来自 noble arm64 官方包）：
+        // aria2 1.37.0+debian-1build3（含 libaria2-0 与 libssh2-1t64 1.11.0）、libnotify-bin 0.8.3。
+        // spark-store 的 aptss / ss-apt-fast 少了 aria2c 连 --dry-run 都直接退出。
+        const val COMPAT_ARIA2C_SHA256 = "10f51aa30bbb9774f51de94164c3cad636c49c1124c73e46e0b7b5a45fef4492"
+        const val COMPAT_LIBARIA2_SHA256 = "c00164560897060f615a85e912bbce60440286acffcc9630b1e027854adfacc5"
+        const val COMPAT_LIBSSH2_SHA256 = "c4ec059d2d54c50cacf1a618a821625918bc1eeae26d82c2790b6bb2e2382485"
+        const val COMPAT_NOTIFY_SEND_SHA256 = "21491085324f2859a9c5e6d60279b9f26185611cba7fe36b775ccdb88cbfd91b"
+        // 第三方 .deb 的旧发行版 / Deepin 包名兼容垫片（dpkg 虚拟包，见
+        // LinuxContainerManager.ensureDeepinCompatPackage）。星火商店里很多包按 Deepin 或旧
+        // Ubuntu 打包，声明了 Ubuntu 24.04 已改名或不存在的依赖。这个小包只做 ABI 兼容的
+        // 包名映射：Provides 旧名，并 Depends 真正提供同一能力/ABI 的 Ubuntu 包。
+        //   libqt5qml-graphicaleffects -> qml-module-qtgraphicaleffects
+        //   qtbase-abi-5-15-8          -> libqt5core5t64 (qtbase-abi-5-15-13)
+        //   libsane                    -> libsane1
+        //   libturbojpeg0              -> libturbojpeg
+        // 不伪造真正缺失的库或服务，不改星火仓库、也不改第三方 .deb 本身。
+        const val COMPAT_DEEPIN_DEB = "linuxhub-compat-deepin_2.0.0_all.deb"
+        const val COMPAT_DEEPIN_PACKAGE = "linuxhub-compat-deepin"
+        const val COMPAT_DEEPIN_DEB_SHA256 = "f8509b969d2de9202a96fd0b34d5e354e7b8209d2fd9e9cd989a0b299c783d24"
         /**
          * 我们自己构建的 mutter 46.2（带 WD/Anland 后端）产物。
          *
@@ -427,6 +455,8 @@ class HuskRuntime(
             // "su: System error". LinuxHub calls `su - <user> -c ...` in three
             // places while initialising, so this is on the init path.
             installSuWrappers()
+            installCompatWrappers(copyAsset)
+            installCompatTools(copyAsset)
             installLdconfigWrapper()
             installShadowTools()
             // Keep the V4L2 facade and GStreamer PipeWire plugin at the exact
@@ -853,6 +883,93 @@ class HuskRuntime(
 
     private fun isHuskSuWrapper(file: File): Boolean =
         runCatching { file.length() < 512 && file.readText().contains("husk-su") }.getOrDefault(false)
+
+    /**
+     * 无 root 兼容性的系统集成壳（用户态 shell 脚本，不依赖内核版本）。
+     *
+     * 这个容器里没有 systemd、没有 polkit 守护进程，也没有 utmp/logind，但
+     * 第三方 .deb 的安装链默认它们都在：
+     *  - spark-store 的安装/卸载/更新按钮走 `pkexec /usr/local/bin/ssinstall`
+     *    （以及 pkexec gdebi / pkexec spark-update-tool）→ pkexec 接 husk-su；
+     *  - spark-store 的 postinst/prerm 调 `systemctl daemon-reload/enable/start`
+     *    → systemctl 兼容壳让这些动词成功；
+     *  - postinst 里常见的 invoke-rc.d / deb-systemd-invoke → policy-rc.d=101
+     *    让它们直接跳过启服务并返回成功；
+     *  - ssinstall 用 `who | awk '{print $1}'`（兜底 loginctl）找桌面用户
+     *    → who / loginctl 报出容器里的普通账号（uid 1000）；
+     *  - systemd-detect-virt 报 none，安装脚本走普通主机分支。
+     *
+     * 原发行版文件留在同目录同名 + 后缀（.polkit / .systemd / .util-linux），
+     * 可逆、可对照。每次 ensureInstalled 都核对摘要，dpkg 升级把它们换回原版
+     * 也没关系，下次启动会重新套上。
+     */
+    internal fun installCompatWrappers(copyAsset: (String, File) -> Unit) {
+        val wrappers = listOf(
+            Triple("pkexec", ".polkit", COMPAT_PKEXEC_SHA256),
+            Triple("systemctl", ".systemd", COMPAT_SYSTEMCTL_SHA256),
+            Triple("loginctl", ".systemd", COMPAT_LOGINCTL_SHA256),
+            Triple("systemd-detect-virt", ".systemd", COMPAT_DETECT_VIRT_SHA256),
+            Triple("who", ".util-linux", COMPAT_WHO_SHA256),
+        )
+        wrappers.forEach { (name, suffix, want) ->
+            val dest = File(rootfsDir, "usr/bin/$name")
+            if (!dest.exists() && !isSymlink(dest)) return@forEach
+            if (!isCompatWrapper(dest)) {
+                val stock = File(dest.parentFile, dest.name + suffix)
+                if (!stock.exists()) dest.renameTo(stock)
+            }
+            val current = if (dest.isFile) sha256(dest) else null
+            if (current != want || !dest.canExecute()) {
+                copyAsset("$COMPAT_ASSET_DIR/$name", dest)
+                dest.setReadable(true, false)
+                dest.setExecutable(true, false)
+                check(sha256(dest) == want) {
+                    "compat wrapper mismatch: $name ${sha256(dest)?.take(12)} != ${want.take(12)}"
+                }
+            }
+        }
+        // policy-rc.d 没有发行版原件，直接写在我们自己的路径上。
+        val policy = File(rootfsDir, "usr/sbin/policy-rc.d")
+        if (sha256(policy) != COMPAT_POLICY_RC_D_SHA256) {
+            copyAsset("$COMPAT_ASSET_DIR/policy-rc.d", policy)
+            policy.setReadable(true, false)
+            policy.setExecutable(true, false)
+            check(sha256(policy) == COMPAT_POLICY_RC_D_SHA256) { "compat policy-rc.d mismatch" }
+        }
+    }
+
+    /** 只认我们自己写的壳：短文件头 `#!/bin/sh\n# Husk:`，原版二进制/脚本都不会命中。 */
+    private fun isCompatWrapper(file: File): Boolean = runCatching {
+        file.length() < 4096 && file.readText().startsWith("#!/bin/sh\n# Husk:")
+    }.getOrDefault(false)
+
+    /**
+     * 第三方 .deb 安装链缺了就会"安装失败"的发行版工具，随 APK 资产补齐。
+     *
+     *  - `aria2c` + `libaria2.so.0` + `libssh2.so.1`：spark-store 的 aptss / ss-apt-fast
+     *    在找不到 aria2c 时连 `--dry-run` 都直接退出（"Command not found: aria2c"），
+     *    ssinstall 于是打印"dry-run测试仍然失败，放弃安装"。aria2 本来是 spark-store
+     *    的包依赖，但用 `dpkg -i` 装商店或 apt 没把依赖拉全时它就不在。
+     *  - `notify-send`：spark-store 声明依赖 libnotify-bin，安装脚本与桌面通知都会用。
+     *
+     * 只在镜像里没有这个文件时才补（apt 装过的发行版版本优先，不覆盖、不抢 dpkg 的账）。
+     */
+    internal fun installCompatTools(copyAsset: (String, File) -> Unit) {
+        val tools = listOf(
+            Triple("aria2c", "usr/bin/aria2c", COMPAT_ARIA2C_SHA256),
+            Triple("libaria2.so.0", "usr/lib/aarch64-linux-gnu/libaria2.so.0", COMPAT_LIBARIA2_SHA256),
+            Triple("libssh2.so.1", "usr/lib/aarch64-linux-gnu/libssh2.so.1", COMPAT_LIBSSH2_SHA256),
+            Triple("notify-send", "usr/bin/notify-send", COMPAT_NOTIFY_SEND_SHA256),
+        )
+        tools.forEach { (asset, relativePath, want) ->
+            val dest = File(rootfsDir, relativePath)
+            if (dest.exists() || isSymlink(dest)) return@forEach
+            copyAsset("$COMPAT_ASSET_DIR/$asset", dest)
+            dest.setReadable(true, false)
+            if (relativePath.startsWith("usr/bin/")) dest.setExecutable(true, false)
+            check(sha256(dest) == want) { "compat tool mismatch: $asset" }
+        }
+    }
 
     private fun isHuskLdconfigWrapper(file: File): Boolean =
         runCatching { file.length() < 512 && file.readText().contains("husk-ldconfig") }.getOrDefault(false)

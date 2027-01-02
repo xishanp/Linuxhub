@@ -1,0 +1,33 @@
+#!/bin/sh
+# Husk: no logind.  `list-sessions` reports the container's desktop account so
+# tools that discover the logged-in user through loginctl (spark-store's
+# ssinstall falls back to it when `who` is empty) still get an answer.
+
+verb=
+for a in "$@"; do
+    case "$a" in
+        -*) continue ;;
+        *) verb=$a; break ;;
+    esac
+done
+
+user=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $1; exit}' /etc/passwd 2>/dev/null)
+uid=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $3; exit}' /etc/passwd 2>/dev/null)
+
+case "$verb" in
+    list-sessions)
+        nolegend=
+        for a in "$@"; do
+            [ "$a" = "--no-legend" ] && nolegend=1
+        done
+        [ -n "$nolegend" ] || echo "SESSION  UID USER SEAT  TTY"
+        [ -n "$user" ] && echo "      1 $uid $user seat0 tty1"
+        ;;
+    list-users)
+        echo "   UID USER"
+        [ -n "$user" ] && echo "  $uid $user"
+        ;;
+    *)
+        exit 0
+        ;;
+esac

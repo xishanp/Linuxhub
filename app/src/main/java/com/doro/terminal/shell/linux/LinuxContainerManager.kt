@@ -346,6 +346,7 @@ class LinuxContainerManager(private val context: Context) {
                 installGnomePackages(onProgress)
                 installVendorApps(onProgress)
                 ensureCommonRuntimePackages()
+                ensureDeepinCompatPackage()
                 installFastfetch(onProgress)
                 ensureHuskLibraryPath()
                 finishStep("env")
@@ -633,6 +634,8 @@ class LinuxContainerManager(private val context: Context) {
             ensureAptSources()
             ensureAptPackageLists()
             ensureCommonRuntimePackages()
+            ensureDeepinCompatPackage()
+            ensureCompatPackageHolds()
             ensureDesktopWallpaper()
             installChineseTranslationPolicy()
             removeDeprecatedSparkStore()
@@ -990,9 +993,9 @@ class LinuxContainerManager(private val context: Context) {
     private fun ensureGuestSessionBusAssets() {
         val share = File(paths.rootfsDir, "usr/local/share/linuxhub").apply { mkdirs() }
         val sessionTemplate = File(share, "linuxhub-session-bus.conf.in")
-        if (!sessionTemplate.isFile) {
-            copyAsset("desktop/gnome/linuxhub-session-bus.conf.in", sessionTemplate)
-        }
+        // Always refresh the template: the canonical /run/user/<uid>/bus
+        // listener and its placeholders must match the script that renders it.
+        copyAsset("desktop/gnome/linuxhub-session-bus.conf.in", sessionTemplate)
         sessionTemplate.setReadable(true, false)
     }
 
@@ -1394,6 +1397,60 @@ class LinuxContainerManager(private val context: Context) {
     }
 
     /**
+     * 第三方 .deb 的旧发行版 / Deepin 包名兼容垫片。
+     *
+     * 星火商店里的包按 Deepin 或旧 Ubuntu 打包，声明了一些 Ubuntu 24.04 已改名或
+     * 不存在的依赖名（例如 Deepin 的 `libqt5qml-graphicaleffects`、旧 Qt 的
+     * `qtbase-abi-5-15-8`、旧包名 `libsane` / `libturbojpeg0`）。apt 会把它们当成
+     * 不可满足的依赖并拒绝安装。
+     *
+     * 这里随 APK 带一个 dpkg 虚拟包 linuxhub-compat-deepin：只 Provides 这些名字，
+     * 并 Depends 真正提供同一 ABI/功能的 Ubuntu 24.04 包。它不按应用写特判，也不改
+     * 星火仓库或第三方 .deb；真正缺失的共享库 / Deepin 守护进程不做假映射。
+     * 安装需要联网拉依赖；离线或镜像源暂时不通时不拦住启动，下次启动再试。
+     */
+    private fun ensureDeepinCompatPackage() {
+        if (!paths.rootfsReadyMarker.isFile) return
+        val marker = File(paths.rootfsDir, "var/lib/doro/deepin-compat.version")
+        if (marker.isFile && marker.readText().trim() == DEEPIN_COMPAT_MARKER_VERSION) return
+        synchronized(deepinCompatLock) {
+            if (marker.isFile && marker.readText().trim() == DEEPIN_COMPAT_MARKER_VERSION) return
+            verifyAsset(DEEPIN_COMPAT_ASSET, HuskRuntime.COMPAT_DEEPIN_DEB_SHA256)
+            val packageFile = File(paths.rootfsDir, "tmp/$DEEPIN_COMPAT_FILE")
+            packageFile.parentFile?.mkdirs()
+            copyAsset(DEEPIN_COMPAT_ASSET, packageFile)
+            try {
+                val queryStatus =
+                    "dpkg-query -W -f='${'$'}{Status} ${'$'}{Version}' " +
+                        "${HuskRuntime.COMPAT_DEEPIN_PACKAGE} 2>/dev/null"
+                val wantStatus =
+                    "grep -qx 'install ok installed $DEEPIN_COMPAT_PACKAGE_VERSION'"
+                runAsRoot(
+                    // apt-get 可能因容器里原本就存在的半配置包（如 snapd）在成功
+                    // 装好目标包后仍返回非零；所以不把 apt 的退出码当唯一判据，
+                    // 最终以 dpkg 状态为准，并在日志里留下 apt 输出便于排查。
+                    "if ! $queryStatus | $wantStatus; then " +
+                        "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends " +
+                        "/tmp/$DEEPIN_COMPAT_FILE >/tmp/linuxhub-compat-deepin.apt.log 2>&1 || true; " +
+                        "fi; " +
+                        "$queryStatus | $wantStatus",
+                    "compat-deb-package",
+                    timeoutMs = COMMAND_TIMEOUT_MS,
+                    idleTimeoutMs = COMMAND_IDLE_TIMEOUT_MS,
+                )
+                marker.parentFile?.mkdirs()
+                marker.writeText("$DEEPIN_COMPAT_MARKER_VERSION\n")
+                appendLog("compat-deb: linuxhub-compat-deepin $DEEPIN_COMPAT_PACKAGE_VERSION installed")
+            } catch (e: Exception) {
+                // 离线或镜像源暂时不通：不拦住桌面启动，下次启动再试。
+                appendLog("compat-deb: not installed yet (${e.message})")
+            } finally {
+                packageFile.delete()
+            }
+        }
+    }
+
+    /**
      * Node.js 22 is a self-contained tarball, not an APT upgrade. The Ubuntu
      * 24.04 base keeps its distro nodejs/libnode (Babel's postinst expects
      * them), while `/usr/local/bin` points user-facing `node`/`npm`/`npx` at
@@ -1472,6 +1529,35 @@ class LinuxContainerManager(private val context: Context) {
             sources.setReadable(true, false)
         }
         File(aptDir, "sources.list.d/ubuntu.sources").delete()
+        val prefsDir = File(aptDir, "preferences.d").apply { mkdirs() }
+        val snapPrefs = File(prefsDir, "linuxhub-no-snap.pref")
+        val expectedSnapPrefs = UbuntuAptSources.snapBlockPreferences()
+        if (!snapPrefs.isFile || snapPrefs.readText() != expectedSnapPrefs) {
+            snapPrefs.writeText(expectedSnapPrefs)
+            snapPrefs.setReadable(true, false)
+        }
+        val compatPins = File(prefsDir, "90-linuxhub-compat-pins")
+        val expectedCompatPins = UbuntuAptSources.compatShimPins()
+        if (!compatPins.isFile || compatPins.readText() != expectedCompatPins) {
+            compatPins.writeText(expectedCompatPins)
+            compatPins.setReadable(true, false)
+        }
+    }
+
+    /**
+     * 把被兼容壳接管的发行版包设为 hold：既有防重装兜底，也让 dpkg 状态与
+     * 新镜像一致。幂等；只在每次 APK 更新后的首次维护里跑一次。
+     */
+    private fun ensureCompatPackageHolds() {
+        runCatching {
+            runAsRoot(
+                "apt-mark hold pkexec systemd coreutils >/tmp/linuxhub-compat-holds.log 2>&1 || true; " +
+                    "dpkg-query -W -f='${'$'}{Package} ${'$'}{Status}\n' pkexec systemd coreutils 2>/dev/null",
+                "compat-holds",
+                timeoutMs = 30_000L,
+                idleTimeoutMs = 15_000L,
+            )
+        }.onFailure { appendLog("WARN compat holds: ${it.message}") }
     }
 
     /**
@@ -2260,6 +2346,43 @@ class LinuxContainerManager(private val context: Context) {
             chmod 700 "§XDG_RUNTIME_DIR"
             printf '%s\n' "§§" > "§XDG_RUNTIME_DIR/linuxhub-guest-session.pid"
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games
+            # Standard per-user runtime bridge. A full desktop owns the
+            # canonical /run/user/<uid> bridge; an independent app session may
+            # only claim it when no live desktop/other session holds it, and
+            # otherwise listens on its own private runtime dir bus path.
+            doro_session_uid=§(awk -F: -v u=${q(username)} '§1==u {print §3; exit}' /etc/passwd 2>/dev/null || true)
+            case "§doro_session_uid" in ''|*[!0-9]*) doro_session_uid=§(awk -F: '§3>=1000 && §3<65534 {print §3; exit}' /etc/passwd 2>/dev/null || true) ;; esac
+            case "§doro_session_uid" in ''|*[!0-9]*) doro_session_uid=1000 ;; esac
+            doro_user_run_dir="/run/user/§doro_session_uid"
+            doro_canonical_claim=0
+            if mkdir -p /run/user "§doro_user_run_dir" 2>/dev/null && chmod 755 /run/user 2>/dev/null && chmod 700 "§doro_user_run_dir" 2>/dev/null; then
+              doro_canonical_owner=§(cat "§doro_user_run_dir/.linuxhub-session-owner" 2>/dev/null || true)
+              if [ -z "§doro_canonical_owner" ] || [ "§doro_canonical_owner" = "§XDG_RUNTIME_DIR" ]; then
+                doro_canonical_claim=1
+              elif [ "§doro_canonical_owner" != ${q("/tmp/runtime-$username")} ]; then
+                doro_canonical_claim=1
+                doro_canonical_pid=§(cat "§doro_canonical_owner/linuxhub-session-bus.pid" 2>/dev/null || true)
+                if [ -n "§doro_canonical_pid" ] && kill -0 "§doro_canonical_pid" 2>/dev/null; then
+                  doro_canonical_claim=0
+                elif [ -S "§doro_canonical_owner/wayland-0" ]; then
+                  doro_canonical_claim=0
+                fi
+              fi
+            fi
+            if [ "§doro_canonical_claim" -eq 1 ]; then
+              doro_session_bus_path="§doro_user_run_dir/bus"
+              printf '%s\n' "§XDG_RUNTIME_DIR" > "§doro_user_run_dir/.linuxhub-session-owner" 2>/dev/null || true
+              ln -sfn "../../..§XDG_RUNTIME_DIR/wayland-0" "§doro_user_run_dir/wayland-0" 2>/dev/null || true
+              ln -sfn "../../..§XDG_RUNTIME_DIR/pulse" "§doro_user_run_dir/pulse" 2>/dev/null || true
+            else
+              doro_session_bus_path="§XDG_RUNTIME_DIR/bus"
+            fi
+            printf 'session_bus_path_target=%s canonical_claim=%s uid=%s\n' "§doro_session_bus_path" "§doro_canonical_claim" "§doro_session_uid" >>/tmp/doro-session-dbus.log
+            doro_canonical_release() {
+              if [ "§doro_canonical_claim" -eq 1 ] && [ "§(cat "§doro_user_run_dir/.linuxhub-session-owner" 2>/dev/null || true)" = "§XDG_RUNTIME_DIR" ]; then
+                rm -f "§doro_user_run_dir/bus" "§doro_user_run_dir/wayland-0" "§doro_user_run_dir/pulse" "§doro_user_run_dir/.linuxhub-session-owner"
+              fi
+            }
             export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu
             export XDG_SESSION_TYPE=wayland DESKTOP_SESSION=ubuntu
             doro_guest_data_dir="§XDG_RUNTIME_DIR/linuxhub-guest-data"
@@ -2371,7 +2494,7 @@ class LinuxContainerManager(private val context: Context) {
               doro_lock_owned=1
               printf '%s\n' "§§" > "§doro_session_lock/owner"
             fi
-            trap 'doro_release_session_lock' EXIT
+            trap 'doro_release_session_lock; doro_canonical_release' EXIT
 
             if ! doro_bus_ready; then
               if [ -f "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" ]; then
@@ -2389,11 +2512,13 @@ class LinuxContainerManager(private val context: Context) {
                 fi
               fi
               rm -f "§XDG_RUNTIME_DIR/linuxhub-session-bus.pid" "§XDG_RUNTIME_DIR/linuxhub-session-bus.conf"
+              rm -f "§doro_session_bus_path"
               test -f /usr/local/share/linuxhub/linuxhub-session-bus.conf.in || {
                 printf 'session_bus=config_missing\n' >>/tmp/doro-session-dbus.log
                 exit 1
               }
-              sed "s|@SESSION_BUS_ABSTRACT@|$sessionBusAbstract|g" \
+              sed -e "s|@SESSION_BUS_ABSTRACT@|$sessionBusAbstract|g" \
+                  -e "s|@SESSION_BUS_PATH@|§doro_session_bus_path|g" \
                 /usr/local/share/linuxhub/linuxhub-session-bus.conf.in > "§XDG_RUNTIME_DIR/linuxhub-session-bus.conf" || {
                 printf 'session_bus=config_render_failed\n' >>/tmp/doro-session-dbus.log
                 exit 1
@@ -2428,6 +2553,7 @@ class LinuxContainerManager(private val context: Context) {
               printf 'stage=guest-app-bus-unreachable pid=%s address=%s\n' \
                 "§DBUS_SESSION_BUS_PID" "§DBUS_SESSION_BUS_ADDRESS" >&2
               doro_release_session_lock
+              doro_canonical_release
               trap - EXIT
               exit 1
             fi
@@ -2530,6 +2656,7 @@ class LinuxContainerManager(private val context: Context) {
                 printf 'stage=guest-app-compositor-died\n' >&2
                 [ -S "§XDG_RUNTIME_DIR/wayland-0" ] && echo wayland_socket=yes >&2 || echo wayland_socket=no >&2
                 [ -S ${q(socketPath)} ] && echo wd_socket=yes >&2 || echo wd_socket=no >&2
+                doro_canonical_release
                 exit 1
               fi
             fi
@@ -2571,6 +2698,7 @@ class LinuxContainerManager(private val context: Context) {
               doro_pulse_pid=§(cat "§XDG_RUNTIME_DIR/pulse/pid" 2>/dev/null || true)
               [ -n "§doro_pulse_pid" ] && kill -TERM "§doro_pulse_pid" 2>/dev/null || true
             fi
+            doro_canonical_release
             rm -f "§XDG_RUNTIME_DIR/linuxhub-guest-app.pid" "§XDG_RUNTIME_DIR/linuxhub-guest-session.pid"
             exit 0
         """.trimIndent().replace("§", "$")
@@ -3619,6 +3747,7 @@ val reader = Thread {
         private val runtimeInstallLock = Any()
         private val startupMaintenanceLock = Any()
         private val commonRuntimeLock = Any()
+        private val deepinCompatLock = Any()
         private val installerAssetsLock = Any()
         private val codeBuddyLock = Any()
         private val sudoInstallLock = Any()
@@ -3636,9 +3765,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1532213680L
+        private const val SYSTEM_IMAGE_SIZE = 1545894350L
         private const val SYSTEM_IMAGE_SHA256 =
-            "18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3"
+            "2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3671,6 +3800,11 @@ val reader = Thread {
         private const val COMMON_RUNTIME_MARKER_VERSION =
             "libatomic1-14.2.0-4ubuntu2~24.04.1+xz-5.6.1+really5.4.5-1ubuntu0.4+" +
                 "libdisplay-info1-0.1.1-2build1+node22.11.0+babel7.20.15"
+        private const val DEEPIN_COMPAT_FILE = "linuxhub-compat-deepin.deb"
+        private const val DEEPIN_COMPAT_ASSET =
+            "husk/compat/${HuskRuntime.COMPAT_DEEPIN_DEB}"
+        private const val DEEPIN_COMPAT_PACKAGE_VERSION = "2.0.0"
+        private const val DEEPIN_COMPAT_MARKER_VERSION = "linuxhub-compat-deepin-2.0.0"
         private const val SUDO_PACKAGE_FILE = "sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb"
         private const val SUDO_PACKAGE_ASSET = "offline/sudo/$SUDO_PACKAGE_FILE"
         private const val SUDO_PACKAGE_SHA256 =

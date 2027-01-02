@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-horae"><img alt="Release: Myth-Horae" src="https://img.shields.io/badge/release-Myth-Horae-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 210" src="https://img.shields.io/badge/versionCode-210-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-iris"><img alt="Release: Myth-Iris" src="https://img.shields.io/badge/release-Myth-Iris-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 211" src="https://img.shields.io/badge/versionCode-211-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.59 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.59%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.62 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.62%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.59 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.62 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Horae | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `210` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Iris | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `211` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -85,7 +85,7 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - Multiple windows, workspaces, app grid, desktop icons, drag and drop, two-way clipboard and back gesture.
 - Terminal tabs; tapping anywhere in the terminal raises the keyboard; the tab bar follows the current window. Tab names come first, the close button follows immediately, and the last close button sits next to the plus button; the whole terminal bar animates in and out. The `doro-fetch` welcome card is adapted to narrow phone screens and falls back to plain text when fastfetch is unavailable.
 - File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh; open files with a system app, real image thumbnails, two-pane actions and overlay-glass dialogs.
-- The system layer ships a ~1.53 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
+- The system layer ships a ~1.55 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
 ### Run Android apps (Shizuku) as GNOME window views
 
@@ -161,7 +161,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.59)
+### Runtime mechanisms (Husk 0.0.62)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -226,7 +226,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.59 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.62 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -288,7 +288,7 @@ flowchart TB
 
 The more path- and syscall-heavy the workload, the wider the gap; large sequential I/O is a wash. This round Husk is also faster on fork/exec loops (3.9×; 0.0.57 cut the per-exec fixed cost — same-machine A/B 4.36→2.98 ms/exec — and 0.0.58 keeps it). Per-call cost under Husk 0.0.58 (`stat` 2.51 µs, `open` + `close` 3.69 µs), cold start, `apt-get update` and the full methodology live in the Husk repository's [`docs/BENCHMARKS.md`](https://github.com/xishanp/Husk/blob/main/docs/BENCHMARKS.md).
 
-> Methodology: only same-round numbers are compared; the 0.0.56 / 0.0.57 rounds are retired. This is a single round-robin round (median of 3). husk58 rep 1 had outliers (`find` 943 ms, `grep` 1,442 ms, `git clone` 1,796 ms, `apt-get update` 22,985 ms); medians are used and the raw logs are kept. 0.0.59 only adds the /proc observability surface for the system monitor and does not change the path-layer hot path, so the same 0.0.58 measured baseline applies.
+> Methodology: only same-round numbers are compared; the 0.0.56 / 0.0.57 rounds are retired. This is a single round-robin round (median of 3). husk58 rep 1 had outliers (`find` 943 ms, `grep` 1,442 ms, `git clone` 1,796 ms, `apt-get update` 22,985 ms); medians are used and the raw logs are kept. 0.0.59 only adds the /proc observability surface for the system monitor; 0.0.60 / 0.0.61 add the per-chip GPU environment patch, the rtnetlink interface-flags fix, the Deepin package-name shim and the host-side compatibility layer, and 0.0.62 makes the Husk loader resolve ELF DT_RUNPATH itself (one extra path lookup at library load time); none changes the path-layer hot path, so the same 0.0.58 measured baseline applies.
 
 ## GPU compatibility
 
@@ -351,7 +351,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 - Graphical setup for permissions, Linux user name and password; container creation starts only after the device environment check passes.
 - Six checklist items (system image unpack / desktop environment and apps / login account / CodeBuddy Code CLI / admin rights / GPU path), each showing done, failed, timed out or why; the unpack item reports "unpacked N% · M s elapsed" live.
 - Overall timeout plus a "no output for too long" process watchdog; cancelled or failed installs leave a recoverable state.
-- First initialisation needs about 6 GB free (≈1.53 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
+- First initialisation needs about 6 GB free (≈1.55 GB image carried by the APK + ≈4.3 GB unpacked; wiping an old container frees the previous rootfs first).
 - APK in-place installs keep the rootfs, home directories and existing configuration; runtime assets refresh by loader SHA-256 and asset revision without re-initialisation.
 - APK overwrites also apply a **container delta asset update**: the manifest hash drives only the added / updated / removed entries, without re-unpacking the whole image or re-initialising the rootfs; the completion page shows the number of added, updated and removed entries.
 - First initialisation still unpacks the whole image. The cache warm-up marker is keyed by `ASSET_REVISION`, so a new Husk loader generation goes through the cold-cache first-start notice again.
@@ -413,23 +413,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Horae`
-- Package `com.linuxhub.myth`, versionCode `210`, ARM64 only
-- APK Signature Scheme v3, installer size 1,887,312,723 bytes (about 1.76 GiB)
-- APK SHA-256: 2153596e4759b2376da815683b2227f58fc9e53454f337bcff3a653b68f78287
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Iris`
+- Package `com.linuxhub.myth`, versionCode `211`, ARM64 only
+- APK Signature Scheme v3, installer size 1,902,417,548 bytes (about 1.77 GiB)
+- APK SHA-256: 52b54eaf8b6cabf009c859fb028d341a5a8b754700827823e84720e0403844c9
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.59 (asset revision husk-runtime-0.0.59-20261231-r231)
-Husk loader SHA-256  8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225
+Husk runtime         0.0.62 (asset revision husk-runtime-0.0.62-20270102-r234)
+Husk loader SHA-256  86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: the bundled rootfs runtime-identity remains rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59. The untouched base image is not mislabeled as 0.0.59.
+> Shipping baseline: rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62. The bundled rootfs has been rebaked so the compatibility shims, Qt dependency packages, APT pins/holds and the default dock entry for Software are baked into the image; its runtime-identity still records the 0.0.45 base. Existing containers are not re-extracted; the container-assets delta and APK startup migration bring them to the same state.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.59).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.62).
 
 ## More documentation
 
@@ -455,6 +455,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Horae</strong><br>
+  <strong>LinuxHub · Myth-Iris</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-Horae",
-  "version_code": 210,
+  "release": "Myth-Iris",
+  "version_code": 211,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
-  "sha256": "18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3",
-  "size": 1532213680,
-  "uncompressed_size": 4417314304,
-  "archive_entries": 115364,
+  "sha256": "2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393",
+  "size": 1545894350,
+  "uncompressed_size": 4455786496,
+  "archive_entries": 115619,
   "apt_suites": [
     "noble",
     "noble-updates",
@@ -60,6 +60,16 @@
     "./usr/share/icons/Yaru/256x256/apps/org.gnome.Gedit.png",
     "./usr/share/icons/Yaru/256x256/apps/org.gnome.gedit.png",
     "./usr/share/icons/Yaru/256x256/apps/org.gnome.Tweaks.png",
-    "./usr/share/icons/Yaru/256x256/apps/org.gnome.tweaks.png"
+    "./usr/share/icons/Yaru/256x256/apps/org.gnome.tweaks.png",
+    "./usr/sbin/policy-rc.d",
+    "./usr/bin/aria2c",
+    "./usr/bin/notify-send",
+    "./usr/lib/aarch64-linux-gnu/libaria2.so.0",
+    "./usr/lib/aarch64-linux-gnu/libssh2.so.1",
+    "./etc/apt/preferences.d/linuxhub-no-snap.pref",
+    "./etc/apt/preferences.d/90-linuxhub-compat-pins",
+    "./usr/share/doc/linuxhub-compat-deepin/README",
+    "./var/lib/dpkg/info/linuxhub-compat-deepin.list",
+    "./var/lib/dpkg/info/libqt5core5t64:arm64.list"
   ]
 }

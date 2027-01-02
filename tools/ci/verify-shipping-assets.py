@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import io
 import json
+import lzma
 import re
 import sys
 import tarfile
@@ -59,28 +61,28 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.59" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.62" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*210\b", gradle) is not None,
-            "app versionCode is not 210")
-    require('versionName = "Myth-Horae"' in gradle,
-            "app versionName is not Myth-Horae")
+    require(re.search(r"versionCode\s*=\s*211\b", gradle) is not None,
+            "app versionCode is not 211")
+    require('versionName = "Myth-Iris"' in gradle,
+            "app versionName is not Myth-Iris")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.59"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.59")
+    require('HuskCoreVersion = "0.0.62"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.62")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.59"' in text, "HuskRuntime.VERSION != 0.0.59")
-    require('husk-runtime-0.0.59-20261231-r231' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20261231-r231"' in text,
-            "HuskRuntime asset revision is not 0.0.59")
+    require('const val VERSION = "0.0.62"' in text, "HuskRuntime.VERSION != 0.0.62")
+    require('husk-runtime-0.0.62-20270102-r234' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r234"' in text,
+            "HuskRuntime asset revision is not 0.0.62")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -101,6 +103,74 @@ def check_runtime_assets() -> None:
         describe = sha256_file(path)
         require(describe == match.group(1),
                 f"{filename} sha256 does not match HuskRuntime.{constant}")
+    compat = {
+        "pkexec": "COMPAT_PKEXEC_SHA256",
+        "systemctl": "COMPAT_SYSTEMCTL_SHA256",
+        "loginctl": "COMPAT_LOGINCTL_SHA256",
+        "systemd-detect-virt": "COMPAT_DETECT_VIRT_SHA256",
+        "who": "COMPAT_WHO_SHA256",
+        "policy-rc.d": "COMPAT_POLICY_RC_D_SHA256",
+        "aria2c": "COMPAT_ARIA2C_SHA256",
+        "libaria2.so.0": "COMPAT_LIBARIA2_SHA256",
+        "libssh2.so.1": "COMPAT_LIBSSH2_SHA256",
+        "notify-send": "COMPAT_NOTIFY_SEND_SHA256",
+        "linuxhub-compat-deepin_2.0.0_all.deb": "COMPAT_DEEPIN_DEB_SHA256",
+    }
+    for filename, constant in compat.items():
+        path = ROOT / "app/src/main/assets/husk/compat" / filename
+        require(path.is_file(), f"missing compat asset {filename}")
+        match = re.search(rf"const val {constant}\s*=\s*\"([0-9a-f]{{64}})\"", text)
+        require(match is not None, f"HuskRuntime.{constant} is missing")
+        require(sha256_file(path) == match.group(1),
+                f"{filename} sha256 does not match HuskRuntime.{constant}")
+    check_compat_deb()
+
+
+def read_ar_member(path: Path, wanted: str) -> bytes:
+    """Read one member from a Debian ar archive without external tools."""
+    data = path.read_bytes()
+    require(data.startswith(b"!<arch>\n"), f"{path.name} is not an ar archive")
+    pos = 8
+    while pos + 60 <= len(data):
+        header = data[pos:pos + 60]
+        name = header[:16].decode("ascii", "replace").strip()
+        size_text = header[48:58].decode("ascii", "replace").strip()
+        require(size_text.isdigit(), f"{path.name} has a bad ar member header")
+        size = int(size_text)
+        body = data[pos + 60:pos + 60 + size]
+        if name == wanted:
+            return body
+        pos += 60 + size + (size & 1)
+    fail(f"{path.name} has no {wanted} member")
+
+
+def check_compat_deb() -> None:
+    """The dpkg alias shim must stay generic and ABI-safe, not app-specific."""
+    deb = ROOT / "app/src/main/assets/husk/compat/linuxhub-compat-deepin_2.0.0_all.deb"
+    require(deb.is_file(), "missing linuxhub-compat-deepin_2.0.0_all.deb")
+    require(read_ar_member(deb, "debian-binary").strip() == b"2.0",
+            "compat deb has a bad debian-binary")
+    control_xz = read_ar_member(deb, "control.tar.xz")
+    with tarfile.open(fileobj=io.BytesIO(lzma.decompress(control_xz))) as archive:
+        member = archive.extractfile("./control")
+        require(member is not None, "compat deb control file is unreadable")
+        control = member.read().decode("utf-8")
+    for token in (
+        "Version: 2.0.0",
+        "Provides: libqt5qml-graphicaleffects (= 5.15.13), qtbase-abi-5-15-8 (= 5.15.13), libsane (= 1.2.1), libturbojpeg0 (= 1:2.1.5)",
+        "Depends: qml-module-qtgraphicaleffects, libqt5core5t64, libsane1, libturbojpeg",
+    ):
+        require(token in control, f"compat deb control is missing: {token}")
+    data_xz = read_ar_member(deb, "data.tar.xz")
+    with tarfile.open(fileobj=io.BytesIO(lzma.decompress(data_xz))) as archive:
+        entries = {member.name: member for member in archive.getmembers()}
+    for name in (".", "./usr", "./usr/share", "./usr/share/doc",
+                 "./usr/share/doc/linuxhub-compat-deepin"):
+        member = entries.get(name)
+        require(member is not None and member.isdir(),
+                f"compat deb entry {name} must be a real directory (dpkg rejects non-directory /usr)")
+    readme = entries.get("./usr/share/doc/linuxhub-compat-deepin/README")
+    require(readme is not None and readme.isfile(), "compat deb README is missing")
 
 
 def check_image(lock: dict) -> None:
@@ -156,7 +226,7 @@ def check_image(lock: dict) -> None:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2026-12-30-group-fix-v1" in lines, "bad container delta revision")
+    require("revision\t2027-01-02-husk062-compat-v1" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
@@ -201,8 +271,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Horae", "lock release is not Myth-Horae")
-    require(lock.get("version_code") == 210, "lock version_code is not 210")
+    require(lock.get("release") == "Myth-Iris", "lock release is not Myth-Iris")
+    require(lock.get("version_code") == 211, "lock version_code is not 211")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
@@ -220,7 +290,7 @@ def main() -> int:
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
         print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.59, 10/10 hashes match")
+    print("  APK runtime assets: Husk 0.0.62, 10/10 hashes match")
     delta_count = sum(1 for line in MANIFEST.read_text().splitlines() if line.startswith("file\t"))
     print(f"  container delta: {delta_count}/{delta_count} payloads match manifest")
     return 0

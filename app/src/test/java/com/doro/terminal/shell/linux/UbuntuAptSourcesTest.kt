@@ -17,6 +17,26 @@ class UbuntuAptSourcesTest {
     }
 
     @Test
+    fun blocksSnapdWhichCannotConfigureInTheContainer() {
+        val prefs = UbuntuAptSources.snapBlockPreferences()
+        assertTrue(prefs.contains("Package: snapd gnome-software-plugin-snap"))
+        assertTrue(prefs.contains("Pin: release *"))
+        assertTrue(prefs.contains("Pin-Priority: -1"))
+    }
+
+    @Test
+    fun pinsPackagesWhosePathsAreOwnedByCompatShims() {
+        val pins = UbuntuAptSources.compatShimPins()
+        listOf("pkexec", "systemd", "coreutils").forEach { pkg ->
+            assertTrue(pins.contains("Package: $pkg\n"))
+        }
+        assertTrue(pins.contains("Pin: version 124-2ubuntu1.24.04.4"))
+        assertTrue(pins.contains("Pin: version 255.4-1ubuntu8.18"))
+        assertTrue(pins.contains("Pin: version 9.4-3ubuntu6.1"))
+        assertTrue(pins.contains("Pin-Priority: 1001"))
+    }
+
+    @Test
     fun declaresTheCompleteAptListSetForAllFourSuites() {
         val files = UbuntuAptSources.expectedListFiles()
         assertEquals(20, files.size)

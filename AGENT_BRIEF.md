@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-31（Myth-Horae 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
+> 最后核对：2026-12-31（Myth-Iris 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,8 +33,8 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 210`，`versionName = Myth-Horae`（当前发布版）
-- 运行时 `Husk 0.0.59`：loader `8c01dc1e5b13…`（= `HuskRuntime.LOADER_SHA256`），资产修订 `husk-runtime-0.0.59-20261231-r231`
+- `applicationId = com.linuxhub.myth`，`versionCode = 211`，`versionName = Myth-Iris`（当前发布版）
+- 运行时 `Husk 0.0.62`：loader `86aadaaf75f2…`（= `HuskRuntime.LOADER_SHA256`），资产修订 `husk-runtime-0.0.62-20270102-r234`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
 
@@ -81,7 +81,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ### 2.6 发布 / 上传（血泪）
 
-- 当前正式版本：`Myth-Horae` / `versionCode 210`，tag `myth-horae`，运行时 Husk `0.0.59`、HuskWD `1.0.0`。
+- 当前正式版本：`Myth-Iris` / `versionCode 211`，tag `myth-iris`，运行时 Husk `0.0.62`、HuskWD `1.0.0`。
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
 - 当前约 1.89 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
@@ -89,17 +89,17 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
   `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --upload-file <apk> "https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>"`
 - rootfs 资产**不可压**（gzip 1.00×），别想靠压缩绕开限制
 - **每次 Release 必须多挂一个 `update.json`**（app 的自动检查更新只认它；缺了就不弹窗、静默失败）：
-  `{"versionCode":210,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`
+  `{"versionCode":211,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`
   `versionCode` 必须比上一版大；`apk` 与上传的 APK 资产文件名一致时 app 会自己拼下载直链；`notes` 只写 1–2 句（弹窗最多显示 4 行）
 
 ---
 
 ## 3. 不许动的地方（红线）
 
-- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.53 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
-- 签名配置（`~/.lotusai/signing/`）与 `versionCode 210 / Myth-Horae`
+- `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.55 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
+- 签名配置（`~/.lotusai/signing/`）与 `versionCode 211 / Myth-Iris`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
-- Husk 0.0.59 的版本号（当前配套 HuskWD 1.0.0）
+- Husk 0.0.62 的版本号（当前配套 HuskWD 1.0.0）
 - PRoot / X11 时代的包袱**不要带回来**：`fake_id0`、路径重写、`ashmem → memfd`、`LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 探测、"每个应用自己挑渲染器"的启动包装
 - `docs/research/` 下的东西不进仓库（gitignore），但**总账在本地、必须读**
 
@@ -170,7 +170,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 - Electron（VS Code / Claude Desktop）与 Chromium 系可启动出窗口
 
 **未验证 / 未修**
-- `/etc/husk/runtime-identity` 的镜像基线为 `0.0.45`；运行时层由 APK overlay 写入 `0.0.59`，不再按 `0.0.37` 旧残留描述
+- `/etc/husk/runtime-identity` 的镜像基线为 `0.0.45`；运行时层由 APK overlay 写入 `0.0.62`，不再按 `0.0.37` 旧残留描述
 - 16 KiB / 64 KiB 页设备（只在 QEMU 验证过）
 - 5.1×（2026-12-03 的历史数字）**同机未复现**
 - guest 里 apt 版 `adb` 连**宿主 adbd** 握手失败（原因未查清）

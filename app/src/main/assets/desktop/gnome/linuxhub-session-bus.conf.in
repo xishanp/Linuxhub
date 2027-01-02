@@ -8,12 +8,17 @@
     identity the peer reports (NR_FAKE_UID/GID), so socket-credential
     authentication names every client - which is what lets polkitd, gvfs and
     the accessibility bus tell users apart. ANONYMOUS stays as the fallback so
-    a client whose identity cannot be resolved still connects. An abstract
-    socket is used so the bus lifetime follows the daemon instead of a pathname
-    that desktop cleanup services can unlink.
+    a client whose identity cannot be resolved still connects. The abstract
+    socket keeps the bus alive across cleanup services that unlink pathnames,
+    while the canonical per-user path keeps the standard Linux ABI working for
+    programs started with a scrubbed environment (pkexec, sudo -u, installer
+    scripts): those look for /run/user/<uid>/bus. The path listener is rendered
+    per session; a session that does not own the canonical path listens on its
+    own private runtime directory instead.
   -->
   <type>session</type>
   <listen>unix:abstract=@SESSION_BUS_ABSTRACT@</listen>
+  <listen>unix:path=@SESSION_BUS_PATH@</listen>
   <auth>EXTERNAL</auth>
   <auth>ANONYMOUS</auth>
   <allow_anonymous/>

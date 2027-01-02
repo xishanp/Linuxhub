@@ -49,6 +49,43 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun bridgesCanonicalPerUserRuntimeDirectory() {
+        val template = File("src/main/assets/desktop/gnome/linuxhub-session-bus.conf.in").readText()
+        assertTrue(template.contains("<listen>unix:abstract=@SESSION_BUS_ABSTRACT@</listen>"))
+        assertTrue(template.contains("<listen>unix:path=@SESSION_BUS_PATH@</listen>"))
+
+        val session = GnomeDesktopCompatibility.sessionScript(":0", "husk", GpuRenderMode.PANVK)
+        assertTrue(session.contains("doro_session_uid=\$(awk -F: -v u='husk'"))
+        assertTrue(session.contains("doro_user_run_dir=\"/run/user/\$doro_session_uid\""))
+        assertTrue(session.contains("doro_session_bus_path=\"\$doro_user_run_dir/bus\""))
+        assertTrue(session.contains("mkdir -p /run/user \"\$doro_user_run_dir\""))
+        assertTrue(session.contains(".linuxhub-session-owner"))
+        assertTrue(session.contains("ln -sfn \"../../..\$XDG_RUNTIME_DIR/wayland-0\" \"\$doro_user_run_dir/wayland-0\""))
+        assertTrue(session.contains("ln -sfn \"../../..\$XDG_RUNTIME_DIR/pulse\" \"\$doro_user_run_dir/pulse\""))
+        assertTrue(session.contains("rm -f \"\$doro_session_bus_path\""))
+        assertTrue(session.contains("s|@SESSION_BUS_PATH@|\$doro_session_bus_path|g"))
+        assertTrue(session.contains("session_bus_path=ready path=%s"))
+        assertTrue(session.contains("session_bus_path=unreachable path=%s"))
+
+        val stop = GnomeDesktopCompatibility.stopScript("husk")
+        assertTrue(stop.contains("doro_stop_uid=\$(awk -F: -v u='husk'"))
+        assertTrue(stop.contains(".linuxhub-session-owner"))
+        assertTrue(stop.contains("[ \"\$doro_owner\" = '/tmp/runtime-husk' ]"))
+        assertTrue(stop.contains("rm -f \"\$doro_user_run_dir/bus\" \"\$doro_user_run_dir/wayland-0\""))
+    }
+
+    @Test
+    fun startsPolkitdAsGuestRootAndVerifiesBusOwner() {
+        val services = GnomeDesktopCompatibility.systemServicesScript()
+        assertTrue(services.contains("NameHasOwner string:org.freedesktop.PolicyKit1"))
+        assertTrue(services.contains("NR_FAKE_UID=0 NR_FAKE_GID=0 /usr/lib/polkit-1/polkitd --no-debug"))
+        assertTrue(services.contains("polkitd=ready owner=org.freedesktop.PolicyKit1"))
+        assertTrue(services.contains("polkitd=unavailable owner=missing"))
+        assertTrue(services.contains("/tmp/doro-polkitd-status.log"))
+        assertFalse(services.contains("pgrep -x polkitd"))
+    }
+
+    @Test
     fun doesNotAdvertiseLogindWithoutADbusOwner() {
         val services = GnomeDesktopCompatibility.systemServicesScript()
         assertTrue(services.contains("org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1"))
@@ -70,6 +107,7 @@ class GnomeDesktopCompatibilityTest {
     fun generatedLaunchScriptsAreValidPosixShell() {
         assertShellSyntax(GnomeDesktopCompatibility.systemServicesScript())
         assertShellSyntax(GnomeDesktopCompatibility.sessionScript(":0", "doro", GpuRenderMode.SOFTWARE))
+        assertShellSyntax(GnomeDesktopCompatibility.stopScript("doro"))
     }
 
     @Test

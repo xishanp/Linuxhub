@@ -1,0 +1,17 @@
+#!/bin/sh
+# Husk: the guest is not a systemd-managed VM or container.  Answer the way a
+# bare-metal host does, so installers take their ordinary path instead of
+# treating the environment as a namespace-less container.
+case " $* " in
+    *" --list "*|*" -l "*)
+        echo "none"
+        exit 0
+        ;;
+esac
+for a in "$@"; do
+    case "$a" in
+        --quiet|-q) exit 1 ;;
+    esac
+done
+echo none
+exit 1

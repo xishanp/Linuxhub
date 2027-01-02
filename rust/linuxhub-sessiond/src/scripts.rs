@@ -100,13 +100,49 @@ pub fn system_services_script() -> String {
              printf 'logind=unavailable stale_seats=removed logind_features=disabled\n'
                  >>/tmp/doro-logind-capability.log;
          fi;
+         doro_polkit_owner() {
+             dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply
+                 / org.freedesktop.DBus.NameHasOwner string:org.freedesktop.PolicyKit1 2>/dev/null |
+                 grep -q 'boolean true';
+         };
          if [ -x /usr/lib/polkit-1/polkitd ]; then
-             if ! pgrep -x polkitd >/dev/null 2>&1; then
-                 /usr/lib/polkit-1/polkitd --no-debug >/tmp/doro-polkitd.log 2>&1 &
+             if ! doro_polkit_owner; then
+                 pkill -x polkitd 2>/dev/null || true;
+                 NR_FAKE_UID=0 NR_FAKE_GID=0 /usr/lib/polkit-1/polkitd --no-debug
+                     >/tmp/doro-polkitd.log 2>&1 &
+                 doro_polkit_try=0;
+                 while [ "$doro_polkit_try" -lt 30 ]; do
+                     if doro_polkit_owner; then break; fi;
+                     doro_polkit_try=$((doro_polkit_try + 1)); sleep 0.1;
+                 done;
              fi;
+             if doro_polkit_owner; then
+                 printf 'polkitd=ready owner=org.freedesktop.PolicyKit1\n'
+                     >>/tmp/doro-polkitd-status.log;
+             else
+                 printf 'polkitd=unavailable owner=missing\n'
+                     >>/tmp/doro-polkitd-status.log;
+             fi;
+         else
+             printf 'polkitd=missing binary=/usr/lib/polkit-1/polkitd\n'
+                 >>/tmp/doro-polkitd-status.log;
          fi"#,
     );
     compact_shell(script)
+}
+
+/// Resolve a guest account's numeric uid from `/etc/passwd`.
+///
+/// Scripts may run as the guest user (desktop session) or as the guest root
+/// identity (stop/cleanup via `runAsRoot`), so `id -u` is not authoritative.
+/// The passwd lookup works for both and never hardcodes the first account.
+fn uid_lookup_snippet(username: &str, var: &str) -> String {
+    let user = shell_quote(username);
+    format!(
+        "{var}=$(awk -F: -v u={user} '$1==u {{print $3; exit}}' /etc/passwd 2>/dev/null || true); \
+         case \"${var}\" in ''|*[!0-9]*) {var}=$(awk -F: '$3>=1000 && $3<65534 {{print $3; exit}}' /etc/passwd 2>/dev/null || true);; esac; \
+         case \"${var}\" in ''|*[!0-9]*) {var}=1000;; esac; "
+    )
 }
 
 pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> String {
@@ -132,6 +168,22 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
     script.push_str(&shell_quote(SYSTEM_BUS_ADDRESS));
     script.push_str(
         "; export GDK_BACKEND=x11 CLUTTER_BACKEND=x11 MUTTER_DEBUG_FORCE_KMS_MODE=0 MESA_NO_ERROR=1; ",
+    );
+    // Standard per-user runtime bridge: programs that drop the session
+    // environment (pkexec, sudo -u, installer scripts) discover the session
+    // bus and compositor under /run/user/<uid>. The canonical path listener is
+    // added to the bus config; wayland-0 and pulse are relative symlinks into
+    // the real runtime directory so they also resolve across the guest root.
+    script.push_str(&uid_lookup_snippet(username, "doro_session_uid"));
+    script.push_str(
+        r#"doro_user_run_dir="/run/user/$doro_session_uid";
+         doro_session_bus_path="$doro_user_run_dir/bus";
+         mkdir -p /run/user "$doro_user_run_dir" 2>/dev/null || true;
+         chmod 755 /run/user 2>/dev/null || true;
+         chmod 700 "$doro_user_run_dir" 2>/dev/null || true;
+         printf '%s\n' "$XDG_RUNTIME_DIR" > "$doro_user_run_dir/.linuxhub-session-owner" 2>/dev/null || true;
+         ln -sfn "../../..$XDG_RUNTIME_DIR/wayland-0" "$doro_user_run_dir/wayland-0" 2>/dev/null || true;
+         ln -sfn "../../..$XDG_RUNTIME_DIR/pulse" "$doro_user_run_dir/pulse" 2>/dev/null || true; "#,
     );
     script.push_str(&gpu_environment(gpu_mode));
     script.push_str("export doro_session_bus_abstract=");
@@ -216,12 +268,14 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
              fi;
              rm -f "$XDG_RUNTIME_DIR/linuxhub-session-bus"
                  "$XDG_RUNTIME_DIR/linuxhub-session-bus.pid";
+             rm -f "$doro_session_bus_path";
              test -f "#,
     );
     script.push_str(&shell_quote(SESSION_BUS_CONFIG_TEMPLATE));
     script.push_str(
         r#" || { printf 'session_bus=config_missing\n' >>/tmp/doro-session-dbus.log; exit 1; };
-             sed "s|@SESSION_BUS_ABSTRACT@|$doro_session_bus_abstract|g" "#,
+             sed -e "s|@SESSION_BUS_ABSTRACT@|$doro_session_bus_abstract|g"
+                 -e "s|@SESSION_BUS_PATH@|$doro_session_bus_path|g" "#,
     );
     script.push_str(&shell_quote(SESSION_BUS_CONFIG_TEMPLATE));
     script.push_str(
@@ -246,6 +300,14 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
          export DBUS_SESSION_BUS_PID=$(cat "$XDG_RUNTIME_DIR/linuxhub-session-bus.pid" 2>/dev/null || true);
          printf 'session_bus=ready pid=%s address=%s\n'
              "$DBUS_SESSION_BUS_PID" "$DBUS_SESSION_BUS_ADDRESS" >>/tmp/doro-session-dbus.log;
+         if dbus-send --bus="unix:path=$doro_session_bus_path" --dest=org.freedesktop.DBus
+             --type=method_call --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1; then
+             printf 'session_bus_path=ready path=%s\n' "$doro_session_bus_path"
+                 >>/tmp/doro-session-dbus.log;
+         else
+             printf 'session_bus_path=unreachable path=%s\n' "$doro_session_bus_path"
+                 >>/tmp/doro-session-dbus.log;
+         fi;
          doro_release_session_lock; trap - EXIT; "#,
     );
     let user = shell_quote(username);
@@ -315,7 +377,10 @@ pub fn session_script(display: &str, username: &str, gpu_mode: GpuMode) -> Strin
 
 pub fn stop_script(username: &str) -> String {
     let user = shell_quote(username);
-    let runtime = shell_quote(&format!("/tmp/runtime-{username}"));
+    let runtime_dir = format!("/tmp/runtime-{username}");
+    let runtime = shell_quote(&runtime_dir);
+    let runtime_quoted = shell_quote(&runtime_dir);
+    let uid_lookup = uid_lookup_snippet(username, "doro_stop_uid");
     format!(
         "XDG_RUNTIME_DIR={runtime} /usr/local/bin/husk-media-session stop 2>/dev/null || true; \
          pkill -TERM -u {user} -x gnome-shell 2>/dev/null || true; \
@@ -345,7 +410,13 @@ pub fn stop_script(username: &str) -> String {
          {runtime}/linuxhub-session-bus.conf {runtime}/linuxhub-session-bus.pid \
          {runtime}/husk-media-pipewire.pid {runtime}/husk-media-wireplumber.pid \
          {runtime}/pipewire-0 {runtime}/pipewire-0.lock \
-         {runtime}/pipewire-0-manager {runtime}/pipewire-0-manager.lock"
+         {runtime}/pipewire-0-manager {runtime}/pipewire-0-manager.lock; \
+         {uid_lookup} doro_user_run_dir=\"/run/user/$doro_stop_uid\"; \
+         doro_owner=$(cat \"$doro_user_run_dir/.linuxhub-session-owner\" 2>/dev/null || true); \
+         if [ -z \"$doro_owner\" ] || [ \"$doro_owner\" = {runtime_quoted} ]; then \
+         rm -f \"$doro_user_run_dir/bus\" \"$doro_user_run_dir/wayland-0\" \
+         \"$doro_user_run_dir/pulse\" \"$doro_user_run_dir/.linuxhub-session-owner\"; \
+         fi"
     )
 }
 
@@ -564,6 +635,56 @@ mod tests {
         assert!(script.contains("session_bus=reuse"));
         assert!(script.contains("kill -TERM \"$doro_old_session_pid\""));
         assert!(!script.contains("pkill -9 -x dbus-daemon"));
+    }
+
+    #[test]
+    fn session_bridges_canonical_per_user_runtime_dir() {
+        let script = session_script(":0", "husk", GpuMode::Panvk);
+        let template =
+            include_str!("../../../app/src/main/assets/desktop/gnome/linuxhub-session-bus.conf.in");
+        assert!(template.contains("<listen>unix:abstract=@SESSION_BUS_ABSTRACT@</listen>"));
+        assert!(template.contains("<listen>unix:path=@SESSION_BUS_PATH@</listen>"));
+        assert!(script.contains("doro_session_uid=$(awk -F: -v u='husk'"));
+        assert!(script.contains("doro_user_run_dir=\"/run/user/$doro_session_uid\""));
+        assert!(script.contains("doro_session_bus_path=\"$doro_user_run_dir/bus\""));
+        assert!(script.contains("mkdir -p /run/user \"$doro_user_run_dir\""));
+        assert!(script.contains(".linuxhub-session-owner"));
+        assert!(script.contains(
+            "ln -sfn \"../../..$XDG_RUNTIME_DIR/wayland-0\" \"$doro_user_run_dir/wayland-0\""
+        ));
+        assert!(
+            script.contains(
+                "ln -sfn \"../../..$XDG_RUNTIME_DIR/pulse\" \"$doro_user_run_dir/pulse\""
+            )
+        );
+        assert!(script.contains("rm -f \"$doro_session_bus_path\""));
+        assert!(script.contains("-e \"s|@SESSION_BUS_PATH@|$doro_session_bus_path|g\""));
+        assert!(script.contains("session_bus_path=ready path=%s"));
+        assert!(script.contains("session_bus_path=unreachable path=%s"));
+    }
+
+    #[test]
+    fn stop_script_removes_only_owned_canonical_bridge() {
+        let script = stop_script("husk");
+        assert!(script.contains("doro_stop_uid=$(awk -F: -v u='husk'"));
+        assert!(script.contains(".linuxhub-session-owner"));
+        assert!(script.contains("[ \"$doro_owner\" = '/tmp/runtime-husk' ]"));
+        assert!(
+            script.contains("rm -f \"$doro_user_run_dir/bus\" \"$doro_user_run_dir/wayland-0\"")
+        );
+    }
+
+    #[test]
+    fn system_services_verify_polkitd_owner_as_root() {
+        let script = system_services_script();
+        assert!(script.contains("NameHasOwner string:org.freedesktop.PolicyKit1"));
+        assert!(
+            script.contains("NR_FAKE_UID=0 NR_FAKE_GID=0 /usr/lib/polkit-1/polkitd --no-debug")
+        );
+        assert!(script.contains("polkitd=ready owner=org.freedesktop.PolicyKit1"));
+        assert!(script.contains("polkitd=unavailable"));
+        assert!(script.contains("/tmp/doro-polkitd-status.log"));
+        assert!(!script.contains("pgrep -x polkitd"));
     }
 
     #[test]

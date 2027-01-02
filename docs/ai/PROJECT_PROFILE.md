@@ -23,15 +23,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Horae |
+| GNOME release name | Myth-Iris |
 | `versionCode` | 210 |
-| Current public APK | LinuxHub-Myth-Horae.apk, 1,887,312,723 bytes |
-| APK SHA-256 | `2153596e4759b2376da815683b2227f58fc9e53454f337bcff3a653b68f78287` |
-| Runtime | Husk 0.0.59 from the APK runtime overlay (asset revision `husk-runtime-0.0.59-20261231-r231`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.59 |
+| Current public APK | LinuxHub-Myth-Iris.apk, 1,902,417,548 bytes |
+| APK SHA-256 | `52b54eaf8b6cabf009c859fb028d341a5a8b754700827823e84720e0403844c9` |
+| Runtime | Husk 0.0.62 from the APK runtime overlay (asset revision `husk-runtime-0.0.62-20270102-r234`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,532,213,680 bytes, SHA-256 `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3` |
-| Husk loader SHA-256 | `8c01dc1e5b13ec2a69549a25cfa5f351d34b6986d3eefa2059bad79f3cb8c225` |
+| System image | `rootfs-gnome-arm64.bin`, 1,545,894,350 bytes, SHA-256 `2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393` |
+| Husk loader SHA-256 | `86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
