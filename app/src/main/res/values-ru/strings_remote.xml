@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_https_start_failed">Не удалось запустить HTTPS: %1$s</string>
+    <string name="remote_service_started">Служба запущена на HTTP:%1$d%2$s, код привязки %3$s</string>
+    <string name="remote_service_stopped">Служба остановлена</string>
+    <string name="remote_audio_output_computer">Вывод звука: динамики компьютера</string>
+    <string name="remote_audio_output_phone">Вывод звука: динамик телефона</string>
+    <string name="remote_port_unavailable">Порт %1$d недоступен: %2$s</string>
+    <string name="remote_ports_busy">Все порты 8080-8089 заняты</string>
+    <string name="remote_https_port_unavailable">HTTPS-порт %1$d недоступен: %2$s</string>
+    <string name="remote_https_ports_busy">Все порты 8443-8452 заняты</string>
+    <string name="remote_accept_failed">Не удалось принять подключение: %1$s</string>
+    <string name="remote_local_takeover">Локальный рабочий стол перехватил кольцо вывода; снова подключаю удалённый показ</string>
+    <string name="remote_videoloop_entered">videoLoop запущен</string>
+    <string name="remote_videoloop_waiting">videoLoop ожидает клиента</string>
+    <string name="remote_videoloop_client">videoLoop получил клиента, subscriber=%1$d</string>
+    <string name="remote_videoloop_state">videoLoop состояние рабочего стола=%1$dx%2$d размер кодирования=%3$dx%4$d</string>
+    <string name="remote_videoloop_start_encoder">videoLoop запускает кодировщик %1$dx%2$d</string>
+    <string name="remote_stale_encoder_discarded">Размер окна изменился при запуске; отбрасываю устаревший кодировщик %1$dx%2$d</string>
+    <string name="remote_videoloop_encoder_started">videoLoop: кодировщик запущен, подключаю Surface</string>
+    <string name="remote_encoder_stale_reattach">Размер окна изменился при подключении Surface; пересоздаю кодировщик %1$dx%2$d</string>
+    <string name="remote_videoloop_surface_attached">videoLoop: вызов подключения удалённого Surface вернулся</string>
+    <string name="remote_encoder_ready">Аппаратный кодировщик H.264 готов %1$dx%2$d, %3$s / %4$d FPS / CBR</string>
+    <string name="remote_encoder_exited">Кодировщик H.264 завершил работу; перезапуск</string>
+    <string name="remote_encoder_start_failed">Не удалось запустить кодировщик H.264: %1$s</string>
+    <string name="remote_webcodecs_config">Конфигурация WebCodecs %1$s %2$dx%3$d</string>
+    <string name="remote_first_frame_encoded">Первый кадр H.264 закодирован: %1$d байт, ключевой=%2$s</string>
+    <string name="remote_write_stuck">Удалённая передача зависла на %1$d мс; отключаю клиента (страница переподключится автоматически)</string>
+    <string name="remote_input_host_channel">Удалённый ввод: хост напрямую подключён к каналу ввода WD</string>
+    <string name="remote_bad_pairing_code">Неверный код привязки</string>
+    <string name="remote_png_capture_removed">Захват экрана в PNG удалён; используйте H.264-поток через WebSocket /stream</string>
+    <string name="remote_invalid_json">Некорректный JSON</string>
+    <string name="remote_client_error">Ошибка клиента: %1$s</string>
+    <string name="remote_page_connected_cached">Страница подключена; отправляю кэшированный первый кадр H.264 (%1$d байт)</string>
+    <string name="remote_page_connected_waiting">Страница подключена; ожидаю ключевой кадр H.264</string>
+    <string name="remote_h264_disconnected">Поток H.264 отключён: %1$s</string>
+    <string name="remote_audio_disconnected">Аудиопоток отключён: %1$s</string>
+    <string name="remote_request_key_frame">Запрос ключевого кадра H.264</string>
+    <string name="remote_page_no_stamp">Скрипт страницы без метки версии (старый пакет); обновите страницу вручную</string>
+    <string name="remote_page_old_script">Скрипт страницы устарел (клиент %1$s / сервер %2$s); отправляю команду перезагрузки</string>
+    <string name="remote_page_script_same">Версия скрипта страницы совпадает: %1$s</string>
+    <string name="remote_page_need_key">Страница запросила повторную отправку конфигурации и ключевого кадра</string>
+    <string name="remote_input_unmapped">Событие ввода не сопоставлено: %1$s</string>
+    <string name="remote_window_too_small">Окно страницы %1$dx%2$d меньше минимального удалённого размера; оставляю текущий размер кодирования</string>
+    <string name="remote_page_window_label">Окно страницы %1$dx%2$d</string>
+    <string name="remote_switch_remote_view">%1$s; переключаю удалённый вид на %2$dx%3$d</string>
+    <string name="remote_http_header_too_long">Слишком длинный заголовок HTTP-запроса</string>
+    <string name="remote_websocket_frame_too_large">Слишком большой кадр WebSocket</string>
+    <string name="remote_thread_state">Состояние потоков present=%1$d→%2$d encOut=%3$d→%4$d videoLoop=%5$d→%6$d threads=%7$d flow=%8$s</string>
+    <string name="remote_encoder_already_started">Кодировщик уже запущен</string>
+    <string name="remote_key_frame_failed">Не удалось запросить ключевой кадр: %1$s</string>
+    <string name="remote_h264_encode_failed">Ошибка кодирования H.264: %1$s</string>
+    <string name="remote_drop_input_unsupported">Кодировщик не поддерживает drop-input-frames: %1$s</string>
+    <string name="remote_bitrate_failed">Не удалось динамически изменить битрейт: %1$d</string>
+</resources>

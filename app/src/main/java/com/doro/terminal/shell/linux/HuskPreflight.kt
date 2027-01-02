@@ -3,6 +3,8 @@ package com.doro.terminal.shell.linux
 import android.app.ActivityManager
 import android.content.Context
 import android.os.StatFs
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -59,25 +61,58 @@ internal object HuskPreflight {
             val finished = process.waitFor(4, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                Item("husk 载入器", "执行超时（4s 没有返回）", State.FAIL, blocking = true)
+                Item(
+                    tr(R.string.models_preflight_loader_title),
+                    tr(R.string.models_preflight_loader_timeout),
+                    State.FAIL,
+                    blocking = true,
+                )
             } else {
                 val code = process.exitValue()
                 when {
-                    code in 0..125 -> Item("husk 载入器", "可以执行（退出码 $code）", State.OK)
+                    code in 0..125 -> Item(
+                        tr(R.string.models_preflight_loader_title),
+                        tr(R.string.models_preflight_loader_ok, code),
+                        State.OK,
+                    )
                     code == 126 || code == 127 ->
-                        Item("husk 载入器", "系统拒绝执行 ELF（退出码 $code）：W^X 或 SELinux 拦截", State.FAIL, blocking = true)
+                        Item(
+                            tr(R.string.models_preflight_loader_title),
+                            tr(R.string.models_preflight_loader_blocked, code),
+                            State.FAIL,
+                            blocking = true,
+                        )
                     code == 132 ->
-                        Item("husk 载入器", "CPU 或内核页大小不兼容（SIGILL）", State.FAIL, blocking = true)
+                        Item(
+                            tr(R.string.models_preflight_loader_title),
+                            tr(R.string.models_preflight_loader_sigill),
+                            State.FAIL,
+                            blocking = true,
+                        )
                     code == 139 ->
-                        Item("husk 载入器", "载入器崩溃（SIGSEGV）", State.FAIL, blocking = true)
+                        Item(
+                            tr(R.string.models_preflight_loader_title),
+                            tr(R.string.models_preflight_loader_sigsegv),
+                            State.FAIL,
+                            blocking = true,
+                        )
                     else ->
-                        Item("husk 载入器", "异常退出（码 $code）", State.FAIL, blocking = true)
+                        Item(
+                            tr(R.string.models_preflight_loader_title),
+                            tr(R.string.models_preflight_loader_exit, code),
+                            State.FAIL,
+                            blocking = true,
+                        )
                 }
             }
         } catch (t: Throwable) {
             Item(
-                "husk 载入器",
-                "起不来：${t.javaClass.simpleName} ${t.message ?: ""}".trim(),
+                tr(R.string.models_preflight_loader_title),
+                tr(
+                    R.string.models_preflight_loader_start_failed,
+                    t.javaClass.simpleName,
+                    t.message ?: "",
+                ).trim(),
                 State.FAIL,
                 blocking = true,
             )
@@ -89,11 +124,15 @@ internal object HuskPreflight {
         val free = stat.availableBytes
         val gb = free.toDouble() / (1024.0 * 1024.0 * 1024.0)
         return if (free >= REQUIRED_FREE_BYTES) {
-            Item("可用空间", "%.1f GB 可用".format(gb), State.OK)
+            Item(
+                tr(R.string.models_preflight_storage_title),
+                tr(R.string.models_preflight_storage_ok, gb),
+                State.OK,
+            )
         } else {
             Item(
-                "可用空间",
-                "只有 %.1f GB，至少需要 6 GB".format(gb),
+                tr(R.string.models_preflight_storage_title),
+                tr(R.string.models_preflight_storage_low, gb),
                 State.FAIL,
                 blocking = true,
             )
@@ -106,9 +145,17 @@ internal object HuskPreflight {
         manager.getMemoryInfo(info)
         val gb = info.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)
         return if (info.totalMem >= MIN_TOTAL_RAM) {
-            Item("内存", "%.1f GB".format(gb), State.OK)
+            Item(
+                tr(R.string.models_preflight_memory_title),
+                tr(R.string.models_preflight_memory_value, gb),
+                State.OK,
+            )
         } else {
-            Item("内存", "只有 %.1f GB，桌面会明显变慢".format(gb), State.WARN)
+            Item(
+                tr(R.string.models_preflight_memory_title),
+                tr(R.string.models_preflight_memory_low, gb),
+                State.WARN,
+            )
         }
     }
 }

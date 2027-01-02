@@ -4,7 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import com.doro.terminal.shell.TestL10n
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -13,6 +16,16 @@ import java.io.InputStream
 import java.nio.file.Files
 
 class TarGzExtractorTest {
+    @Before
+    fun setUpL10n() {
+        TestL10n.install()
+    }
+
+    @After
+    fun tearDownL10n() {
+        TestL10n.uninstall()
+    }
+
     @Test
     fun symbolicLinksAreCreatedThroughTheConfiguredOperations() {
         val destination = Files.createTempDirectory("linuxhub-tar-symlink").toFile()

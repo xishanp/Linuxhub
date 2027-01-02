@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.L10n
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.desktop.RemoteDesktopServer
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +74,7 @@ private data class RemoteResources(
     val totalMemory: Long = 0L,
     val availableStorage: Long = 0L,
     val totalStorage: Long = 0L,
-    val network: String = "读取中",
+    val network: String = tr(R.string.conn_reading),
     val networkAvailable: Boolean = false,
     val desktop: LinuxHubDesktopSession.Status? = null,
 )
@@ -131,15 +134,16 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
     }
 
     val code = status.pairingCode.orEmpty()
-    val lanHost = status.lanAddress ?: "手机 IP"
+    val lang = L10n.resolveLanguage(context).substringBefore('-').let { if (it == "zh") "zh" else it }
+    val lanHost = status.lanAddress ?: tr(R.string.conn_phone_ip)
     val httpsPort = status.httpsPort?.toString() ?: "…"
     val lanUrl = if (status.running && status.lanAddress != null && status.httpsPort != null) {
-        "https://$lanHost:$httpsPort/?code=$code"
+        "https://$lanHost:$httpsPort/?code=$code&lang=$lang"
     } else {
-        "启动服务后生成手机局域网地址"
+        tr(R.string.conn_lan_address_pending)
     }
     val usbOneClick = if (status.running && status.httpsPort != null && code.isNotBlank()) {
-        val target = "https://127.0.0.1:18080/?code=$code"
+        val target = "https://127.0.0.1:18080/?code=$code&lang=$lang"
         when (usbHost) {
             UsbHostPlatform.MACOS ->
                 "adb -d forward tcp:18080 tcp:$httpsPort && open \"$target\""
@@ -147,7 +151,7 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                 "adb -d forward tcp:18080 tcp:$httpsPort; if (\$LASTEXITCODE -eq 0) { Start-Process \"$target\" }"
         }
     } else {
-        "服务启动后自动生成一键连接命令"
+        tr(R.string.conn_usb_command_pending)
     }
 
     // 这里原来还铺了一层 AppleCanvas 纯色底——玻璃卡片背后是死白，看着就是白板，
@@ -185,11 +189,15 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                     item { RemoteResourcePanel(resources) }
                     item {
                         SectionTitle(
-                            if (mode == RemoteDesktopMode.USB) "USB 连接" else "连接信息",
                             if (mode == RemoteDesktopMode.USB) {
-                                "先在电脑执行一键命令，转发完成后会自动打开浏览器"
+                                tr(R.string.conn_usb_title)
                             } else {
-                                "在电脑浏览器中使用下面这组地址"
+                                tr(R.string.conn_info_title)
+                            },
+                            if (mode == RemoteDesktopMode.USB) {
+                                tr(R.string.conn_usb_subtitle)
+                            } else {
+                                tr(R.string.conn_lan_subtitle)
                             },
                         )
                     }
@@ -203,8 +211,8 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                         item {
                             ConnectionValueCard(
                                 title = when (usbHost) {
-                                    UsbHostPlatform.MACOS -> "macOS 一键连接（复制到终端）"
-                                    UsbHostPlatform.WINDOWS -> "Windows 一键连接（复制到 PowerShell）"
+                                    UsbHostPlatform.MACOS -> tr(R.string.conn_usb_macos_title)
+                                    UsbHostPlatform.WINDOWS -> tr(R.string.conn_usb_windows_title)
                                 },
                                 value = usbOneClick,
                                 monospace = true,
@@ -215,9 +223,9 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                             Text(
                                 when (usbHost) {
                                     UsbHostPlatform.MACOS ->
-                                        "在 macOS 终端粘贴后执行。命令会先转发电脑的 18080 端口到手机，再自动打开浏览器。"
+                                        tr(R.string.conn_usb_macos_hint)
                                     UsbHostPlatform.WINDOWS ->
-                                        "在 Windows PowerShell 粘贴后执行。命令会先转发电脑的 18080 端口到手机，再自动打开浏览器。"
+                                        tr(R.string.conn_usb_windows_hint)
                                 },
                                 color = AppleSecondary,
                                 fontSize = 12.sp,
@@ -228,14 +236,14 @@ internal fun RemoteDesktopPage(mode: RemoteDesktopMode, onBack: () -> Unit) {
                     } else {
                         item {
                             ConnectionValueCard(
-                                title = "局域网访问地址（电脑浏览器）",
+                                title = tr(R.string.conn_lan_address_title),
                                 value = lanUrl,
                                 onCopy = { copy(context, lanUrl) },
                             )
                         }
                         item {
                             Text(
-                                "电脑和手机连接同一个局域网后，直接打开上面的手机地址。地址里的 IP 由手机自动读取，不要改成 127.0.0.1。",
+                                tr(R.string.conn_lan_address_hint),
                                 color = AppleSecondary,
                                 fontSize = 12.sp,
                                 lineHeight = 19.sp,
@@ -286,14 +294,18 @@ private fun RemoteAudioRouteCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                "远程声音",
+                tr(R.string.conn_audio_title),
                 color = AppleInk,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                if (onComputer) "声音从电脑扬声器播放，手机本地静音" else "声音从手机扬声器播放",
+                if (onComputer) {
+                    tr(R.string.conn_audio_computer_detail)
+                } else {
+                    tr(R.string.conn_audio_phone_detail)
+                },
                 color = AppleSecondary,
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
@@ -304,13 +316,13 @@ private fun RemoteAudioRouteCard(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 AudioRouteButton(
-                    label = "手机扬声器",
+                    label = tr(R.string.conn_audio_phone_speaker),
                     selected = !onComputer,
                     onClick = { onSelect(false) },
                     modifier = Modifier.weight(1f),
                 )
                 AudioRouteButton(
-                    label = "电脑扬声器",
+                    label = tr(R.string.conn_audio_computer_speaker),
                     selected = onComputer,
                     onClick = { onSelect(true) },
                     modifier = Modifier.weight(1f),
@@ -365,7 +377,7 @@ private fun UsbPlatformSelector(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "电脑系统",
+            tr(R.string.conn_computer_os),
             color = AppleSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
@@ -448,10 +460,10 @@ private fun RemoteStatusCard(
                 Spacer(Modifier.width(9.dp))
                 Text(
                     when {
-                        desktopError != null -> "启动失败"
-                        starting -> "正在启动桌面"
-                        status.running -> "服务运行中"
-                        else -> "服务未运行"
+                        desktopError != null -> tr(R.string.conn_status_start_failed)
+                        starting -> tr(R.string.conn_status_starting_desktop)
+                        status.running -> tr(R.string.conn_status_running)
+                        else -> tr(R.string.conn_status_stopped)
                     },
                     color = AppleInk,
                     fontSize = 18.sp,
@@ -460,10 +472,10 @@ private fun RemoteStatusCard(
                 )
                 Text(
                     when {
-                        status.clients == 0 -> "等待网页连接"
-                        status.frameReady && status.inputReady -> "画面与输入已就绪"
-                        status.frameReady -> "等待输入桥"
-                        else -> "等待首帧"
+                        status.clients == 0 -> tr(R.string.conn_status_waiting_browser)
+                        status.frameReady && status.inputReady -> tr(R.string.conn_status_ready)
+                        status.frameReady -> tr(R.string.conn_status_waiting_input_bridge)
+                        else -> tr(R.string.conn_status_waiting_first_frame)
                     },
                     color = if (status.frameReady) AppleSecondary else ConnectionWarning,
                     fontSize = 11.sp,
@@ -473,11 +485,14 @@ private fun RemoteStatusCard(
             val failureText = desktopError ?: status.lastError
             if (failureText != null) {
                 FailurePanel(
-                    report = failureReportFrom(failureText, fallbackHeadline = "远程桌面没能就绪"),
+                    report = failureReportFrom(
+                        failureText,
+                        fallbackHeadline = tr(R.string.conn_failure_headline),
+                    ),
                 )
             } else {
                 Text(
-                    text = "桌面、输入和网页服务都在手机本机运行。",
+                    text = tr(R.string.conn_status_body),
                     color = AppleSecondary,
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
@@ -487,7 +502,7 @@ private fun RemoteStatusCard(
                 Spacer(Modifier.height(15.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text("配对码", color = AppleSecondary, fontSize = 11.sp)
+                        Text(tr(R.string.conn_pairing_code), color = AppleSecondary, fontSize = 11.sp)
                         Text(
                             status.pairingCode.chunked(3).joinToString(" "),
                             color = AppleInk,
@@ -497,7 +512,7 @@ private fun RemoteStatusCard(
                         )
                     }
                     Text(
-                        "${status.clients} 个网页连接",
+                        tr(R.string.conn_browser_count, status.clients),
                         color = AppleSecondary,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(bottom = 5.dp),
@@ -508,13 +523,17 @@ private fun RemoteStatusCard(
                 Spacer(Modifier.height(13.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (adbEnabled) "系统 USB 调试已开启" else "系统 USB 调试未开启",
+                        if (adbEnabled) {
+                            tr(R.string.conn_usb_debug_on)
+                        } else {
+                            tr(R.string.conn_usb_debug_off)
+                        },
                         color = if (adbEnabled) ConnectionReady else ConnectionWarning,
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f),
                     )
                     ActionButton(
-                        text = "开发者选项",
+                        text = tr(R.string.conn_developer_options),
                         onClick = onOpenDeveloperSettings,
                         compact = true,
                     )
@@ -538,19 +557,24 @@ private fun RemoteResourcePanel(resources: RemoteResources) {
 
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp)) {
-            Text("运行状态", color = AppleInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                tr(R.string.conn_runtime_status),
+                color = AppleInk,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResourceMetric(
-                    label = "内存",
+                    label = tr(R.string.conn_memory),
                     value = memoryUsed.asSize(context),
-                    detail = "共 ${resources.totalMemory.asSize(context)}",
+                    detail = tr(R.string.conn_total, resources.totalMemory.asSize(context)),
                     modifier = Modifier.weight(1f),
                 )
                 ResourceMetric(
-                    label = "存储",
+                    label = tr(R.string.conn_storage),
                     value = storageUsed.asSize(context),
-                    detail = "共 ${resources.totalStorage.asSize(context)}",
+                    detail = tr(R.string.conn_total, resources.totalStorage.asSize(context)),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -559,19 +583,25 @@ private fun RemoteResourcePanel(resources: RemoteResources) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResourceMetric(
-                    label = "网络",
+                    label = tr(R.string.conn_network),
                     value = resources.network,
-                    detail = if (resources.networkAvailable) "连接可用" else "请检查网络",
+                    detail = if (resources.networkAvailable) {
+                        tr(R.string.conn_network_available)
+                    } else {
+                        tr(R.string.conn_network_check)
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 ResourceMetric(
-                    label = "桌面",
-                    value = desktop?.let { "${it.width} × ${it.height}" } ?: "未读取",
+                    label = tr(R.string.conn_desktop),
+                    value = desktop?.let { "${it.width} × ${it.height}" }
+                        ?: tr(R.string.conn_not_read),
                     detail = when {
-                        desktop == null -> "状态未知"
-                        desktop.running || desktop.firstFrameReady -> "运行中"
-                        desktop.lastError != null -> "需要检查"
-                        else -> "待启动"
+                        desktop == null -> tr(R.string.conn_desktop_state_unknown)
+                        desktop.running || desktop.firstFrameReady ->
+                            tr(R.string.conn_desktop_state_running)
+                        desktop.lastError != null -> tr(R.string.conn_desktop_state_check)
+                        else -> tr(R.string.conn_desktop_state_idle)
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -645,7 +675,7 @@ private fun ConnectionValueCard(
                     modifier = Modifier.weight(1f),
                 )
                 ActionButton(
-                    text = if (copied) "已复制" else "复制",
+                    text = if (copied) tr(R.string.conn_copied) else tr(R.string.conn_copy),
                     onClick = {
                         onCopy()
                         copied = true
@@ -665,13 +695,13 @@ private fun RemoteActions(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(
-            text = if (running) "停止服务" else "启动服务",
+            text = if (running) tr(R.string.conn_stop_service) else tr(R.string.conn_start_service),
             onClick = onToggle,
             modifier = Modifier.weight(1f),
             expand = true,
         )
         ActionButton(
-            text = "刷新状态",
+            text = tr(R.string.conn_refresh_status),
             onClick = onRefresh,
             modifier = Modifier.weight(1f),
             expand = true,
@@ -689,13 +719,18 @@ private fun RemoteStepsCard(mode: RemoteDesktopMode) {
 
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("连接步骤", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                tr(R.string.conn_steps_title),
+                color = AppleInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 if (mode == RemoteDesktopMode.USB) {
-                    "1. 在手机开发者选项开启 USB 调试。\n2. 用 USB 连接电脑，并执行上面的端口转发命令。\n3. 在电脑浏览器打开 USB 访问地址并输入配对码。\n4. 首次访问 HTTPS 时选择“高级”→“继续访问”。"
+                    tr(R.string.conn_steps_usb)
                 } else {
-                    "1. 确保手机和电脑连接到同一个局域网。\n2. 浏览器打开上面的 HTTPS 地址并输入配对码。\n3. 首次访问选择“高级”→“继续访问”接受本机自签名证书。\n4. 点击画面后即可使用鼠标和键盘。"
+                    tr(R.string.conn_steps_lan)
                 },
                 color = AppleSecondary,
                 fontSize = 12.sp,
@@ -716,10 +751,15 @@ private fun RemoteLogCard(logs: String) {
 
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("最近日志", color = AppleInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                tr(R.string.conn_recent_logs),
+                color = AppleInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.height(7.dp))
             Text(
-                tail.ifBlank { "暂无日志" },
+                tail.ifBlank { tr(R.string.conn_no_logs) },
                 color = AppleSecondary,
                 fontSize = 10.sp,
                 lineHeight = 16.sp,
@@ -781,12 +821,14 @@ private fun readRemoteResources(context: Context): RemoteResources {
     val network = connectivity?.activeNetwork
     val capabilities = network?.let(connectivity::getNetworkCapabilities)
     val networkName = when {
-        capabilities == null -> "离线"
+        capabilities == null -> tr(R.string.conn_network_offline)
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "以太网"
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "移动网络"
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+            tr(R.string.conn_network_ethernet)
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+            tr(R.string.conn_network_mobile)
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-        else -> "已连接"
+        else -> tr(R.string.conn_network_connected)
     }
     return RemoteResources(
         availableMemory = memoryInfo.availMem,

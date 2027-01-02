@@ -25,4 +25,10 @@ class ChineseTranslationsTest {
             assertFalse(entry, retired.any { entry.startsWith("${it}_") || entry.startsWith("${it}-") })
         }
     }
+
+    @Test fun containerDeltaShipsRussianLanguageCatalogs() {
+        val manifest = File("src/main/assets/offline/container-assets.manifest").readLines()
+        assertTrue(manifest.any { it.startsWith("file\tusr/share/locale-langpack/ru/") })
+        assertTrue(manifest.any { it.startsWith("file\tusr/share/hunspell/ru") })
+    }
 }

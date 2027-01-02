@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FailurePanel -->
+    <string name="ui_failure_exit_label_1">1 · Общий сбой (уровень EX_SOFTWARE; подробности выше)</string>
+    <string name="ui_failure_exit_label_2">2 · Ошибка использования</string>
+    <string name="ui_failure_exit_label_69">69 · EX_UNAVAILABLE (не выполнены требования к запуску)</string>
+    <string name="ui_failure_exit_label_124">124 · Тайм-аут (завершено сторожем)</string>
+    <string name="ui_failure_exit_label_126">126 · Файл есть, но не исполняется</string>
+    <string name="ui_failure_exit_label_127">127 · Команда не найдена</string>
+    <string name="ui_failure_exit_label_130">130 · Прервано по Ctrl-C</string>
+    <string name="ui_failure_exit_label_133">133 · Проверка sandbox не пройдена (SIGTRAP)</string>
+    <string name="ui_failure_exit_label_134">134 · Сбой проверки (SIGABRT)</string>
+    <string name="ui_failure_exit_label_137">137 · Принудительно завершено сигналом SIGKILL</string>
+    <string name="ui_failure_exit_label_139">139 · Ошибка сегментации (SIGSEGV)</string>
+    <string name="ui_failure_exit_label_143">143 · Завершено сигналом SIGTERM</string>
+    <string name="ui_failure_exit_label_159">159 · Заблокировано seccomp приложения (SIGSYS, bad system call)</string>
+    <string name="ui_failure_needs_69">Ядро / политика безопасности этой машины не соответствует требованиям среды Husk</string>
+    <string name="ui_failure_needs_133">Приложениям на Chromium нужен --no-sandbox; если всё равно не запускается, политика exec отключена через NR_EXEC_POLICY_OFF</string>
+    <string name="ui_failure_needs_137">Скорее всего, не хватает памяти или система освободила сессию</string>
+    <string name="ui_failure_needs_139">Гостевая программа аварийно завершилась; в журнале обычно есть стек</string>
+    <string name="ui_failure_needs_159">Программа обошла загрузчик и запустила настоящий ELF, упёршись в seccomp приложения</string>
+    <string name="ui_failure_default_headline">Произошла ошибка</string>
+    <string name="ui_failure_plain_needs">\u0020\u0020Требуется: %1$s</string>
+    <string name="ui_failure_plain_exit_code">\u0020\u0020Код выхода %1$s</string>
+    <string name="ui_failure_plain_log">\u0020\u0020Журнал: %1$s</string>
+    <string name="ui_failure_needs">Требуется: %1$s</string>
+    <string name="ui_failure_exit_code">Код выхода %1$s</string>
+    <string name="ui_failure_log">Журнал %1$s</string>
+    <string name="ui_failure_copy_diagnostics">Копировать диагностику</string>
+    <string name="ui_failure_retry">Повторить</string>
+    <string name="ui_failure_back">Назад</string>
+    <string name="ui_failure_clip_label">Диагностика ошибки LinuxHub</string>
+
+    <!-- AboutPage -->
+    <string name="ui_about_support_code_filename">LinuxHub-код-благодарности.png</string>
+    <string name="ui_about_saved_toast">Код благодарности сохранён в галерею</string>
+    <string name="ui_about_save_failed">Не удалось сохранить код благодарности</string>
+    <string name="ui_about_save_no_permission">Разрешение на доступ к памяти не выдано — код благодарности сохранить нельзя</string>
+    <string name="ui_about_version">Версия</string>
+    <string name="ui_about_huskwd_version">Версия HuskWD</string>
+    <string name="ui_about_project_github">Проект на GitHub</string>
+    <string name="ui_about_author">Автор</string>
+    <string name="ui_about_feedback">Обратная связь</string>
+    <string name="ui_about_support_author">Поддержать &amp; поблагодарить автора</string>
+    <string name="ui_about_open_source_deps">Открытые зависимости</string>
+    <string name="ui_about_support_body">LinuxHub останется бесплатным и открытым.\nЕсли он вам действительно помог, вы можете по желанию поддержать автора; отсутствие поддержки никак не влияет на функции и обновления.\n\nВаше внимание, отзывы и репосты тоже помогают проекту развиваться.</string>
+    <string name="ui_about_tip">Поддержать</string>
+    <string name="ui_about_bilibili">Bilibili</string>
+    <string name="ui_about_error_gallery_entry">Не удалось создать запись в галерее</string>
+    <string name="ui_about_error_gallery_write">Не удалось записать в галерею</string>
+    <string name="ui_about_error_gallery_finish">Не удалось завершить запись в галерею</string>
+    <string name="ui_about_error_gallery_dir">Не удалось создать каталог галереи</string>
+    <string name="ui_about_feedback_subject">Отзыв о LinuxHub</string>
+
+    <!-- Key bars (desktop and terminal) -->
+    <string name="ui_key_send_escape">Отправить Escape</string>
+    <string name="ui_key_send_tab">Отправить Tab</string>
+    <string name="ui_key_shift_description">Переключить модификатор Shift (зафиксируйте, чтобы следующая клавиша ушла с Shift)</string>
+    <string name="ui_key_send_home">Отправить Home</string>
+    <string name="ui_key_dpad_up_repeat">Стрелка вверх, удерживайте для повтора</string>
+    <string name="ui_key_send_end">Отправить End</string>
+    <string name="ui_key_send_pgup_repeat">Отправить PageUp, удерживайте для повтора</string>
+    <string name="ui_key_show_keyboard">Открыть экранную клавиатуру телефона (панель клавиш останется открытой)</string>
+    <string name="ui_key_alt_description">Переключить модификатор Alt</string>
+    <string name="ui_key_ctrl_description">Переключить модификатор Ctrl</string>
+    <string name="ui_key_send_delete">Отправить Delete</string>
+    <string name="ui_key_dpad_left_repeat">Стрелка влево, удерживайте для повтора</string>
+    <string name="ui_key_dpad_down_repeat">Стрелка вниз, удерживайте для повтора</string>
+    <string name="ui_key_dpad_right_repeat">Стрелка вправо, удерживайте для повтора</string>
+    <string name="ui_key_send_pgdn_repeat">Отправить PageDown, удерживайте для повтора</string>
+    <string name="ui_key_bar_close">Скрыть панель клавиш</string>
+    <string name="ui_key_locked">Зафиксировано</string>
+    <string name="ui_key_unlocked">Не зафиксировано</string>
+    <string name="ui_terminal_copy_selection">Копировать выделенный текст терминала</string>
+    <string name="ui_terminal_paste">Вставить содержимое буфера обмена</string>
+    <string name="ui_terminal_pgup_repeat">Прокрутить терминал вверх, удерживайте для повтора</string>
+    <string name="ui_terminal_home">Перейти к началу строки терминала</string>
+    <string name="ui_terminal_up_repeat">Стрелка вверх в терминале, удерживайте для повтора</string>
+    <string name="ui_terminal_end">Перейти к концу строки терминала</string>
+    <string name="ui_terminal_toggle_clipboard">Показать копирование и вставку</string>
+    <string name="ui_terminal_pgdn_repeat">Прокрутить терминал вниз, удерживайте для повтора</string>
+    <string name="ui_terminal_left_repeat">Стрелка влево в терминале, удерживайте для повтора</string>
+    <string name="ui_terminal_down_repeat">Стрелка вниз в терминале, удерживайте для повтора</string>
+    <string name="ui_terminal_right_repeat">Стрелка вправо в терминале, удерживайте для повтора</string>
+    <string name="ui_terminal_show_keyboard">Открыть экранную клавиатуру терминала</string>
+
+    <!-- GuestAppActivity -->
+    <string name="ui_guest_app_fallback_title">Отдельное приложение</string>
+    <string name="ui_guest_app_no_source">Нет отдельного приложения для запуска</string>
+    <string name="ui_guest_app_none_received">Не получено ни одного Linux-приложения для запуска</string>
+    <string name="ui_guest_app_not_found">Установленное Linux-приложение не найдено: %1$s</string>
+    <string name="ui_guest_app_no_exec">В .desktop для %1$s нет Exec — запуск невозможен</string>
+    <string name="ui_guest_app_launch_failed">Не удалось запустить режим отдельного приложения</string>
+    <string name="ui_guest_app_starting">Запуск %1$s…</string>
+    <string name="ui_guest_app_waiting_first_frame">Ожидание первого кадра %1$s…</string>
+
+    <!-- DiagnosticsActivity -->
+    <string name="ui_diag_init_complete">Инициализация завершена</string>
+    <string name="ui_diag_guest_no_desktop">Не найден .desktop: %1$s (доступно: %2$d)</string>
+    <string name="ui_diag_guest_no_exec">В %1$s нет Exec</string>
+    <string name="ui_about_checking">Проверка…</string>
+    <string name="ui_about_up_to_date">Установлена последняя версия</string>
+    <string name="ui_about_check_failed">Не удалось проверить. Проверьте подключение к сети</string>
+    <string name="update_dialog_title">Доступна новая версия</string>
+    <string name="update_dialog_mute">Не напоминать</string>
+    <string name="update_dialog_download">Перейти к загрузке</string>
+    <string name="diag_network_title">Диагностика сети LinuxHub</string>
+    <string name="diag_network_file_prefix">LinuxHub-сеть-диагностика-%1$s.txt</string>
+    <string name="m3_style_section">Стиль интерфейса</string>
+    <string name="m3_style_liquid">Жидкое стекло</string>
+    <string name="m3_style_material">Material 3</string>
+    <string name="m3_style_hint_m3">Оба стиля используют все функции и переключаются сразу; настройки аватара ниже остаются без изменений.</string>
+    <string name="m3_style_hint_liquid">При переключении на Material 3 интерфейс использует компоненты Google Material 3 и больше не показывает фоновые обои.</string>
+    <string name="m3_theme_section">Тема Material 3</string>
+    <string name="m3_theme_preview">Предпросмотр темы</string>
+    <string name="m3_theme_summary">Тема %1$s · %2$s</string>
+    <string name="m3_dark">Тёмная</string>
+    <string name="m3_light">Светлая</string>
+    <string name="m3_button_primary">Основная кнопка</string>
+    <string name="m3_button_secondary">Вторичная кнопка</string>
+    <string name="m3_section_mode">Светлая/тёмная тема</string>
+    <string name="m3_section_color">Цвет темы</string>
+    <string name="m3_color_hint">Динамический цвет следует палитре системных обоев (Android 12+; на старых версиях — фиолетовый); остальные цвета — фиксированные базовые цвета M3.</string>
+    <string name="m3_color_dynamic">Динамический</string>
+    <string name="m3_color_purple">Фиолетовый</string>
+    <string name="m3_color_blue">Синий</string>
+    <string name="m3_color_green">Зелёный</string>
+    <string name="m3_color_teal">Бирюзовый</string>
+    <string name="m3_color_orange">Оранжевый</string>
+    <string name="m3_color_pink">Розовый</string>
+    <string name="m3_tab_home">Главная</string>
+    <string name="m3_tab_terminal">Терминал</string>
+    <string name="m3_tab_transfer">Передача</string>
+    <string name="m3_tab_settings">Настройки</string>
+    <string name="m3_mode_system">Как в системе</string>
+</resources>

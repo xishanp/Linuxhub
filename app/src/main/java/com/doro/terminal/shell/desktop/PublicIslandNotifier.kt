@@ -1,5 +1,8 @@
 package com.doro.terminal.shell.desktop
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -59,7 +62,7 @@ internal object PublicIslandNotifier {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
         if (Build.VERSION.SDK_INT >= 36) {
-            runCatching { builder.setShortCriticalText("运行中") }
+            runCatching { builder.setShortCriticalText(tr(R.string.island_short_running)) }
             // Android 16 没有 setRequestPromotedOngoing()，但系统识别这个公开 extra；
             // 不写它，API 36 的小米/vivo 设备只会得到普通通知。
             runCatching {

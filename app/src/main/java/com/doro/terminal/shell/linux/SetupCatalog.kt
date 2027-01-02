@@ -4,6 +4,7 @@ object SetupCatalog {
     val builtInComponents: Set<InstallComponent> = setOf(
         InstallComponent.SUDO,
         InstallComponent.CHINESE,
+        InstallComponent.RUSSIAN,
         InstallComponent.DESKTOP,
         InstallComponent.GNOME,
         InstallComponent.X11,

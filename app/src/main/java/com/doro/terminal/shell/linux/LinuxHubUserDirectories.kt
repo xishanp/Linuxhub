@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.GuestLocale
+
 /**
  * Deterministic XDG user directory layout for the Ubuntu session.
  *
@@ -8,8 +10,6 @@ package com.doro.terminal.shell.linux
  * labels remain localized through GTK bookmarks.
  */
 internal object LinuxHubUserDirectories {
-    const val locale = "zh_CN"
-
     val directories = listOf(
         "Desktop",
         "Documents",
@@ -22,14 +22,36 @@ internal object LinuxHubUserDirectories {
     )
 
     private val labels = mapOf(
-        "Desktop" to "桌面",
-        "Documents" to "文档",
-        "Downloads" to "下载",
-        "Music" to "音乐",
-        "Pictures" to "图片",
-        "Public" to "公共",
-        "Templates" to "模板",
-        "Videos" to "视频",
+        GuestLocale.ZH to mapOf(
+            "Desktop" to "桌面",
+            "Documents" to "文档",
+            "Downloads" to "下载",
+            "Music" to "音乐",
+            "Pictures" to "图片",
+            "Public" to "公共",
+            "Templates" to "模板",
+            "Videos" to "视频",
+        ),
+        GuestLocale.EN to mapOf(
+            "Desktop" to "Desktop",
+            "Documents" to "Documents",
+            "Downloads" to "Downloads",
+            "Music" to "Music",
+            "Pictures" to "Pictures",
+            "Public" to "Public",
+            "Templates" to "Templates",
+            "Videos" to "Videos",
+        ),
+        GuestLocale.RU to mapOf(
+            "Desktop" to "Рабочий стол",
+            "Documents" to "Документы",
+            "Downloads" to "Загрузки",
+            "Music" to "Музыка",
+            "Pictures" to "Изображения",
+            "Public" to "Общие",
+            "Templates" to "Шаблоны",
+            "Videos" to "Видео",
+        ),
     )
 
     fun userDirsFile(): String = buildString {
@@ -44,8 +66,29 @@ internal object LinuxHubUserDirectories {
         append("XDG_VIDEOS_DIR=\"\$HOME/Videos\"\n")
     }
 
-    fun bookmarksFile(username: String): String = directories.joinToString("\n", postfix = "\n") { name ->
-        "file:///home/$username/$name ${labels.getValue(name)}"
+    fun bookmarksFile(username: String, locale: GuestLocale): String =
+        directories.joinToString("\n", postfix = "\n") { name ->
+            "file:///home/$username/$name ${labels.getValue(locale).getValue(name)}"
+        }
+
+    /** Update labels of LinuxHub-owned entries, preserving any custom bookmarks. */
+    fun updateBookmarks(existing: String, username: String, locale: GuestLocale): String {
+        val localized = labels.getValue(locale)
+        val seen = mutableSetOf<String>()
+        val out = existing.lines().filter { it.isNotBlank() }.map { line ->
+            val uri = line.substringBefore(' ')
+            val name = uri.removePrefix("file:///home/$username/")
+            if (name in directories && uri == "file:///home/$username/$name") {
+                seen += name
+                "$uri ${localized.getValue(name)}"
+            } else {
+                line
+            }
+        }.toMutableList()
+        directories.filterNot { it in seen }.forEach { name ->
+            out += "file:///home/$username/$name ${localized.getValue(name)}"
+        }
+        return out.joinToString("\n", postfix = "\n")
     }
 
     fun recentlyUsedFile(): String =

@@ -151,6 +151,12 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 - APK 覆盖升级保留 rootfs、用户目录和配置：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项，不重解整包镜像，也不要求重新初始化；同时补齐新增或更新的 vendor 应用。
 - 初始化、升级和资产缺失时按内容指纹执行校验与自修复。
 
+### 语言与区域设置
+
+- 应用语言由 `L10n` 保存在默认 SharedPreferences，`Setting` 页可选跟随系统 / English / Русский / 中文；Activity 通过 `L10n.wrap` 应用语言，`values` 为英文默认资源，`values-zh-rCN`、`values-ru` 提供中文与俄文翻译。
+- 客人桌面语言由 `GuestLocale` 描述（`en_US.UTF-8`、`ru_RU.UTF-8`、`zh_CN.UTF-8`）：会话脚本导出 `LANG` / `LC_ALL` / `LANGUAGE`，XDG 用户目录保持 ASCII 路径，书签与 `.desktop` 的 `Name[ru_RU]` / `Name[ru]` 使用所选语言；缺少的 locale 档案由 `localedef` 按需生成。
+- 桌面内 `linuxhub-language` 启动器将选择写入 `/home/<user>/.config/linuxhub/locale`，`LinuxContainerManager` 在下次启动桌面时读取并覆盖应用侧选择；俄语语言包与拼写词典通过容器增量交付，不要求重解 rootfs 镜像。
+
 ### 可选远程桌面
 
 远程桌面与本地桌面解耦：
@@ -319,6 +325,12 @@ When a session service fails, the control center keeps readable logs and a resta
 - Offline assets are a single ~1.62 GB image (gzip inside; initialization requires about 6 GB free): system layer, GNOME desktop, 37 desktop applications and both GPU driver stacks. First initialisation only unpacks the image; Electron-family apps are not bundled.
 - APK overwrites preserve the rootfs, home directory and configuration: `container-assets.manifest` + `container-assets.tar` apply only added / updated / removed entries by manifest hash, without re-unpacking the whole image or re-initialising; new or updated vendor applications are also repaired.
 - Initialization, upgrades and missing-asset recovery use content fingerprints for validation and self-repair.
+
+### Locale
+
+- The app language is stored in the default SharedPreferences by `L10n` and selectable as System default / English / Русский / 中文 in Settings. Activities apply it through `L10n.wrap`; `values` is the English default, with `values-zh-rCN` and `values-ru` for Chinese and Russian.
+- `GuestLocale` describes the supported guest locales (`en_US.UTF-8`, `ru_RU.UTF-8`, `zh_CN.UTF-8`): the session script exports `LANG` / `LC_ALL` / `LANGUAGE`; XDG user directories keep ASCII paths while bookmarks and `.desktop` `Name[ru_RU]` / `Name[ru]` labels follow the selected locale. Missing locale archives are generated on demand by `localedef`.
+- Inside the desktop the `linuxhub-language` launcher writes the choice to `/home/<user>/.config/linuxhub/locale`, which `LinuxContainerManager` reads on the next desktop start and uses to override the app-side choice. Russian language packs and the spelling dictionary ship in the container delta, so the rootfs image does not need re-unpacking.
 
 ### Optional remote desktop
 

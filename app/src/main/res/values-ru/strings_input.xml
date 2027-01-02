@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_x11_service_not_connected">Служба X11 не подключена</string>
+    <string name="input_x11_service_process_exited">Процесс службы X11 завершился</string>
+    <string name="input_x11_service_call_failed">Не удалось связаться со службой X11</string>
+    <string name="input_x11_service_crashed_on_start">Служба X11 аварийно завершилась при запуске; проверьте журнал X11ServerService</string>
+    <string name="input_x11_service_communication_error">Ошибка связи со службой X11</string>
+    <string name="input_x11_starting">X11 запускается</string>
+    <string name="input_x11_bind_failed">Не удалось привязаться к службе X11</string>
+    <string name="input_x11_service_connect_timeout">Тайм-аут подключения к службе X11</string>
+    <string name="input_x11_server_start_failed">Не удалось запустить X11 Server</string>
+    <string name="input_x11_visible_transport_not_ready">Экран X11 не готов: state=%1$s server=%2$s renderer=%3$s surface=%4$s input=%5$s</string>
+    <string name="input_x11_first_frame_timeout">Тайм-аут первого кадра рабочего стола GNOME: изображение так и не появилось (видимых пикселей: %1$d‰)</string>
+    <string name="input_x11_server_connection_timeout">Сервер X11 не завершил подключение (%1$s), flags=%2$d</string>
+    <string name="input_x11_headless_view_timeout">Тайм-аут запуска безголового представления X11</string>
+    <string name="input_x11_connection_timeout">Тайм-аут ожидания подключения X11</string>
+    <string name="input_x11_connection_establish_timeout">Тайм-аут установки подключения X11</string>
+    <string name="input_x11_headless_client_connect_failed">Не удалось подключить безголовый клиент X11</string>
+    <string name="input_x11_remote_encode_size_out_of_range">Размер для удалённого кодирования вне допустимого диапазона</string>
+    <string name="input_x11_remote_surface_bind_timeout">Тайм-аут привязки Surface для удалённого кодирования</string>
+    <string name="input_x11_not_running_remote_surface">X11 не запущен — невозможно привязать Surface удалённого кодирования</string>
+    <string name="input_x11_remote_desktop_size_out_of_range">Размер удалённого рабочего стола вне допустимого диапазона</string>
+    <string name="input_x11_main_thread_failed">Ошибка операции X11 в главном потоке</string>
+    <string name="input_x11_no_running_frame">У X11 нет работающего кадра для захвата (state=%1$s)</string>
+    <string name="input_x11_capture_main_thread_timeout">Тайм-аут захвата кадра X11 в главном потоке</string>
+    <string name="input_x11_view_not_created">Представление X11 ещё не создано</string>
+    <string name="input_x11_root_frame_invalid_size">Недопустимый размер корневого кадра X11: %1$dx%2$d</string>
+    <string name="input_x11_native_framebuffer_read_failed">Не удалось прочитать нативный буфер кадров X11</string>
+    <string name="input_x11_frame_capture_failed">Не удалось захватить кадр X11</string>
+    <string name="input_x11_not_running_bind_view">X11 не запущен — невозможно привязать экран</string>
+    <string name="input_x11_surface_view_not_bound">SurfaceView X11 ещё не привязан</string>
+    <string name="input_x11_visible_connect_timeout">Тайм-аут установки видимого подключения X11</string>
+    <string name="input_x11_client_connect_failed">Клиент X11 не смог подключиться</string>
+    <string name="input_x11_surface_bind_timeout">Тайм-аут привязки Surface X11</string>
+    <string name="input_x11_isolated_process_still_running">Изолированный процесс X11 не завершился за 2 секунды; повторное использование возможно повреждённого состояния нативного X server отклонено</string>
+    <string name="input_window_limit_reached">Одновременно открыто слишком много окон Android (максимум %1$d)</string>
+    <string name="input_window_external_storage_unavailable">Внешний каталог файлов недоступен; Shizuku не может прочитать window helper</string>
+    <string name="input_window_helper_write_failed">Shizuku не удалось записать window helper: %1$s</string>
+    <string name="input_window_helper_unreadable">Shizuku не может прочитать window helper: %1$s</string>
+    <string name="input_shizuku_not_installed">Shizuku не установлен</string>
+    <string name="input_shizuku_not_running">Служба Shizuku не запущена</string>
+    <string name="input_shizuku_no_permission">Shizuku не авторизован</string>
+    <string name="input_shizuku_ready">Shizuku готов</string>
+    <string name="input_window_missing_hello">Клиент окна не отправил стартовое сообщение</string>
+    <string name="input_window_invalid_component">Недопустимый компонент Android: %1$s</string>
+    <string name="input_window_shizuku_required">Сначала запустите и авторизуйте Shizuku: %1$s</string>
+    <string name="input_window_shizuku_start_failed">Shizuku не удалось запустить процесс окна Android</string>
+    <string name="input_window_command_too_long">Управляющая команда слишком длинная</string>
+    <string name="input_window_connection_failed">Не удалось подключиться к окну Android: %1$s</string>
+    <string name="input_window_invalid_frame_length">Helper передал недопустимую длину кадра %1$d</string>
+    <string name="input_window_process_exited">Процесс окна Android завершился</string>
+    <string name="input_window_start_failed">Не удалось запустить окно Android: %1$s</string>
+    <string name="input_window_video_stream_interrupted">Поток видео Android прерван: %1$s</string>
+    <string name="input_wd_native_library_unavailable">Нативная библиотека WD недоступна</string>
+    <string name="input_wd_first_frame_timeout">Тайм-аут первого кадра WD (%1$d мс): running=%2$s connected=%3$s buffers=%4$d</string>
+    <string name="input_x11_socket_dir_unavailable">Каталог сокетов X11 недоступен: %1$s</string>
+    <string name="input_xkb_complete">XKB в порядке: %1$s</string>
+    <string name="input_xkb_missing_repair">В XKB не хватает %1$s; восстановление из ресурсов APK</string>
+    <string name="input_x11_share_dir_missing">Не удалось найти общий каталог X11</string>
+    <string name="input_xkb_repair_failed">Не удалось восстановить конфигурацию клавиатуры X11; отсутствует: %1$s</string>
+    <string name="input_xkb_repair_complete">XKB восстановлен</string>
+    <string name="input_virgl_process_manager_unavailable">Менеджер процессов VirGL Native недоступен</string>
+    <string name="input_virgl_process_create_failed">Не удалось создать процесс VirGL Native</string>
+    <string name="input_virgl_server_exited">Сервер VirGL аварийно завершился</string>
+    <string name="input_virgl_server_start_timeout">Тайм-аут запуска сервера VirGL или сбой проверки подключения</string>
+    <string name="input_virgl_server_not_executable">Сервер VirGL не является исполняемым файлом</string>
+</resources>

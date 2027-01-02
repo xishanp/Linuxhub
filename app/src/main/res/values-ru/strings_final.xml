@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="final_dock_home">Главная</string>
+    <string name="final_dock_terminal">Терминал</string>
+    <string name="final_dock_settings">Настройки</string>
+    <string name="final_dock_open_desktop">Открыть рабочий стол</string>
+    <string name="final_preview_tab">Вкладка %1$d</string>
+    <string name="final_preview_mode">Режим предпросмотра\n%1$s@Linuxhub:~$\u0020</string>
+    <string name="final_x11_start_timeout">Истекло время ожидания запуска главного потока X11</string>
+    <string name="final_x11_start_failed">Не удалось запустить X11 Server: %1$s</string>
+    <string name="final_x11_connection_failed">Ошибка подключения X11: %1$s</string>
+    <string name="final_x11_continuous_frames_failed">Не удалось переключить режим непрерывной частоты кадров: %1$s</string>
+    <string name="final_session_closed">Сессия закрыта</string>
+    <string name="final_audio_pipe_cleanup_failed">Не удалось удалить аудиоканал %1$s</string>
+    <string name="final_bridge_exited_on_start">Процесс аппаратного моста завершился сразу после запуска</string>
+    <string name="final_vendor_hash_invalid">Неверный формат хеша vendor-пакета</string>
+    <string name="final_desktop_x11_launch_missing">В скрипте сессии WD не найдена точка запуска X11; запуск отклонён</string>
+</resources>

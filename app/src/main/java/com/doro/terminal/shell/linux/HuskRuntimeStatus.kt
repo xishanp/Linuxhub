@@ -1,7 +1,9 @@
 package com.doro.terminal.shell.linux
 
 import android.content.Context
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.security.MessageDigest
 
@@ -93,72 +95,72 @@ object HuskRuntimeStatus {
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "camera",
-                    title = "相机",
+                    title = tr(R.string.models_endpoint_camera_title),
                     socket = "run/husk/camera.sock",
                     present = capabilities.present("camera"),
                     ready = capabilities.ready("camera"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "Camera2 → V4L2 façade 已连接",
-                    limitedDetail = "Camera2 已授权 · 等待应用取流",
-                    offDetail = "未授权，或硬件桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_camera_ready),
+                    limitedDetail = tr(R.string.models_endpoint_camera_limited),
+                    offDetail = tr(R.string.models_endpoint_camera_off),
                 ),
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "audio-in",
-                    title = "麦克风",
+                    title = tr(R.string.models_endpoint_mic_title),
                     socket = "run/husk/audio-in.sock",
                     present = capabilities.present("audio-in"),
                     ready = capabilities.ready("audio-in"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "AAudio 采集桥已就绪",
-                    limitedDetail = "采集权限已声明 · 等待取流",
-                    offDetail = "未授权，或采集桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_mic_ready),
+                    limitedDetail = tr(R.string.models_endpoint_mic_limited),
+                    offDetail = tr(R.string.models_endpoint_mic_off),
                 ),
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "audio-out",
-                    title = "音频输出",
+                    title = tr(R.string.models_endpoint_audio_out_title),
                     socket = "run/husk/audio-out.sock",
                     present = capabilities.present("audio-out"),
                     ready = capabilities.ready("audio-out"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "AAudio 输出桥已就绪",
-                    limitedDetail = "输出接口已声明 · 等待播放",
-                    offDetail = "输出桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_audio_out_ready),
+                    limitedDetail = tr(R.string.models_endpoint_audio_out_limited),
+                    offDetail = tr(R.string.models_endpoint_audio_out_off),
                 ),
                 fileEndpoint(
                     rootfs = rootfs,
                     id = "sensors",
-                    title = "传感器",
+                    title = tr(R.string.models_endpoint_sensors_title),
                     relativePath = "sys/class/iio/iio:device0",
                     present = capabilities.present("sensors"),
                     ready = capabilities.ready("sensors"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "IIO 视图已发布",
-                    limitedDetail = "传感器接口已声明 · 等待数据",
-                    offDetail = "IIO 视图或硬件桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_sensors_ready),
+                    limitedDetail = tr(R.string.models_endpoint_sensors_limited),
+                    offDetail = tr(R.string.models_endpoint_sensors_off),
                 ),
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "location",
-                    title = "定位",
+                    title = tr(R.string.models_endpoint_location_title),
                     socket = "run/husk/gps.sock",
                     present = capabilities.present("location"),
                     ready = capabilities.ready("location"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "gpsd 端点已就绪",
-                    limitedDetail = "定位已声明 · 仅已验证最后位置",
-                    offDetail = "未授权，或定位桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_location_ready),
+                    limitedDetail = tr(R.string.models_endpoint_location_limited),
+                    offDetail = tr(R.string.models_endpoint_location_off),
                 ),
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "encoder",
-                    title = "视频编码",
+                    title = tr(R.string.models_endpoint_encoder_title),
                     socket = "run/husk/encoder.sock",
                     present = capabilities.present("encoder") ||
                         capabilities.present("video-encode"),
@@ -166,15 +168,15 @@ object HuskRuntimeStatus {
                         capabilities.ready("video-encode"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "MediaCodec 编码端点已就绪",
-                    limitedDetail = "接口已定义 · 编码器未启用",
-                    offDetail = "编码桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_encoder_ready),
+                    limitedDetail = tr(R.string.models_endpoint_encoder_limited),
+                    offDetail = tr(R.string.models_endpoint_encoder_off),
                     allowReadinessWithoutBridge = false,
                 ),
                 socketEndpoint(
                     rootfs = rootfs,
                     id = "video",
-                    title = "视频解码",
+                    title = tr(R.string.models_endpoint_video_title),
                     socket = "run/husk/video.sock",
                     present = capabilities.present("video") ||
                         capabilities.present("video-decode"),
@@ -182,9 +184,9 @@ object HuskRuntimeStatus {
                         capabilities.ready("video-decode"),
                     debugHost = debugHost,
                     bridgeRunning = bridge,
-                    readyDetail = "MediaCodec 解码端点已就绪",
-                    limitedDetail = "接口已定义 · 解码器未启用",
-                    offDetail = "视频桥未启动",
+                    readyDetail = tr(R.string.models_endpoint_video_ready),
+                    limitedDetail = tr(R.string.models_endpoint_video_limited),
+                    offDetail = tr(R.string.models_endpoint_video_off),
                     allowReadinessWithoutBridge = false,
                 ),
             ),
@@ -218,7 +220,7 @@ object HuskRuntimeStatus {
             HuskEndpointState.READY -> limitedDetail
             HuskEndpointState.LIMITED -> limitedDetail
             HuskEndpointState.OFFLINE -> offDetail
-            HuskEndpointState.NOT_ENABLED -> "正式包不加载测试硬件桥"
+            HuskEndpointState.NOT_ENABLED -> tr(R.string.models_endpoint_not_enabled)
         }
         return HuskEndpointStatus(id, title, detail, state)
     }
@@ -249,7 +251,7 @@ object HuskRuntimeStatus {
             HuskEndpointState.READY -> limitedDetail
             HuskEndpointState.LIMITED -> limitedDetail
             HuskEndpointState.OFFLINE -> offDetail
-            HuskEndpointState.NOT_ENABLED -> "正式包不加载测试硬件桥"
+            HuskEndpointState.NOT_ENABLED -> tr(R.string.models_endpoint_not_enabled)
         }
         return HuskEndpointStatus(id, title, detail, state)
     }

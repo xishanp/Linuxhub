@@ -1,5 +1,8 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
+
 object LinuxAccount {
     private val usernamePattern = Regex("^[a-z_][a-z0-9_-]{0,31}$")
 
@@ -7,9 +10,9 @@ object LinuxAccount {
         username != "root" && usernamePattern.matches(username)
 
     fun validate(username: String, password: String, confirmation: String): String? = when {
-        !isValidUsername(username) -> "用户名格式无效"
-        password.length < 6 -> "密码至少需要六位"
-        password != confirmation -> "两次密码不一致"
+        !isValidUsername(username) -> tr(R.string.apps_username_invalid)
+        password.length < 6 -> tr(R.string.apps_password_too_short)
+        password != confirmation -> tr(R.string.apps_password_mismatch)
         else -> null
     }
 }

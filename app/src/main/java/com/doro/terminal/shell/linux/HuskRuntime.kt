@@ -5,6 +5,8 @@ import android.util.Log
 
 import android.system.Os
 import android.system.OsConstants
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.security.MessageDigest
 
@@ -1052,7 +1054,12 @@ class HuskRuntime(
                 if (name.endsWith(".so") || name == "husk-gpu-probe") dest.setExecutable(true, false)
                 val got = sha256(dest)
                 check(got == want) {
-                    "PanVK 安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                    tr(
+                        R.string.install_husk_panvk_install_failed,
+                        name,
+                        got?.take(12) ?: "null",
+                        want.take(12),
+                    )
                 }
                 Log.i(TAG, "ensureInstalled panvk installed=$name")
             }
@@ -1077,7 +1084,12 @@ class HuskRuntime(
                 if (name.endsWith(".so") || name == "vainfo") dest.setExecutable(true, false)
                 val got = sha256(dest)
                 check(got == want) {
-                    "VA 资产安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                    tr(
+                        R.string.install_husk_va_install_failed,
+                        name,
+                        got?.take(12) ?: "null",
+                        want.take(12),
+                    )
                 }
                 installed++
             }
@@ -1097,7 +1109,12 @@ class HuskRuntime(
                 dest.setExecutable(true, false)
                 val got = sha256(dest)
                 check(got == want) {
-                    "WD mutter 安装失败：$name got=${got?.take(12)} want=${want.take(12)}"
+                    tr(
+                        R.string.install_husk_wd_mutter_install_failed,
+                        name,
+                        got?.take(12) ?: "null",
+                        want.take(12),
+                    )
                 }
                 installed++
             }
@@ -1273,7 +1290,7 @@ class HuskRuntime(
             inputMap.parentFile?.mkdirs()
             inputMap.writeText(
                 buildString {
-                    appendLine("# husk input map (X11 上游语义)")
+                    appendLine("# husk input map (X11 upstream semantics)")
                     appendLine("source=termux-x11 lorie/TouchInputHandler.java")
                     appendLine("tap.1=left")
                     appendLine("tap.2=right")
@@ -1286,11 +1303,11 @@ class HuskRuntime(
                     appendLine("touchpad_speed_key=capturedPointerSpeedFactor")
                     appendLine("scroll_units_per_px=0.5 (10 units = one notch)")
                     appendLine("")
-                    appendLine("touch.direct=x11 InputEventSender.sendTouchEvent (逐行对齐)")
-                    appendLine("touch.direct.frame=TOUCH_FRAME per MotionEvent (anland 批量收尾)")
+                    appendLine("touch.direct=x11 InputEventSender.sendTouchEvent (per-line aligned)")
+                    appendLine("touch.direct.frame=TOUCH_FRAME per MotionEvent (anland batch finalize)")
                     appendLine("touch.direct.up=TouchUpdate(final) then TouchEnd")
                     appendLine("touch.direct.move.stuck_cleanup=TouchEnd(0,0) for vanished ids")
-                    appendLine("touch.direct.no_extra_down=1 (MOVE 不给未见过的 id 补 TouchBegin)")
+                    appendLine("touch.direct.no_extra_down=1 (MOVE does not synthesize TouchBegin for unseen ids)")
                 }
             )
         }
@@ -1432,7 +1449,9 @@ class HuskRuntime(
     ): List<String> {
         // There is no proot fallback any more: a missing loader is a broken
         // install, and it must say so instead of failing inside exec().
-        check(loader.isFile) { "Husk 运行时缺失：${loader.path}，请重新初始化 Ubuntu" }
+        check(loader.isFile) {
+            tr(R.string.install_husk_runtime_missing, loader.path)
+        }
         val identity = user?.let { guestUser(it) }
         val home = identity?.get(2) ?: "/root"
         val shell = identity?.get(3) ?: "/bin/bash"

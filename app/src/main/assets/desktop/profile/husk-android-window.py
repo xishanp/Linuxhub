@@ -11,6 +11,7 @@ frame, title bar controls, move and edge-resize behaviour.
 
 import base64
 import json
+import os
 import socket
 import struct
 import sys
@@ -28,6 +29,82 @@ SOCKET_NAME = "\0com.linuxhub.myth.husk-android-window"
 FRAME_VIDEO = 1
 FRAME_EVENT = 2
 MAX_FRAME_BYTES = 16 * 1024 * 1024
+
+
+def _detect_lang():
+    locale = (
+        os.environ.get("LC_ALL")
+        or os.environ.get("LC_MESSAGES")
+        or os.environ.get("LANG")
+        or ""
+    ).lower()
+    if locale.startswith("ru"):
+        return "ru"
+    if locale.startswith("zh"):
+        return "zh"
+    if locale:
+        return "en"
+    return "zh"
+
+
+UI_LANG = _detect_lang()
+UI_STRINGS = {
+    "zh": {
+        "app_title": "Android 应用",
+        "connecting_window": "正在连接 Android 窗口…",
+        "starting_app": "正在启动 Android 应用…",
+        "start_failed": "Android 窗口启动失败",
+        "window_closed": "Android 窗口已关闭",
+        "video_pipeline_error": "视频管线错误",
+        "decode_failed": "画面解码失败：%s",
+        "open_failed": "无法打开 Android 窗口：%s",
+        "connect_timeout": "连接超时",
+        "frame_too_large": "收到的帧过大：%d",
+        "pipeline_start_failed": "GStreamer 管线启动失败",
+        "missing_elements": "GStreamer 缺少 gtksink 或 H.264 元件",
+        "link_failed": "%s 无法连接 %s",
+        "gtk_widget_failed": "gtksink 没有创建 GTK widget",
+    },
+    "en": {
+        "app_title": "Android App",
+        "connecting_window": "Connecting to Android window…",
+        "starting_app": "Starting Android app…",
+        "start_failed": "Failed to start Android window",
+        "window_closed": "Android window closed",
+        "video_pipeline_error": "Video pipeline error",
+        "decode_failed": "Video decoding failed: %s",
+        "open_failed": "Unable to open Android window: %s",
+        "connect_timeout": "Connection timed out",
+        "frame_too_large": "Received frame too large: %d",
+        "pipeline_start_failed": "Failed to start GStreamer pipeline",
+        "missing_elements": "GStreamer is missing gtksink or H.264 elements",
+        "link_failed": "%s could not link to %s",
+        "gtk_widget_failed": "gtksink did not create a GTK widget",
+    },
+    "ru": {
+        "app_title": "Приложение Android",
+        "connecting_window": "Подключение к окну Android…",
+        "starting_app": "Запуск приложения Android…",
+        "start_failed": "Не удалось запустить окно Android",
+        "window_closed": "Окно Android закрыто",
+        "video_pipeline_error": "Ошибка видеоконвейера",
+        "decode_failed": "Ошибка декодирования видео: %s",
+        "open_failed": "Не удалось открыть окно Android: %s",
+        "connect_timeout": "Время ожидания подключения истекло",
+        "frame_too_large": "Получен слишком большой кадр: %d",
+        "pipeline_start_failed": "Не удалось запустить конвейер GStreamer",
+        "missing_elements": "В GStreamer отсутствуют элементы gtksink или H.264",
+        "link_failed": "Не удалось соединить %s с %s",
+        "gtk_widget_failed": "gtksink не создал виджет GTK",
+    },
+}
+
+
+def tr(key, *args):
+    table = UI_STRINGS.get(UI_LANG) or UI_STRINGS["en"]
+    template = table.get(key, UI_STRINGS["en"][key])
+    return template % args if args else template
+
 
 KEYCODES = {
     Gdk.KEY_BackSpace: 67,
@@ -104,7 +181,7 @@ class AndroidWindow:
         self.video_widget = None
         self.status_label = None
 
-        self.window = Gtk.Window(title="Android 应用")
+        self.window = Gtk.Window(title=tr("app_title"))
         self.window.set_resizable(True)
         self.window.set_decorated(True)
         self.window.set_wmclass(self.wm_class, self.wm_class)
@@ -117,7 +194,7 @@ class AndroidWindow:
         self.header = Gtk.HeaderBar()
         self.header.set_show_close_button(True)
         self.header.set_decoration_layout(":minimize,maximize,close")
-        self.header.set_title("Android 应用")
+        self.header.set_title(tr("app_title"))
         self.header.set_subtitle(self.component)
         self.window.set_titlebar(self.header)
 
@@ -140,7 +217,7 @@ class AndroidWindow:
     def on_window_realize(self, widget):
         result = self.pipeline.set_state(Gst.State.PLAYING)
         if result == Gst.StateChangeReturn.FAILURE:
-            self.show_error("GStreamer 管线启动失败")
+            self.show_error(tr("pipeline_start_failed"))
             return False
         # 不能等 pipeline 自己先爬到 PLAYING：appsrc 是 live source，但没有
         # 第一帧时不会完成 preroll，get_state 会一直停在 PAUSED，窗口就永远
@@ -171,7 +248,7 @@ class AndroidWindow:
         convert = Gst.ElementFactory.make("videoconvert", "convert")
         sink = Gst.ElementFactory.make("gtksink", "sink")
         if not all((self.appsrc, parser, decoder, convert, sink)):
-            raise RuntimeError("GStreamer 缺少 gtksink 或 H.264 元件")
+            raise RuntimeError(tr("missing_elements"))
 
         self.appsrc.set_property("is-live", True)
         self.appsrc.set_property("format", Gst.Format.TIME)
@@ -194,13 +271,13 @@ class AndroidWindow:
         self.pipeline.add(convert)
         self.pipeline.add(sink)
         if not self.appsrc.link(parser):
-            raise RuntimeError("appsrc 无法连接 h264parse")
+            raise RuntimeError(tr("link_failed", "appsrc", "h264parse"))
         if not parser.link(decoder):
-            raise RuntimeError("h264parse 无法连接 avdec_h264")
+            raise RuntimeError(tr("link_failed", "h264parse", "avdec_h264"))
         if not decoder.link(convert):
-            raise RuntimeError("avdec_h264 无法连接 videoconvert")
+            raise RuntimeError(tr("link_failed", "avdec_h264", "videoconvert"))
         if not convert.link(sink):
-            raise RuntimeError("videoconvert 无法连接 gtksink")
+            raise RuntimeError(tr("link_failed", "videoconvert", "gtksink"))
 
         # 必须在 widget 已经挂进本窗口之后才能让 sink 离开 NULL。
         # 若在这里先切 READY，GstGtkBaseSink 发现 widget 还不属于任何
@@ -209,7 +286,7 @@ class AndroidWindow:
         self.video_widget = sink.get_property("widget")
         if self.video_widget is None:
             self.pipeline.set_state(Gst.State.NULL)
-            raise RuntimeError("gtksink 没有创建 GTK widget")
+            raise RuntimeError(tr("gtk_widget_failed"))
         self.video_widget.set_hexpand(True)
         self.video_widget.set_vexpand(True)
         self.video_widget.set_halign(Gtk.Align.FILL)
@@ -246,7 +323,7 @@ class AndroidWindow:
 
         overlay = Gtk.Overlay()
         overlay.add(self.video_widget)
-        self.status_label = Gtk.Label(label="正在连接 Android 窗口…")
+        self.status_label = Gtk.Label(label=tr("connecting_window"))
         self.status_label.set_halign(Gtk.Align.CENTER)
         self.status_label.set_valign(Gtk.Align.CENTER)
         self.status_label.set_line_wrap(True)
@@ -287,7 +364,7 @@ class AndroidWindow:
                 last_error = failure
                 sock.close()
                 threading.Event().wait(0.25)
-        raise RuntimeError(str(last_error) if last_error else "连接超时")
+        raise RuntimeError(str(last_error) if last_error else tr("connect_timeout"))
 
     def send_line(self, line):
         payload = (line + "\n").encode("utf-8")
@@ -335,7 +412,7 @@ class AndroidWindow:
                 header = read_exact(sock, 8)
                 length, frame_type = struct.unpack(">II", header)
                 if length > MAX_FRAME_BYTES:
-                    raise RuntimeError("收到的帧过大：%d" % length)
+                    raise RuntimeError(tr("frame_too_large", length))
                 payload = read_exact(sock, length) if length else b""
                 if frame_type == FRAME_VIDEO:
                     # 必须按到达顺序逐帧送进 appsrc。以前这里只保留“最后一帧”，
@@ -346,7 +423,7 @@ class AndroidWindow:
                     self.handle_event(payload)
         except Exception as failure:
             if not self.closing:
-                GLib.idle_add(self.show_error, "无法打开 Android 窗口：%s" % failure)
+                GLib.idle_add(self.show_error, tr("open_failed", failure))
         finally:
             if not self.closing:
                 GLib.idle_add(self.on_backend_closed)
@@ -375,15 +452,15 @@ class AndroidWindow:
             return
         name = event.get("event")
         if name == "hello":
-            title = event.get("title") or event.get("component") or "Android 应用"
+            title = event.get("title") or event.get("component") or tr("app_title")
             GLib.idle_add(self.update_title, title)
         elif name == "ready":
             self.update_video_size(event)
-            GLib.idle_add(self.set_status, None if self.first_frame else "正在启动 Android 应用…")
+            GLib.idle_add(self.set_status, None if self.first_frame else tr("starting_app"))
         elif name == "resized":
             self.update_video_size(event)
         elif name == "error":
-            message = event.get("message") or "Android 窗口启动失败"
+            message = event.get("message") or tr("start_failed")
             GLib.idle_add(self.show_error, message)
 
     def update_video_size(self, event):
@@ -404,17 +481,17 @@ class AndroidWindow:
 
     def on_backend_closed(self):
         if not self.closing and not self.had_error:
-            self.set_status("Android 窗口已关闭")
+            self.set_status(tr("window_closed"))
         return False
 
     def on_gst_error(self, bus, message):
         error, debug = message.parse_error()
-        text = error.message or "视频管线错误"
+        text = error.message or tr("video_pipeline_error")
         if debug:
             print("[husk-android-window] gst: %s (%s)" % (text, debug), file=sys.stderr)
         else:
             print("[husk-android-window] gst: %s" % text, file=sys.stderr)
-        GLib.idle_add(self.show_error, "画面解码失败：%s" % text)
+        GLib.idle_add(self.show_error, tr("decode_failed", text))
 
     def allocation_size(self):
         width = self.event_box.get_allocated_width()

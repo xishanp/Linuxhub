@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_https_start_failed">HTTPS 启动失败：%1$s</string>
+    <string name="remote_service_started">服务已启动 HTTP:%1$d%2$s，配对码 %3$s</string>
+    <string name="remote_service_stopped">服务已停止</string>
+    <string name="remote_audio_output_computer">音频输出：电脑扬声器</string>
+    <string name="remote_audio_output_phone">音频输出：手机扬声器</string>
+    <string name="remote_port_unavailable">端口 %1$d 不可用：%2$s</string>
+    <string name="remote_ports_busy">8080-8089 端口都被占用</string>
+    <string name="remote_https_port_unavailable">HTTPS 端口 %1$d 不可用：%2$s</string>
+    <string name="remote_https_ports_busy">8443-8452 端口都被占用</string>
+    <string name="remote_accept_failed">接受连接失败：%1$s</string>
+    <string name="remote_local_takeover">本地桌面接管过输出环，重新接管远程呈现</string>
+    <string name="remote_videoloop_entered">videoLoop 已进入</string>
+    <string name="remote_videoloop_waiting">videoLoop 等待客户端</string>
+    <string name="remote_videoloop_client">videoLoop 已收到客户端，subscriber=%1$d</string>
+    <string name="remote_videoloop_state">videoLoop 桌面状态=%1$dx%2$d 编码尺寸=%3$dx%4$d</string>
+    <string name="remote_videoloop_start_encoder">videoLoop 启动编码器 %1$dx%2$d</string>
+    <string name="remote_stale_encoder_discarded">启动期间窗口尺寸已变化，丢弃 %1$dx%2$d 的过期编码器</string>
+    <string name="remote_videoloop_encoder_started">videoLoop 编码器已启动，准备接管 Surface</string>
+    <string name="remote_encoder_stale_reattach">接管 Surface 期间窗口尺寸已变化，重建 %1$dx%2$d 编码器</string>
+    <string name="remote_videoloop_surface_attached">videoLoop 远程 Surface 接管调用返回</string>
+    <string name="remote_encoder_ready">H.264 硬编已就绪 %1$dx%2$d，%3$s / %4$d FPS / CBR</string>
+    <string name="remote_encoder_exited">H.264 编码器已退出，准备重启</string>
+    <string name="remote_encoder_start_failed">H.264 编码启动失败：%1$s</string>
+    <string name="remote_webcodecs_config">WebCodecs 配置 %1$s %2$dx%3$d</string>
+    <string name="remote_first_frame_encoded">H.264 首帧已编码 %1$d 字节，关键帧=%2$s</string>
+    <string name="remote_write_stuck">远程推送卡住 %1$dms，断开该客户端（页面会自动重连）</string>
+    <string name="remote_input_host_channel">远程输入：宿主侧直连 WD 输入通道</string>
+    <string name="remote_bad_pairing_code">配对码错误</string>
+    <string name="remote_png_capture_removed">PNG 抓屏已移除，请使用 WebSocket /stream 的 H.264 流</string>
+    <string name="remote_invalid_json">JSON 无效</string>
+    <string name="remote_client_error">客户端错误：%1$s</string>
+    <string name="remote_page_connected_cached">网页已连接，发送缓存 H.264 首帧 %1$d 字节</string>
+    <string name="remote_page_connected_waiting">网页已连接，等待 H.264 关键帧</string>
+    <string name="remote_h264_disconnected">H.264 推送断开：%1$s</string>
+    <string name="remote_audio_disconnected">音频推送断开：%1$s</string>
+    <string name="remote_request_key_frame">请求 H.264 关键帧</string>
+    <string name="remote_page_no_stamp">网页脚本不带版本戳（旧包页面），需要手动刷新一次</string>
+    <string name="remote_page_old_script">网页脚本是旧版（客户端 %1$s / 服务端 %2$s），通知刷新</string>
+    <string name="remote_page_script_same">网页脚本版本一致 %1$s</string>
+    <string name="remote_page_need_key">网页请求重新发送配置和关键帧</string>
+    <string name="remote_input_unmapped">输入事件无法映射：%1$s</string>
+    <string name="remote_window_too_small">网页窗口 %1$dx%2$d 小于远端最小尺寸，保持当前编码尺寸</string>
+    <string name="remote_page_window_label">网页窗口 %1$dx%2$d</string>
+    <string name="remote_switch_remote_view">%1$s，切换远端画面 %2$dx%3$d</string>
+    <string name="remote_http_header_too_long">HTTP 请求头过长</string>
+    <string name="remote_websocket_frame_too_large">WebSocket 帧过大</string>
+    <string name="remote_thread_state">线程态 present=%1$d→%2$d encOut=%3$d→%4$d videoLoop=%5$d→%6$d threads=%7$d flow=%8$s</string>
+    <string name="remote_encoder_already_started">编码器已经启动</string>
+    <string name="remote_key_frame_failed">请求关键帧失败：%1$s</string>
+    <string name="remote_h264_encode_failed">H.264 编码失败：%1$s</string>
+    <string name="remote_drop_input_unsupported">编码器不支持 drop-input-frames：%1$s</string>
+    <string name="remote_bitrate_failed">动态调整码率失败：%1$d</string>
+</resources>

@@ -3,10 +3,10 @@ package com.doro.terminal.shell.apps
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.doro.terminal.shell.L10n
 import com.doro.terminal.shell.linux.ContainerPaths
 import com.doro.terminal.shell.linux.LinuxContainerManager
 import java.io.File
-import java.util.Locale
 
 /**
  * 读 guest 里已经装好的图形应用（`.desktop` 入口）。
@@ -131,23 +131,24 @@ internal object GuestGuiApps {
         }.getOrNull()
     }
 
-    /**
-     * 应用名固定中文优先，不跟 Android 系统语言走。
-     *
-     * 独立应用页和完整桌面都面向中文用户，设备系统语言是英文时也不能把
-     * 已安装应用显示成英文名。先取完整中文变体，再取当前系统语言，最后英文。
-     */
-    private fun nameKeys(): List<String> {
+    /** Pick the .desktop Name[] variant matching the selected app/desktop language. */
+    private fun nameKeys(language: String): List<String> {
         val keys = ArrayList<String>(8)
-        keys += "Name[zh_CN]"
-        keys += "Name[zh_Hans]"
-        keys += "Name[zh_Hans_CN]"
-        keys += "Name[zh]"
-        val lang = Locale.getDefault().language.lowercase()
-        if (lang.isNotEmpty() && lang != "zh") {
-            val country = Locale.getDefault().country.uppercase()
-            if (country.isNotEmpty()) keys += "Name[${lang}_$country]"
-            keys += "Name[$lang]"
+        when {
+            language.startsWith("zh", ignoreCase = true) -> {
+                keys += "Name[zh_CN]"
+                keys += "Name[zh_Hans]"
+                keys += "Name[zh_Hans_CN]"
+                keys += "Name[zh]"
+            }
+            language.startsWith("ru", ignoreCase = true) -> {
+                keys += "Name[ru_RU]"
+                keys += "Name[ru]"
+            }
+            else -> {
+                keys += "Name[en_US]"
+                keys += "Name[en]"
+            }
         }
         keys += "Name"
         return keys
@@ -156,6 +157,7 @@ internal object GuestGuiApps {
     fun list(context: Context, limit: Int = 200): List<Entry> = runCatching {
         val paths = ContainerPaths(context)
         val user = AndroidAppsToDesktop.username(context) ?: return emptyList()
+        val language = L10n.resolveLanguage(context)
         val roots = listOf(
             File(paths.rootfsDir, "home/$user/.local/share/applications"),
             File(paths.rootfsDir, "usr/share/applications"),
@@ -163,7 +165,7 @@ internal object GuestGuiApps {
         val out = ArrayList<Entry>(64)
         for (dir in roots) {
             dir.listFiles { file -> file.isFile && file.name.endsWith(".desktop") }?.forEach { file ->
-                val entry = runCatching { parse(file) }.getOrNull() ?: return@forEach
+                val entry = runCatching { parse(file, language) }.getOrNull() ?: return@forEach
                 if (entry == null) return@forEach
                 // 按 .desktop 文件名去重：不同应用可能同名（例如多个 “Settings”），
                 // 按显示名去重会把后面的应用直接吞掉。
@@ -173,8 +175,8 @@ internal object GuestGuiApps {
         out.sortedBy { it.name.lowercase() }.take(limit)
     }.getOrDefault(emptyList())
 
-    private fun parse(file: File): Entry? {
-        val wantedNames = nameKeys()
+    private fun parse(file: File, language: String): Entry? {
+        val wantedNames = nameKeys(language)
         val names = LinkedHashMap<String, String>()
         var exec: String? = null
         var icon: String? = null

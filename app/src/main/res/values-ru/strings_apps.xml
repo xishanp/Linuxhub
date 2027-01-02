@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_container_not_ready">Контейнер не готов</string>
+    <string name="apps_desktop_comment">Приложение Android · %1$s</string>
+    <string name="apps_single_app_task_limit">Задача отдельного приложения может запускать только одно приложение</string>
+    <string name="apps_ubuntu_not_initialized">Ubuntu ещё не инициализирована</string>
+    <string name="apps_wd_transport_not_listening">Транспорт WD не смог начать прослушивание</string>
+    <string name="apps_session_exited">Сессия отдельного приложения завершилась с кодом %1$d</string>
+    <string name="apps_pin_unsupported">Этот рабочий стол не поддерживает закрепление ярлыков (можно долго нажать на значок приложения)</string>
+    <string name="apps_pin_request_submitted">Запрос на закрепление отправлен. Нажмите «Добавить» в системном диалоге.</string>
+    <string name="apps_pin_denied_opened_settings">Система отклонила запрос на закрепление. Открыты сведения о приложении — разрешите «Создание ярлыка на главном экране» в «Управление разрешениями → Все разрешения» и затем повторите попытку</string>
+    <string name="apps_pin_denied">Система отклонила запрос на закрепление. Включите разрешение «Создание ярлыка на главном экране» и повторите попытку</string>
+    <string name="apps_pin_failed">Не удалось запустить: %1$s</string>
+    <string name="apps_username_invalid">Недопустимый формат имени пользователя</string>
+    <string name="apps_password_too_short">Пароль должен содержать не менее 6 символов</string>
+    <string name="apps_password_mismatch">Пароли не совпадают</string>
+    <string name="apps_island_title_running">Рабочий стол Ubuntu запущен</string>
+    <string name="apps_island_content_running">Запущено · Нажмите, чтобы открыть рабочий стол</string>
+    <string name="apps_island_running_short">Запущено</string>
+    <string name="apps_island_ubuntu_desktop">Рабочий стол Ubuntu</string>
+    <string name="apps_island_running_ticker">LinuxHub запущен</string>
+    <string name="apps_desktop_size_invalid">Недопустимый размер рабочего стола</string>
+    <string name="apps_avcc_config_too_short">Конфигурация avcC слишком короткая</string>
+</resources>

@@ -20,6 +20,10 @@ internal object GnomeDesktopAssets {
             "$ASSET_ROOT/linuxhub-deb-installer.desktop",
             "linuxhub-deb-installer.desktop",
         ),
+        ProfileAsset(
+            "$ASSET_ROOT/linuxhub-language.desktop",
+            "linuxhub-language.desktop",
+        ),
     )
 
     val executableAssets = listOf(
@@ -31,6 +35,11 @@ internal object GnomeDesktopAssets {
         ProfileAsset(
             "$ASSET_ROOT/linuxhub-deb-installer.sh",
             "linuxhub-deb-installer",
+            executable = true,
+        ),
+        ProfileAsset(
+            "$ASSET_ROOT/linuxhub-language.sh",
+            "linuxhub-language",
             executable = true,
         ),
     )

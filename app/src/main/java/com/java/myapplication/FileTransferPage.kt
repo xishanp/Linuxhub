@@ -2,6 +2,7 @@ package com.java.myapplication
 
 import android.content.Context
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -365,7 +366,7 @@ private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit)
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (isMaterial3Ui) "传输" else "传输资料",
+                    text = if (isMaterial3Ui) tr(R.string.m3_tab_transfer) else tr(R.string.file_transfer_entry),
                     color = AppleInk,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -382,11 +383,26 @@ private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit)
 @Composable
 private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = Modifier) {
     val sections = listOf(
-        StatusSection("传输中", items.filter { it.phase == TransferPhase.RUNNING || it.phase == TransferPhase.FAILED }, "没有正在传输的文件"),
-        StatusSection("未传输", items.filter { it.phase == TransferPhase.PENDING }, "队列是空的"),
-        StatusSection("已传输", items.filter { it.phase == TransferPhase.DONE }, "还没有传过文件"),
+        StatusSection(
+            key = "running",
+            title = tr(R.string.file_section_transferring),
+            rows = items.filter { it.phase == TransferPhase.RUNNING || it.phase == TransferPhase.FAILED },
+            emptyText = tr(R.string.file_section_transferring_empty),
+        ),
+        StatusSection(
+            key = "pending",
+            title = tr(R.string.file_section_pending),
+            rows = items.filter { it.phase == TransferPhase.PENDING },
+            emptyText = tr(R.string.file_section_pending_empty),
+        ),
+        StatusSection(
+            key = "done",
+            title = tr(R.string.file_section_done),
+            rows = items.filter { it.phase == TransferPhase.DONE },
+            emptyText = tr(R.string.file_section_done_empty),
+        ),
     )
-    var opened by remember { mutableStateOf(setOf("传输中", "未传输", "已传输")) }
+    var opened by remember { mutableStateOf(setOf("running", "pending", "done")) }
 
     val listState = rememberLinuxHubLazyListState()
     LazyColumn(
@@ -408,12 +424,12 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
                         StatusSectionRow(
                             title = section.title,
                             count = section.rows.size,
-                            open = section.title in opened,
+                            open = section.key in opened,
                             onToggle = {
-                                opened = if (section.title in opened) opened - section.title else opened + section.title
+                                opened = if (section.key in opened) opened - section.key else opened + section.key
                             },
                         )
-                        if (section.title in opened) {
+                        if (section.key in opened) {
                             if (section.rows.isEmpty()) {
                                 Text(
                                     text = section.emptyText,
@@ -433,7 +449,12 @@ private fun TransferStatusList(items: List<TransferItem>, modifier: Modifier = M
     }
 }
 
-private data class StatusSection(val title: String, val rows: List<TransferItem>, val emptyText: String)
+private data class StatusSection(
+    val key: String,
+    val title: String,
+    val rows: List<TransferItem>,
+    val emptyText: String,
+)
 
 @Composable
 private fun StatusSectionRow(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
@@ -477,11 +498,18 @@ private fun TransferRow(item: TransferItem) {
             )
             Text(
                 text = when (item.phase) {
-                    TransferPhase.DONE ->
-                        "${formatBytes(item.bytes)} · 已${if (item.move) "移动" else "复制"}到${if (item.toLinux) " Linux" else " 安卓"}"
+                    TransferPhase.DONE -> tr(
+                        when {
+                            item.move && item.toLinux -> R.string.file_row_done_move_linux
+                            item.move -> R.string.file_row_done_move_android
+                            item.toLinux -> R.string.file_row_done_copy_linux
+                            else -> R.string.file_row_done_copy_android
+                        },
+                        formatBytes(item.bytes),
+                    )
                     TransferPhase.RUNNING -> "${formatBytes(item.bytes)} · ${(item.progress * 100).toInt()}%"
-                    TransferPhase.PENDING -> "${formatBytes(item.bytes)} · 排队中"
-                    TransferPhase.FAILED -> item.error ?: "失败"
+                    TransferPhase.PENDING -> tr(R.string.file_row_pending, formatBytes(item.bytes))
+                    TransferPhase.FAILED -> item.error ?: tr(R.string.file_row_failed)
                 },
                 color = if (item.phase == TransferPhase.FAILED) FtWarn else AppleSecondary,
                 fontSize = 10.sp,
@@ -654,7 +682,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         Column(Modifier.fillMaxSize().padding(top = linuxHubPageContentTopPadding())) {
         Row(Modifier.fillMaxWidth().weight(1f)) {
             PaneColumn(
-                sideLabel = "安卓",
+                sideLabel = tr(R.string.file_pane_android),
                 path = displayPath(androidDir, androidRoot, PaneSide.ANDROID, linuxHome),
                 root = androidRoot,
                 dir = androidDir,
@@ -702,7 +730,7 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
         FileActionSheet(
             file = target,
             isLinux = selectionSide == PaneSide.LINUX,
-            destLabel = (if (otherSide == PaneSide.LINUX) "Linux " else "安卓 ") +
+            destLabel = (if (otherSide == PaneSide.LINUX) "Linux" else tr(R.string.file_pane_android)) + " " +
                 displayPath(dirOf(otherSide), rootOf(otherSide), otherSide),
             onTransfer = { mode ->
                 val files = selectedFiles().ifEmpty { listOf(target) }
@@ -1327,12 +1355,12 @@ private fun ToolIcon(kind: ToolKind, enabled: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun NewFolderDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf("新建文件夹") }
+    var name by remember { mutableStateOf(tr(R.string.file_new_folder_title)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             Text(
-                text = "创建",
+                text = tr(R.string.file_action_create),
                 modifier = Modifier.clickable { if (name.isNotBlank()) onConfirm(name.trim()) }.padding(8.dp),
                 color = FtAccent,
                 fontSize = 14.sp,
@@ -1341,13 +1369,13 @@ private fun NewFolderDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) 
         },
         dismissButton = {
             Text(
-                text = "取消",
+                text = tr(R.string.file_action_cancel),
                 modifier = Modifier.clickable(onClick = onDismiss).padding(8.dp),
                 color = AppleSecondary,
                 fontSize = 14.sp,
             )
         },
-        title = { Text("新建文件夹", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(tr(R.string.file_new_folder_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -1374,14 +1402,14 @@ private fun openWithSystem(context: Context, file: File) {
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }.getOrNull()
     if (uri == null) {
-        Toast.makeText(context, "打不开 ${file.name}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr(R.string.file_open_failed, file.name), Toast.LENGTH_SHORT).show()
         return
     }
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, mime)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }.onFailure {
-        Toast.makeText(context, "没有能打开 ${file.name} 的应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr(R.string.file_open_no_app, file.name), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -1462,9 +1490,9 @@ private fun FileActionSheet(
     ) {
         val mode = pending
         if (mode != null) {
-            val head = if (mode == EditMode.MOVE) "移动" else "复制"
+            val head = if (mode == EditMode.MOVE) tr(R.string.file_action_move) else tr(R.string.file_action_copy)
             Text(
-                text = "$head「${file.name}」到",
+                text = tr(R.string.file_action_transfer_heading, head, file.name),
                 color = AppleInk,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1481,9 +1509,9 @@ private fun FileActionSheet(
             )
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = { pending = null })
+                GlassAction(tr(R.string.file_action_cancel), modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = { pending = null })
                 GlassAction(
-                    if (mode == EditMode.MOVE) "移动" else "复制",
+                    if (mode == EditMode.MOVE) tr(R.string.file_action_move) else tr(R.string.file_action_copy),
                     modifier = Modifier.weight(1f),
                     blurRadius = GlassStyle.elevatedBlurRadius,
                     onClick = {
@@ -1504,17 +1532,17 @@ private fun FileActionSheet(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(12.dp))
-        val actions: List<Pair<String, () -> Unit>> = buildList {
+        val actions: List<Pair<Int, () -> Unit>> = buildList {
             if (!isDir) {
-                if (isLinux) add("属性" to onInfo) else add("打开" to onOpen)
+                if (isLinux) add(R.string.file_action_properties to onInfo) else add(R.string.file_action_open to onOpen)
             }
             // 复制 / 移动：同一个文件就是把自己传过去，多选时传已选的那批
-            add("复制" to { pending = EditMode.COPY })
-            add("移动" to { pending = EditMode.MOVE })
-            add("重命名" to { onRename(); onDismiss() })
-            add("属性" to { onInfo(); onDismiss() })
-            if (!isDir && !isLinux) add("分享" to { onShare(); onDismiss() })
-            add("删除" to { onDelete(); onDismiss() })
+            add(R.string.file_action_copy to { pending = EditMode.COPY })
+            add(R.string.file_action_move to { pending = EditMode.MOVE })
+            add(R.string.file_action_rename to { onRename(); onDismiss() })
+            add(R.string.file_action_properties to { onInfo(); onDismiss() })
+            if (!isDir && !isLinux) add(R.string.file_action_share to { onShare(); onDismiss() })
+            add(R.string.file_action_delete to { onDelete(); onDismiss() })
         }
         // 两列排，不再是一根竖条
         actions.chunked(2).forEach { pair ->
@@ -1522,10 +1550,10 @@ private fun FileActionSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                pair.forEach { (label, action) ->
+                pair.forEach { (labelRes, action) ->
                     GlassAction(
-                        label = label,
-                        danger = label == "删除",
+                        label = tr(labelRes),
+                        danger = labelRes == R.string.file_action_delete,
                         modifier = Modifier.weight(1f),
                         blurRadius = GlassStyle.elevatedBlurRadius,
                         onClick = action,
@@ -1544,16 +1572,16 @@ private fun FileInfoDialog(
     onDismiss: () -> Unit,
     onCopyToAndroid: (() -> Unit)? = null,
 ) {
-    val kind = if (file.isDirectory) "文件夹" else fileKind(file.name).label()
+    val kind = if (file.isDirectory) tr(R.string.file_kind_folder) else fileKind(file.name).label()
     val rows = listOf(
-        "名称" to file.name,
-        "类型" to kind,
-        "大小" to if (file.isDirectory) "${file.listFiles()?.size ?: 0} 项" else formatBytes(file.length()),
-        "时间" to formatStamp(file.lastModified()),
-        "路径" to file.absolutePath,
+        tr(R.string.file_info_name) to file.name,
+        tr(R.string.file_info_type) to kind,
+        tr(R.string.file_info_size) to if (file.isDirectory) tr(R.string.file_info_items, file.listFiles()?.size ?: 0) else formatBytes(file.length()),
+        tr(R.string.file_info_time) to formatStamp(file.lastModified()),
+        tr(R.string.file_info_path) to file.absolutePath,
     )
     GlassDialog(onDismiss = onDismiss, blurRadius = GlassStyle.elevatedBlurRadius) {
-        Text("属性", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.file_action_properties), color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         rows.forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -1570,9 +1598,9 @@ private fun FileInfoDialog(
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onCopyToAndroid != null) {
-                GlassAction("复制到安卓", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onCopyToAndroid)
+                GlassAction(tr(R.string.file_info_copy_to_android), modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onCopyToAndroid)
             }
-            GlassAction("关闭", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
+            GlassAction(tr(R.string.file_action_close), modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
         }
     }
 }
@@ -1581,14 +1609,14 @@ private fun FileInfoDialog(
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
     GlassDialog(onDismiss = onDismiss, blurRadius = GlassStyle.elevatedBlurRadius) {
-        Text("重命名", color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.file_action_rename), color = AppleInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassAction("取消", modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
+            GlassAction(tr(R.string.file_action_cancel), modifier = Modifier.weight(1f), blurRadius = GlassStyle.elevatedBlurRadius, onClick = onDismiss)
             GlassAction(
-                "确定",
+                tr(R.string.file_action_confirm),
                 modifier = Modifier.weight(1f),
                 blurRadius = GlassStyle.elevatedBlurRadius,
                 onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
@@ -1598,36 +1626,36 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
 }
 
 private fun FileKind.label(): String = when (this) {
-    FileKind.IMAGE -> "图片"
-    FileKind.VIDEO -> "视频"
-    FileKind.AUDIO -> "音频"
-    FileKind.ARCHIVE -> "压缩包"
-    FileKind.PACKAGE -> "安装包"
-    FileKind.CODE -> "代码"
-    FileKind.TEXT -> "文本"
+    FileKind.IMAGE -> tr(R.string.file_kind_image)
+    FileKind.VIDEO -> tr(R.string.file_kind_video)
+    FileKind.AUDIO -> tr(R.string.file_kind_audio)
+    FileKind.ARCHIVE -> tr(R.string.file_kind_archive)
+    FileKind.PACKAGE -> tr(R.string.file_kind_package)
+    FileKind.CODE -> tr(R.string.file_kind_code)
+    FileKind.TEXT -> tr(R.string.file_kind_text)
     FileKind.PDF -> "PDF"
-    FileKind.DOC -> "文档"
-    FileKind.SHEET -> "表格"
-    FileKind.SLIDES -> "演示文稿"
-    FileKind.FONT -> "字体"
-    FileKind.BINARY -> "二进制"
-    FileKind.OTHER -> "文件"
+    FileKind.DOC -> tr(R.string.file_kind_doc)
+    FileKind.SHEET -> tr(R.string.file_kind_sheet)
+    FileKind.SLIDES -> tr(R.string.file_kind_slides)
+    FileKind.FONT -> tr(R.string.file_kind_font)
+    FileKind.BINARY -> tr(R.string.file_kind_binary)
+    FileKind.OTHER -> tr(R.string.file_kind_file)
 }
 
 /** Linux 侧把 XDG 目录按桌面惯例显示成中文，其余原样。 */
 private val LinuxDirLabels = mapOf(
-    "Desktop" to "桌面",
-    "Downloads" to "下载",
-    "Music" to "音乐",
-    "Pictures" to "图片",
-    "Documents" to "文档",
-    "Videos" to "视频",
-    "Public" to "公共",
-    "Templates" to "模板",
+    "Desktop" to R.string.file_dir_desktop,
+    "Downloads" to R.string.file_dir_downloads,
+    "Music" to R.string.file_dir_music,
+    "Pictures" to R.string.file_dir_pictures,
+    "Documents" to R.string.file_dir_documents,
+    "Videos" to R.string.file_dir_videos,
+    "Public" to R.string.file_dir_public,
+    "Templates" to R.string.file_dir_templates,
 )
 
 private fun entryLabel(file: File, root: File): String =
-    LinuxDirLabels[file.name] ?: file.name
+    LinuxDirLabels[file.name]?.let { tr(it) } ?: file.name
 
 /**
  * FileTransferPage runs in the Android host process, so it must resolve the same

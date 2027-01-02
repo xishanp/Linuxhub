@@ -16,7 +16,24 @@ import {StageManagerController} from './stage-runtime.js';
 import {StageSidebar} from './stage-sidebar.js';
 import {SystemControlItems} from './system-control.js';
 
-const CARD_TITLE = '台前调度';
+const CARD_TITLE_BY_LANG = {
+    zh: '台前调度',
+    en: 'Stage Manager',
+    ru: 'Stage Manager',
+};
+function detectCardLang() {
+    const locale = (GLib.getenv('LC_ALL') ||
+        GLib.getenv('LC_MESSAGES') ||
+        GLib.getenv('LANG') || '').toLowerCase();
+    if (locale.startsWith('ru'))
+        return 'ru';
+    if (locale.startsWith('zh'))
+        return 'zh';
+    if (locale)
+        return 'en';
+    return 'zh';
+}
+const CARD_TITLE = CARD_TITLE_BY_LANG[detectCardLang()];
 const CARD_ICON = 'view-grid-symbolic';
 const INSERT_RETRY_MS = 50;
 const INSERT_RETRY_LIMIT = 60;

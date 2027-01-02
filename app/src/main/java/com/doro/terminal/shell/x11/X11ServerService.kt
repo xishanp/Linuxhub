@@ -12,8 +12,10 @@ import android.os.Process
 import android.system.Os
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.doro.terminal.shell.R
 import com.doro.terminal.shell.desktop.DesktopForegroundNotification
 import com.doro.terminal.shell.desktop.DesktopDiagnostics
+import com.doro.terminal.shell.tr
 import com.termux.x11.CmdEntryPoint
 import com.termux.x11.LorieView
 import java.io.File
@@ -76,7 +78,7 @@ class X11ServerService : Service() {
                                 catch (error: Throwable) { failure = error }
                                 finally { latch.countDown() }
                             }
-                            check(latch.await(15, java.util.concurrent.TimeUnit.SECONDS)) { "X11主线程启动超时" }
+                            check(latch.await(15, java.util.concurrent.TimeUnit.SECONDS)) { tr(R.string.final_x11_start_timeout) }
                             failure?.let { throw it }
                             endpoint = requireNotNull(created)
                             DesktopDiagnostics.append(
@@ -96,7 +98,7 @@ class X11ServerService : Service() {
                         onFailure = { failure ->
                             DesktopDiagnostics.append(this@X11ServerService, "x11-service", "START failed: $failure")
                             Log.e(TAG, "X11 server start failed", failure)
-                            reply?.writeException(IllegalStateException("X11 Server启动异常：${failure.message}", failure))
+                            reply?.writeException(IllegalStateException(tr(R.string.final_x11_start_failed, failure.message ?: ""), failure))
                         }
                     )
                     true
@@ -118,7 +120,7 @@ class X11ServerService : Service() {
                     }.onFailure { failure ->
                         DesktopDiagnostics.append(this@X11ServerService, "x11-service", "CONNECTION failed: $failure")
                         Log.e(TAG, "X11 connection failed", failure)
-                        reply?.writeException(IllegalStateException("X11连接异常：${failure.message}", failure))
+                        reply?.writeException(IllegalStateException(tr(R.string.final_x11_connection_failed, failure.message ?: ""), failure))
                     }
                     true
                 }
@@ -148,7 +150,7 @@ class X11ServerService : Service() {
                         onFailure = { failure ->
                             Log.e(TAG, "Continuous frame mode failed", failure)
                             reply?.writeException(
-                                IllegalStateException("固定帧率切换失败：${failure.message}", failure),
+                                IllegalStateException(tr(R.string.final_x11_continuous_frames_failed, failure.message ?: ""), failure),
                             )
                         },
                     )

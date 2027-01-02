@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.java.myapplication.IslandSettings
 import com.java.myapplication.MainActivity
 
@@ -101,8 +102,8 @@ internal object VivoIslandNotifier {
             val manager = context.getSystemService(NotificationManager::class.java)
             val startedAt = LinuxHubDesktopSession.startedAtMillis()
                 .takeIf { it > 0L } ?: System.currentTimeMillis()
-            val title = "Ubuntu 桌面正在运行"
-            val content = "运行中 · 点击进入桌面"
+            val title = tr(R.string.apps_island_title_running)
+            val content = tr(R.string.apps_island_content_running)
             val click = desktopPendingIntent(context)
             val icon = Icon.createWithResource(context, R.mipmap.ic_launcher_linuxhub_foreground)
             val extras = Bundle().apply {
@@ -143,14 +144,14 @@ internal object VivoIslandNotifier {
                         putString(ISLAND_LEFT_CONTENT, title)
                     })
                     putBundle(ISLAND_RIGHT_INFO, Bundle().apply {
-                        putCharSequence(ISLAND_RIGHT_CAPSULE, "运行中")
+                        putCharSequence(ISLAND_RIGHT_CAPSULE, tr(R.string.apps_island_running_short))
                         putParcelable(ISLAND_RIGHT_CLICK_RESP, click)
                     })
                 })
                 putBundle(CAPSULE, Bundle().apply {
                     putInt(CAPSULE_STATE, 1)
                     putParcelable(CAPSULE_ICON, icon)
-                    putString(CAPSULE_CONTENT, "运行中")
+                    putString(CAPSULE_CONTENT, tr(R.string.apps_island_running_short))
                     putParcelable(CAPSULE_CLICK_RESP, click)
                 })
             }
@@ -224,10 +225,10 @@ internal object VivoIslandNotifier {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "LinuxHub 上岛",
+                tr(R.string.notification_island_channel_name),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Ubuntu 桌面运行状态"
+                tr(R.string.notification_island_channel_description)
                 setShowBadge(false)
             },
         )

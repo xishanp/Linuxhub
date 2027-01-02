@@ -1,5 +1,9 @@
 package com.java.myapplication
 
+import com.doro.terminal.shell.tr
+
+import com.doro.terminal.shell.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +49,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun AppearanceStyleSelector() {
     val context = LocalContext.current
-    SettingSection("界面风格")
+    SettingSection(tr(R.string.m3_style_section))
     if (isMaterial3Ui) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             AppUiStyle.entries.forEachIndexed { index, style ->
@@ -63,7 +67,7 @@ internal fun AppearanceStyleSelector() {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "两套外观共用全部功能，切换后立即生效；头像设置在下面保持不变。",
+            tr(R.string.m3_style_hint_m3),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -103,7 +107,7 @@ internal fun AppearanceStyleSelector() {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "切换到 Material 3 后，整套界面改用 Google Material 3 组件，不再显示背景壁纸。",
+            tr(R.string.m3_style_hint_liquid),
             color = AppleSecondary,
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -122,7 +126,7 @@ internal fun Material3ThemeSettings() {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
 
-    SettingSection("Material 3 主题")
+    SettingSection(tr(R.string.m3_theme_section))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -131,7 +135,7 @@ internal fun Material3ThemeSettings() {
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                "主题预览",
+                tr(R.string.m3_theme_preview),
                 color = scheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -165,7 +169,7 @@ internal fun Material3ThemeSettings() {
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "${AppUiPreferences.themeColor.label}主题 · ${if (dark) "深色" else "浅色"}",
+                                tr(R.string.m3_theme_summary, AppUiPreferences.themeColor.label, if (dark) tr(R.string.m3_dark) else tr(R.string.m3_light)),
                                 color = scheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -179,7 +183,7 @@ internal fun Material3ThemeSettings() {
                             contentColor = scheme.onPrimary,
                         ) {
                             Text(
-                                "主要按钮",
+                                tr(R.string.m3_button_primary),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelLarge,
                             )
@@ -190,7 +194,7 @@ internal fun Material3ThemeSettings() {
                             contentColor = scheme.onSecondaryContainer,
                         ) {
                             Text(
-                                "次要按钮",
+                                tr(R.string.m3_button_secondary),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelLarge,
                             )
@@ -202,7 +206,7 @@ internal fun Material3ThemeSettings() {
     }
 
     Spacer(Modifier.height(8.dp))
-    SettingSection("明暗模式")
+    SettingSection(tr(R.string.m3_section_mode))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -225,7 +229,7 @@ internal fun Material3ThemeSettings() {
     }
 
     Spacer(Modifier.height(8.dp))
-    SettingSection("主题色")
+    SettingSection(tr(R.string.m3_section_color))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -298,7 +302,7 @@ internal fun Material3ThemeSettings() {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "动态取色读取系统壁纸配色（Android 12+ 可用，低版本自动回退紫色）；其他色为固定 M3 种子色。",
+                tr(R.string.m3_color_hint),
                 color = scheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,

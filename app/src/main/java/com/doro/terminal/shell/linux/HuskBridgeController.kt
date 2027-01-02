@@ -10,6 +10,8 @@ import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 
 /**
@@ -98,7 +100,7 @@ object HuskBridgeController {
                         // 生命周期改由 pruneStaleHelpers() 在下次启动时按 UID 收尸。
                     }
                     .start()
-                if (!started.isAlive) error("硬件桥进程启动后立即退出")
+                if (!started.isAlive) error(tr(R.string.final_bridge_exited_on_start))
                 process = started
                 Log.i(TAG, "bridge helper started")
                 Thread({

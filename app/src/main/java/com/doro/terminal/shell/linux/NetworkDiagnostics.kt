@@ -1,5 +1,9 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.tr
+
+import com.doro.terminal.shell.R
+
 import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
@@ -44,7 +48,7 @@ object NetworkDiagnostics {
         val app = context.applicationContext
         runCatching { HuskNetworkConfig.refresh(app) }
         val out = StringBuilder()
-        out.appendLine("LinuxHub 网络诊断")
+        out.appendLine(tr(R.string.diag_network_title))
         out.appendLine("generated=${stampFormat.format(Date())}")
         out.appendLine("app=${app.packageName} ${appVersion(app)}")
         out.appendLine()
@@ -74,7 +78,7 @@ object NetworkDiagnostics {
     }
 
     fun export(context: Context, text: String): File? {
-        val name = "LinuxHub-网络诊断-${fileStampFormat.format(Date())}.txt"
+        val name = tr(R.string.diag_network_file_prefix, fileStampFormat.format(Date()))
         val targets = ArrayList<File>()
         runCatching {
             val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)

@@ -1,8 +1,12 @@
 package com.java.myapplication
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.doro.terminal.shell.L10n
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.apps.GuestAppSession
 import com.doro.terminal.shell.apps.GuestGuiApps
 import com.doro.terminal.shell.desktop.DesktopSessionService
@@ -19,6 +23,10 @@ import java.io.File
  * initialization engine without coordinate-based UI automation.
  */
 class DiagnosticsActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L10n.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         when {
@@ -122,7 +130,7 @@ class DiagnosticsActivity : Activity() {
                 val durationMs = (System.nanoTime() - startedAt) / 1_000_000
                 writeText(
                     INIT_PROGRESS_FILE,
-                    "stage=complete\npercent=100\nmessage=初始化完成\n",
+                    "stage=complete\npercent=100\nmessage=" + tr(R.string.ui_diag_init_complete) + "\n",
                 )
                 writeText(
                     INIT_RESULT_FILE,
@@ -162,8 +170,8 @@ class DiagnosticsActivity : Activity() {
                 val entries = GuestGuiApps.list(applicationContext)
                 val entry = entries.firstOrNull {
                     it.source == desktopId || it.source.removeSuffix(".desktop") == desktopId
-                } ?: error("找不到 .desktop：$desktopId（可用 ${entries.size} 个）")
-                val target = GuestAppSession.targetOf(entry) ?: error("${entry.source} 没有 Exec")
+                } ?: error(tr(R.string.ui_diag_guest_no_desktop, desktopId, entries.size))
+                val target = GuestAppSession.targetOf(entry) ?: error(tr(R.string.ui_diag_guest_no_exec, entry.source))
                 val status = GuestAppSession.start(applicationContext, target)
                 out.appendText("GUEST_APP_STARTED running=${status.running} target=${target.desktopId} exec=${target.exec}\n")
                 rcFile.writeText("0\n")

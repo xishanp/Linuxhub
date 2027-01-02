@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="final_dock_home">主页</string>
+    <string name="final_dock_terminal">终端</string>
+    <string name="final_dock_settings">设置</string>
+    <string name="final_dock_open_desktop">打开桌面</string>
+    <string name="final_preview_tab">标签页 %1$d</string>
+    <string name="final_preview_mode">预览模式\n%1$s@Linuxhub:~$\u0020</string>
+    <string name="final_x11_start_timeout">X11主线程启动超时</string>
+    <string name="final_x11_start_failed">X11 Server启动异常：%1$s</string>
+    <string name="final_x11_connection_failed">X11连接异常：%1$s</string>
+    <string name="final_x11_continuous_frames_failed">固定帧率切换失败：%1$s</string>
+    <string name="final_session_closed">会话已关闭</string>
+    <string name="final_audio_pipe_cleanup_failed">无法清理音频管道 %1$s</string>
+    <string name="final_bridge_exited_on_start">硬件桥进程启动后立即退出</string>
+    <string name="final_vendor_hash_invalid">vendor 包哈希格式无效</string>
+    <string name="final_desktop_x11_launch_missing">WD 会话脚本里找不到 X11 启动点，拒绝启动</string>
+</resources>

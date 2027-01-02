@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,7 +100,7 @@ internal fun AppearancePage(
             val decoded = decodeImageForCrop(context.applicationContext, uri)
             loadingKind = null
             if (decoded == null) {
-                Toast.makeText(context, "图片读取失败，请换一张图片", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr(R.string.appearance_wallpaper_read_failed), Toast.LENGTH_SHORT).show()
             } else {
                 AppearanceCropSession.begin(kind, decoded)
                 onOpenCrop()
@@ -127,7 +128,7 @@ internal fun AppearancePage(
             if (isMaterial3Ui) {
                 Material3ThemeSettings()
             } else {
-            SettingSection("背景壁纸")
+            SettingSection(tr(R.string.appearance_section_wallpaper))
             GlassPane(
                 modifier = Modifier.fillMaxWidth(),
                 shape = continuousRoundedShape(24.dp),
@@ -140,7 +141,7 @@ internal fun AppearancePage(
                         if (wallpaperBitmap != null) {
                             Image(
                                 bitmap = wallpaperBitmap,
-                                contentDescription = "当前壁纸预览",
+                                contentDescription = tr(R.string.appearance_wallpaper_preview),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -165,7 +166,7 @@ internal fun AppearancePage(
                             }
                         }
                         Text(
-                            text = if (AppWallpaper.path != null) "当前自定义壁纸" else "默认渐变壁纸",
+                            text = if (AppWallpaper.path != null) tr(R.string.appearance_wallpaper_custom_badge) else tr(R.string.appearance_wallpaper_default_badge),
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -182,17 +183,17 @@ internal fun AppearancePage(
             Spacer(Modifier.height(8.dp))
             SettingGlassGroup {
                 ActionSetting(
-                    "更换壁纸",
-                    if (AppWallpaper.path != null) "已自定义" else "默认渐变",
+                    tr(R.string.appearance_change_wallpaper),
+                    if (AppWallpaper.path != null) tr(R.string.appearance_status_custom) else tr(R.string.appearance_status_default),
                 ) { launchPicker(AppearanceCropKind.WALLPAPER) }
                 if (AppWallpaper.path != null) {
                     SettingDivider()
-                    ActionSetting("恢复默认壁纸", "恢复") { AppWallpaper.clear(context) }
+                    ActionSetting(tr(R.string.appearance_restore_wallpaper), tr(R.string.appearance_action_restore)) { AppWallpaper.clear(context) }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "选择后可拖动、双指缩放并裁剪；壁纸会按屏幕比例铺满。背景变暗时，文字与图标会自动切换为浅色。",
+                tr(R.string.appearance_wallpaper_hint),
                 color = AppleSecondary,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -200,7 +201,7 @@ internal fun AppearancePage(
             )
 
             }
-            SettingSection("头像")
+            SettingSection(tr(R.string.appearance_section_avatar))
             GlassPane(
                 modifier = Modifier.fillMaxWidth(),
                 shape = continuousRoundedShape(24.dp),
@@ -211,7 +212,7 @@ internal fun AppearancePage(
                 ) {
                     Image(
                         painter = avatarPainter,
-                        contentDescription = "当前头像",
+                        contentDescription = tr(R.string.appearance_avatar_preview),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(76.dp)
@@ -221,14 +222,14 @@ internal fun AppearancePage(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "开机动画头像",
+                            tr(R.string.appearance_avatar_title),
                             color = AppleInk,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "显示在开机动画底部 Ubuntu 左侧，始终保持圆形。",
+                            tr(R.string.appearance_avatar_subtitle),
                             color = AppleSecondary,
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -239,17 +240,17 @@ internal fun AppearancePage(
             Spacer(Modifier.height(8.dp))
             SettingGlassGroup {
                 ActionSetting(
-                    "更换头像",
-                    if (AppAvatar.path != null) "已自定义" else "默认头像",
+                    tr(R.string.appearance_change_avatar),
+                    if (AppAvatar.path != null) tr(R.string.appearance_status_custom) else tr(R.string.appearance_avatar_default),
                 ) { launchPicker(AppearanceCropKind.AVATAR) }
                 if (AppAvatar.path != null) {
                     SettingDivider()
-                    ActionSetting("恢复默认头像", "恢复") { AppAvatar.clear(context) }
+                    ActionSetting(tr(R.string.appearance_restore_avatar), tr(R.string.appearance_action_restore)) { AppAvatar.clear(context) }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "选择头像后可拖动、缩放，裁成正圆后保存；不设置时使用默认蓝色头像。",
+                tr(R.string.appearance_avatar_hint),
                 color = AppleSecondary,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -282,7 +283,7 @@ internal fun AppearancePage(
                             strokeWidth = 2.dp,
                         )
                         Text(
-                            if (loadingKind == AppearanceCropKind.AVATAR) "正在载入头像…" else "正在载入壁纸…",
+                            if (loadingKind == AppearanceCropKind.AVATAR) tr(R.string.appearance_loading_avatar) else tr(R.string.appearance_loading_wallpaper),
                             color = AppleInk,
                             fontSize = 14.sp,
                         )
@@ -396,7 +397,7 @@ internal fun AppearanceCropPage(
                         if (saved) {
                             onDone()
                         } else {
-                            error = "保存失败，请重试"
+                            error = tr(R.string.appearance_save_failed)
                         }
                     }
                 }
@@ -475,7 +476,7 @@ internal fun AppearanceCropPage(
                 if (kind == AppearanceCropKind.WALLPAPER) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "拖动移动 · 双指缩放",
+                        tr(R.string.appearance_crop_hint),
                         color = Color.White.copy(alpha = 0.74f),
                         fontSize = 11.sp,
                     )
@@ -499,7 +500,7 @@ internal fun AppearanceCropPage(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("缩放", color = AppleSecondary, fontSize = 12.sp)
+                        Text(tr(R.string.appearance_crop_zoom), color = AppleSecondary, fontSize = 12.sp)
                         Slider(
                             value = zoom,
                             onValueChange = applyZoom,
@@ -522,21 +523,21 @@ internal fun AppearanceCropPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     CropActionButton(
-                        label = "取消",
+                        label = tr(R.string.appearance_crop_cancel),
                         primary = false,
                         enabled = !saving,
                         onClick = onCancel,
                         modifier = Modifier.weight(1f),
                     )
                     CropActionButton(
-                        label = "重置",
+                        label = tr(R.string.appearance_crop_reset),
                         primary = false,
                         enabled = !saving,
                         onClick = resetCrop,
                         modifier = Modifier.weight(1f),
                     )
                     CropActionButton(
-                        label = if (saving) "保存中…" else "完成",
+                        label = if (saving) tr(R.string.appearance_crop_saving) else tr(R.string.appearance_crop_done),
                         primary = true,
                         enabled = !saving,
                         onClick = confirmCrop,

@@ -1,7 +1,14 @@
 <resources>
     <string name="app_name">LinuxHub</string>
-    <string name="desktop_session_notification_channel">LinuxHub 桌面</string>
-    <string name="desktop_session_notification_title">LinuxHub 桌面正在运行</string>
-    <string name="desktop_session_notification_text">Husk Linux 工作区正在运行</string>
-    <string name="desktop_session_notification_force_stop">强制停止</string>
+    <string name="desktop_session_notification_channel">LinuxHub desktop</string>
+    <string name="desktop_session_notification_title">LinuxHub desktop is running</string>
+    <string name="desktop_session_notification_text">The Husk Linux workspace is running</string>
+    <string name="desktop_session_notification_force_stop">Force stop</string>
+    <string name="settings_language_section">Language</string>
+    <string name="settings_language_title">App and desktop language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="notification_island_channel_name">LinuxHub Dynamic Island</string>
+    <string name="notification_island_channel_description">Ubuntu desktop running status</string>
+    <string name="island_short_running">Running</string>
+    <string name="husk_keyboard_interception_label">Husk keyboard interception</string>
 </resources>

@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 
 @Composable
 fun TerminalPreviewPage(username: String) {
@@ -43,7 +45,7 @@ fun TerminalPreviewPage(username: String) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("标签页 $id", color = Color(0xFF49454F), fontSize = 18.sp)
+                        Text(tr(R.string.final_preview_tab, id), color = Color(0xFF49454F), fontSize = 18.sp)
                         Text("×", color = Color(0xFF6C4EB3), fontSize = 30.sp)
                     }
                 }
@@ -62,7 +64,7 @@ fun TerminalPreviewPage(username: String) {
             Spacer(Modifier.size(18.dp))
         }
         Text(
-            "预览模式\n$username@Linuxhub:~$ ",
+            tr(R.string.final_preview_mode, username),
             Modifier.fillMaxSize().padding(18.dp),
             color = Color(0xFFEAEAEA),
             fontFamily = FontFamily.Monospace,

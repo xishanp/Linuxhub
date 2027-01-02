@@ -255,7 +255,7 @@ def payload_text(path: Path, rel: str) -> str:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2027-01-02-husk063-b-group-v2" in lines, "bad container delta revision")
+    require("revision\t2027-01-02-i18n-ru-212-v1" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
@@ -269,7 +269,7 @@ def check_delta() -> None:
         if line.startswith("file\t"):
             _, path, mode, digest = line.split("\t")
             file_entries[path] = (mode, digest)
-    require(len(file_entries) == 177, f"container delta should contain 177 files, got {len(file_entries)}")
+    require(len(file_entries) == 1094, f"container delta should contain 1094 files, got {len(file_entries)}")
     # 家目录归用户所有：增量包不得写/删 home/ 下的任何文件（以前 .bashrc、dconf
     # 每次 APK 更新都被覆盖回默认值）。
     home_targets = [p for p in list(file_entries) + [l.split("\t")[1] for l in lines if l.startswith("delete\t")]
@@ -296,6 +296,28 @@ def check_delta() -> None:
     apt_entries = [p for p in file_entries if p.startswith("var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_")]
     require(len(apt_entries) == 20, f"container delta APT list count {len(apt_entries)} != 20")
     require("etc/apt/sources.list" in file_entries, "container delta missing etc/apt/sources.list")
+
+    delete_entries = [line.split("\t", 1)[1] for line in lines if line.startswith("delete\t")]
+    require(len(delete_entries) == 480, f"container delta should contain 480 deletes, got {len(delete_entries)}")
+    require(file_entries.get("etc/profile.d/doro.sh", ("", ""))[1] ==
+            "273a9089274f514fd505ae53912d5d271577826ac7837f9197c527673adb5f70",
+            "etc/profile.d/doro.sh must stay the 212 base version")
+    require(file_entries.get("etc/profile.d/zz-linuxhub-locale.sh", ("", ""))[1] ==
+            "97b5407559d23e84cb7133cddfd074adf29eaf17cefc987538a927f3ebd6a38b",
+            "container delta missing locale fallback etc/profile.d/zz-linuxhub-locale.sh")
+    for path in ("usr/share/hunspell/ru_RU.aff", "usr/share/hunspell/ru_RU.dic",
+                 "usr/share/hunspell-bdic/ru_RU.bdic", "var/lib/locales/supported.d/ru"):
+        require(path in file_entries, f"container delta missing Russian language pack file {path}")
+    for prefix, expected, label in (
+        ("usr/share/help-langpack/ru/", 441, "Russian GNOME help"),
+        ("usr/share/locale-langpack/ru/", 461, "Russian locale catalogs"),
+    ):
+        count = sum(1 for path in file_entries if path.startswith(prefix))
+        require(count == expected, f"container delta {label} count {count} != {expected}")
+    for package in ("language-pack-ru", "language-pack-ru-base", "language-pack-gnome-ru",
+                    "language-pack-gnome-ru-base", "hunspell-ru"):
+        require(any(path.startswith(f"usr/share/doc/{package}/") for path in file_entries),
+                f"container delta missing {package} documentation")
 
     # Verify the actual delta tar is identical to the manifest claims.
     seen: set[str] = set()

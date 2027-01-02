@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 
 /**
  * 全应用统一的报错样式：照 Linux 的 systemd / 紧急模式那套来。
@@ -58,33 +60,53 @@ internal object ExitCodes {
     const val RUNTIME_UNAVAILABLE = 69
 
     fun label(code: Int): String = when (code) {
-        1 -> "1 · 通用失败（EX_SOFTWARE 级别，具体原因看上面）"
-        2 -> "2 · 用法错误"
-        69 -> "69 · EX_UNAVAILABLE（运行所需的条件不满足）"
-        124 -> "124 · 超时（被看门狗终止）"
-        126 -> "126 · 有文件但不可执行"
-        127 -> "127 · 找不到命令"
-        130 -> "130 · 被 Ctrl-C 中断"
-        133 -> "133 · sandbox 未通过（SIGTRAP）"
-        134 -> "134 · 断言失败（SIGABRT）"
-        137 -> "137 · 被 SIGKILL 强制结束"
-        139 -> "139 · 段错误（SIGSEGV）"
-        143 -> "143 · 被 SIGTERM 结束"
-        159 -> "159 · 撞到 app seccomp（SIGSYS，Bad system call）"
+        1 -> tr(R.string.ui_failure_exit_label_1)
+        2 -> tr(R.string.ui_failure_exit_label_2)
+        69 -> tr(R.string.ui_failure_exit_label_69)
+        124 -> tr(R.string.ui_failure_exit_label_124)
+        126 -> tr(R.string.ui_failure_exit_label_126)
+        127 -> tr(R.string.ui_failure_exit_label_127)
+        130 -> tr(R.string.ui_failure_exit_label_130)
+        133 -> tr(R.string.ui_failure_exit_label_133)
+        134 -> tr(R.string.ui_failure_exit_label_134)
+        137 -> tr(R.string.ui_failure_exit_label_137)
+        139 -> tr(R.string.ui_failure_exit_label_139)
+        143 -> tr(R.string.ui_failure_exit_label_143)
+        159 -> tr(R.string.ui_failure_exit_label_159)
         else -> "$code"
     }
 
     fun needs(code: Int): String? = when (code) {
-        69 -> "这台机器的内核 / 安全策略不满足 Husk 运行时要求"
-        133 -> "Chromium 系要有 --no-sandbox；仍失败说明 exec 策略被 NR_EXEC_POLICY_OFF 关了"
-        137 -> "多半是内存不够，或者是会话被系统回收"
-        139 -> "guest 程序自己崩了，日志里通常有栈"
-        159 -> "程序绕过加载器直接跑真 ELF，撞上 app seccomp"
+        69 -> tr(R.string.ui_failure_needs_69)
+        133 -> tr(R.string.ui_failure_needs_133)
+        137 -> tr(R.string.ui_failure_needs_137)
+        139 -> tr(R.string.ui_failure_needs_139)
+        159 -> tr(R.string.ui_failure_needs_159)
         else -> null
     }
 }
 
-private val exitCodeRegex = Regex("""退出码\s*(-?\d+)""")
+// Errors can arrive localized from the manager; accept all supported UI languages.
+private val exitCodeRegex = Regex(
+    "(?i)(?:\u9000\u51fa\u7801\\s*|exit code\\s*|with code\\s*|с кодом\\s*|код выхода\\s*)(-?\\d+)",
+)
+
+private fun headlineBeforeExit(text: String): String {
+    val delimiters = listOf(
+        "\uFF0C\u9000\u51FA\u7801",
+        "\uFF08\u9000\u51FA\u7801",
+        " (exit code",
+        " with code",
+        " (\u043A\u043E\u0434 \u0432\u044B\u0445\u043E\u0434\u0430",
+        " \u0441 \u043A\u043E\u0434\u043E\u043C",
+    )
+    var cut = text.length
+    delimiters.forEach { delimiter ->
+        val index = text.indexOf(delimiter, ignoreCase = true)
+        if (index >= 0) cut = minOf(cut, index)
+    }
+    return text.substring(0, cut)
+}
 
 /**
  * 把编译期就写死的错误文本（"GNOME 已退出，退出码 139"、"初始化失败（退出码 69）…"）
@@ -92,7 +114,7 @@ private val exitCodeRegex = Regex("""退出码\s*(-?\d+)""")
  */
 internal fun failureReportFrom(
     text: String?,
-    fallbackHeadline: String = "出错了",
+    fallbackHeadline: String = tr(R.string.ui_failure_default_headline),
     logPath: String? = null,
 ): FailureReport {
     val body = text.orEmpty().trim()
@@ -100,8 +122,7 @@ internal fun failureReportFrom(
     val code = exitCodeRegex.find(body)?.groupValues?.getOrNull(1)?.toIntOrNull()
     val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val headline = lines.firstOrNull()
-        ?.substringBefore("，退出码")
-        ?.substringBefore("（退出码")
+        ?.let(::headlineBeforeExit)
         ?.takeIf { it.isNotBlank() }
         ?: fallbackHeadline
     val cause = lines.drop(1).take(3).joinToString("\n").ifBlank { null }
@@ -119,9 +140,9 @@ internal fun failureReportFrom(
 internal fun FailureReport.toPlainText(): String = buildString {
     appendLine("[FAILED] $headline")
     cause?.let { appendLine("  " + it.replace("\n", "\n  ")) }
-    needs?.let { appendLine("  需要：" + it) }
-    exitCode?.let { appendLine("  退出码 " + ExitCodes.label(it)) }
-    logPath?.let { appendLine("  日志：" + it) }
+    needs?.let { appendLine(tr(R.string.ui_failure_plain_needs, it)) }
+    exitCode?.let { appendLine(tr(R.string.ui_failure_plain_exit_code, ExitCodes.label(it))) }
+    logPath?.let { appendLine(tr(R.string.ui_failure_plain_log, it)) }
 }
 
 @Composable
@@ -169,7 +190,7 @@ internal fun FailurePanel(
         }
         report.needs?.takeIf { it.isNotBlank() }?.let {
             Text(
-                text = "需要：$it",
+                text = tr(R.string.ui_failure_needs, it),
                 color = Color(0xFFB9B9C0),
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
@@ -178,7 +199,7 @@ internal fun FailurePanel(
         }
         report.exitCode?.let {
             Text(
-                text = "退出码 " + ExitCodes.label(it),
+                text = tr(R.string.ui_failure_exit_code, ExitCodes.label(it)),
                 color = Color(0x8FFFFFFF),
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
@@ -186,7 +207,7 @@ internal fun FailurePanel(
         }
         report.logPath?.takeIf { it.isNotBlank() }?.let {
             Text(
-                text = "日志 $it",
+                text = tr(R.string.ui_failure_log, it),
                 color = Color(0x8FFFFFFF),
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
@@ -194,9 +215,9 @@ internal fun FailurePanel(
         }
         Spacer(Modifier.height(2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PanelButton("复制诊断") { copyFailure(context, report) }
-            onRetry?.let { PanelButton("重试", primary = true, onClick = it) }
-            onBack?.let { PanelButton("返回", onClick = it) }
+            PanelButton(tr(R.string.ui_failure_copy_diagnostics)) { copyFailure(context, report) }
+            onRetry?.let { PanelButton(tr(R.string.ui_failure_retry), primary = true, onClick = it) }
+            onBack?.let { PanelButton(tr(R.string.ui_failure_back), onClick = it) }
         }
     }
 }
@@ -219,5 +240,5 @@ private fun PanelButton(text: String, primary: Boolean = false, onClick: () -> U
 
 internal fun copyFailure(context: Context, report: FailureReport) {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("LinuxHub 错误诊断", report.toPlainText()))
+    clipboard.setPrimaryClip(ClipData.newPlainText(tr(R.string.ui_failure_clip_label), report.toPlainText()))
 }

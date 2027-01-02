@@ -6,9 +6,22 @@ import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import com.doro.terminal.shell.TestL10n
 
 class ContainerAssetUpdaterTest {
+    @Before
+    fun setUpL10n() {
+        TestL10n.install()
+    }
+
+    @After
+    fun tearDownL10n() {
+        TestL10n.uninstall()
+    }
+
     @Test
     fun parsesManifestWithFileAndDeletion() {
         val manifest = ContainerAssetUpdater.parseManifest(

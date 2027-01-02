@@ -45,6 +45,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 
 internal const val KEY_ESC = "\u001B"
 internal const val KEY_TAB = "\t"
@@ -106,11 +108,11 @@ internal fun TerminalShortcutBar(
                     modifier = Modifier.padding(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ShortcutKey("Copy", "复制终端选中内容", dark = true) {
+                    ShortcutKey("Copy", tr(R.string.ui_terminal_copy_selection), dark = true) {
                         onCopy()
                         showClipboard = false
                     }
-                    ShortcutKey("Paste", "粘贴剪贴板内容", dark = true) {
+                    ShortcutKey("Paste", tr(R.string.ui_terminal_paste), dark = true) {
                         onPaste()
                         showClipboard = false
                     }
@@ -129,15 +131,15 @@ internal fun TerminalShortcutBar(
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 ShortcutRow {
-                    ShortcutKey("Esc", "发送 Escape", dark = true) { onSend(KEY_ESC) }
-                    ShortcutKey("Tab", "发送 Tab", dark = true) { onSend(KEY_TAB) }
-                    ShortcutKey("PgUp", "终端向上翻页，长按连续触发", repeat = true, dark = true) { onSend(KEY_PG_UP) }
-                    ShortcutKey("Home", "跳到终端行首", dark = true) { onSend(KEY_HOME) }
-                    ShortcutKey("▲", "终端方向键上，长按连续触发", repeat = true, dark = true) { onSend(KEY_UP) }
-                    ShortcutKey("End", "跳到终端行尾", dark = true) { onSend(KEY_END) }
+                    ShortcutKey("Esc", tr(R.string.ui_key_send_escape), dark = true) { onSend(KEY_ESC) }
+                    ShortcutKey("Tab", tr(R.string.ui_key_send_tab), dark = true) { onSend(KEY_TAB) }
+                    ShortcutKey("PgUp", tr(R.string.ui_terminal_pgup_repeat), repeat = true, dark = true) { onSend(KEY_PG_UP) }
+                    ShortcutKey("Home", tr(R.string.ui_terminal_home), dark = true) { onSend(KEY_HOME) }
+                    ShortcutKey("▲", tr(R.string.ui_terminal_up_repeat), repeat = true, dark = true) { onSend(KEY_UP) }
+                    ShortcutKey("End", tr(R.string.ui_terminal_end), dark = true) { onSend(KEY_END) }
                     ShortcutKey(
                         label = "⋮",
-                        description = "展开复制与粘贴",
+                        description = tr(R.string.ui_terminal_toggle_clipboard),
                         selected = showClipboard,
                         dark = true,
                     ) { showClipboard = !showClipboard }
@@ -146,21 +148,21 @@ internal fun TerminalShortcutBar(
                 ShortcutRow {
                     ShortcutKey(
                         label = "Ctrl",
-                        description = "切换 Ctrl 修饰键",
+                        description = tr(R.string.ui_key_ctrl_description),
                         selected = ctrlLocked,
                         dark = true,
                     ) { onCtrlChanged(!ctrlLocked) }
                     ShortcutKey(
                         label = "Alt",
-                        description = "切换 Alt 修饰键",
+                        description = tr(R.string.ui_key_alt_description),
                         selected = altLocked,
                         dark = true,
                     ) { onAltChanged(!altLocked) }
-                    ShortcutKey("PgDn", "终端向下翻页，长按连续触发", repeat = true, dark = true) { onSend(KEY_PG_DOWN) }
-                    ShortcutKey("◀", "终端方向键左，长按连续触发", repeat = true, dark = true) { onSend(KEY_LEFT) }
-                    ShortcutKey("▼", "终端方向键下，长按连续触发", repeat = true, dark = true) { onSend(KEY_DOWN) }
-                    ShortcutKey("▶", "终端方向键右，长按连续触发", repeat = true, dark = true) { onSend(KEY_RIGHT) }
-                    ShortcutKey("⌨", "打开终端软键盘", dark = true) { onShowKeyboard() }
+                    ShortcutKey("PgDn", tr(R.string.ui_terminal_pgdn_repeat), repeat = true, dark = true) { onSend(KEY_PG_DOWN) }
+                    ShortcutKey("◀", tr(R.string.ui_terminal_left_repeat), repeat = true, dark = true) { onSend(KEY_LEFT) }
+                    ShortcutKey("▼", tr(R.string.ui_terminal_down_repeat), repeat = true, dark = true) { onSend(KEY_DOWN) }
+                    ShortcutKey("▶", tr(R.string.ui_terminal_right_repeat), repeat = true, dark = true) { onSend(KEY_RIGHT) }
+                    ShortcutKey("⌨", tr(R.string.ui_terminal_show_keyboard), dark = true) { onShowKeyboard() }
                 }
             }
         }
@@ -216,7 +218,7 @@ internal fun RowScope.ShortcutKey(
                     contentDescription = description
                     role = Role.Button
                     this.selected = selected
-                    stateDescription = if (selected) "已锁定" else "未锁定"
+                    stateDescription = if (selected) tr(R.string.ui_key_locked) else tr(R.string.ui_key_unlocked)
                     onClick(label = description) {
                         currentOnClick()
                         true
@@ -261,7 +263,7 @@ internal fun RowScope.ShortcutKey(
                 contentDescription = description
                 role = Role.Button
                 this.selected = selected
-                stateDescription = if (selected) "已锁定" else "未锁定"
+                stateDescription = if (selected) tr(R.string.ui_key_locked) else tr(R.string.ui_key_unlocked)
                 onClick(label = description) {
                     currentOnClick()
                     true

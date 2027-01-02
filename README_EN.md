@@ -88,6 +88,14 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - File transfer with side-by-side Android / Linux panes, long-press multi-select, copy, move, up, back, forward, new folder and refresh; open files with a system app, real image thumbnails, two-pane actions and overlay-glass dialogs.
 - The system layer ships a ~1.55 GB whole-image archive inside the APK (Ubuntu 24.04 + GNOME 46 + desktop apps + both GPU driver stacks). Electron-family apps (VSCode / Claude Desktop / ChatGPT desktop / Chromium) are **not** in the image; they are delivered incrementally as `.lhapp` packages and the desktop boots with or without them.
 
+### App and desktop language
+
+- **Settings → Language** offers System default, English, Русский and 中文. The app UI switches when the activity is recreated; the Ubuntu desktop uses the selection on its next start.
+- Android strings, runtime messages and desktop helper scripts ship Simplified Chinese, English and Russian resources (`values-zh-rCN`, `values-ru`; English is the default), with untranslated strings falling back to English.
+- The guest session exports the matching `LANG` / `LC_ALL` / `LANGUAGE`, updates `~/.config/user-dirs.locale`, GTK bookmark labels and localized `.desktop` names (`Name[ru_RU]` / `Name[ru]`). Missing `en_US.UTF-8`, `ru_RU.UTF-8` and `zh_CN.UTF-8` locales are generated automatically; no re-initialisation is required.
+- The **LinuxHub Language** launcher (`linuxhub-language`) switches the Ubuntu language from inside the desktop: it writes `~/.config/linuxhub/locale`, applied after returning to LinuxHub and restarting the desktop.
+- The container delta applied on APK overwrites carries the Russian language pack, help pages and the `hunspell-ru` dictionary, so Russian works offline.
+
 ### Run Android apps (Shizuku) as GNOME window views
 
 - Open **Lab → Native APK apps**, authorise Shizuku, then use the dedicated selector to search and tick individual apps; nothing is added by default and the drawer can be cleared at any time.

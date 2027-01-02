@@ -17,6 +17,15 @@ class SetupCatalogTest {
     }
 
     @Test
+    fun russianDesktopTranslationsAreBuiltIn() {
+        assertEquals(
+            listOf("locales", "language-pack-ru", "language-pack-gnome-ru", "hunspell-ru"),
+            InstallComponent.RUSSIAN.packages,
+        )
+        assertTrue(InstallComponent.RUSSIAN in SetupCatalog.resolveSelection(emptySet()))
+    }
+
+    @Test
     fun bundledAppsAreNotShownInSetup() {
         val visible = SetupCatalog.optionalComponents
         assertFalse(InstallComponent.WECHAT in visible)

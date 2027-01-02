@@ -32,7 +32,7 @@ LinuxHub 2.0 当前主线（Myth-Hebe / versionCode 212）从一份压缩系统�
 | `certificates/ca-certificates_20260601~24.04.1_all.deb` | 离线 CA 信任根 |
 | `fastfetch/fastfetch-linux-aarch64.deb` | 终端系统信息欢迎卡 |
 | `gnome-software/gnome-software-debs.tgz` | 旧容器补齐 GNOME Software 及依赖的离线 .deb 闭包 |
-| `container-assets.manifest` + `container-assets.tar` | APK 覆盖安装后的现有容器差异资源包；按 SHA-256 只改新增/变更/删除项 |
+| `container-assets.manifest` + `container-assets.tar` | APK 覆盖安装后的现有容器差异资源包；按 SHA-256 只改新增/变更/删除项（当前增量修订 `2027-01-02-i18n-ru-212-v1`，含俄语语言包、帮助文档与 `hunspell-ru`，以及按所选语言覆盖 doro.sh 默认值的 `etc/profile.d/zz-linuxhub-locale.sh`） |
 | `tools/offline/pack_container_assets.py` | 生成上述清单与差异包的通用工具，后续镜像修复不再写专用补丁 |
 | `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | guest 内 sudo 兼容包 |
 | `librsvg/librsvg2-common_2.58.0+dfsg-1ubuntu0.1_arm64.deb` | SVG 渲染依赖 |
@@ -57,5 +57,6 @@ LinuxHub 2.0 当前主线（Myth-Hebe / versionCode 212）从一份压缩系统�
 - APK 覆盖安装保留 rootfs、用户目录和配置；运行资产按 loader SHA-256 与资产修订版本刷新。
 - 首次初始化解压整包镜像，不在初始化里逐包 `dpkg -i` 安装 729 个系统包。
 - APK 覆盖安装不重解整包镜像：`container-assets.manifest` + `container-assets.tar` 按清单哈希只应用新增 / 更新 / 删除项；更新完成后显示新增、更新、移除项数，缓存预热标记按 `ASSET_REVISION` 失效。
+- 容器增量修订为 `2027-01-02-i18n-ru-212-v1`（在 `2027-01-02-husk063-b-group-v2` 基础上叠加）：随包携带 `usr/share/locale-langpack/ru/`、`usr/share/help-langpack/ru/` 与 `usr/share/hunspell*/ru_RU*` 等俄语资源，并用 `etc/profile.d/zz-linuxhub-locale.sh` 按 `~/.config/linuxhub/locale` 覆盖 `doro.sh` 的 `zh_CN` 默认值；切换俄语桌面不需要联网或重新初始化。payload 与删除项数量以仓库内 `container-assets.manifest` 为准。
 - 发布前必须校验 `rootfs-gnome-arm64.bin` 的大小和 SHA-256 与代码常量一致。
 - 不要自行重签名或重打包 APK：内置资源指纹会被改写，初始化会报「内置资源校验失败」。

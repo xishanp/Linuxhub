@@ -14,6 +14,9 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import com.doro.terminal.shell.L10n
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -68,6 +71,10 @@ import java.util.concurrent.atomic.AtomicReference
  * 目标应用与最小 mutter 由 [GuestAppSession] 管理，这里不启动完整 GNOME 桌面。
  */
 class GuestAppActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L10n.wrap(newBase))
+    }
+
     private var desktopVisible = false
     private var guestLaunchToken by mutableStateOf(0)
     /** 本 Activity 所属 Android 任务，用于会话归属判断，避免旧任务误杀新任务。 */
@@ -300,7 +307,7 @@ class GuestAppActivity : ComponentActivity() {
          */
         fun intent(context: Context, source: String): Intent {
             val clean = source.trim()
-            require(clean.isNotEmpty()) { "没有要启动的独立应用" }
+            require(clean.isNotEmpty()) { tr(R.string.ui_guest_app_no_source) }
             return Intent(context, GuestAppActivity::class.java).apply {
                 action = ACTION_GUEST_APP
                 data = android.net.Uri.parse("linuxhub://guest/" + android.net.Uri.encode(clean))
@@ -379,7 +386,7 @@ private fun GuestAppScreen(
     var attachedH by remember { mutableStateOf(0) }
     val lifecycle = remember { AtomicReference<((android.view.Surface?, Int, Int) -> Unit)?>(null) }
 
-    val title = entries.firstOrNull()?.let { GuestGuiApps.displayName(context, it) } ?: "独立应用"
+    val title = entries.firstOrNull()?.let { GuestGuiApps.displayName(context, it) } ?: tr(R.string.ui_guest_app_fallback_title)
 
     LaunchedEffect(launchToken, sources) {
         lookupDone = false
@@ -398,8 +405,8 @@ private fun GuestAppScreen(
             activity?.applyTaskDescription(entry, icon)
         }
         if (found.isEmpty()) {
-            error = if (sources.isEmpty()) "没有收到要启动的 Linux 应用"
-            else "找不到已安装的 Linux 应用：${sources.joinToString()}"
+            error = if (sources.isEmpty()) tr(R.string.ui_guest_app_none_received)
+            else tr(R.string.ui_guest_app_not_found, sources.joinToString())
             starting = false
         } else {
             error = null
@@ -480,7 +487,7 @@ private fun GuestAppScreen(
         if (!lookupDone) return@LaunchedEffect
         if (target == null) {
             if (error == null) {
-                error = "${title} 的 .desktop 没有 Exec，无法启动"
+                error = tr(R.string.ui_guest_app_no_exec, title)
                 starting = false
             }
             return@LaunchedEffect
@@ -612,7 +619,7 @@ private fun GuestAppScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 FailurePanel(
-                    report = failureReportFrom(error, fallbackHeadline = "独立应用模式没能启动"),
+                    report = failureReportFrom(error, fallbackHeadline = tr(R.string.ui_guest_app_launch_failed)),
                     onRetry = {
                         error = null
                         scope.launch {

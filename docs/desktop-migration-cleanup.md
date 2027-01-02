@@ -76,7 +76,7 @@
 
 ## 镜像审计（重打后）
 
-- `app/src/main/assets/offline/container-assets.tar`：174 个 payload 条目，未命中这三个 helper，也未命中 `doro-x11`、XFCE、Plank、Thunar 名称。
+- `app/src/main/assets/offline/container-assets.tar`：1094 个 payload 条目（2027-01-02-i18n-ru-212-v1；当前 manifest 见 `container-assets.manifest`），未命中这三个 helper，也未命中 `doro-x11`、XFCE、Plank、Thunar 名称。
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin`：
   - 2026-12-29 最终 208 镜像：大小 `1,532,213,680` 字节，115,364 个条目，未压缩大小 `4,417,314,304` 字节。
   - SHA-256 `18363fe071eb43d7fbdebd23f7e7ba01e93b73c592a38438bf797ecc73dcb5f3`。

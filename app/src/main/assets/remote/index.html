@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LinuxHub 远程桌面</title>
+<title>LinuxHub Remote Desktop</title>
 <style>
 :root{color-scheme:dark;--paper:rgba(255,255,255,.09);--line:rgba(255,255,255,.18);--muted:#a7a7ad}
 *{box-sizing:border-box}
@@ -34,11 +34,11 @@ button:active{transform:scale(.96)}
 </div>
 <div id="login">
   <h1>LinuxHub</h1>
-  <p>输入手机端显示的 6 位配对码</p>
+  <p data-i18n="pairing">Enter the 6-digit pairing code shown on your phone</p>
   <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" autofocus>
-  <button id="enter">连接桌面</button>
+  <button id="enter" data-i18n="connect">Connect to desktop</button>
 </div>
-<div id="hint" class="hidden">窗口尺寸变化会自动调整远端分辨率；若短暂黑屏，正在重新配置 H.264。首次使用 HTTPS 请接受本机证书。</div>
+<div id="hint" class="hidden" data-i18n="hint">The remote resolution adjusts automatically when the window is resized; if the screen briefly goes black, H.264 is being reconfigured. On first use of HTTPS, accept the local certificate.</div>
 <script>
 (() => {
   /* 宿主会把这段占位符替换成"当前页面脚本的版本戳"。连上来时报给宿主，
@@ -47,6 +47,77 @@ button:active{transform:scale(.96)}
   let reloading = false;
   const qs = new URLSearchParams(location.search);
   let code = qs.get('code') || '';
+  const MESSAGES = {
+    en: {
+      title: 'LinuxHub Remote Desktop',
+      pairing: 'Enter the 6-digit pairing code shown on your phone',
+      connect: 'Connect to desktop',
+      hint: 'The remote resolution adjusts automatically when the window is resized; if the screen briefly goes black, H.264 is being reconfigured. On first use of HTTPS, accept the local certificate.',
+      insecureContext: 'Not a secure context, so the browser disabled WebCodecs; use an HTTPS address',
+      noWebCodecs: 'This browser has no WebCodecs (Chrome / Edge 109+ required)',
+      hardwareFallback: 'Hardware decoding is incompatible; falling back to software decoding and resyncing',
+      decodeFailed: (err) => `Decoding failed: ${err}; resyncing`,
+      decoding: (w, h) => `Decoding · ${w}×${h}`,
+      decoderInputFailed: (err) => `Decoder input failed: ${err}`,
+      scriptUpdated: 'The remote page script was updated; reloading…',
+      connecting: 'Connecting…',
+      waitingFirstFrame: 'Waiting for the first H.264 frame…',
+      connectionFailed: 'Connection failed',
+      disconnected: 'Disconnected; retrying…',
+    },
+    zh: {
+      title: 'LinuxHub 远程桌面',
+      pairing: '输入手机端显示的 6 位配对码',
+      connect: '连接桌面',
+      hint: '窗口尺寸变化会自动调整远端分辨率；若短暂黑屏，正在重新配置 H.264。首次使用 HTTPS 请接受本机证书。',
+      insecureContext: '当前不是安全上下文，浏览器已禁用 WebCodecs；请改用 HTTPS 地址',
+      noWebCodecs: '当前浏览器没有 WebCodecs（需要 Chrome / Edge 109+）',
+      hardwareFallback: '硬解不兼容，已回落软解，正在重新同步',
+      decodeFailed: (err) => `解码失败：${err}，正在重新同步`,
+      decoding: (w, h) => `正在解码 · ${w}×${h}`,
+      decoderInputFailed: (err) => `解码器输入失败：${err}`,
+      scriptUpdated: '远端更新了页面脚本，正在刷新…',
+      connecting: '正在连接…',
+      waitingFirstFrame: '正在等待 H.264 首帧…',
+      connectionFailed: '连接失败',
+      disconnected: '已断开，正在重试…',
+    },
+    ru: {
+      title: 'Удалённый рабочий стол LinuxHub',
+      pairing: 'Введите 6-значный код привязки, показанный на телефоне',
+      connect: 'Подключиться к рабочему столу',
+      hint: 'Разрешение удалённого экрана меняется автоматически при изменении размера окна; если экран ненадолго стал чёрным, идёт перенастройка H.264. При первом подключении по HTTPS примите локальный сертификат.',
+      insecureContext: 'Небезопасный контекст: браузер отключил WebCodecs. Используйте HTTPS-адрес',
+      noWebCodecs: 'В этом браузере нет WebCodecs (нужен Chrome / Edge 109+)',
+      hardwareFallback: 'Аппаратное декодирование несовместимо; переход на программное и повторная синхронизация',
+      decodeFailed: (err) => `Ошибка декодирования: ${err}; повторная синхронизация`,
+      decoding: (w, h) => `Декодирование · ${w}×${h}`,
+      decoderInputFailed: (err) => `Ошибка входных данных декодера: ${err}`,
+      scriptUpdated: 'Скрипт удалённой страницы обновлён; перезагрузка…',
+      connecting: 'Подключение…',
+      waitingFirstFrame: 'Ожидание первого кадра H.264…',
+      connectionFailed: 'Ошибка подключения',
+      disconnected: 'Соединение разорвано; повторная попытка…',
+    },
+  };
+  function normalizeLang(value){
+    const tag = String(value || '').toLowerCase();
+    if (tag.startsWith('ru')) return 'ru';
+    if (tag.startsWith('zh')) return 'zh';
+    if (tag.startsWith('en')) return 'en';
+    return '';
+  }
+  const lang = normalizeLang(qs.get('lang')) || normalizeLang(navigator.language) || 'en';
+  const messages = MESSAGES[lang] || MESSAGES.en;
+  function t(key, ...args){
+    const value = messages[key] ?? MESSAGES.en[key];
+    return typeof value === 'function' ? value(...args) : value;
+  }
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
   const canvas = document.getElementById('screen');
   const app = document.getElementById('app');
   const ime = document.getElementById('ime');
@@ -120,11 +191,11 @@ button:active{transform:scale(.96)}
   function configureDecoder(avcC, width, height){
     resetDecoder();
     if (!window.isSecureContext) {
-      setStatus('当前不是安全上下文，浏览器已禁用 WebCodecs；请改用 HTTPS 地址');
+      setStatus(t('insecureContext'));
       return;
     }
     if (!('VideoDecoder' in window)) {
-      setStatus('当前浏览器没有 WebCodecs（需要 Chrome / Edge 109+）');
+      setStatus(t('noWebCodecs'));
       return;
     }
     frameW = width;
@@ -169,9 +240,9 @@ button:active{transform:scale(.96)}
         codecConfigured = false;
         if (!forceSoftwareDecode) {
           forceSoftwareDecode = true;
-          setStatus('硬解不兼容，已回落软解，正在重新同步');
+          setStatus(t('hardwareFallback'));
         } else {
-          setStatus(`解码失败：${error.message || error}，正在重新同步`);
+          setStatus(t('decodeFailed', error.message || error));
         }
         resetDecoder();
         setTimeout(() => { if (connected) send({type:'needkey'}); }, 250);
@@ -184,7 +255,7 @@ button:active{transform:scale(.96)}
       hardwareAcceleration: forceSoftwareDecode ? 'prefer-software' : 'prefer-hardware'
     });
     codecConfigured = true;
-    setStatus(`正在解码 · ${width}×${height}`);
+    setStatus(t('decoding', width, height));
   }
   function handleBinary(buffer){
     const data = new Uint8Array(buffer);
@@ -216,7 +287,7 @@ button:active{transform:scale(.96)}
         data: data.slice(14)
       }));
     } catch (error) {
-      setStatus(`解码器输入失败：${error.message || error}`);
+      setStatus(t('decoderInputFailed', error.message || error));
     }
   }
   /*
@@ -230,7 +301,7 @@ button:active{transform:scale(.96)}
     if (message.type === 'reload') {
       if (reloading) return;
       reloading = true;
-      setStatus('远端更新了页面脚本，正在刷新…');
+      setStatus(t('scriptUpdated'));
       setTimeout(() => location.reload(), 300);
       return;
     }
@@ -243,10 +314,10 @@ button:active{transform:scale(.96)}
     if (!code) { login.classList.remove('hidden'); return; }
     showDesktop();
     if (!window.isSecureContext) {
-      setStatus('当前不是安全上下文，浏览器已禁用 WebCodecs；请改用 HTTPS 地址');
+      setStatus(t('insecureContext'));
       return;
     }
-    setStatus('正在连接…');
+    setStatus(t('connecting'));
     resetDecoder();
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${scheme}://${location.host}/stream?code=${encodeURIComponent(code)}`;
@@ -255,7 +326,7 @@ button:active{transform:scale(.96)}
     socket.onopen = () => {
       connected = true;
       startAudio();
-      setStatus('正在等待 H.264 首帧…');
+      setStatus(t('waitingFirstFrame'));
       send({type:'hello', page: PAGE_STAMP});
       if (qualityMode === 'auto') sendViewport(); else sendQuality();
     };
@@ -263,12 +334,12 @@ button:active{transform:scale(.96)}
       if (typeof ev.data === 'string') { handleText(ev.data); return; }
       handleBinary(ev.data);
     };
-    socket.onerror = () => setStatus('连接失败');
+    socket.onerror = () => setStatus(t('connectionFailed'));
     socket.onclose = () => {
       connected = false;
       stopAudio();
       resetDecoder();
-      setStatus('已断开，正在重试…');
+      setStatus(t('disconnected'));
       retryTimer = setTimeout(connect, 1800);
     };
   }
@@ -420,7 +491,8 @@ button:active{transform:scale(.96)}
     code = codeInput.value.trim();
     if (code.length !== 6) return;
     resumeAudio();
-    history.replaceState(null, '', `?code=${encodeURIComponent(code)}`);
+    const langParam = qs.get('lang');
+    history.replaceState(null, '', `?code=${encodeURIComponent(code)}${langParam ? `&lang=${encodeURIComponent(langParam)}` : ''}`);
     connect();
   };
   codeInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') document.getElementById('enter').click(); });

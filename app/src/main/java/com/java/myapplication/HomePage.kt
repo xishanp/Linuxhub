@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
 import com.doro.terminal.shell.linux.ContainerConfig
 import com.doro.terminal.shell.linux.ContainerPaths
@@ -92,7 +93,7 @@ private data class HomeLiveState(
 private data class HomeNetworkState(
     val connected: Boolean = false,
     val validated: Boolean = false,
-    val transport: String = "离线",
+    val transport: String = tr(R.string.home_network_offline),
 )
 
 @Composable
@@ -142,12 +143,12 @@ internal fun HomePage(
     val version = config?.version ?: "24.04"
     val gpu = live.sharedGpuMode?.let { mode ->
         when (mode) {
-            GpuRenderMode.ZINK, GpuRenderMode.KGSL -> "高通 Adreno"
+            GpuRenderMode.ZINK, GpuRenderMode.KGSL -> tr(R.string.home_gpu_adreno)
             GpuRenderMode.PANVK -> "Mali · PanVK"
             GpuRenderMode.VIRGL -> "Mali · VirGL"
-            GpuRenderMode.SOFTWARE -> "软件兼容"
+            GpuRenderMode.SOFTWARE -> tr(R.string.home_gpu_software)
         }
-    } ?: config?.gpuProfile?.label ?: "自动检测"
+    } ?: config?.gpuProfile?.label ?: tr(R.string.home_gpu_auto)
     val initialized = config?.initialized == true
     val abi = Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: "ARM64"
     val deviceName = listOf(Build.MANUFACTURER, Build.MODEL)
@@ -160,18 +161,19 @@ internal fun HomePage(
         it.running || it.captureReady || it.firstFrameReady
     } == true
     val desktopState = when {
-        desktopRunning -> "运行中"
-        live.desktop?.lastError != null -> "需要检查"
-        else -> "待启动"
+        desktopRunning -> tr(R.string.home_desktop_state_running)
+        live.desktop?.lastError != null -> tr(R.string.home_desktop_state_check)
+        else -> tr(R.string.home_desktop_state_idle)
     }
     val desktopDetail = when {
         desktopRunning && live.desktop != null -> {
             val uptime = live.desktop!!.uptimeSeconds.formatUptime()
             "${live.desktop!!.width} × ${live.desktop!!.height}" +
-                if (uptime.isNotBlank()) " · 已运行 $uptime" else " · Wayland 已连接"
+                if (uptime.isNotBlank()) tr(R.string.home_desktop_uptime, uptime)
+                else tr(R.string.home_desktop_wayland)
         }
         live.desktop?.lastError != null -> live.desktop!!.lastError.orEmpty()
-        else -> "从右下角显示器按钮启动"
+        else -> tr(R.string.home_desktop_start_hint)
     }
     val networkReady = live.network.connected && live.network.validated
 
@@ -181,12 +183,12 @@ internal fun HomePage(
     val statusAction: (() -> Unit)?
     when {
         initIssue != null -> {
-            statusText = "未完成初始化"
+            statusText = tr(R.string.home_status_incomplete)
             statusColor = HomeWarning
             statusAction = onOpenRepair
         }
         cacheRestartHint -> {
-            statusText = "需重开桌面"
+            statusText = tr(R.string.home_status_restart_needed)
             statusColor = HomeWarning
             statusAction = {
                 runCatching { cacheHintFile.delete() }
@@ -195,12 +197,12 @@ internal fun HomePage(
             }
         }
         initialized -> {
-            statusText = "已初始化"
+            statusText = tr(R.string.home_status_initialized)
             statusColor = HomeReady
             statusAction = null
         }
         else -> {
-            statusText = "待初始化"
+            statusText = tr(R.string.home_status_pending)
             statusColor = HomeWarning
             statusAction = onOpenRepair
         }
@@ -269,7 +271,7 @@ internal fun HomePage(
                             modifier = Modifier.weight(1.15f),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            HomeSectionTitle("状态概览")
+                            HomeSectionTitle(tr(R.string.home_section_status_overview))
                             HomeMetricsRow(
                                 live = live,
                                 memoryFraction = memoryFraction,
@@ -280,7 +282,7 @@ internal fun HomePage(
                             modifier = Modifier.weight(0.85f),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            HomeSectionTitle("连接")
+                            HomeSectionTitle(tr(R.string.home_section_connections))
                             HomeConnectionsRow(
                                 live = live,
                                 onOpenUsb = onOpenUsb,
@@ -291,7 +293,7 @@ internal fun HomePage(
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HomeSectionTitle("系统信息")
+                        HomeSectionTitle(tr(R.string.home_section_system_info))
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
                                 HomeSystemInfoCard(
@@ -325,7 +327,7 @@ internal fun HomePage(
                 }
                 item {
                     Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("运行状态")
+                    HomeSectionTitle(tr(R.string.home_section_runtime_status))
                 }
                 item {
                     HomeResourceCard(
@@ -339,7 +341,7 @@ internal fun HomePage(
                 }
                 item {
                     Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("连接")
+                    HomeSectionTitle(tr(R.string.home_section_connections))
                 }
                 item {
                     HomeRemoteCard(
@@ -350,7 +352,7 @@ internal fun HomePage(
                 }
                 item {
                     Spacer(Modifier.height(2.dp))
-                    HomeSectionTitle("系统信息")
+                    HomeSectionTitle(tr(R.string.home_section_system_info))
                 }
                 item {
                     HomeSystemInfoCard(
@@ -366,7 +368,7 @@ internal fun HomePage(
 
             item {
                 Text(
-                    text = "LinuxHub · Ubuntu ${config?.version ?: "24.04"} LTS · 本地容器",
+                    text = tr(R.string.home_footer_environment, config?.version ?: "24.04"),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     color = AppleSecondary.copy(alpha = 0.72f),
                     fontSize = 11.sp,
@@ -417,7 +419,7 @@ private fun HomeServicesCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
             HomeServiceRow(
-                title = "Ubuntu 桌面",
+                title = tr(R.string.home_ubuntu_desktop),
                 value = desktopState,
                 detail = desktopDetail,
                 icon = { HomeDisplayGlyph(it) },
@@ -427,9 +429,15 @@ private fun HomeServicesCard(
             if (!isMaterial3Ui) {
                 HomeDivider()
                 HomeServiceRow(
-                    title = "文件传输",
-                    value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
-                    detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
+                    title = tr(R.string.home_file_transfer),
+                    value = if (transferringCount > 0)
+                        tr(R.string.home_transfer_active, transferringCount)
+                    else
+                        tr(R.string.home_transfer_done, transferredCount),
+                    detail = if (transferringCount > 0)
+                        tr(R.string.home_transfer_detail_active)
+                    else
+                        tr(R.string.home_transfer_detail_idle),
                     icon = { HomeTransferGlyph(it) },
                     onClick = onOpenFileTransfer,
                 )
@@ -451,7 +459,7 @@ private fun HomeDesktopCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
             HomeServiceRow(
-                title = "Ubuntu 桌面",
+                title = tr(R.string.home_ubuntu_desktop),
                 value = state,
                 detail = detail,
                 icon = { HomeDisplayGlyph(it) },
@@ -482,16 +490,16 @@ private fun HomeResourceCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 HomeResourceMetric(
-                    label = "可用内存",
-                    value = live.availableMemory.asFileSize(context, "读取中"),
-                    detail = "共 ${live.totalMemory.asFileSize(context, "读取中")}",
+                    label = tr(R.string.home_memory_available),
+                    value = live.availableMemory.asFileSize(context, tr(R.string.home_reading)),
+                    detail = tr(R.string.home_total, live.totalMemory.asFileSize(context, tr(R.string.home_reading))),
                     fraction = memoryFraction,
                     modifier = Modifier.weight(1f),
                 )
                 HomeResourceMetric(
-                    label = "可用存储",
-                    value = live.availableStorage.asFileSize(context, "读取中"),
-                    detail = "共 ${live.totalStorage.asFileSize(context, "读取中")}",
+                    label = tr(R.string.home_storage_available),
+                    value = live.availableStorage.asFileSize(context, tr(R.string.home_reading)),
+                    detail = tr(R.string.home_total, live.totalStorage.asFileSize(context, tr(R.string.home_reading))),
                     fraction = storageFraction,
                     modifier = Modifier.weight(1f),
                 )
@@ -500,9 +508,15 @@ private fun HomeResourceCard(
                 Spacer(Modifier.height(10.dp))
                 HomeDivider()
                 HomeServiceRow(
-                    title = "文件传输",
-                    value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
-                    detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
+                    title = tr(R.string.home_file_transfer),
+                    value = if (transferringCount > 0)
+                        tr(R.string.home_transfer_active, transferringCount)
+                    else
+                        tr(R.string.home_transfer_done, transferredCount),
+                    detail = if (transferringCount > 0)
+                        tr(R.string.home_transfer_detail_active)
+                    else
+                        tr(R.string.home_transfer_detail_idle),
                     icon = { HomeTransferGlyph(it) },
                     onClick = onOpenFileTransfer,
                 )
@@ -556,17 +570,17 @@ private fun HomeRemoteCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
             HomeServiceRow(
-                title = "USB 连接",
-                value = "端口转发",
-                detail = "电脑浏览器 · HTTPS",
+                title = tr(R.string.home_usb_connection),
+                value = tr(R.string.home_port_forwarding),
+                detail = tr(R.string.home_browser_https),
                 icon = { HomeUsbGlyph(it) },
                 onClick = onOpenUsb,
             )
             HomeDivider()
             HomeServiceRow(
-                title = "局域网",
-                value = "浏览器访问",
-                detail = if (live.network.connected) "同一 Wi‑Fi · HTTPS" else "请先连接 Wi‑Fi",
+                title = tr(R.string.home_lan),
+                value = tr(R.string.home_browser_access),
+                detail = if (live.network.connected) tr(R.string.home_same_wifi_https) else tr(R.string.home_connect_wifi_first),
                 warning = !live.network.connected,
                 icon = { HomeNetworkGlyph(it) },
                 onClick = onOpenLan,
@@ -587,17 +601,17 @@ private fun HomeMetricsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeMetricCard(
-            label = "可用内存",
-            value = live.availableMemory.asFileSize(context, "读取中"),
-            detail = "共 ${live.totalMemory.asFileSize(context, "读取中")}",
+            label = tr(R.string.home_memory_available),
+            value = live.availableMemory.asFileSize(context, tr(R.string.home_reading)),
+            detail = tr(R.string.home_total, live.totalMemory.asFileSize(context, tr(R.string.home_reading))),
             fraction = memoryFraction,
             icon = { HomeMemoryGlyph(it) },
             modifier = Modifier.weight(1f),
         )
         HomeMetricCard(
-            label = "可用存储",
-            value = live.availableStorage.asFileSize(context, "读取中"),
-            detail = "共 ${live.totalStorage.asFileSize(context, "读取中")}",
+            label = tr(R.string.home_storage_available),
+            value = live.availableStorage.asFileSize(context, tr(R.string.home_reading)),
+            detail = tr(R.string.home_total, live.totalStorage.asFileSize(context, tr(R.string.home_reading))),
             fraction = storageFraction,
             icon = { HomeStorageGlyph(it) },
             modifier = Modifier.weight(1f),
@@ -616,18 +630,18 @@ private fun HomeConnectionsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeConnectionCard(
-            label = "USB 连接",
-            value = "端口转发",
-            detail = "电脑浏览器 · HTTPS",
+            label = tr(R.string.home_usb_connection),
+            value = tr(R.string.home_port_forwarding),
+            detail = tr(R.string.home_browser_https),
             warning = false,
             icon = { HomeUsbGlyph(it) },
             modifier = Modifier.weight(1f),
             onClick = onOpenUsb,
         )
         HomeConnectionCard(
-            label = "局域网",
-            value = "浏览器访问",
-            detail = if (live.network.connected) "同一 Wi‑Fi · HTTPS" else "请先连接 Wi‑Fi",
+            label = tr(R.string.home_lan),
+            value = tr(R.string.home_browser_access),
+            detail = if (live.network.connected) tr(R.string.home_same_wifi_https) else tr(R.string.home_connect_wifi_first),
             warning = !live.network.connected,
             icon = { HomeNetworkGlyph(it) },
             modifier = Modifier.weight(1f),
@@ -654,12 +668,12 @@ private fun HomeSystemInfoCard(
 
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)) {
-                HomeInfoRow("设备", deviceName.ifBlank { "Android" })
+                HomeInfoRow(tr(R.string.home_device), deviceName.ifBlank { "Android" })
                 HomeInfoRow("Ubuntu", "$distro $version LTS")
-                HomeInfoRow("GPU 线路", gpu)
+                HomeInfoRow(tr(R.string.home_gpu_path), gpu)
                 HomeInfoRow("Android", "Android ${Build.VERSION.RELEASE}")
-                HomeInfoRow("架构", abi)
-                HomeInfoRow("用户", username, last = true)
+                HomeInfoRow(tr(R.string.home_architecture), abi)
+                HomeInfoRow(tr(R.string.home_user), username, last = true)
             }
         }
     }
@@ -755,7 +769,7 @@ private fun HomeEnvironmentCard(
                 )
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
-                        text = "当前环境",
+                        text = tr(R.string.home_current_environment),
                         color = AppleSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -863,7 +877,7 @@ private fun HomeMetricCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "可用",
+                        text = tr(R.string.home_metric_available),
                         color = AppleSecondary,
                         fontSize = 10.sp,
                     )
@@ -889,7 +903,7 @@ private fun HomeProgressRing(fraction: Float) {
     Box(
         modifier = Modifier
             .size(84.dp)
-            .semantics { contentDescription = "已使用 $percentage%" },
+            .semantics { contentDescription = tr(R.string.home_used_percent, percentage) },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -1162,12 +1176,12 @@ private fun readHomeLiveState(context: Context): HomeLiveState {
         connected = capabilities != null,
         validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
         transport = when {
-            capabilities == null -> "离线"
+            capabilities == null -> tr(R.string.home_network_offline)
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "移动网络"
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "以太网"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr(R.string.home_network_mobile)
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr(R.string.home_network_ethernet)
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-            else -> "已连接"
+            else -> tr(R.string.home_network_connected)
         },
     )
     return HomeLiveState(
@@ -1197,13 +1211,13 @@ private fun HomeLiveState.storageUsedFraction(): Float {
         .toFloat()
 }
 
-private fun Long.asFileSize(context: Context, fallback: String = "未知"): String =
+private fun Long.asFileSize(context: Context, fallback: String = tr(R.string.home_unknown)): String =
     if (this > 0L) Formatter.formatFileSize(context, this) else fallback
 
 private fun Long.formatUptime(): String = when {
     this <= 0L -> ""
-    this < 60L -> "${this} 秒"
-    this < 3_600L -> "${this / 60L} 分钟"
-    this < 86_400L -> "${this / 3_600L} 小时"
-    else -> "${this / 86_400L} 天"
+    this < 60L -> tr(R.string.home_uptime_seconds, this)
+    this < 3_600L -> tr(R.string.home_uptime_minutes, this / 60L)
+    this < 86_400L -> tr(R.string.home_uptime_hours, this / 3_600L)
+    else -> tr(R.string.home_uptime_days, this / 86_400L)
 }

@@ -1,6 +1,8 @@
 package com.doro.terminal.shell.linux
 
 import android.system.Os
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FilterInputStream
@@ -97,7 +99,7 @@ object TarGzExtractor {
                 skipFully(tar, size + padding)
             }
         }
-        error("归档缺少文件：$entryName")
+        error(tr(R.string.install_tar_entry_missing, entryName))
     }
 
     internal fun extractWithLinks(
@@ -170,17 +172,19 @@ object TarGzExtractor {
                 paxLink = null
                 val mode = octal(header, 100, 8).toInt()
                 check(!relative.split('/').any { it.startsWith("PaxHeaders") || it == "PaxHeaders" }) {
-                    "归档包含非法PAX路径：$relative"
+                    tr(R.string.install_tar_invalid_pax_path, relative)
                 }
                 val entrySize = declaredSize ?: size
                 declaredSize = null
-                check(entrySize >= 0) { "RootFS 条目大小异常：$relative" }
+                check(entrySize >= 0) {
+                    tr(R.string.install_tar_invalid_entry_size, relative)
+                }
                 val output = safeTarget(destination, relative)
                 when (type) {
                     '5' -> {
                         removeNonDirectoryEntry(output)
                         check(output.isDirectory || output.mkdirs()) {
-                            "RootFS目录创建失败：${output.path}"
+                            tr(R.string.install_tar_dir_create_failed, output.path)
                         }
                         directoryModes += output to mode
                     }
@@ -192,7 +196,11 @@ object TarGzExtractor {
                             linkOperations.symbolicLink(linkTarget, output)
                         } catch (error: Exception) {
                             throw IllegalStateException(
-                                "RootFS符号链接创建失败：${output.path} -> $linkTarget",
+                                tr(
+                                    R.string.install_tar_symlink_create_failed,
+                                    output.path,
+                                    linkTarget,
+                                ),
                                 error,
                             )
                         }
@@ -204,7 +212,9 @@ object TarGzExtractor {
                         val target = safeTarget(destination, effectiveLink)
                         runCatching { linkOperations.hardLink(target, output) }
                             .getOrElse {
-                                check(target.isFile) { "RootFS硬链接目标不存在：${target.path}" }
+                                check(target.isFile) {
+                                    tr(R.string.install_tar_hardlink_target_missing, target.path)
+                                }
                                 target.inputStream().use { input -> output.outputStream().use(input::copyTo) }
                             }
                         setMode(output, mode)
@@ -280,10 +290,12 @@ object TarGzExtractor {
             .replace('\\', '/')
         if (normalized.isBlank() || normalized == ".") return root
         check(!normalized.startsWith('/')) {
-            "RootFS 包含非法路径：$relative"
+            tr(R.string.install_tar_invalid_path, relative)
         }
         val segments = normalized.split('/').filter { it.isNotEmpty() && it != "." }
-        check(segments.none { it == ".." }) { "RootFS 包含非法路径：$relative" }
+        check(segments.none { it == ".." }) {
+            tr(R.string.install_tar_invalid_path, relative)
+        }
         // 这里只做词法路径校验，不能 canonicalize。
         // RootFS 内含 /bin -> /usr/bin 等符号链接，解析链接会错误地逃出解压根目录。
         return segments.fold(root) { parent, segment -> File(parent, segment) }
@@ -294,9 +306,11 @@ object TarGzExtractor {
         val nioPath = path.toPath()
         if (!Files.exists(nioPath, LinkOption.NOFOLLOW_LINKS)) return
         check(!Files.isDirectory(nioPath, LinkOption.NOFOLLOW_LINKS)) {
-            "RootFS路径类型冲突：${path.path}"
+            tr(R.string.install_tar_path_type_conflict, path.path)
         }
-        check(path.delete()) { "RootFS旧文件删除失败：${path.path}" }
+        check(path.delete()) {
+            tr(R.string.install_tar_delete_failed, path.path)
+        }
     }
 
     private fun removeNonDirectoryEntry(path: File) {
@@ -308,12 +322,14 @@ object TarGzExtractor {
     /** 整条读走一个 PAX/GNU 扩展头载荷（大小写在头部，可能超过一屏）。 */
     private fun readPayload(input: InputStream, size: Long): String {
         if (size <= 0L) return ""
-        check(size <= 1L shl 20) { "RootFS 扩展头异常：$size 字节" }
+        check(size <= 1L shl 20) {
+            tr(R.string.install_tar_bad_extension_header, size)
+        }
         val buffer = ByteArray(size.toInt())
         var offset = 0
         while (offset < buffer.size) {
             val count = input.read(buffer, offset, buffer.size - offset)
-            check(count >= 0) { "RootFS 包不完整" }
+            check(count >= 0) { tr(R.string.install_tar_archive_truncated) }
             offset += count
         }
         return buffer.toString(Charsets.UTF_8)
@@ -358,7 +374,7 @@ object TarGzExtractor {
         val buffer = ByteArray(64 * 1024)
         while (remaining > 0) {
             val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-            check(count >= 0) { "RootFS 包不完整" }
+            check(count >= 0) { tr(R.string.install_tar_archive_truncated) }
             output.write(buffer, 0, count)
             remaining -= count
         }
@@ -368,7 +384,9 @@ object TarGzExtractor {
         var remaining = bytes
         while (remaining > 0) {
             val skipped = input.skip(remaining)
-            if (skipped > 0) remaining -= skipped else check(input.read() >= 0) { "RootFS 包不完整" }.also { remaining-- }
+            if (skipped > 0) remaining -= skipped else check(input.read() >= 0) {
+                tr(R.string.install_tar_archive_truncated)
+            }.also { remaining-- }
         }
     }
 }

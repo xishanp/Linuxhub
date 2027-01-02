@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">LinuxHub</string>
+    <string name="desktop_session_notification_channel">Рабочий стол LinuxHub</string>
+    <string name="desktop_session_notification_title">Рабочий стол LinuxHub запущен</string>
+    <string name="desktop_session_notification_text">Рабочая среда Husk Linux запущена</string>
+    <string name="desktop_session_notification_force_stop">Остановить</string>
+    <string name="settings_language_section">Язык</string>
+    <string name="settings_language_title">Язык приложения и рабочего стола</string>
+    <string name="settings_language_system">Как в системе</string>
+    <string name="notification_island_channel_name">Динамическая плашка LinuxHub</string>
+    <string name="notification_island_channel_description">Состояние рабочего стола Ubuntu</string>
+    <string name="island_short_running">Работает</string>
+    <string name="husk_keyboard_interception_label">Перехват клавиатуры Husk</string>
+</resources>

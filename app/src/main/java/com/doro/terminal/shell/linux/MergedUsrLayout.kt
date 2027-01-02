@@ -1,5 +1,7 @@
 package com.doro.terminal.shell.linux
 
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -24,19 +26,23 @@ internal object MergedUsrLayout {
         links.forEach { (name, target) ->
             val targetDirectory = File(rootfs, target)
             check(targetDirectory.isDirectory || targetDirectory.mkdirs()) {
-                "无法创建合并 /usr 目录：${targetDirectory.path}"
+                tr(R.string.install_merged_usr_mkdir_failed, targetDirectory.path)
             }
             val link = File(rootfs, name)
             val path = link.toPath()
             if (Files.isSymbolicLink(path)) {
                 if (Files.readSymbolicLink(path) == Paths.get(target)) return@forEach
-                check(link.delete()) { "无法替换合并 /usr 链接：${link.path}" }
+                check(link.delete()) {
+                    tr(R.string.install_merged_usr_replace_link_failed, link.path)
+                }
             } else if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
                 check(Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-                    "合并 /usr 路径冲突：${link.path}"
+                    tr(R.string.install_merged_usr_path_conflict, link.path)
                 }
                 moved += mergeContents(link, targetDirectory)
-                check(link.delete()) { "无法删除已合并目录：${link.path}" }
+                check(link.delete()) {
+                    tr(R.string.install_merged_usr_delete_dir_failed, link.path)
+                }
             }
             Files.createSymbolicLink(path, Paths.get(target))
         }
@@ -52,13 +58,17 @@ internal object MergedUsrLayout {
             val targetPath = target.toPath()
             when {
                 !Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS) -> {
-                    check(child.renameTo(target)) { "合并 /usr 文件失败：${child.path}" }
+                    check(child.renameTo(target)) {
+                        tr(R.string.install_merged_usr_file_failed, child.path)
+                    }
                     moved++
                 }
                 Files.isDirectory(childPath, LinkOption.NOFOLLOW_LINKS) &&
                     Files.isDirectory(targetPath, LinkOption.NOFOLLOW_LINKS) -> {
                     moved += mergeContents(child, target)
-                    check(child.delete()) { "无法删除已合并目录：${child.path}" }
+                    check(child.delete()) {
+                        tr(R.string.install_merged_usr_delete_dir_failed, child.path)
+                    }
                 }
                 else -> {
                     // Keep both copies instead of silently discarding whichever
@@ -67,10 +77,14 @@ internal object MergedUsrLayout {
                     val backup = File(conflicts, child.relativeTo(source).path)
                     backup.parentFile?.mkdirs()
                     if (!backup.exists()) {
-                        check(child.renameTo(backup)) { "无法保留合并 /usr 冲突文件：${child.path}" }
+                        check(child.renameTo(backup)) {
+                            tr(R.string.install_merged_usr_conflict_backup_failed, child.path)
+                        }
                         moved++
                     } else {
-                        check(child.deleteRecursively()) { "无法清理重复冲突文件：${child.path}" }
+                        check(child.deleteRecursively()) {
+                            tr(R.string.install_merged_usr_duplicate_cleanup_failed, child.path)
+                        }
                     }
                 }
             }

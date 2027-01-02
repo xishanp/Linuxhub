@@ -1,6 +1,8 @@
 package com.doro.terminal.shell.linux
 
 import android.os.ParcelFileDescriptor
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.termux.terminal.JNI
 import java.io.Closeable
 import java.io.FileOutputStream
@@ -54,7 +56,7 @@ class LinuxProcessSession(
 
     @Synchronized
     fun write(command: String) {
-        check(!closed.get()) { "会话已关闭" }
+        check(!closed.get()) { tr(R.string.final_session_closed) }
         output.write(command.toByteArray(Charsets.UTF_8))
         output.write('\n'.code)
         output.flush()

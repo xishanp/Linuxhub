@@ -3,6 +3,8 @@ package com.doro.terminal.shell.x11
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import com.doro.terminal.shell.desktop.DesktopDiagnostics
 import com.doro.terminal.shell.linux.TarGzExtractor
 import java.io.File
@@ -34,7 +36,7 @@ internal object X11Environment {
         val tmpDir = guestTmpDir(context).apply { mkdirs() }
         val socketDir = File(tmpDir, ".X11-unix").apply { mkdirs() }
         check(socketDir.isDirectory && socketDir.canRead() && socketDir.canWrite()) {
-            "X11 socket目录不可用：${socketDir.path}"
+            tr(R.string.input_x11_socket_dir_unavailable, socketDir.path)
         }
 
         val xkbDir = File(
@@ -59,24 +61,28 @@ internal object X11Environment {
     private fun ensureXkb(context: Context, xkbDir: File) {
         val missing = REQUIRED_XKB_FILES.filterNot { File(xkbDir, it).isFile }
         if (missing.isEmpty()) {
-            DesktopDiagnostics.append(context, "x11-env", "XKB完整: ${REQUIRED_XKB_FILES.joinToString()}")
+            DesktopDiagnostics.append(
+                context,
+                "x11-env",
+                tr(R.string.input_xkb_complete, REQUIRED_XKB_FILES.joinToString()),
+            )
             return
         }
 
         DesktopDiagnostics.append(
             context,
             "x11-env",
-            "XKB缺少 ${missing.joinToString()}，从APK资源修复",
+            tr(R.string.input_xkb_missing_repair, missing.joinToString()),
         )
-        val x11Share = xkbDir.parentFile ?: error("无法定位X11共享目录")
+        val x11Share = xkbDir.parentFile ?: error(tr(R.string.input_x11_share_dir_missing))
         x11Share.mkdirs()
         context.assets.open(XKB_ASSET).use { input ->
             TarGzExtractor.extract(input, x11Share)
         }
         val stillMissing = REQUIRED_XKB_FILES.filterNot { File(xkbDir, it).isFile }
         check(stillMissing.isEmpty()) {
-            "X11键盘配置修复失败，缺少：${stillMissing.joinToString()}"
+            tr(R.string.input_xkb_repair_failed, stillMissing.joinToString())
         }
-        DesktopDiagnostics.append(context, "x11-env", "XKB修复完成")
+        DesktopDiagnostics.append(context, "x11-env", tr(R.string.input_xkb_repair_complete))
     }
 }

@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import com.doro.terminal.shell.R
+import com.doro.terminal.shell.tr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
@@ -104,7 +106,7 @@ internal class RemoteH264Encoder(
     private var dropInputUnsupported = false
 
     fun start(): Surface {
-        check(!running.get()) { "编码器已经启动" }
+        check(!running.get()) { tr(R.string.remote_encoder_already_started) }
         val configured = try {
             createConfiguredCodec(includeLatencyHints = true)
         } catch (failure: Throwable) {
@@ -190,7 +192,7 @@ internal class RemoteH264Encoder(
             codec?.setParameters(Bundle().apply {
                 putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
             })
-        }.onFailure { onError("请求关键帧失败：${it.message}") }
+        }.onFailure { onError(tr(R.string.remote_key_frame_failed, it.message.orEmpty())) }
     }
 
     fun onClientAck(sequence: Long) {
@@ -368,7 +370,9 @@ internal class RemoteH264Encoder(
         } catch (_: InterruptedException) {
             // Normal stop path.
         } catch (failure: Throwable) {
-            if (running.get()) onError("H.264 编码失败：${failure.message}")
+            if (running.get()) {
+                onError(tr(R.string.remote_h264_encode_failed, failure.message.orEmpty()))
+            }
         } finally {
             running.set(false)
         }
@@ -400,7 +404,9 @@ internal class RemoteH264Encoder(
             })
         }.onFailure {
             dropInputUnsupported = true
-            onError("编码器不支持 drop-input-frames：${it.message}")
+            onError(
+                tr(R.string.remote_drop_input_unsupported, it.message.orEmpty()),
+            )
         }.isSuccess && codec != null
         if (!applied) return false
 
@@ -422,7 +428,7 @@ internal class RemoteH264Encoder(
             requestKeyFrame()
             Log.i(TAG, "bitrate -> ${next / 1000}kbps ${flow.statusLine()}")
         } else {
-            onError("动态调整码率失败：$next")
+            onError(tr(R.string.remote_bitrate_failed, next))
         }
     }
 
