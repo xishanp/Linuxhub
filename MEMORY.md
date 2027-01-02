@@ -5,10 +5,10 @@
 
 ## 一、当前状态（Myth-Athena 213）
 
-- 已构建、已装机并发布（RMX3357 / Android 13，`UKHMMB8PYTGECMNV`，`adb install -r` 成功，`dumpsys package` 确认 versionCode 213 / Myth-Athena）：versionName **Myth-Athena**，versionCode **213**，tag `myth-athena`（Husk 0.0.69 已发）。APK 已覆盖 `~/Desktop/LinuxHub-Myth-Athena.apk`：1,935,425,960 B，SHA-256 `286f5e94…61b2`；最终镜像 1,563,427,523 B，SHA-256 `e5e42215…b953`。
+- 已构建、已装机并发布（RMX3357 / Android 13，`UKHMMB8PYTGECMNV`，`adb install -r` 成功，`dumpsys package` 确认 versionCode 213 / Myth-Athena）：versionName **Myth-Athena**，versionCode **213**，tag `myth-athena`（Husk 0.0.69 已发）。APK 已覆盖 `~/Desktop/LinuxHub-Myth-Athena.apk`：1,935,428,204 B，SHA-256 `286f5e94…61b2`；最终镜像 1,563,427,523 B，SHA-256 `e5e42215…b953`。
 - 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.69**，呈现 **HuskWD 1.0.0**
 - 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
-- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-athena` 为准（当前尚未上传）
+- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；已发布 GitHub Releases `myth-athena`（含液态玻璃 SSH 开关修复后的重建 APK）
 - 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 
@@ -116,8 +116,9 @@
 - [x] **20. Myth-Athena 213 正式发布（2027-01-03）**
   - SSH：实验室新增可选 Dropbear 服务（端口 2222，仅公钥认证、禁用密码与 root），支持 `linuxhub-sshd` 终端命令与可选前台服务后台常驻；运行时为 Dropbear 0.2022.83 补丁版。
   - 最终镜像：1,563,427,523 B，SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953`，117,142 个条目（补回 123 个 Yaru 图标别名符号链接）；container-assets revision `2027-01-03-husk069-ssh-v1`（203 payload / 480 delete，manifest SHA-256 `90f5a878b90ddf0163484e764373e4dd5c5e6c418bee897bc157507e92e96c29`）。
-  - APK：`LinuxHub-Myth-Athena.apk`，1,935,425,960 B，SHA-256 `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2`；已覆盖桌面并 `adb install -r` 到 RMX3357。
+  - APK：`LinuxHub-Myth-Athena.apk`，1,935,428,204 B，SHA-256 `07c287469a30d9e3d44cb466a2395539206fcf84f08b37898c4416b8a12d78e9`；已覆盖桌面并 `adb install -r` 到 RMX3357。
   - 验证：`:app:assembleRelease`、`apksigner verify`、`verify-shipping-assets.py` 全量、`check-doc-consistency.sh`、`test_rootfs_image_lock.py` 均通过；SSH 端到端连接待用户真机自测。
+  - 液态玻璃 SSH 开关修复：`CapsuleSwitch` 玻璃分支补自身的 `clickable`，SSH 页两个开关行整行可点；重建 APK 1,935,428,204 B，SHA-256 `07c287469a30d9e3d44cb466a2395539206fcf84f08b37898c4416b8a12d78e9`，已覆盖桌面并 `adb install -r` 到 RMX3357。
   - GitHub Release：`myth-athena`（LinuxHub 2.0 · Myth-Athena），资源为 APK、`.sha256`、`update.json`、Shizuku、Brevent。
 
 ## 四、不要再犯的坑

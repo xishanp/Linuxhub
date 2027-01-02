@@ -27,8 +27,8 @@
 | --- | --- |
 | GNOME release name | Myth-Athena |
 | `versionCode` | 213 |
-| Current public APK | LinuxHub-Myth-Athena.apk, 1,935,425,960 bytes |
-| APK SHA-256 | `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2` |
+| Current public APK | LinuxHub-Myth-Athena.apk, 1,935,428,204 bytes |
+| APK SHA-256 | `07c287469a30d9e3d44cb466a2395539206fcf84f08b37898c4416b8a12d78e9` |
 | Runtime | Husk 0.0.69 from the APK runtime overlay (asset revision `husk-runtime-0.0.69-20270102-r245`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.69 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |

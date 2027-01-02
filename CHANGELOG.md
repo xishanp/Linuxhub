@@ -4,13 +4,14 @@
 
 ## 1 月 3 日 · Myth-Athena 正式发布（versionCode 213，运行时 Husk 0.0.69）
 
-本版是 **Myth-Athena 213** 的正式公开版本，汇总自 **Myth-Hebe 212** 以来的全部更新：Husk 0.0.65 → 0.0.69（RUNPATH 索引自愈、GNOME Software DEP-11 / AppStream 图标、WPS `ppoll`、星火商城 CEF 误判）、自动检查更新修复、兼容层与组件重烘进镜像，以及实验室新增的 SSH 服务。最终发布资产：`LinuxHub-Myth-Athena.apk`，1,935,425,960 字节，SHA-256 `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2`；整包镜像 `rootfs-gnome-arm64.bin`，1,563,427,523 字节，117,142 个条目，SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953`。
+本版是 **Myth-Athena 213** 的正式公开版本，汇总自 **Myth-Hebe 212** 以来的全部更新：Husk 0.0.65 → 0.0.69（RUNPATH 索引自愈、GNOME Software DEP-11 / AppStream 图标、WPS `ppoll`、星火商城 CEF 误判）、自动检查更新修复、兼容层与组件重烘进镜像，以及实验室新增的 SSH 服务。最终发布资产：`LinuxHub-Myth-Athena.apk`，1,935,428,204 字节，SHA-256 `07c287469a30d9e3d44cb466a2395539206fcf84f08b37898c4416b8a12d78e9`；整包镜像 `rootfs-gnome-arm64.bin`，1,563,427,523 字节，117,142 个条目，SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953`。
 
 ### SSH 服务（实验室 Beta）
 
 - 新增可选 Dropbear SSH 服务，入口在「设置 → 实验室 → SSH 服务」，默认关闭，端口固定 `2222`；只允许公钥认证，禁用密码与 root 登录，公钥写入当前容器用户的 `~/.ssh/authorized_keys`。终端可直接运行 `linuxhub-sshd start | stop | status | fingerprint`。
 - 运行时为 Dropbear 0.2022.83 的 `pty_setowner` 做了 PTY 权限补丁，并附带 `dropbearkey` / `dbclient` / `dropbearconvert` / `sftp-server`；由 `SshServerService` 前台服务托管，可选「后台常驻」（受 Android 省电策略约束，不承诺永久存活）。
 - 页面复用共享的 `GlassPane` / `CapsuleSwitch` 与 Material 3 颜色体系，液态玻璃和 M3 两套风格均已适配；SSH 运行时同时随新整包镜像与 `container-assets` 增量包分发，且增量包继续禁止触碰 `home/`。
+- 液态玻璃修复：`CapsuleSwitch` 的玻璃轨道本身补上点击处理（此前只有外层设置行可点，独立摆放的开关点不动）；SSH 页「启用 SSH 服务」「后台常驻」两行也整行可点，修复液态玻璃下两个开关无响应，M3 使用原生 `Switch` 不受影响。
 
 ### 最终镜像、增量包与图标修复
 

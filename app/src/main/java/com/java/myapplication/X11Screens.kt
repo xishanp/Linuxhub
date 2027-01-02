@@ -877,6 +877,24 @@ internal fun LabsSshPage(onBack: () -> Unit) {
         android.widget.Toast.makeText(context, "已复制", android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    fun updateEnabled(want: Boolean) {
+        if (busy || want == status.enabled) return
+        busy = true
+        SshServerManager.setEnabled(context, want)
+        scope.launch {
+            status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
+            busy = false
+        }
+    }
+
+    fun updateResident(want: Boolean) {
+        SshServerManager.setBackgroundResident(context, want)
+        status = status.copy(backgroundResident = want)
+        scope.launch {
+            status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
+        }
+    }
+
     val phaseLabel = when (status.phase) {
         SshServerManager.Phase.STOPPED -> "已停止"
         SshServerManager.Phase.STARTING -> "启动中…"
@@ -921,7 +939,7 @@ internal fun LabsSshPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().clickable(enabled = !busy) { updateEnabled(!status.enabled) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -932,16 +950,7 @@ internal fun LabsSshPage(onBack: () -> Unit) {
                         CapsuleSwitch(
                             checked = status.enabled,
                             enabled = !busy,
-                            onCheckedChange = { want ->
-                                if (!busy) {
-                                    busy = true
-                                    SshServerManager.setEnabled(context, want)
-                                    scope.launch {
-                                        status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
-                                        busy = false
-                                    }
-                                }
-                            },
+                            onCheckedChange = { want -> updateEnabled(want) },
                         )
                     }
                 }
@@ -1084,7 +1093,10 @@ internal fun LabsSshPage(onBack: () -> Unit) {
                 shape = continuousRoundedShape(24.dp),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { updateResident(!status.backgroundResident) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "后台常驻",
                             color = primaryText,
@@ -1094,12 +1106,7 @@ internal fun LabsSshPage(onBack: () -> Unit) {
                         )
                         CapsuleSwitch(
                             checked = status.backgroundResident,
-                            onCheckedChange = { want ->
-                                SshServerManager.setBackgroundResident(context, want)
-                                scope.launch {
-                                    status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
-                                }
-                            },
+                            onCheckedChange = { want -> updateResident(want) },
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -1940,6 +1947,7 @@ internal fun CapsuleSwitch(
             .size(trackW, trackH)
             .clip(continuousRoundedShape(14.dp))
             .background(trackColor)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(inset),
         contentAlignment = Alignment.CenterStart,
     ) {
