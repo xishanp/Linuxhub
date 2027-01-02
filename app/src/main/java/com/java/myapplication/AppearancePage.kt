@@ -122,6 +122,11 @@ internal fun AppearancePage(
         ) {
             LinuxHubContentTopProbe()
 
+            AppearanceStyleSelector()
+
+            if (isMaterial3Ui) {
+                Material3ThemeSettings()
+            } else {
             SettingSection("背景壁纸")
             GlassPane(
                 modifier = Modifier.fillMaxWidth(),
@@ -194,6 +199,7 @@ internal fun AppearancePage(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
 
+            }
             SettingSection("头像")
             GlassPane(
                 modifier = Modifier.fillMaxWidth(),
@@ -260,7 +266,7 @@ internal fun AppearancePage(
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().background(
-                    Color.Black.copy(alpha = if (AppPalette.darkBackdrop) 0.52f else 0.26f)
+                    Color.Black.copy(alpha = if (AppPalette.isDark) 0.52f else 0.26f)
                 ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -316,7 +322,7 @@ internal fun AppearanceCropPage(
 
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Color.Black.copy(alpha = if (AppPalette.darkBackdrop) 0.60f else 0.48f)
+            Color.Black.copy(alpha = if (AppPalette.isDark) 0.60f else 0.48f)
         ),
     ) {
         BoxWithConstraints(

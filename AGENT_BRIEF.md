@@ -1,7 +1,7 @@
 # 一页交给 Agent 的须知（环境 / 禁忌 / 常见报错）
 
 > 用法：**整份文件直接复制粘贴给任何 Agent**（Codex / Claude / 自建）。它写的是"这个项目里什么成立、什么一碰就坏、报错原文对应哪一层"，代替口头交接。
-> 最后核对：2026-12-31（Myth-Iris 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
+> 最后核对：2027-01-02（Myth-Hebe 212 发布版；§2.1、§2.6、§3 已同步当前 main）。凡标 **UNVERIFIED** 的，都是没在真机上验过的，不许当结论用；§5 保留 2026-12-06 的历史验证口径。
 
 ---
 
@@ -33,8 +33,8 @@
 ## 2. 环境事实（这些是实测过的，不用再猜）
 
 ### 2.1 身份与版本
-- `applicationId = com.linuxhub.myth`，`versionCode = 211`，`versionName = Myth-Iris`（当前发布版）
-- 运行时 `Husk 0.0.62`：loader `86aadaaf75f2…`（= `HuskRuntime.LOADER_SHA256`），资产修订 `husk-runtime-0.0.62-20270102-r234`
+- `applicationId = com.linuxhub.myth`，`versionCode = 212`，`versionName = Myth-Hebe`（当前发布版）
+- 运行时 `Husk 0.0.65`：loader `22f0645da7c6…`（= `HuskRuntime.LOADER_SHA256`），资产修订 `husk-runtime-0.0.65-20270102-r241`
 - guest：Ubuntu 24.04.4 ARM64 用户态 + GNOME 46 / Mutter 46 / Wayland，glibc **2.39**
 - 签名 `CN=Lotus AI`，APK Signature Scheme v3
 
@@ -46,16 +46,16 @@
 - **`ensureInstalled()` 只比较"设备文件 hash == LOADER_SHA256 常量"**：只改 assets 不改常量 = 继续跑旧 loader（这是最容易自欺的坑）
 
 ### 2.3 运行时机制（别描述错）
-- **不是 ptrace**，是进程内路径接管：libc 符号层 + **20 个裸 syscall 号**（`readlinkat`/`unlinkat`/`mkdirat`/`renameat`/`execveat`…）+ 装载期 GOT 改写
+- **动态程序不是 ptrace**，是进程内路径接管：libc 符号层 + **20 个裸 syscall 号**（`readlinkat`/`unlinkat`/`mkdirat`/`renameat`/`execveat`…）+ 装载期 GOT 改写；**0.0.65 起静态 ELF（无 `PT_INTERP`）子树在 `execve` 时按需 `PTRACE_TRACEME` 做系统调用级路径翻译**（`NR_STATIC_TRACE=0` 可关），动态程序仍零 ptrace
 - 三层路径缓存 `NR_PERF_CACHE` 位掩码 `1|2|4`（`7` 全开，`NR_NOCACHE=1` 强制关）；父目录是**单槽**快路，`AT_SYMLINK_NOFOLLOW` 不能吃
 - GPU：Adreno → `Zink` → `Turnip` → `KGSL`；Mali → `Zink` → `PanVK` → `kbase`（**不是 passthrough**）
 - 呈现：HuskWD 把**整屏** Wayland 输出交给**一张** SurfaceControl —— 没有 per-window surface，所以 Linux 单窗口进不了 Android 最近任务
-- exec 注入：Chromium 系幂等补 `--no-sandbox`（`--type=` 子进程不重复补）；静态 ELF 走真实路径；CA 证书**探到才补**
+- exec 注入：Chromium 系幂等补 `--no-sandbox`（`--type=` 子进程不重复补）；静态 ELF 走真实路径（0.0.65 起交给 `trace.rs` 按需 ptrace 翻译；注意 trace 分支的 `ExecEnv::prepare(orig_envp, false, false, …)` 不带 static 视图/CA 变量）；CA 证书**探到才补**
 
 ### 2.3.1 输入层（210 起：硬键盘「外部输入法优先、不收回落 evdev」；软键盘不变）
 
-- **硬键盘（IME 会话活着/开关开，默认）**：桌面窗口有焦点时 `WdIme.armForHardwareIme()` 让 1x1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活。`WdKeyRouter.shouldIntercept`：系统键（BACK/HOME/APP_SWITCH/音量/媒体）→ false；`WdIme.hardwareImeReady() && WdKeyPolicy.shouldYieldToIme(keyCode, metaState)` → false（让路给 IME：`ImeInputStage` 先交 Gboard/搜狗/讯飞组字上屏，文字走 `WdIme` → `WdBridge.textInput`）；其余 → true，交 `WdKeyInput.send` evdev。Ctrl/Alt/Meta 组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路。
-- **硬键盘（回落/开关关/无 IME 会话）**：`KeyInterceptor`（无障碍）`onKeyEvent` → `WdKeyRouter.handleAccessibilityKey`；窗口回调（`MainActivity` 的 Window.Callback / `GuestAppActivity.dispatchKeyEvent`，都在 ImeInputStage 之后）→ `WdKeyRouter.sink` → `WdKeyInput.send`。scanCode 优先转 evdev，`deviceId + scanCode` 记账 `forwardedKeys` 配对按下/抬起；repeat 只在账本里按着时吞；`shouldBlockKeyEvent` 过滤键盘+触控板合体杂散键；让路键 UP 被 IME 吃掉 50ms 补抬（`onKeyYieldedToIme`，对应 `imeBuggyKeys`）；失焦/隐藏 `releaseForwardedKeys()` 逆序补抬；不吞 FLAG_CANCELED、不调 `releaseStuckModifiers`。设置 `hardwareKbdUseIme`（默认开）可关回纯 evdev（Anland 原样）。
+- **硬键盘（IME 会话活着，默认）**：桌面窗口有焦点时 `WdIme.armForHardwareIme()` 让 1x1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活。`WdKeyRouter.shouldIntercept`：系统键（BACK/HOME/APP_SWITCH/音量/媒体）→ false；`WdIme.hardwareImeReady() && WdKeyPolicy.shouldYieldToIme(keyCode, metaState, composing)` → false（让路给 IME：`ImeInputStage` 先交 Gboard/搜狗/讯飞组字上屏，文字走 `WdIme` → `WdBridge.textInput`）；其余 → true，交 `WdKeyInput.send` evdev。Ctrl/Alt/Meta 组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路。**编辑/导航键（ENTER/NUMPAD_ENTER/DEL/FORWARD_DEL/TAB/ESC/INSERT/方向/Home/End/PageUp/PageDown）在没组字时不让路，直接 evdev**（修蓝牙键盘回车失灵 / 要切安卓再回来）；组字中才让路给输入法确认候选。`WdIme.isComposingNow()` 以锚点 Editable 的真实组字 span 为准。
+- **硬键盘（回落/无 IME 会话）**：`KeyInterceptor`（无障碍）`onKeyEvent` → `WdKeyRouter.handleAccessibilityKey`；窗口回调（`MainActivity` 的 Window.Callback / `GuestAppActivity.dispatchKeyEvent`，都在 ImeInputStage 之后）→ `WdKeyRouter.sink` → `WdKeyInput.send`。scanCode 优先转 evdev，`deviceId + scanCode` 记账 `forwardedKeys` 配对按下/抬起；repeat 只在账本里按着时吞；`shouldBlockKeyEvent` 过滤键盘+触控板合体杂散键；让路键 UP 被 IME 吃掉 50ms 补抬（`onKeyYieldedToIme`，对应 `imeBuggyKeys`）；失焦/隐藏 `releaseForwardedKeys()` 逆序补抬；不吞 FLAG_CANCELED、不调 `releaseStuckModifiers`。（原「外接键盘使用系统输入法」开关已移除，硬键盘先给系统输入法是固定默认行为。）
 - **软键盘**：`WdIme.Forwarding`（`BaseInputConnection(target, true)` + 1x1 隐藏 `EditText` 作真实 `Editable` 锚点，保留语音/手写回读）。只跟踪**本次组字** `composingTrack` + 已发到远端的尾巴，增量发 `\b`×N + `WdBridge.textInput`；`canSendImeInput()` 闸门（连接 / 输入框焦点 / 窗口焦点）；Enter/退格/方向/Tab/Esc/数字 → evdev（`WdKeyInput.sendEnter` = evdev 28）；Ctrl/Alt/Meta → 原始事件。硬键盘回落时 `WdKeyInput.send()` 仍调 `WdIme.onHardwareKey()` 作废组字跟踪。
 - 上游参考：`SuperTurtleDev/anland` v5（`SystemIME` / `KeyInterceptor` / `MainActivity`）+ Termux:X11（`LorieView.dispatchKeyEventPreIme` / `InputEventSender` / `imeBuggyKeys` / `shouldBlockKeyEvent` / `hardwareKbdScancodesWorkaround`）。**别再退回**「`imeVisible && isPrintingKey` 就把键交给 IME」那种旧路由，别给 `WdIme` 挂 `TextWatcher` 全量 diff（「输入 `【】(){}` 后文本重复」就是它），也别在硬键路径调 `releaseStuckModifiers`（蓝牙键盘 metaState 不可靠会误抬）。
 
@@ -81,7 +81,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 
 ### 2.6 发布 / 上传（血泪）
 
-- 当前正式版本：`Myth-Iris` / `versionCode 211`，tag `myth-iris`，运行时 Husk `0.0.62`、HuskWD `1.0.0`。
+- 当前正式版本：`Myth-Hebe` / `versionCode 212`，tag `myth-hebe`，运行时 Husk `0.0.65`、HuskWD `1.0.0`。
 - GitHub **单资产上限 2 GB**
 - 本机走 Clash 代理：单连接**约 631 秒被掐**，两次失败分别在 632 s / 631 s（HTTP 408 / connection reset）
 - 当前约 1.89 GB 的 APK 要在 631 s 内传完 → 需要 **≥3.1 MB/s**；实测可用节点：`日本-三网精品优化-10-3倍`（上传 5.37 MB/s，362 s 成功）
@@ -89,7 +89,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
   `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --upload-file <apk> "https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>"`
 - rootfs 资产**不可压**（gzip 1.00×），别想靠压缩绕开限制
 - **每次 Release 必须多挂一个 `update.json`**（app 的自动检查更新只认它；缺了就不弹窗、静默失败）：
-  `{"versionCode":211,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`
+  `{"versionCode":212,"versionName":"Myth-XXXX","apk":"LinuxHub-Myth-XXXX.apk","notes":"一两句更新说明"}`
   `versionCode` 必须比上一版大；`apk` 与上传的 APK 资产文件名一致时 app 会自己拼下载直链；`notes` 只写 1–2 句（弹窗最多显示 4 行）
 
 ---
@@ -97,9 +97,9 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 ## 3. 不许动的地方（红线）
 
 - `app/src/main/assets/offline/rootfs-gnome-arm64.bin` —— 约 1.55 GB 整包镜像，**首次初始化只解压，不执行逐包 `dpkg`**；APK 覆盖安装走 `container-assets.manifest` + `container-assets.tar` 差异资产更新（只改新增 / 更新 / 删除项，不重解整包镜像）；Electron 应用不在镜像里，由 `linuxhub-apps` 的 `.lhapp` 增量分发
-- 签名配置（`~/.lotusai/signing/`）与 `versionCode 211 / Myth-Iris`
+- 签名配置（`~/.lotusai/signing/`）与 `versionCode 212 / Myth-Hebe`
 - `HuskRuntime.LOADER_SHA256` / `LIBC_PATCHED_SHA256` / `ASSET_REVISION` —— 三个必须同源，改一个就整套失配
-- Husk 0.0.62 的版本号（当前配套 HuskWD 1.0.0）
+- Husk 0.0.65 的版本号（当前配套 HuskWD 1.0.0）
 - PRoot / X11 时代的包袱**不要带回来**：`fake_id0`、路径重写、`ashmem → memfd`、`LD_PRELOAD` 系统调用拦截、X11 Present/VBlank/Damage 补丁、`virgl` 探测、"每个应用自己挑渲染器"的启动包装
 - `docs/research/` 下的东西不进仓库（gitignore），但**总账在本地、必须读**
 
@@ -135,7 +135,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 | 现象 | 含义 | 第一步 |
 |---|---|---|
 | 软键盘按 Ctrl+C 没反应，但单键正常 | 部分输入法走 `InputConnection.sendKeyEvent()` 而不是 `commitText()`（微信输入法就是） | `sendKeyEvent` 里不能 `if (isPrintingKey) return false`，要按"有无修饰键"分流 |
-| 外接/蓝牙键盘 | 210 起硬键盘**输入法优先、不收回落 evdev**（Termux:X11 模型）：会话活着时普通打字键让路给 Android 外部输入法，Ctrl/Alt/Meta 组合与系统键不经过 IME | 看 `LinuxHubIME` 的 `armAnchor` / 会话状态与 `LinuxHubWD` 的 `a11yKey` / `key evdev=` 日志；中文不生效先查 `hardwareKbdUseIme` 与锚点焦点；卡键查 `releaseForwardedKeys()` / `ime-yield guard` |
+| 外接/蓝牙键盘 | 210 起硬键盘**输入法优先、不收回落 evdev**（Termux:X11 模型）：会话活着时普通打字键让路给 Android 外部输入法，Ctrl/Alt/Meta 组合与系统键不经过 IME | 看 `LinuxHubIME` 的 `armAnchor` / 会话状态与 `LinuxHubWD` 的 `a11yKey` / `key evdev=` 日志；中文不生效先查锚点焦点与会话状态；回车/方向无效查 `editingKey code=… composing=… yield=…` 日志与 `shouldYieldToIme`；卡键查 `releaseForwardedKeys()` / `ime-yield guard` |
 | 出现两个鼠标 | 宿主指针和 guest 指针同时画 | 只保留 guest 光标（`localCursor=false`），坐标直接驱动 guest 指针 |
 | 鼠标移出窗口再回来就卡死 | 指针重定位丢了 | 重新 attach 后按最后位置补投一次绝对坐标（`reassertPointer()`） |
 | 无障碍每次都要重新授权 | Android 不允许应用自动开启无障碍 | 准备页引导手动开一次；覆盖安装/重启不应丢（自愈脚本） |
@@ -170,7 +170,7 @@ cd ../husk && NDK=$ANDROID_HOME/ndk/<ver>/toolchains/llvm/prebuilt/<host>/bin ma
 - Electron（VS Code / Claude Desktop）与 Chromium 系可启动出窗口
 
 **未验证 / 未修**
-- `/etc/husk/runtime-identity` 的镜像基线为 `0.0.45`；运行时层由 APK overlay 写入 `0.0.62`，不再按 `0.0.37` 旧残留描述
+- `/etc/husk/runtime-identity` 的镜像基线为 `0.0.45`；运行时层由 APK overlay 写入 `0.0.65`，不再按 `0.0.37` 旧残留描述
 - 16 KiB / 64 KiB 页设备（只在 QEMU 验证过）
 - 5.1×（2026-12-03 的历史数字）**同机未复现**
 - guest 里 apt 版 `adb` 连**宿主 adbd** 握手失败（原因未查清）

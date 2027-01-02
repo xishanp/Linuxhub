@@ -634,7 +634,9 @@ class LinuxContainerManager(private val context: Context) {
             ensureAptSources()
             ensureAptPackageLists()
             ensureCommonRuntimePackages()
+            ensureGnomeSoftwarePackage()
             ensureDeepinCompatPackage()
+            ensureGlibSchemaCache()
             ensureCompatPackageHolds()
             ensureDesktopWallpaper()
             installChineseTranslationPolicy()
@@ -1094,6 +1096,21 @@ class LinuxContainerManager(private val context: Context) {
             panel.setReadable(true, false)
         }
 
+        // PackageKit / GNOME Software：系统总线按会话用户身份拉起
+        // packagekitd，而 polkit 只信任 uid 0 或 action owner 带 details 的
+        // CheckAuthorization()，安装/更新会直接 NotAuthorized。用本地
+        // servicedir 的覆盖文件把 packagekitd 包装成 fake root 身份启动。
+        val packageKitWrapper = File(paths.rootfsDir, "usr/local/libexec/linuxhub-packagekitd")
+        copyAsset("desktop/gnome/linuxhub-packagekitd.sh", packageKitWrapper)
+        packageKitWrapper.setReadable(true, false)
+        packageKitWrapper.setExecutable(true, false)
+        val packageKitService = File(
+            paths.rootfsDir,
+            "usr/local/share/dbus-1/system-services/org.freedesktop.PackageKit.service",
+        )
+        copyAsset("desktop/gnome/org.freedesktop.PackageKit.service", packageKitService)
+        packageKitService.setReadable(true, false)
+
         // /etc/mtab：libgtop 的 mountlist 就是读它（Ubuntu 正常系统里它是
         // -> ../proc/self/mounts 的符号链接）。这个 rootfs 里没有这一个链接，
         // 于是 gnome-system-monitor 的「文件系统」页永远是空的
@@ -1107,6 +1124,8 @@ class LinuxContainerManager(private val context: Context) {
                 appendLog("WARN mtab symlink failed: ${it.message}")
             }
         }
+
+        ensureAppImageHandler()
 
         val legacyTrayMarker = File(paths.rootfsDir, ".doro-appindicator-no-legacy-tray-v1")
         if (!legacyTrayMarker.isFile) {
@@ -1123,6 +1142,73 @@ class LinuxContainerManager(private val context: Context) {
             legacyTrayMarker.writeText("disabled\n")
         }
 
+    }
+
+    /**
+     * B9: AppImage 在 app 域里没有 /dev/fuse，双击/打开必须走解包执行。
+     * 这里安装一个通用的 MIME handler（不针对任何单个 AppImage），并在
+     * 系统级 mimeapps.list 登记默认值；用户自己的 ~/.config/mimeapps.list
+     * 优先级更高，绝不覆盖用户已经选过的关联。
+     */
+    private fun ensureAppImageHandler() {
+        val wrapper = File(paths.rootfsDir, "usr/local/bin/linuxhub-appimage")
+        copyAsset("desktop/gnome/linuxhub-appimage.sh", wrapper)
+        wrapper.setReadable(true, false)
+        wrapper.setExecutable(true, false)
+        val desktopFile = File(
+            paths.rootfsDir,
+            "usr/share/applications/linuxhub-appimage.desktop",
+        )
+        copyAsset("desktop/gnome/linuxhub-appimage.desktop", desktopFile)
+        desktopFile.setReadable(true, false)
+        val mimeapps = File(paths.rootfsDir, "etc/xdg/mimeapps.list")
+        val wanted = listOf(
+            "application/vnd.appimage" to "linuxhub-appimage.desktop",
+            "application/x-iso9660-appimage" to "linuxhub-appimage.desktop",
+        )
+        val current = runCatching { if (mimeapps.isFile) mimeapps.readText() else "" }
+            .getOrDefault("")
+        val lines = current.lineSequence().toMutableList()
+        var changed = false
+        for ((mime, handler) in wanted) {
+            val exists = lines.any { it.trim().startsWith("$mime=") }
+            if (!exists) {
+                if (lines.none { it.trim() == "[Default Applications]" }) {
+                    if (lines.isNotEmpty() && lines.last().isNotBlank()) lines.add("")
+                    lines.add("[Default Applications]")
+                }
+                var insertAt = lines.indexOfFirst { it.trim() == "[Default Applications]" } + 1
+                while (insertAt < lines.size && lines[insertAt].isNotBlank() &&
+                    !lines[insertAt].trim().startsWith("[")
+                ) {
+                    insertAt += 1
+                }
+                lines.add(insertAt, "$mime=$handler")
+                changed = true
+            }
+        }
+        if (changed) {
+            mimeapps.parentFile?.mkdirs()
+            mimeapps.writeText(lines.joinToString("\n", postfix = "\n"))
+            mimeapps.setReadable(true, false)
+        }
+        val marker = File(paths.baseDir, ".doro-appimage-db-updated")
+        if (!marker.isFile) {
+            runCatching {
+                runAsRoot(
+                    "if [ -x /usr/bin/update-desktop-database ]; then " +
+                        "/usr/bin/update-desktop-database /usr/share/applications >/dev/null 2>&1 || true; fi; " +
+                        "if [ -x /usr/bin/update-mime-database ]; then " +
+                        "/usr/bin/update-mime-database /usr/share/mime >/dev/null 2>&1 || true; fi",
+                    "update-appimage-mime",
+                    timeoutMs = 30_000L,
+                    idleTimeoutMs = 10_000L,
+                )
+                marker.writeText("done\n")
+            }.onFailure {
+                appendLog("WARN appimage mime database update failed: ${it.message}")
+            }
+        }
     }
 
     /**
@@ -1254,7 +1340,7 @@ class LinuxContainerManager(private val context: Context) {
             "TERM" to "xterm-256color",
             "XDG_RUNTIME_DIR" to "/tmp/runtime-$user",
             "TMPDIR" to guestTmp,
-        )
+        ) + HuskNetworkConfig.proxyEnvironment(context)
     }
 
     fun sessionWorkingDirectory(): String = paths.rootfsDir.path
@@ -1393,6 +1479,83 @@ class LinuxContainerManager(private val context: Context) {
                 xzPack.delete()
                 displayInfoPack.delete()
             }
+        }
+    }
+
+    /**
+     * 旧容器可能没有「软件」应用。新镜像已把 gnome-software 及依赖直接烘焙进去；
+     * 对升级上来的旧容器，这里用 APK 自带的离线 .deb 闭包补齐，不依赖网络。
+     * 可执行文件已存在时直接返回，避免重复 dpkg 扫描拖慢每次启动。
+     */
+    private fun ensureGnomeSoftwarePackage() {
+        if (!paths.rootfsReadyMarker.isFile) return
+        val target = File(paths.rootfsDir, "usr/bin/gnome-software")
+        if (target.isFile) return
+        synchronized(gnomeSoftwareLock) {
+            if (target.isFile) return
+            val debs = File(paths.rootfsDir, "tmp/husk-gnome-software-debs")
+            try {
+                verifyAsset(GNOME_SOFTWARE_DEBS_ASSET, GNOME_SOFTWARE_DEBS_SHA256)
+                debs.deleteRecursively()
+                check(debs.mkdirs()) { "无法创建 gnome-software 离线包目录" }
+                context.assets.open(GNOME_SOFTWARE_DEBS_ASSET).use { input ->
+                    TarGzExtractor.extract(input, debs, GNOME_SOFTWARE_DEBS_ASSET_SIZE)
+                }
+                runAsRoot(
+                    // 已安装的发行版包（例如 libssl3t64）不随离线包降级；
+                    // 其余 42 个包是一次完整闭包，dpkg 配好后再重编 schema 并验证。
+                    "export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=a; " +
+                        "dpkg --force-confdef --force-confold -i /tmp/husk-gnome-software-debs/*.deb " +
+                        ">/tmp/linuxhub-gnome-software.dpkg.log 2>&1 || true; " +
+                        "dpkg --configure -a >>/tmp/linuxhub-gnome-software.dpkg.log 2>&1 || true; " +
+                        "test -x /usr/bin/gnome-software && " +
+                        "dpkg-query -W -f='${'$'}{Status}' gnome-software 2>/dev/null | " +
+                        "grep -q 'install ok installed' && " +
+                        "glib-compile-schemas /usr/share/glib-2.0/schemas " +
+                        ">/tmp/linuxhub-gnome-software.schemas.log 2>&1 && " +
+                        "gsettings list-schemas | grep -qx org.gnome.software",
+                    "gnome-software-package",
+                    timeoutMs = OFFLINE_INSTALL_TIMEOUT_MS,
+                    idleTimeoutMs = OFFLINE_INSTALL_IDLE_TIMEOUT_MS,
+                )
+                appendLog("gnome-software: installed from bundled offline debs")
+                val schemaMarker = File(paths.rootfsDir, "var/lib/doro/glib-schema-cache.version")
+                schemaMarker.parentFile?.mkdirs()
+                schemaMarker.writeText("$GLIB_SCHEMA_CACHE_VERSION\n")
+            } catch (e: Exception) {
+                appendLog("WARN gnome-software offline install: ${e.message}")
+            } finally {
+                debs.deleteRecursively()
+            }
+        }
+    }
+
+    /**
+     * 只编译当前容器里真实存在的 schema 集，不把某一台机器的
+     * gschemas.compiled 当通用资产覆盖（那样会漏掉用户后来装的包）。
+     * 版本戳保证每个 APK 更新周期只重编一次；Gnome Software 安装后也走这里复核。
+     */
+    private fun ensureGlibSchemaCache() {
+        if (!paths.rootfsReadyMarker.isFile) return
+        val marker = File(paths.rootfsDir, "var/lib/doro/glib-schema-cache.version")
+        val compiled = File(paths.rootfsDir, "usr/share/glib-2.0/schemas/gschemas.compiled")
+        if (compiled.isFile && marker.isFile && marker.readText().trim() == GLIB_SCHEMA_CACHE_VERSION) return
+        synchronized(glibSchemaLock) {
+            if (compiled.isFile && marker.isFile && marker.readText().trim() == GLIB_SCHEMA_CACHE_VERSION) return
+            runCatching {
+                runAsRoot(
+                    "glib-compile-schemas /usr/share/glib-2.0/schemas " +
+                        ">/tmp/linuxhub-glib-schemas.log 2>&1 && " +
+                        "if [ -x /usr/bin/gnome-software ]; then " +
+                        "gsettings list-schemas | grep -qx org.gnome.software; fi",
+                    "glib-schema-cache",
+                    timeoutMs = 120_000L,
+                    idleTimeoutMs = 60_000L,
+                )
+                marker.parentFile?.mkdirs()
+                marker.writeText("$GLIB_SCHEMA_CACHE_VERSION\n")
+                appendLog("GLIB_SCHEMA cache rebuilt")
+            }.onFailure { appendLog("WARN glib schema cache: ${it.message}") }
         }
     }
 
@@ -2140,6 +2303,7 @@ class LinuxContainerManager(private val context: Context) {
                 agentTmpDir = guestTmp,
             ).replace("set -e; ", "").replace("set -e;", "")
         val startSession = "printf 'stage=outer-root\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
+            GnomeDesktopCompatibility.PACKAGEKIT_SERVICE_REFRESH + "; " +
             GnomeDesktopCompatibility.systemServicesScript() + "; " +
             "printf 'stage=before-su\\n' >>/tmp/doro-startup-stage.log 2>/dev/null || true; " +
             script
@@ -3148,9 +3312,19 @@ val reader = Thread {
         val guestEnvironment = buildMap {
             put("TMPDIR", guestTmp)
             if (user != null) put("XDG_RUNTIME_DIR", "/tmp/runtime-$user")
+            // B6：Chromium/Electron GPU 的 A/B 开关。Husk execpolicy 只在它为
+            // 1 时不再自动注入 --disable-gpu；默认 0，保持现有稳定路径。
+            put("LINUXHUB_CHROMIUM_GPU", if (chromiumHardwareAccelEnabled()) "1" else "0")
+            // B4：把 Android 的 HTTP 代理带进 guest；没有代理时是空 map。
+            putAll(HuskNetworkConfig.proxyEnvironment(context))
         }
         return husk.command(user, command.toList(), guestEnvironment)
     }
+
+    private fun chromiumHardwareAccelEnabled(): Boolean = runCatching {
+        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean("chromiumHardwareAccel", false)
+    }.getOrDefault(false)
 
     /** A process builder that starts in the directory the runtime needs. */
     private fun sessionProcess(user: String?, vararg command: String): ProcessBuilder {
@@ -3160,6 +3334,7 @@ val reader = Thread {
         // because the guest runs `env -i` before the requested command.
         builder.directory(paths.rootfsDir)
         builder.environment().putAll(husk.bootstrapEnvironment())
+        builder.environment().putAll(HuskNetworkConfig.proxyEnvironment(context))
         return builder
     }
 
@@ -3748,6 +3923,8 @@ val reader = Thread {
         private val startupMaintenanceLock = Any()
         private val commonRuntimeLock = Any()
         private val deepinCompatLock = Any()
+        private val gnomeSoftwareLock = Any()
+        private val glibSchemaLock = Any()
         private val installerAssetsLock = Any()
         private val codeBuddyLock = Any()
         private val sudoInstallLock = Any()
@@ -3765,9 +3942,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1545894350L
+        private const val SYSTEM_IMAGE_SIZE = 1550844650L
         private const val SYSTEM_IMAGE_SHA256 =
-            "2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393"
+            "abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3805,6 +3982,12 @@ val reader = Thread {
             "husk/compat/${HuskRuntime.COMPAT_DEEPIN_DEB}"
         private const val DEEPIN_COMPAT_PACKAGE_VERSION = "2.0.0"
         private const val DEEPIN_COMPAT_MARKER_VERSION = "linuxhub-compat-deepin-2.0.0"
+        private const val GNOME_SOFTWARE_DEBS_ASSET =
+            "offline/gnome-software/gnome-software-debs.tgz"
+        private const val GNOME_SOFTWARE_DEBS_SHA256 =
+            "112cae7196676a5dbd07c08b062ce0cbd1b5c1d00578a8c4da02dda9796278fa"
+        private const val GNOME_SOFTWARE_DEBS_ASSET_SIZE = 5133748L
+        private const val GLIB_SCHEMA_CACHE_VERSION = "linuxhub-glib-schemas-20270102-r1"
         private const val SUDO_PACKAGE_FILE = "sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb"
         private const val SUDO_PACKAGE_ASSET = "offline/sudo/$SUDO_PACKAGE_FILE"
         private const val SUDO_PACKAGE_SHA256 =
@@ -3889,6 +4072,7 @@ val reader = Thread {
             LIBRSVG_COMMON_ASSET to LIBRSVG_COMMON_SHA256,
             OPENSSL_ASSET to OPENSSL_SHA256,
             CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,
+            GNOME_SOFTWARE_DEBS_ASSET to GNOME_SOFTWARE_DEBS_SHA256,
         )
     }
 }

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +56,8 @@ import androidx.compose.ui.unit.Dp
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.sqrt
 
@@ -491,6 +495,31 @@ internal fun GlassPane(
     onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    if (isMaterial3Ui) {
+        val clickModifier = if (onClick != null) {
+            Modifier
+                .semantics {
+                    role = Role.Button
+                    onClick(label = null) { onClick(); true }
+                    if (onLongClick != null) onLongClick(label = null) { onLongClick(); true }
+                }
+                .clickable(role = Role.Button, onClick = onClick)
+        } else {
+            Modifier
+        }
+        Surface(
+            modifier = modifier.then(clickModifier),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 1.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                content()
+            }
+        }
+        return
+    }
     val glowState = rememberGlassPressGlowState()
     val press = rememberGlassPressAnimation(glowState)
     val interaction = remember { MutableInteractionSource() }
@@ -599,6 +628,32 @@ internal fun GlassDialog(
     blurRadius: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isMaterial3Ui) {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 8.dp,
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                        content = content,
+                    )
+                }
+            }
+        }
+        return
+    }
     val dismissState = rememberUpdatedState(onDismiss)
     val strengthState = rememberUpdatedState(strength)
     val blurState = rememberUpdatedState(blurRadius)
@@ -620,7 +675,7 @@ internal fun GlassDialog(
 
 @Composable
 internal fun GlassDialogHost() {
-    ModalHost.stack.lastOrNull()?.render()
+    if (!isMaterial3Ui) ModalHost.stack.lastOrNull()?.render()
 }
 
 @Composable
@@ -673,11 +728,15 @@ internal object FloatingHost {
 
 @Composable
 internal fun FloatingHostRender() {
-    FloatingHost.stack.lastOrNull()?.render()
+    if (!isMaterial3Ui) FloatingHost.stack.lastOrNull()?.render()
 }
 
 @Composable
 internal fun FloatingSlot(content: @Composable () -> Unit) {
+    if (isMaterial3Ui) {
+        content()
+        return
+    }
     val state = rememberUpdatedState(content)
     DisposableEffect(Unit) {
         val entry = FloatingEntry { state.value() }

@@ -1,9 +1,11 @@
 package com.java.myapplication
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -181,6 +185,54 @@ internal fun RowScope.ShortcutKey(
     dark: Boolean = true,
     onClick: () -> Unit,
 ) {
+    if (isMaterial3Ui) {
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val haptic = LocalHapticFeedback.current
+        val currentOnClick by rememberUpdatedState(onClick)
+        val shape = RoundedCornerShape(12.dp)
+        val container = when {
+            selected -> MaterialTheme.colorScheme.primary
+            pressed -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+        val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurface
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(38.dp)
+                .clip(shape)
+                .background(container, shape)
+                .terminalKeyInput(
+                    interaction = interaction,
+                    repeat = repeat,
+                    onPressChanged = {
+                        if (it) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    onClick = { currentOnClick() },
+                )
+                .semantics(mergeDescendants = true) {
+                    contentDescription = description
+                    role = Role.Button
+                    this.selected = selected
+                    stateDescription = if (selected) "已锁定" else "未锁定"
+                    onClick(label = description) {
+                        currentOnClick()
+                        true
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = contentColor,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     val shape = continuousRoundedShape(12.dp)
     val press = rowPress(
         shape = shape,

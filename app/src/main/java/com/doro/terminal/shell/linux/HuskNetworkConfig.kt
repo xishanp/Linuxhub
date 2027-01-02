@@ -9,6 +9,9 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.RouteInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import com.doro.terminal.shell.desktop.DesktopDiagnostics
 import java.io.File
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -34,8 +37,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object HuskNetworkConfig {
     private const val SNAPSHOT_NAME = "network.conf"
+    private const val TAG = "net"
     private val lock = Any()
     private val registered = AtomicBoolean(false)
+    private val resolvSkipLogged = AtomicBoolean(false)
 
     fun register(context: Context) {
         val app = context.applicationContext
@@ -52,8 +57,16 @@ internal object HuskNetworkConfig {
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refresh(app)
             override fun onUnavailable() = refresh(app)
         }
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
-            .onFailure { registered.set(false) }
+        // 不传 Handler 时回调会绑到调用线程的 Looper；LinuxContainerManager 可能在
+        // 没有 Looper 的后台线程首次构造，这时会抛异常并被 runCatching 吞掉，
+        // 默认网络回调就再也不会注册（切 Wi-Fi/5G 后 DNS 一直停在旧网络）。
+        // 明确绑到主线程 Looper。
+        val handler = Handler(Looper.getMainLooper())
+        runCatching { cm.registerDefaultNetworkCallback(callback, handler) }
+            .onFailure { error ->
+                registered.set(false)
+                DesktopDiagnostics.append(app, TAG, "registerDefaultNetworkCallback failed: ${error.message}")
+            }
     }
 
     fun refresh(context: Context) {
@@ -61,9 +74,13 @@ internal object HuskNetworkConfig {
         val paths = ContainerPaths(app)
         if (!paths.rootfsDir.isDirectory) return
         val snapshot = buildSnapshot(app)
+        val snapshotFile = File(paths.baseDir, SNAPSHOT_NAME)
         synchronized(lock) {
-            writeIfChanged(File(paths.baseDir, SNAPSHOT_NAME), snapshot.snapshot)
-            writeResolvConfIfOurs(paths, snapshot.resolvConf)
+            val previous = runCatching {
+                if (snapshotFile.isFile) snapshotFile.readText() else null
+            }.getOrNull()
+            writeIfChanged(snapshotFile, snapshot.snapshot)
+            writeResolvConfIfOurs(app, paths, snapshot.resolvConf)
             // We used to force IPv4 here. Keep the files that still exist from
             // earlier releases neutral so curl, wget, apt and getaddrinfo can
             // follow the network's actual address families again.
@@ -77,16 +94,60 @@ internal object HuskNetworkConfig {
                 "Acquire::Retries \"3\";\n" +
                     "Acquire::http::Timeout \"20\";\n" +
                     "Acquire::https::Timeout \"20\";\n")
+            if (previous != null && previous != snapshot.snapshot) {
+                val dns = snapshot.resolvConf.lineSequence()
+                    .filter { it.startsWith("nameserver") }
+                    .joinToString(" ")
+                    .ifEmpty { "(no dns)" }
+                DesktopDiagnostics.append(app, TAG, "network changed -> $dns")
+            }
         }
     }
 
-    private fun writeResolvConfIfOurs(paths: ContainerPaths, desired: String) {
+    /**
+     * B4: 宿主 Android 的 HTTP 代理（Wi-Fi 手动代理 / VPN 代理）转成 guest 环境变量。
+     * guest 里的 GLib/Chromium/Firefox/apt/curl 只认环境变量，不会读 Android
+     * ConnectivityManager；不注入就会出现「宿主能上网、容器里应用无连接」。
+     * localhost / 127.0.0.1 / ::1 永不代理，避免 OAuth localhost 回跳被绕进代理。
+     * PAC 脚本无法用环境变量表达，不注入并保持静默（仅诊断里记录）。
+     */
+    fun proxyEnvironment(context: Context): Map<String, String> {
+        val app = context.applicationContext
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return emptyMap()
+        val proxy = runCatching { cm.defaultProxy }.getOrNull() ?: return emptyMap()
+        val host = proxy.host?.trim().orEmpty()
+        val port = proxy.port
+        if (host.isEmpty() || port <= 0) return emptyMap()
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1") return emptyMap()
+        // ProxyInfo 的用户名/密码 getter 是 @hide，普通应用读不到；认证代理只能
+        // 由用户在 guest 里自行设置带凭据的环境变量。这里只接管无认证代理。
+        val url = "http://$host:$port"
+        val noProxy = "localhost,127.0.0.1,::1"
+        return mapOf(
+            "http_proxy" to url,
+            "https_proxy" to url,
+            "HTTP_PROXY" to url,
+            "HTTPS_PROXY" to url,
+            "all_proxy" to url,
+            "ALL_PROXY" to url,
+            "no_proxy" to noProxy,
+            "NO_PROXY" to noProxy,
+        )
+    }
+
+    private fun writeResolvConfIfOurs(app: Context, paths: ContainerPaths, desired: String) {
         val target = File(paths.rootfsDir, "etc/resolv.conf")
         val marker = File(paths.baseDir, ".doro-resolv-written")
         val current = runCatching { target.readText() }.getOrNull()
         val lastOurs = runCatching { marker.readText() }.getOrNull()
-        // A user-edited resolv.conf is intentionally preserved.
-        if (current != null && lastOurs != null && current != lastOurs && current != desired) return
+        // A user-edited resolv.conf is intentionally preserved, but record once so a
+        // "no network after switching" report can tell custom DNS from a real fault.
+        if (current != null && lastOurs != null && current != lastOurs && current != desired) {
+            if (resolvSkipLogged.compareAndSet(false, true)) {
+                DesktopDiagnostics.append(app, TAG, "resolv.conf preserved (user-edited); auto DNS not applied")
+            }
+            return
+        }
         writeIfChanged(target, desired)
         writeIfChanged(marker, desired)
     }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -525,6 +527,13 @@ fun rowPress(
   strength: Float = 0.34f,
   dark: Boolean = false,
 ): RowPress {
+  if (isMaterial3Ui) {
+    return RowPress(
+      interaction = remember { MutableInteractionSource() },
+      modifier = Modifier,
+      glowState = rememberGlassPressGlowState(),
+    )
+  }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val press by
@@ -578,6 +587,20 @@ fun GlassSurface(
   contentAlignment: Alignment = Alignment.Center,
   content: @Composable BoxScope.() -> Unit,
 ) {
+  if (isMaterial3Ui) {
+    Surface(
+      modifier = modifier,
+      shape = shape,
+      color = MaterialTheme.colorScheme.surfaceContainer,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+      tonalElevation = 1.dp,
+    ) {
+      Box(contentAlignment = contentAlignment) {
+        content()
+      }
+    }
+    return
+  }
   val glowState = rememberGlassPressGlowState()
   val pressScale by animateFloatAsState(
     targetValue = if (glowState.pressed) 0.985f else 1f,

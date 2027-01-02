@@ -1,5 +1,5 @@
 # linuxhub-container-assets-v1
-revision	2027-01-02-husk062-compat-v1
+revision	2027-01-02-husk063-b-group-v2
 file	etc/apt/preferences.d/90-linuxhub-bundled-glibc	0644	35991eb962db426bc5a975d1bfa6f551d707b514294521820d5a6c1b5c70c767
 file	etc/apt/preferences.d/90-linuxhub-no-fcitx5	0644	a89988d757f0b055a750f8c11d9bd51866e32aeedc161cd8e82969cd4b0cd6a2
 file	etc/apt/sources.list	0644	e7b1ed84ab173c99fa37f3263aa1345eb72a66ff1ec23cad126a6223144ac38f
@@ -12,21 +12,23 @@ file	etc/profile.d/doro.sh	0644	273a9089274f514fd505ae53912d5d271577826ac7837f91
 file	etc/skel/.bashrc	0644	64e6d4e15be64fb053c1e7f98fe3fa3bb415087ca3558106a55520aaf28491f3
 file	etc/skel/.config/dconf/user	0644	93fdea906257607ccc0099e412b5034016096e0fa18912897a4e460da184cc26
 file	etc/skel/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
-file	home/@HOME@/.bashrc	0644	64e6d4e15be64fb053c1e7f98fe3fa3bb415087ca3558106a55520aaf28491f3
-file	home/@HOME@/.config/dconf/user	0644	93fdea906257607ccc0099e412b5034016096e0fa18912897a4e460da184cc26
-file	home/@HOME@/.config/fastfetch/config.jsonc	0644	70c45b1225e84467f010341fa709817b1657229ba78e1d7df8763fb789686ba0
-file	usr/bin/gnome-control-center	0644	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
+file	etc/xdg/mimeapps.list	0644	f6167111ad01905b539878e172b1570b0dca0c3ea2c9bc1d854b1ded6efefc08
+file	usr/bin/gnome-control-center	0755	9a09f9bd8e0731945604535f6abe66f06f91f3508da3864e26db974cc58d37b9
 file	usr/lib/aarch64-linux-gnu/gnome-terminal/gschemas.compiled	0644	a5234f73de28e0f0d0e840e412ddb22d61eca564ef185f2837cbbcd9668b2a2f
-file	usr/local/bin/doro-fetch	0644	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
+file	usr/local/bin/doro-fetch	0711	760e4ce11ea2f186afe43f9a9a35731d6bf01736b2d60c13d899ca5453cf36b5
+file	usr/local/bin/linuxhub-appimage	0755	ef3524f520cf58f087c396d211dbf258238b57a359d30e9a668746452ac6c484
+file	usr/local/libexec/linuxhub-packagekitd	0755	1bcc74cde71425c85a29be4f326e64f5a201f33ca953d22f02f50726741e59b5
+file	usr/local/share/dbus-1/system-services/org.freedesktop.PackageKit.service	0644	303456e78596fc5e7ec70ce6059fec4dcf3d3db12dcde6214726c8af26c89202
 file	usr/local/share/linuxhub/codebuddy-runtime	0644	f750a40f307f121f1fdcef6a4186c8bb0bbb6a58ff2e801011c08b3573322027
 file	usr/local/share/linuxhub/fastfetch-logo.txt	0644	80b660cc584da1582d6fa41349ffc6294e814f540a748c2a4d810656f780a07c
+file	usr/local/share/linuxhub/linuxhub-system-bus.conf	0600	5bf9c297f15c2cb12a09ebff85d155af25d3c5de417a58a1b50a27b41403842c
 file	usr/share/applications/gnome-bluetooth-panel.desktop	0644	fa0c77cb13b7740fa9850641d1a996c0adb6a0b6b835d926b9b24a25ec9b4466
 file	usr/share/applications/gnome-network-panel.desktop	0644	50e3efa9cf830094f226f3a350571da00a1b98321d8cb54dd8a2e45d9317f227
 file	usr/share/applications/gnome-wifi-panel.desktop	0644	11af07b6a11e41246b1643dbe5d7483b464b7232b886f238f9464c3612fa5ab2
 file	usr/share/applications/gnome-wwan-panel.desktop	0644	3c9bd3aeb4441f0eac96e074314a71479e8efaf35c57c60f8b5a27f3423189c8
+file	usr/share/applications/linuxhub-appimage.desktop	0644	9581628c65d5105a220f62c22161d822b0506d7e5d7e755813c7501a86333627
 file	usr/share/glib-2.0/schemas/10_gnome-shell.gschema.override	0644	2c50899a50fcf6c670ba77232f175aa255fba71794554b6694bff412ba2bce6c
 file	usr/share/glib-2.0/schemas/99-husk-look.gschema.override	0644	303b708b8a03b4ef5f7eec54e932ebd320070b31b51c6d90a8c18fbc8f82ebe2
-file	usr/share/glib-2.0/schemas/gschemas.compiled	0644	5e8c354e134ab07ad5920049d9019266a0b907561ae868cba249df7b2923b058
 file	usr/share/glib-2.0/schemas/org.gnome.Terminal.gschema.xml	0644	b06cdeaddb2536086eef20e656d50e288b7325fa8d4326e9288f937a8da8baaf
 file	usr/share/glib-2.0/schemas/org.gnome.desktop.interface.gschema.xml	0644	c72267d145ef5bff511df20bc336ae6c21855e86e7d23a67d5eae64335297607
 file	usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js	0644	fd8497464802bfbc2a65044023ec8eb9c7837004ba4f001b60b97f417ff123f1
@@ -176,10 +178,6 @@ file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_multiverse_b
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_restricted_binary-arm64_Packages	0644	6672845e00c74d21cbe84478a57c5eba1826bf96d9f14a0f759d3b7f5fd7b287
 file	var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_noble_universe_binary-arm64_Packages	0644	adb1c01115c3b11d2a5cde43b17ce3c53fa7cc48f834b930f63910d2c7dc74f5
 delete	etc/xdg/Xwayland-session.d/20-fcitx-x11
-delete	home/@HOME@/.config/fcitx/cached_layouts
-delete	home/@HOME@/.config/fcitx5/conf/cached_layouts
-delete	home/@HOME@/.config/fcitx5/config
-delete	home/@HOME@/.config/fcitx5/profile
 delete	opt/kingsoft/wps-office/office6/addons/cef/libm.so.6
 delete	usr/bin/fcitx5
 delete	usr/bin/fcitx5-configtool
@@ -658,3 +656,4 @@ delete	usr/share/libime/zrm.main.dict
 delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5-chinese-addons.mo
 delete	usr/share/locale/zh_CN/LC_MESSAGES/fcitx5.mo
 delete	usr/share/metainfo/org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml
+delete	usr/share/metainfo/org.fcitx.Fcitx5.metainfo.xml

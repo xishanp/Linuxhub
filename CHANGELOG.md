@@ -2,16 +2,53 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
-## 1 月 2 日 · Myth-Iris（versionCode 211）
+## 1 月 2 日 · Myth-Hebe（versionCode 212）
 
-运行时升级到 **Husk 0.0.62**（loader `86aadaaf75f2…`，SHA-256 `86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0`；资产修订 `husk-runtime-0.0.62-20270102-r234`，呈现层 **HuskWD 1.0.0**），并**重打 rootfs 镜像**：兼容层与依赖包直接烘焙进镜像，不再只靠 APK 临时注入。本轮补齐无 root 下第三方 `.deb` 的通用安装链兼容层，不按单个应用写特判。
+运行时升级到 **Husk 0.0.65**（loader `22f0645da7c6…`，SHA-256 `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695`，1,529,344 字节；资产修订 `husk-runtime-0.0.65-20270102-r241`；呈现层 **HuskWD 1.0.0**）。本版同时把 211 阶段（Myth-Iris，未单独发版）已改未发的全部内容一起发布：Husk 0.0.63 的 RUNPATH 自解析与镜像重打、0.0.64 的 VA-API 能力枚举、A1–A3 安装链兼容层、B 组网络与兼容修复、蓝牙键盘回车、增量包不再碰家目录，并新增 D12 静态 ELF 的 ptrace 路径翻译。
 
-### 零、Husk 0.0.62 与镜像重打
+### 一、D12 静态 ELF 的 ptrace 路径翻译（Husk 0.0.65）
+
+- **只对静态 ELF 子树 ptrace**：`path-shim` 新增 `trace.rs`。静态链接的程序不经过 loader、路径原样进内核；现在 `execve` 命中静态 ELF 时改为 `fork` + `PTRACE_TRACEME` 只跟进这一个子树（不 attach、不依赖 Yama、不依赖 seccomp-notify，3.x / 4.19 内核可用），在系统调用入口把 guest 路径改写成 rootfs 真实路径。动态程序（桌面、浏览器、日常应用）完全不进 ptrace、零额外开销。
+- **实现要点**：寄存器走 `PTRACE_GETREGSET(NT_PRSTATUS)`；arm64 改系统调用号走 `NT_ARM_SYSTEM_CALL`（改 x8 无效）；子进程内存走 `process_vm_readv/writev`，失败退回 `PTRACE_PEEKDATA/POKEDATA`；没有可写缓冲时注入一次 `mmap(64 KiB)` 并把 pc 拨回 `svc` 让原系统调用用改好的寄存器重放；`openat2` 改写成 `openat`，避开 Android 13 app 域 seccomp 击杀；进程内不读 shim 的 fd→路径缓存，改用 `readlinkat /proc/self/fd/N`。
+- **覆盖的系统调用**：`openat`、`openat2`、`newfstatat`、`statx`、`faccessat`/`faccessat2`、`mkdirat`/`mknodat`/`unlinkat`、`symlinkat`、`linkat`、`renameat`/`renameat2`、`fchmodat`/`fchmodat2`、`fchownat`、`utimensat`、`statfs`、`truncate`、`chdir`、`chroot`、`inotify_add_watch`、`readlinkat`/`getcwd`（出口把带 root 前缀的结果折回 guest 路径）、`execve`/`execveat`。
+- **exec 分流**：静态 ELF 只换真实路径、继续被 trace；动态 ELF 改写成 `<loader> --library-path <…> --argv0 <argv0> <真实路径>` 后 detach；`#!` 脚本先解析 shebang 再分流；fork/vfork/clone 子进程继承 trace，exec 成功后重置 scratch。
+- **开关**：环境变量 `NR_STATIC_TRACE=0`（或 `off`）可关掉这一层，退回旧行为。
+- **真机验证（RMX3357 / Android 13 / 4.19.191）**：静态 Rust musl 测试程序逐项通过（stat / 读 / readdir / readlink 折回 / getcwd / 写读改名 mkdir rmdir unlink / chdir 后相对路径 / 动态子进程 `/bin/echo` / `#!/bin/sh` 脚本子进程 / 静态子进程 fork+exec 自身 rc=0）；`NR_STATIC_TRACE=0` 旧行为不变；动态程序（sh / ls / head）不受影响。`check-loader-repro.sh` 两次构建字节一致。
+- **随包资产**：只有 `libld.so` 更新为 `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695`；`libc.so.6`、`husk-bridges`、`husk_drv_video.so`、`libva_node_shim.so` 与上一版相同。对应 Husk Release：[v0.0.65](https://github.com/xishanp/Husk/releases/tag/v0.0.65)。
+
+### 二、随 212 一并发布的 211 阶段改动
+
+- Husk 0.0.63（loader 自解析 DT_RUNPATH/DT_RPATH、假 netlink 默认路由与 IPv4/IPv6 推送）+ 镜像重打（兼容层、Qt/Deepin 依赖、GNOME Software 与 dock 默认「软件」烘焙进镜像）。
+- Husk 0.0.64：VA-API 解码能力按设备 `MediaCodecList` 枚举，设备不支持时明确回退软解。
+- A1–A3：`pkexec` → `husk-su`、`systemctl`/`loginctl` 等兼容壳、polkit 授权链与 `/run/user/<uid>` 标准运行时路径桥。
+- B 组：网络诊断、切网/回前台 DNS 刷新、Chromium GPU 开关、`QTWEBENGINE_DISABLE_SANDBOX=1`、`APPIMAGE_EXTRACT_AND_RUN=1` + AppImage MIME 注册、PackageKit/gnome-software「无连接」定位与修复。
+- 蓝牙键盘回车失灵修复（编辑/导航键仅在组字时让路 IME）、container-assets 不再触碰 `home/` 家目录。
+
+### 三、双界面风格：液态玻璃 + Material 3（M3）
+
+- **两套完整外观，局内切换**：新增 `AppUiStyle { LiquidGlass, Material3 }`、`LocalUiStyle` 与 SharedPreferences 持久化（`AppUiStyle.kt`）。「设置 → 外观」最顶部新增「界面风格」分段选择（M3 下是原生 `SingleChoiceSegmentedButtonRow` / `SegmentedButton`，液态玻璃下是玻璃分段条），切换即时生效，不重启 Activity、不丢页面状态；两套共用同一套页面、状态与业务回调，不是只换配色。
+- **M3 外壳**（新增 `Material3Ui.kt`、`Material3Appearance.kt`，`Theme.kt` 扩展）：纯色 tonal surface 背景，不铺壁纸 / 水印，不跑玻璃模糊与回弹动效；手机底栏改为原生 `NavigationBar`，平板（宽度 ≥ 720dp）改为左侧 `NavigationRail`，四个入口统一为「首页 / 终端 / 传输 / 设置」。
+- **M3 页面适配**：M3 首页隐藏「文件传输」入口（已并入底栏「传输」）；「传输」页在 M3 下直接进入双栏工作页（不再经过「传输中 / 未传输 / 已传输」状态页），作为主页不显示返回箭头、不包 `SwipeBack`；液态玻璃的列表 → 双栏流程保持原样。
+- **M3 终端**：M3 下终端与液态玻璃一样整屏铺满，`NavigationBar` 只叠在底部、不压缩终端高度；终端顶栏不再单独重写一套 `ScrollableTabRow`，改用与液态玻璃同一套标签滚动 / 关闭 / 加号逻辑，只按风格换配色 —— 同时修掉 M3 下点「+」新建终端触发 `ScrollableTabRow` 越界崩溃（`IndexOutOfBoundsException: Index: 1, Size: 1`），加号继续跟随最后一个标签滚动。
+- **M3 主题设置**：外观页在 M3 下把「壁纸与头像」区域换成 M3 主题设置：主题预览、明暗模式（跟随系统 / 浅色 / 深色，`AppThemeMode`）、主题色（动态取色 + 紫 / 蓝 / 绿 / 青 / 橙 / 粉种子色；Android 12+ 用系统动态色，旧系统回退紫色基线）；头像设置保持不变。
+
+## 1 月 2 日 · 原 Myth-Iris（211，未单独发版，并入 212）
+
+运行时升级到 **Husk 0.0.63**（loader `9cff32bd33d6…`，SHA-256 `9cff32bd33d690155753b9324e9f67e4c90bc108993ece5a5538c4dd48c74142`；资产修订 `husk-runtime-0.0.63-20270102-r239`，呈现层 **HuskWD 1.0.0**），并**重打 rootfs 镜像**：兼容层与依赖包直接烘焙进镜像，不再只靠 APK 临时注入。本轮补齐无 root 下第三方 `.deb` 的通用安装链兼容层，不按单个应用写特判。
+
+### 六、Husk 0.0.64（并入 212）
+
+- **VA-API 硬解能力按设备枚举**：`va-driver` 不再写死 H.264 Constrained Baseline，改从 `/run/husk/media-codecs.txt` 读取宿主 `MediaCodecList` 上报的解码器 profile，只报设备声明且本驱动能解的 profile；设备没有 `video/avc` 解码器时报空列表，`vaCreateConfig` 返回 `VA_STATUS_ERROR_UNSUPPORTED_PROFILE` 让应用回退软解。`video_client` / `video-bridge` 的 `codec=c2.mtk.avc.decoder` 改为 `codec=auto`。随包资产：`husk_drv_video.so`（sha256 `5f4b0b67…`）、`libva_node_shim.so`（`35694193…`）、`husk-bridges`（`e7cf5c84…`）。
+- **设置页精简**：移除「键盘 → 外接键盘使用系统输入法」与「诊断 → 网络诊断」两节。硬键盘先给系统输入法已是固定默认行为（没启用输入法时自动回落 evdev），不再需要开关；网络诊断导出只是排查期的一次性工具，不再占设置页。
+- **增量包不再碰家目录**：container-assets 移除 `home/@HOME@` 下的 3 个文件与 4 条删除项（180→177 payload，484→480 delete），`ContainerAssetUpdater` 解析清单时直接拒绝任何 `home/` 目标（写/删都不行），CI 断言清单不含 `home/`。
+- **蓝牙键盘回车失灵**：`WdKeyPolicy` 新增编辑/导航键判定，`shouldYieldToIme` 带 `composing`——组字时才让路给输入法，平时 ENTER/DEL/TAB/ESC/方向等直通 evdev；`WdIme.isComposingNow()` 以锚点真实组字 span 为准。
+
+### 零、Husk 0.0.63 与镜像重打
 
 - **loader 自解析 DT_RUNPATH / DT_RPATH**：不再依赖会过期的 `/etc/ld.so.husk-path` 索引，带私有库目录的程序（如 gnome-software 的 `libgnomesoftware.so.20`）在删掉索引后仍可启动；动态 `dlopen` 模块仍保留索引兜底。
-- **镜像重打**：新镜像大小 `1,545,894,350` 字节，SHA-256 `2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393`，115,619 个条目；原生包含 `pkexec` / `systemctl` 等兼容壳、`aria2c` / `notify-send`、18 个 Qt/Deepin 兼容依赖包（`linuxhub-compat-deepin 2.0.0` + 真实依赖）、`linuxhub-no-snap.pref`、`90-linuxhub-compat-pins`，以及被接管的 `pkexec` / `systemd` / `coreutils` hold 状态。
-- **dock 默认加入「软件」**：`favorite-apps` 在文件管理（Nautilus）之后新增 `org.gnome.Software.desktop`，并重编 `gschemas.compiled`。
-- **旧容器升级路径**：container-assets 差异包更新 dock schema 与编译后的 schema；运行时继续用 APK 自带兼容壳/工具与 `linuxhub-compat-deepin` 迁移，并幂等写入 `90-linuxhub-compat-pins` 与 `apt-mark hold pkexec systemd coreutils`，旧容器不丢数据。
+- **镜像重打**：新镜像大小 `1,550,844,650` 字节，SHA-256 `abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba`，117,114 个条目；原生包含 `pkexec` / `systemctl` 等兼容壳、`aria2c` / `notify-send`、18 个 Qt/Deepin 兼容依赖包（`linuxhub-compat-deepin 2.0.0` + 真实依赖）、GNOME Software 及 42 个离线依赖包（`gnome-software 46.0`）、`linuxhub-no-snap.pref`、`90-linuxhub-compat-pins`，以及被接管的 `pkexec` / `systemd` / `coreutils` hold 状态。
+- **dock 默认加入「软件」并修好本体**：`favorite-apps` 在文件管理（Nautilus）之后新增 `org.gnome.Software.desktop`；`gnome-software 46.0` 与全部依赖真正烘焙进新镜像，镜像内的 `gschemas.compiled` 用完整 schema 集重编（含 `org.gnome.software`），不再用缺 schema 的缓存覆盖旧容器。
+- **旧容器升级路径**：container-assets 只更新 dock schema 源文件，明确不再覆盖 `gschemas.compiled`；旧容器启动时按容器现有 schema 自动重编，缺 `gnome-software` 时用 APK 自带离线 `.deb` 闭包补齐；运行时继续用 APK 自带兼容壳/工具与 `linuxhub-compat-deepin` 迁移，并幂等写入 `90-linuxhub-compat-pins` 与 `apt-mark hold pkexec systemd coreutils`，旧容器不丢数据。
 
 ### 一、系统集成兼容层（所有 `.deb` / 安装链共用）
 
@@ -31,7 +68,25 @@
   - `libturbojpeg0` → `libturbojpeg`
 - 真正的缺失共享库 / Deepin 守护进程不做假映射；不改星火仓库、不改第三方 `.deb`。安装失败时不拦桌面启动，下次启动重试；即使 apt 因容器内原有半配置包返回非零，也会以 `dpkg` 最终安装状态为准判断成功。
 
-### 三、已知限制
+### 三、B 组：网络 / 浏览器 / 包格式（收尾）
+
+- **B1 网络诊断**：设置页「诊断 → 网络诊断」一键采集并导出 `/sdcard/Download/LinuxHub-网络诊断-<时间>.txt`，含 Android LinkProperties / NetworkCapabilities / DNS / MTU / 代理 / Data Saver / 电池白名单 / 进程状态，以及 guest 的 `resolv.conf`、`hosts`、`ip addr/route`（v4+v6）、`/proc/net/if_inet6`、`/proc/net/ipv6_route`、代理环境（脱敏）、MIME 与默认浏览器查询，和 DNS→TCP→TLS→HTTP 分层探测。
+- **B2 切后台断网 / Agent 跑不了**：`DesktopSessionService` 前台服务 `START_STICKY`，启动时关闭 Android 幻影进程监控（`settings_enable_monitor_phantom_procs=0`，失败只记日志）；回前台发现桌面仍活着但 FGS 丢了会立刻补启。
+- **B3 切网后应用仍“无连接”**：网络回调显式绑主线程 Looper，回前台主动刷新网络快照；Husk 假 netlink 增加 network.conf 快照与 `poll/ppoll` 切片拦截，快照变化时向 netlink 客户端推送默认路由变化（`RTM_NEWROUTE` / `RTM_DELROUTE`），GLib `GNetworkMonitorNetlink` 因此重新 dump 路由并刷新 `network_available`，不再需要重启应用。顺带补全 IPv6 地址、路由、`/proc/net/if_inet6`、`/proc/net/ipv6_route` 与合成的 IPv4/IPv6 默认路由。
+- **B4 代理**：从 Android 全局代理生成 `http_proxy` / `https_proxy` / `no_proxy`（`localhost`/`127.0.0.1`/`::1` 不代理）并注入登录与会话进程。
+- **B5 ChatGPT `token exchange failed`**：判定为 OpenAI 对出口 IP 的地区限制（直连 `auth.openai.com/oauth/token` 返回 403 `unsupported_country_region_territory`），以及登录时浏览器在前台、CLI 在后台被 B2 断网两件事叠加；非本地栈缺陷，B2 已修，地区限制需支持地区的代理节点（VPN 模式全容器透明生效，HTTP 代理模式走 B4 注入）。
+- **B6 Chromium/Electron GPU 开关**：Husk `execpolicy` 支持 `LINUXHUB_CHROMIUM_GPU=1` 时不再注入 `--disable-gpu`；「实验室 → Chromium 硬件加速（实验）」二级页提供开关，默认关闭。容器内无 Chromium，未做真机 A/B。
+- **B7 Qt WebEngine 沙箱**：guest 全局注入 `QTWEBENGINE_DISABLE_SANDBOX=1`（已确认可见）；容器内无 Qt WebEngine 应用，效果未实测。
+- **B8 浏览器衔接**：`xdg-open https://…` 实测正常拉起 Firefox 并打开页面（真机截图确认），默认浏览器为 `firefox.desktop`。
+- **B9 AppImage**：guest 全局注入 `APPIMAGE_EXTRACT_AND_RUN=1`，新增 `linuxhub-appimage` 包装器与 `.desktop`，注册 `application/vnd.appimage` / `application/x-iso9660-appimage` MIME 并写入 `/etc/xdg/mimeapps.list`（不覆盖用户已有选择）；`xdg-mime query default application/vnd.appimage` 返回 `linuxhub-appimage.desktop`。
+- **镜像（整包 + 增量）**：上述 `linuxhub-appimage`、`linuxhub-appimage.desktop`、`linuxhub-packagekitd`、PackageKit service、修正后的 `linuxhub-system-bus.conf` 与 `/etc/xdg/mimeapps.list` 的 AppImage 关联一共 6 个文件，既烘焙进重打的 rootfs 镜像，也打进了 `container-assets` 增量包（revision `2027-01-02-husk063-b-group-v2`，177 个 payload、480 条删除项，家目录文件已移出，见第四节）；旧容器覆盖安装即由增量包拿到同一份文件，APK 启动时的幂等写入只作兜底。
+
+### 四、硬件键盘回车 + 增量包不再碰家目录（并入 212）
+
+- **蓝牙键盘回车失灵**：外接硬键盘的编辑/导航键（ENTER、NUMPAD_ENTER、DEL、FORWARD_DEL、TAB、ESC、INSERT、方向键、Home/End、PageUp/Down）在输入法**没在组字**时不再「让路」给 Android 输入法，直接走 evdev 进 guest。原来回车让路后会被输入法吞掉，即使输入法放行，单行 1×1 锚点 EditText 的 `shouldAdvanceFocusOnEnter()` 也会把它当「换焦点」直接消费，guest 收不到换行（「完全杀掉进程再进桌面，`python -V` 后回车不起作用，切一下安卓再回来才好」）。组字中（有 preedit）这些键仍让路给输入法确认候选 / 改 preedit；字母、数字、空格、Shift 组合照旧走输入法（中文组字不受影响）；Ctrl/Alt/Meta 组合、修饰键、CapsLock 永远直通。`WdIme.composing` 改为以锚点 Editable 里真实组字 span 为准，避免标志卡在 true；`WdKeyRouter` 对编辑键打 `editingKey code=… composing=… yield=…` 日志。
+- **增量包不再覆盖家目录**：`container-assets` 移出 `home/@HOME@/.bashrc`、`home/@HOME@/.config/dconf/user`、`home/@HOME@/.config/fastfetch/config.jsonc` 三个文件（180 → 177 payload）以及 4 条 `home/` 删除项（484 → 480 delete），revision 升 `2027-01-02-husk063-b-group-v2`（manifest SHA-256 `ac65c617a0d51cb3670ac7ead2d40648904abd7f449868143608e3398a7839de`）。`ContainerAssetUpdater.parseManifest()` 硬性拒绝任何 `home/` 目标（写和删都不行），`verify-shipping-assets.py` 同步断言；新用户的 `~/.bashrc` / dconf 仍由镜像的 `/etc/skel` 首次登录种入，此后归用户所有，APK 更新不再动它。
+
+### 五、已知限制
 
 - **APM（Amber Package Manager）安装方式不可用**：APM 依赖 `bwrap` + `fuse-overlayfs` 的用户命名空间，Android app 域 seccomp 直接拒绝 `unshare(CLONE_NEWUSER)`（真机 `unshare -U` 返回 EINVAL，`bwrap` 报 `Can't read /proc/sys/kernel/overflowuid: Permission denied`）。无 root 下没有可行的用户态绕过；星火商店走 ssinstall/apt 的“商店 / 原本”路径不受影响。
 

@@ -82,6 +82,7 @@ class GuestAppActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppUiPreferences.load(applicationContext)
         guestTaskId = taskId
         // 旧版把多个应用塞进同一个 Intent；升级后遇到这种遗留调用，拆成
         // 一应用一任务，本 Activity 不继续把多个应用跑在一个窗口里。
@@ -209,6 +210,9 @@ class GuestAppActivity : ComponentActivity() {
         super.onResume()
         guestTaskId = taskId
         isForeground = true
+        runCatching {
+            com.doro.terminal.shell.linux.HuskNetworkConfig.refresh(applicationContext)
+        }
         // 首次进入由页面等 Surface 就绪后启动自己的会话；这里只在“已经启动过、
         // 被另一个独立应用任务切走”时按本任务自己的 Intent 恢复。
         if (!sessionStarted) return

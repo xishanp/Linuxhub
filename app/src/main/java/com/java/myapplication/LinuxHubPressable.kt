@@ -39,6 +39,19 @@ internal fun LinuxHubPressable(
     pressedScale: Float = 0.985f,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (isMaterial3Ui) {
+        Box(
+            modifier = modifier.then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            ),
+            content = content,
+        )
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val interactionPressed by interaction.collectIsPressedAsState()
     var passivePressed by remember { mutableStateOf(false) }

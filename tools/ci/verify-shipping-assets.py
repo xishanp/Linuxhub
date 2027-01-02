@@ -61,28 +61,28 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.62" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.65" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*211\b", gradle) is not None,
-            "app versionCode is not 211")
-    require('versionName = "Myth-Iris"' in gradle,
-            "app versionName is not Myth-Iris")
+    require(re.search(r"versionCode\s*=\s*212\b", gradle) is not None,
+            "app versionCode is not 212")
+    require('versionName = "Myth-Hebe"' in gradle,
+            "app versionName is not Myth-Hebe")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.62"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.62")
+    require('HuskCoreVersion = "0.0.65"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.65")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.62"' in text, "HuskRuntime.VERSION != 0.0.62")
-    require('husk-runtime-0.0.62-20270102-r234' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r234"' in text,
-            "HuskRuntime asset revision is not 0.0.62")
+    require('const val VERSION = "0.0.65"' in text, "HuskRuntime.VERSION != 0.0.65")
+    require('husk-runtime-0.0.65-20270102-r241' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r241"' in text,
+            "HuskRuntime asset revision is not 0.0.65")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -123,6 +123,19 @@ def check_runtime_assets() -> None:
         require(match is not None, f"HuskRuntime.{constant} is missing")
         require(sha256_file(path) == match.group(1),
                 f"{filename} sha256 does not match HuskRuntime.{constant}")
+    gnome_sw = ROOT / "app/src/main/assets/offline/gnome-software/gnome-software-debs.tgz"
+    require(gnome_sw.is_file(), "missing gnome-software offline deb asset")
+    match = re.search(r'GNOME_SOFTWARE_DEBS_SHA256\s*=\s*"([0-9a-f]{64})"', MANAGER.read_text())
+    require(match is not None, "LinuxContainerManager.GNOME_SOFTWARE_DEBS_SHA256 is missing")
+    require(sha256_file(gnome_sw) == match.group(1),
+            "gnome-software offline deb sha256 mismatch")
+    with tarfile.open(gnome_sw, "r:gz") as archive:
+        names = archive.getnames()
+    require(len(names) == 42, f"gnome-software offline pack should contain 42 debs, got {len(names)}")
+    require(any(n.startswith("gnome-software_") for n in names),
+            "gnome-software offline pack missing gnome-software deb")
+    require(not any(n.startswith("libssl3t64_") for n in names),
+            "gnome-software offline pack must not downgrade libssl3t64")
     check_compat_deb()
 
 
@@ -202,6 +215,7 @@ def check_image(lock: dict) -> None:
         "./usr/share/plank",
     )
     identity = b""
+    compiled_schemas = b""
     with tarfile.open(IMAGE, "r:gz") as archive:
         for member in archive:
             entries += 1
@@ -210,6 +224,9 @@ def check_image(lock: dict) -> None:
                 if member.name == "./etc/husk/runtime-identity":
                     extracted = archive.extractfile(member)
                     identity = extracted.read() if extracted else b""
+                if member.name == "./usr/share/glib-2.0/schemas/gschemas.compiled":
+                    extracted = archive.extractfile(member)
+                    compiled_schemas = extracted.read() if extracted else b""
             if member.name in retired or any(member.name == p or member.name.startswith(p + "/") for p in retired_prefixes):
                 forbidden.add(member.name)
     require(entries == lock["archive_entries"], f"archive entries {entries} != {lock['archive_entries']}")
@@ -221,12 +238,24 @@ def check_image(lock: dict) -> None:
             "shipping image baseline loader hash is stale")
     require(b"libc_sha256=49a8d4150510a263f572eb689b7e642253d9baafe38bb03b04c989e307ee8d45" in identity,
             "shipping image libc hash is stale")
+    require(b"org.gnome.software" in compiled_schemas,
+            "shipping image compiled schemas do not include org.gnome.software")
+
+
+def payload_text(path: Path, rel: str) -> str:
+    with tarfile.open(path, "r:gz") as archive:
+        for member in archive:
+            if member.name.removeprefix("payload/") == rel:
+                stream = archive.extractfile(member)
+                require(stream is not None, f"unreadable delta payload {rel}")
+                return stream.read().decode("utf-8", errors="replace")
+    raise AssertionError(f"delta payload missing: {rel}")
 
 
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2027-01-02-husk062-compat-v1" in lines, "bad container delta revision")
+    require("revision\t2027-01-02-husk063-b-group-v2" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
@@ -240,7 +269,30 @@ def check_delta() -> None:
         if line.startswith("file\t"):
             _, path, mode, digest = line.split("\t")
             file_entries[path] = (mode, digest)
-    require(len(file_entries) == 175, f"container delta should contain 175 files, got {len(file_entries)}")
+    require(len(file_entries) == 177, f"container delta should contain 177 files, got {len(file_entries)}")
+    # 家目录归用户所有：增量包不得写/删 home/ 下的任何文件（以前 .bashrc、dconf
+    # 每次 APK 更新都被覆盖回默认值）。
+    home_targets = [p for p in list(file_entries) + [l.split("\t")[1] for l in lines if l.startswith("delete\t")]
+                    if p == "home" or p.startswith("home/")]
+    require(not home_targets, f"container delta must not touch user home: {home_targets[:5]}")
+    require("etc/skel/.bashrc" in file_entries, "container delta missing etc/skel/.bashrc seed")
+    require("usr/share/glib-2.0/schemas/gschemas.compiled" not in file_entries,
+            "container delta must not overwrite the compiled schema cache")
+    require(file_entries.get("usr/bin/gnome-control-center", ("", ""))[0] == "0755",
+            "container delta must keep usr/bin/gnome-control-center executable (0644 hides GNOME Settings)")
+    require(file_entries.get("usr/local/bin/doro-fetch", ("", ""))[0] == "0711",
+            "container delta must keep usr/local/bin/doro-fetch executable")
+    # B9/B8 这一轮的运行时文件必须同时进增量镜像，不能只靠 APK 启动时现场写。
+    for path, mode in (
+        ("usr/local/bin/linuxhub-appimage", "0755"),
+        ("usr/share/applications/linuxhub-appimage.desktop", "0644"),
+        ("usr/local/libexec/linuxhub-packagekitd", "0755"),
+        ("usr/local/share/dbus-1/system-services/org.freedesktop.PackageKit.service", "0644"),
+        ("usr/local/share/linuxhub/linuxhub-system-bus.conf", "0600"),
+        ("etc/xdg/mimeapps.list", "0644"),
+    ):
+        require(file_entries.get(path, ("", ""))[0] == mode,
+                f"container delta missing {path} ({mode})")
     apt_entries = [p for p in file_entries if p.startswith("var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_")]
     require(len(apt_entries) == 20, f"container delta APT list count {len(apt_entries)} != 20")
     require("etc/apt/sources.list" in file_entries, "container delta missing etc/apt/sources.list")
@@ -259,6 +311,9 @@ def check_delta() -> None:
             require(digest.hexdigest() == file_entries[rel][1], f"delta hash mismatch for {rel}")
             seen.add(rel)
     require(seen == set(file_entries), "container delta has missing payloads")
+    mimeapps = payload_text(DELTA, "etc/xdg/mimeapps.list")
+    require("application/vnd.appimage=linuxhub-appimage.desktop" in mimeapps,
+            "container delta mimeapps.list missing AppImage handler registration")
 
 
 def main() -> int:
@@ -271,8 +326,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Iris", "lock release is not Myth-Iris")
-    require(lock.get("version_code") == 211, "lock version_code is not 211")
+    require(lock.get("release") == "Myth-Hebe", "lock release is not Myth-Hebe")
+    require(lock.get("version_code") == 212, "lock version_code is not 212")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
@@ -290,7 +345,7 @@ def main() -> int:
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
         print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.62, 10/10 hashes match")
+    print("  APK runtime assets: Husk 0.0.65, 10/10 hashes match")
     delta_count = sum(1 for line in MANIFEST.read_text().splitlines() if line.startswith("file\t"))
     print(f"  container delta: {delta_count}/{delta_count} payloads match manifest")
     return 0

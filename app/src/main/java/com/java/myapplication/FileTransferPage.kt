@@ -287,6 +287,18 @@ internal object FileTransferStore {
 @Composable
 internal fun FileTransferPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    if (isMaterial3Ui) {
+        // M3 下「传输」直接是双栏工作页：外层「传输中 / 未传输 / 已传输」状态页
+        // 和底部“传输”入口不再需要，也不留二级页返回箭头。
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            TransferBrowserScreen(
+                context = context,
+                onBack = onBack,
+                modifier = Modifier.fillMaxSize().widthIn(max = 760.dp),
+            )
+        }
+        return
+    }
     var browsing by remember { mutableStateOf(false) }
     val items by FileTransferStore.items.collectAsState()
 
@@ -328,7 +340,8 @@ internal fun FileTransferPage(onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(10.dp))
                             TransferEntryBar(
-                                modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp),
+                                modifier = if (isMaterial3Ui) Modifier.padding(bottom = 12.dp)
+                                else Modifier.navigationBarsPadding().padding(bottom = 8.dp),
                                 onClick = { browsing = true },
                             )
                         }
@@ -352,7 +365,7 @@ private fun TransferEntryBar(modifier: Modifier = Modifier, onClick: () -> Unit)
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "传输资料",
+                    text = if (isMaterial3Ui) "传输" else "传输资料",
                     color = AppleInk,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -636,9 +649,6 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
     }
 
     val otherSide = if (side == PaneSide.ANDROID) PaneSide.LINUX else PaneSide.ANDROID
-    val stats = remember(side, androidDir, linuxDir, androidEntries, linuxEntries) {
-        describeDirectory(dirOf(side), entriesOf(side))
-    }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(top = linuxHubPageContentTopPadding())) {
@@ -674,7 +684,8 @@ private fun TransferBrowserScreen(context: Context, onBack: () -> Unit, modifier
             )
         }
         BrowserToolbar(
-            modifier = Modifier.navigationBarsPadding().padding(top = 8.dp, bottom = 8.dp),
+            modifier = (if (isMaterial3Ui) Modifier else Modifier.navigationBarsPadding())
+                .padding(top = 8.dp, bottom = if (isMaterial3Ui) 12.dp else 8.dp),
             canGoBack = cursorOf(side) > 0,
             canForward = cursorOf(side) < historyOf(side).lastIndex,
             canGoUp = dirOf(side).absolutePath != rootOf(side).absolutePath,
@@ -1653,16 +1664,6 @@ private fun displayPath(dir: File, root: File, side: PaneSide, linuxHome: File? 
     }
     if (path == root.absolutePath) return "/"
     return path.removePrefix(root.absolutePath).ifBlank { "/" }
-}
-
-private fun describeDirectory(dir: File, entries: List<File>): String {
-    val dirs = entries.count { it.isDirectory }
-    val files = entries.size - dirs
-    val fs = runCatching { android.os.StatFs(dir.absolutePath) }.getOrNull()
-    val total = fs?.let { it.blockCountLong * it.blockSizeLong } ?: 0L
-    val avail = fs?.let { it.availableBlocksLong * it.blockSizeLong } ?: 0L
-    val storage = if (total > 0) "储存: ${formatBytes(avail)}/${formatBytes(total)}" else ""
-    return "文件夹: $dirs 文件: $files" + if (storage.isNotEmpty()) " $storage" else ""
 }
 
 private fun formatStamp(millis: Long): String =

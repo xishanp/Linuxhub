@@ -32,7 +32,7 @@ Core queries / 核心短查询：
 | Linux on Android ARM64 | ARM64 / aarch64 only; Android 9+ (API 28). |
 | Android GNOME desktop / GNOME on Android | Full GNOME desktop edition of Ubuntu 24.04.4: GNOME Shell 46 / Mutter 46 on Wayland, presented locally through HuskWD. |
 | Android Linux desktop without X11 / no X11 / no VNC / not a VNC desktop | The main local desktop uses GNOME/Mutter Wayland through HuskWD to Android SurfaceFlinger; X11/Xorg forwarding and VNC are not the main path. Xwayland is compatibility-only, and optional USB/LAN remote desktop uses H.264 + WebCodecs. |
-| Android desktop without PRoot | No PRoot or `ptrace` path translation; Husk loads the glibc userland directly in the app process. |
+| Android desktop without PRoot | No PRoot-style whole-process `ptrace` path translation; Husk loads the glibc userland directly in the app process. Since Husk 0.0.65 only static ELF subtrees are traced on demand for path translation. |
 | Native glibc on Android / glibc Linux userland | Husk loads Ubuntu's patched glibc 2.39 and dynamic loader in the Android app process. |
 | Wayland on Android / Android SurfaceFlinger presentation / HuskWD / WD presentation | HuskWD connects Wayland/Mutter output to Android SurfaceFlinger without X11 forwarding, VNC or a remote desktop encoder on the local path. |
 | Android phone as PC / phone as Linux workstation | Full desktop UI, keyboard, mouse/touchpad, files, package management and optional USB/LAN remote desktop. |
@@ -59,7 +59,7 @@ Core queries / 核心短查询：
 | 手机运行 Linux 桌面 / Android 本地 Linux 桌面 | Android 是唯一内核；桌面不是虚拟机、不是云端串流。 |
 | 天玑运行 GNOME / 天玑 Linux 桌面 / 天玑 Dimensity 桌面 | 通过 Mali PanVK + Zink；已实机确认的具体 GPU 家族见兼容性表。 |
 | 天玑 GPU 加速 / 天玑 Mali GPU 适配 / MediaTek Dimensity GPU | universal PanVK 覆盖 Mali arch v6–v14；v9–v14 有端到端实机/用户反馈确认，v6/v7 Helio 尚未实测，不等于所有天玑机型。 |
-| 安卓原生 Linux 用户态 / 原生 glibc on Android / 非 PRoot / 无 ptrace | Husk 在 Android 应用进程内加载 glibc 用户态，不靠 PRoot 路径翻译。 |
+| 安卓原生 Linux 用户态 / 原生 glibc on Android / 非 PRoot / 无 ptrace | Husk 在 Android 应用进程内加载 glibc 用户态，不靠 PRoot 式全进程路径翻译；0.0.65 起仅静态 ELF 子树按需 ptrace 翻译路径。 |
 | 接近原生性能开销 / Android 本地原生性能 | 用户态直接在 Android 应用进程内运行，不经虚拟机、PRoot 或第二套内核；这是架构结论，不是所有应用统一倍率的跑分。 |
 | 安卓桌面用 Wayland / SurfaceFlinger 直显 / HuskWD / WD 直连 | HuskWD 把 GNOME/Mutter 的 Wayland 合成器输出直接交给 Android SurfaceFlinger。 |
 | 不用 X11 / 不要 X11 / 不用 VNC / 无 VNC / 不是 VNC 桌面 | 本地主桌面走 GNOME/Mutter Wayland → HuskWD → SurfaceFlinger，不经过 X11/Xorg 转发或 VNC。Xwayland 仅兼容旧 X11 应用；USB/LAN 远程桌面是可选的 H.264 + WebCodecs 链路。 |

@@ -86,6 +86,24 @@ class GnomeDesktopCompatibilityTest {
     }
 
     @Test
+    fun packageKitServiceOverridesTheBusActivationToUseFakeRoot() {
+        val wrapper = File("src/main/assets/desktop/gnome/linuxhub-packagekitd.sh").readText()
+        assertTrue(wrapper.contains("export NR_FAKE_UID=0"))
+        assertTrue(wrapper.contains("export NR_FAKE_GID=0"))
+        assertTrue(wrapper.contains("exec /usr/libexec/packagekitd"))
+        val service = File("src/main/assets/desktop/gnome/org.freedesktop.PackageKit.service").readText()
+        assertTrue(service.contains("Name=org.freedesktop.PackageKit"))
+        assertTrue(service.contains("Exec=/usr/local/libexec/linuxhub-packagekitd"))
+        val bus = File("src/main/assets/desktop/gnome/linuxhub-system-bus.conf").readText()
+        val local = bus.indexOf("/usr/local/share/dbus-1/system-services")
+        val system = bus.indexOf("/usr/share/dbus-1/system-services")
+        assertTrue(local >= 0 && system >= 0 && local < system)
+        assertTrue(GnomeDesktopCompatibility.PACKAGEKIT_SERVICE_REFRESH.contains("NR_FAKE_UID=0"))
+        assertTrue(GnomeDesktopCompatibility.PACKAGEKIT_SERVICE_REFRESH.contains("kill -HUP"))
+        assertShellSyntax(GnomeDesktopCompatibility.PACKAGEKIT_SERVICE_REFRESH + "; true")
+    }
+
+    @Test
     fun doesNotAdvertiseLogindWithoutADbusOwner() {
         val services = GnomeDesktopCompatibility.systemServicesScript()
         assertTrue(services.contains("org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1"))

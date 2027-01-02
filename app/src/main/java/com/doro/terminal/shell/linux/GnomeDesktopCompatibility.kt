@@ -54,6 +54,26 @@ internal object GnomeDesktopCompatibility {
             "else printf 'polkitd=missing binary=/usr/lib/polkit-1/polkitd\\n' " +
             ">>/tmp/doro-polkitd-status.log; fi"
 
+    /**
+     * D-Bus 只在启动或收到 SIGHUP 时读取 servicedir，而且先命中的 service
+     * 文件生效。APK 每次起桌面都会更新 linuxhub-system-bus.conf（把
+     * /usr/local/share/dbus-1/system-services 排在系统目录之前）和
+     * PackageKit 覆盖文件；这里让已经活着的旧系统总线重载一次，并清掉
+     * 早期以普通用户身份启动的 packagekitd，保证下一次激活走 fake root
+     * 包装脚本。重复执行无副作用。
+     */
+    const val PACKAGEKIT_SERVICE_REFRESH =
+        "doro_pk_dirty=0; " +
+            "for doro_pk in \$(pgrep -x packagekitd 2>/dev/null); do " +
+            "if ! tr '\\0' '\\n' </proc/\$doro_pk/environ 2>/dev/null " +
+            "| grep -qx 'NR_FAKE_UID=0'; then " +
+            "kill \$doro_pk 2>/dev/null || true; doro_pk_dirty=1; fi; done; " +
+            "if [ -f /run/dbus/linuxhub-system-bus.pid ]; then " +
+            "kill -HUP \$(cat /run/dbus/linuxhub-system-bus.pid 2>/dev/null || true) " +
+            "2>/dev/null || true; fi; " +
+            "printf 'packagekit_refresh stale_killed=%s\\n' \"\$doro_pk_dirty\" " +
+            ">>/tmp/doro-packagekitd-status.log 2>/dev/null || true"
+
     fun systemServicesScript(): String =
         RustSessionControl.systemServicesScript() ?: legacySystemServicesScript()
 

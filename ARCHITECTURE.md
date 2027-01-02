@@ -34,7 +34,7 @@ flowchart TB
 ### 设计约束
 
 1. **单内核**：Android 是设备上唯一的 Linux 内核，不创建虚拟机，不加载第二套内核。
-2. **单用户态**：Ubuntu 的 glibc、动态库和应用直接运行，不使用 PRoot 的 `ptrace` 路径翻译。
+2. **单用户态**：Ubuntu 的 glibc、动态库和应用直接运行，不使用 PRoot 的全进程 `ptrace` 路径翻译；Husk 0.0.65 起仅静态 ELF（无 `PT_INTERP`）子树在 `execve` 时按需 `PTRACE_TRACEME` 做路径翻译，动态程序零 ptrace。
 3. **普通应用权限**：不要求 root、解锁 Bootloader、Magisk 或系统分区写入。
 4. **原生呈现**：本地桌面通过 Wayland / HuskWD 直接进入 Android SurfaceFlinger，不经过 X11 转发或远程编码。
 5. **权限即边界**：相机、麦克风、定位、传感器等能力只使用 Android 已授予该应用的权限。
@@ -73,7 +73,7 @@ Husk loader 负责建立根目录视图、加载 guest 动态链接器、映射�
 - Husk 提供 guest 内部需要的用户、组和进程身份视图。
 - `su` 只允许从普通桌面用户切换到 guest root；guest root 仍然是 Android 应用 UID，不是系统 root。
 - `sudo` 不依赖 setuid 提权；LinuxHub 通过 guest 身份与会话策略提供管理入口。
-- 不使用 `ptrace` 伪造系统调用结果，也不把 Android 权限提升为系统权限。
+- 动态程序不使用 `ptrace` 伪造系统调用结果（0.0.65 起仅静态 ELF 子树按需 ptrace 翻译路径），也不把 Android 权限提升为系统权限。
 
 ### Wayland 与 HuskWD
 
@@ -130,7 +130,7 @@ HuskWD 把客户端的画面缓冲交给 Android 合成器，并把 Android 的�
 
 ### 会话服务
 
-会话服务由 Husk 的 `husk-init` 提供会话级监督能力：它是通过 `PR_SET_CHILD_SUBREAPER` 建立的会话子树的唯一回收点，支持服务依赖排序、就绪/健康检查、重启策略与退避、日志轮转、进程组清理、单实例锁和状态快照。它不是 Android PID 1，也不管理 Android 系统服务；LinuxHub 0.0.62 的运行时会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。
+会话服务由 Husk 的 `husk-init` 提供会话级监督能力：它是通过 `PR_SET_CHILD_SUBREAPER` 建立的会话子树的唯一回收点，支持服务依赖排序、就绪/健康检查、重启策略与退避、日志轮转、进程组清理、单实例锁和状态快照。它不是 Android PID 1，也不管理 Android 系统服务；LinuxHub 0.0.65 的运行时会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。
 
 桌面会话的正式服务包括：
 
@@ -203,7 +203,7 @@ flowchart TB
 ### Design constraints
 
 1. **One kernel**: Android remains the only Linux kernel; no virtual machine and no second kernel image.
-2. **One userland**: Ubuntu glibc, shared libraries and applications run directly without PRoot `ptrace` path translation.
+2. **One userland**: Ubuntu glibc, shared libraries and applications run directly without PRoot-style whole-process `ptrace` path translation; since Husk 0.0.65 only static ELF subtrees (no `PT_INTERP`) are traced on demand via `PTRACE_TRACEME` at `execve`, while dynamic programs never enter ptrace.
 3. **Ordinary app permissions**: no root, bootloader unlock, Magisk or system-partition writes.
 4. **Native presentation**: the local desktop reaches Android SurfaceFlinger through Wayland / HuskWD, not X11 forwarding or remote encoding.
 5. **Permissions are the boundary**: camera, microphone, location and sensors use only permissions granted to the Android application.
@@ -242,7 +242,7 @@ The Husk loader establishes the root view, starts the guest dynamic loader, maps
 - Husk provides the user, group and process identity views required inside the guest.
 - `su` only allows a normal desktop user to switch to guest root; guest root is still the Android application UID, not system root.
 - `sudo` does not rely on setuid privilege escalation; LinuxHub provides the administrative entry through guest identity and session policy.
-- No `ptrace` syscall faking and no promotion of Android permissions into system privileges.
+- No `ptrace` syscall faking for dynamic programs (since 0.0.65 only static ELF subtrees are traced on demand for path translation) and no promotion of Android permissions into system privileges.
 
 ### Wayland and HuskWD
 
@@ -299,7 +299,7 @@ All hardware bridges run under LinuxHub's application UID and use only granted p
 
 ### Session services
 
-Husk `husk-init` provides session-level supervision: it is the sole reaper for the session subtree created through `PR_SET_CHILD_SUBREAPER`, and supports dependency ordering, readiness/health checks, restart policies and backoff, log rotation, process-group cleanup, a singleton lock and status snapshots. It is not Android PID 1 and does not manage Android system services; LinuxHub 0.0.62 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`.
+Husk `husk-init` provides session-level supervision: it is the sole reaper for the session subtree created through `PR_SET_CHILD_SUBREAPER`, and supports dependency ordering, readiness/health checks, restart policies and backoff, log rotation, process-group cleanup, a singleton lock and status snapshots. It is not Android PID 1 and does not manage Android system services; LinuxHub 0.0.65 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`.
 
 The desktop session includes:
 

@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -60,10 +61,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -162,7 +167,7 @@ private val Accent: Color get() = AppleInk
 private val PageBackground: Color get() = AppleCanvas
 private val MainText: Color get() = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD, LAB_CHROMIUM_GPU }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -329,6 +334,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 回前台时重新快照一次当前默认网络：进程在后台被冻结期间可能错过了
+        // ConnectivityManager 的回调，尤其是 Wi-Fi <-> 5G / VPN 切换之后。
+        runCatching {
+            com.doro.terminal.shell.linux.HuskNetworkConfig.refresh(applicationContext)
+        }
+        // B2：如果桌面进程还活着但前台服务被系统/厂商收走了，回前台立刻补起来，
+        // 否则下次再切后台时既没有 FGS 也没有网络豁免。
+        if (!com.doro.terminal.shell.desktop.DesktopSessionService.isRunning &&
+            com.doro.terminal.shell.desktop.LinuxHubDesktopSession.isAlive()
+        ) {
+            runCatching { com.doro.terminal.shell.desktop.DesktopSessionService.start(applicationContext) }
+            runCatching {
+                com.doro.terminal.shell.desktop.DesktopDiagnostics.append(
+                    applicationContext,
+                    "net",
+                    "DesktopSessionService was not running while desktop alive; restarted on resume",
+                )
+            }
+        }
         if (desktopVisible) {
             desktopRuntime()?.requestVisibleRedraw("activityResumed", this)
             notifyDesktopMetricsChanged("activityResumed")
@@ -413,6 +437,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppUiPreferences.load(applicationContext)
         com.doro.terminal.shell.linux.SystemControlBridge.attachActivity(this)
         intent?.getStringExtra(GuestAppActivity.EXTRA_GUEST_APP)?.let { source ->
             GuestAppActivity.launch(this, source)
@@ -568,6 +593,10 @@ private fun SetupApp(
     ) -> Unit
 ) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        AppWallpaper.load(context)
+        AppAvatar.load(context)
+    }
     val terminalManager = remember { LinuxContainerManager(context) }
     val hasFileAccess = remember {
         mutableStateOf(
@@ -676,8 +705,10 @@ private fun SetupApp(
     // 每次切页都换一份新的 overlap state：新页首帧从“无重叠”开始，
     // 旧页在 AnimatedContent 退场动画里写到它自己的 detached state，绝不污染新页。
     val scrollOverlapState = remember(page) { LinuxHubScrollOverlapState() }
-    // 暗壁纸自动切浅色系统栏图标；裁剪页整体是深色遮罩，也强制浅色图标。
-    val useLightSystemBarIcons = AppPalette.darkBackdrop || page == SetupPage.APPEARANCE_CROP
+    // 暗壁纸（或 M3 深色主题）自动切浅色系统栏图标；裁剪页整体是深色遮罩，也强制浅色图标。
+    val useLightSystemBarIcons =
+        (if (isMaterial3Ui) AppPalette.isDark else AppPalette.darkBackdrop) ||
+            page == SetupPage.APPEARANCE_CROP
     val hostActivity = remember(context) { context.findActivity() }
     SideEffect {
         hostActivity?.window?.let { hostWindow ->
@@ -865,13 +896,21 @@ private fun SetupApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    AppleLiquidGlassScene(
-        backgroundArt = {
-            // 全应用共用：主页 / 设置 / 关于 / 文件传输 都吃同一张默认背景。
-            // 选了自定义壁纸时 [HuskWatermark] 自己让位。
-            HuskWatermark()
-        },
-        page = {
+    val showPrimaryNavigation =
+        (page == SetupPage.HOME ||
+            page == SetupPage.TERMINAL ||
+            page == SetupPage.SETTINGS ||
+            (isMaterial3Ui && page == SetupPage.FILE_TRANSFER)) &&
+            !(page == SetupPage.TERMINAL && terminalShortcutBarVisible)
+    val dockDestination = when {
+        page == SetupPage.HOME -> AppleDockDestination.HOME
+        page == SetupPage.TERMINAL -> AppleDockDestination.TERMINAL
+        isMaterial3Ui && page == SetupPage.FILE_TRANSFER -> AppleDockDestination.TRANSFER
+        else -> AppleDockDestination.SETTINGS
+    }
+
+    // 两套外壳共享同一份页面内容与业务回调；只替换外层背景、标题栏、导航和材质。
+    val renderPageContent: @Composable () -> Unit = {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.Transparent,
@@ -1105,6 +1144,7 @@ private fun SetupApp(
                     onOpenStageManager = { page = SetupPage.LAB_STAGE_MANAGER },
                     onOpenIsland = { page = SetupPage.LAB_ISLAND },
                     onOpenTapKeyboard = { page = SetupPage.LAB_TAP_KEYBOARD },
+                    onOpenChromiumGpu = { page = SetupPage.LAB_CHROMIUM_GPU },
                 )
             }
             SetupPage.LAB_NATIVE_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
@@ -1142,8 +1182,16 @@ private fun SetupApp(
             SetupPage.LAB_TAP_KEYBOARD -> SwipeBack(onBack = { page = SetupPage.LABS }) {
                 LabsTapKeyboardPage(onBack = { page = SetupPage.LABS })
             }
-            SetupPage.FILE_TRANSFER -> SwipeBack(onBack = { page = SetupPage.HOME }) {
+            SetupPage.LAB_CHROMIUM_GPU -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsChromiumGpuPage(onBack = { page = SetupPage.LABS })
+            }
+            SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) {
+                // M3 下「传输」是底部主导航的一级入口，不套二级页返回手势。
                 FileTransferPage { page = SetupPage.HOME }
+            } else {
+                SwipeBack(onBack = { page = SetupPage.HOME }) {
+                    FileTransferPage { page = SetupPage.HOME }
+                }
             }
             SetupPage.ABOUT -> SwipeBack(onBack = { page = SetupPage.HOME }) {
                 LinuxHubAboutPage(onBack = { page = SetupPage.HOME })
@@ -1160,8 +1208,9 @@ private fun SetupApp(
             }
                 }
             }
-        },
-        overlay = {
+
+    }
+    val renderOverlay: @Composable BoxScope.() -> Unit = {
             // 顶部吸顶标题的真实模糊层：必须在 overlay 里，才能采样到 page 的滚动内容。
             // 标题只由页面自己注册一次，这里统一绘制一份，不会重复。
             if (
@@ -1179,6 +1228,7 @@ private fun SetupApp(
                 page == SetupPage.LAB_STAGE_MANAGER ||
                 page == SetupPage.LAB_ISLAND ||
                 page == SetupPage.LAB_TAP_KEYBOARD ||
+                page == SetupPage.LAB_CHROMIUM_GPU ||
                 page == SetupPage.SETTINGS ||
                 page == SetupPage.APPEARANCE ||
                 page == SetupPage.APPEARANCE_CROP
@@ -1201,7 +1251,7 @@ private fun SetupApp(
                 LinuxHubPageHeaderOverlay(
                     title = when (page) {
                         SetupPage.ABOUT -> "关于 LinuxHub"
-                        SetupPage.FILE_TRANSFER -> "文件传输"
+                        SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) "传输" else "文件传输"
                         SetupPage.USB_DESKTOP -> "USB 连接"
                         SetupPage.LAN_DESKTOP -> "局域网"
                         SetupPage.LABS -> "实验室"
@@ -1213,6 +1263,7 @@ private fun SetupApp(
                         SetupPage.LAB_STAGE_MANAGER -> "台前调度"
                         SetupPage.LAB_ISLAND -> "上岛"
                         SetupPage.LAB_TAP_KEYBOARD -> "点按即弹键盘"
+                        SetupPage.LAB_CHROMIUM_GPU -> "Chromium 硬件加速"
                         SetupPage.SETTINGS -> "LinuxHub 设置"
                         SetupPage.APPEARANCE -> "外观"
                         SetupPage.APPEARANCE_CROP -> {
@@ -1225,6 +1276,9 @@ private fun SetupApp(
                         SetupPage.HOME -> null
                         SetupPage.LOCAL_DESKTOP -> null
                         SetupPage.SETTINGS -> null
+                        SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) null else {
+                            { page = SetupPage.HOME }
+                        }
                         else -> {
                             {
                                 page = when (page) {
@@ -1236,6 +1290,7 @@ private fun SetupApp(
                                     SetupPage.LAB_STAGE_MANAGER -> SetupPage.LABS
                                     SetupPage.LAB_ISLAND -> SetupPage.LABS
                                     SetupPage.LAB_TAP_KEYBOARD -> SetupPage.LABS
+                                    SetupPage.LAB_CHROMIUM_GPU -> SetupPage.LABS
                                     SetupPage.LABS -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE_CROP -> {
@@ -1252,10 +1307,7 @@ private fun SetupApp(
                 )
                 }
             }
-            if (
-                (page == SetupPage.HOME || page == SetupPage.TERMINAL || page == SetupPage.SETTINGS) &&
-                !(page == SetupPage.TERMINAL && terminalShortcutBarVisible)
-            ) {
+            if (!isMaterial3Ui && showPrimaryNavigation) {
                 val destination = when (page) {
                     SetupPage.HOME -> AppleDockDestination.HOME
                     SetupPage.TERMINAL -> AppleDockDestination.TERMINAL
@@ -1347,8 +1399,32 @@ private fun SetupApp(
             // 的合成底片，放在 page 里就只是盖一张白卡、还把下面的内容挡住。
             GlassDialogHost()
             FloatingHostRender()
+
+    }
+
+    if (isMaterial3Ui) {
+        Material3AppScaffold(
+            showNavigation = showPrimaryNavigation,
+            destination = dockDestination,
+            onHome = { page = SetupPage.HOME },
+            onTerminal = { page = SetupPage.TERMINAL },
+            onTransfer = { page = SetupPage.FILE_TRANSFER },
+            onSettings = { page = SetupPage.SETTINGS },
+        ) {
+            renderPageContent()
+            renderOverlay()
         }
-    )
+    } else {
+        AppleLiquidGlassScene(
+            backgroundArt = {
+                // 全应用共用：主页 / 设置 / 关于 / 文件传输 都吃同一张默认背景。
+                // 选了自定义壁纸时 [HuskWatermark] 自己让位。
+                HuskWatermark()
+            },
+            page = { renderPageContent() },
+            overlay = { renderOverlay() },
+        )
+    }
 }
 
 @Composable
@@ -1760,6 +1836,20 @@ private fun WelcomePage(onContinue: () -> Unit) {
  */
 @Composable
 private fun ArrowNextButton(onClick: () -> Unit, enabled: Boolean = true) {
+    if (isMaterial3Ui) {
+        FilledIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(76.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_material_arrow_forward),
+                contentDescription = "继续",
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        return
+    }
     val shape = CircleShape
     val press = rowPress(shape, scale = 1.06f, strength = GlassStyle.strength)
     GlassPane(
@@ -2309,14 +2399,34 @@ private fun TerminalTopBar(
     onToggleShortcutBar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 液态玻璃与 M3 共用同一套终端标签/加号/快捷键实现，只换配色。
+    // 之前 M3 另写了一套 ScrollableTabRow，动态加 tab 时框架会 IndexOutOfBounds，已废弃。
+    val m3 = isMaterial3Ui
     val sessions = workspace.sessions
     val activeSession = workspace.activeSession
+    val barColor = if (m3) MaterialTheme.colorScheme.surfaceContainer else Color(0xFF1C1C1E)
+    val activeColor = if (m3) MaterialTheme.colorScheme.primary else Color.White
+    val inactiveColor = if (m3) MaterialTheme.colorScheme.onSurfaceVariant
+    else Color.White.copy(alpha = 0.5f)
+    val closeColor = if (m3) MaterialTheme.colorScheme.onSurfaceVariant
+    else Color.White.copy(alpha = 0.6f)
+    val closeDisabledColor = if (m3) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
+    else Color.White.copy(alpha = 0.18f)
+    val plusColor = if (m3) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.8f)
+    val shortcutColor = when {
+        m3 && shortcutBarVisible -> MaterialTheme.colorScheme.primary
+        m3 -> MaterialTheme.colorScheme.onSurface
+        shortcutBarVisible -> Color(0xFFB49CFF)
+        else -> Color.White
+    }
+    val dividerColor = if (m3) MaterialTheme.colorScheme.outlineVariant
+    else Color.White.copy(alpha = 0.10f)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .background(Color(0xFF1C1C1E)),
+            .background(barColor),
     ) {
         Row(
             modifier = Modifier
@@ -2355,7 +2465,7 @@ private fun TerminalTopBar(
                             // 第一个叫 username@Linuxhub，后面的按序号区分，别所有 tab 都叫一个名字。
                             text = if (session == sessions.first()) "$username@Linuxhub"
                             else "$username@Linuxhub:${sessions.indexOf(session) + 1}",
-                            color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
+                            color = if (active) activeColor else inactiveColor,
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
@@ -2381,39 +2491,57 @@ private fun TerminalTopBar(
                         ) {
                             Text(
                                 "×",
-                                color = if (sessions.size > 1) Color.White.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.18f),
+                                color = if (sessions.size > 1) closeColor else closeDisabledColor,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Light,
                             )
                         }
                     }
                 }
-                // 加号紧挨最后一个 tab 的关闭叉号，跟着一起滚。
+                // 加号紧挨最后一个 tab 的关闭叉号，跟着一起滚（两套皮肤共用）。
                 Box(
                     modifier = Modifier
                         .height(40.dp)
-                        .width(34.dp)
+                        .width(if (m3) 40.dp else 34.dp)
                         .clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             indication = null,
+                            role = Role.Button,
                         ) {
                             val next = (sessions.maxOrNull() ?: 0) + 1
                             workspace.sessions = sessions + next
                             workspace.activeSession = next
-                        },
+                        }
+                        .semantics { contentDescription = "新建终端" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("+", color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.Light)
+                    Text(
+                        "+",
+                        color = plusColor,
+                        fontSize = if (m3) 22.sp else 20.sp,
+                        fontWeight = FontWeight.Light,
+                    )
                 }
             }
-            TerminalBarIconButton(
-                onClick = onToggleShortcutBar,
-                description = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键",
-            ) {
-                KeyboardGlyph(if (shortcutBarVisible) Color(0xFFB49CFF) else Color.White)
+            if (m3) {
+                IconButton(
+                    onClick = onToggleShortcutBar,
+                    modifier = Modifier.semantics {
+                        contentDescription = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键"
+                    },
+                ) {
+                    KeyboardGlyph(shortcutColor)
+                }
+            } else {
+                TerminalBarIconButton(
+                    onClick = onToggleShortcutBar,
+                    description = if (shortcutBarVisible) "收起终端功能键" else "展开终端功能键",
+                ) {
+                    KeyboardGlyph(shortcutColor)
+                }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
     }
 }
 
@@ -2569,6 +2697,28 @@ private fun ColumnScope.PrimaryButton(
     fillWidth: Boolean = false,
     centered: Boolean = false,
 ) {
+    if (isMaterial3Ui) {
+        val alignment = when {
+            centered || fillWidth -> Alignment.CenterHorizontally
+            else -> Alignment.End
+        }
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .align(alignment)
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+                .height(52.dp),
+            shape = RoundedCornerShape(100),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        return
+    }
     val shape = continuousRoundedShape(32.dp)
     /* 按压反馈只做缩放，**不再叠 liquidGlassPress**。
      * 那个 modifier 会在同一块形状里再 drawBackdrop 一次，等于把底片又糊一层白：

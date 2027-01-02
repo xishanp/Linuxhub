@@ -22,7 +22,13 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,12 +59,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doro.terminal.shell.R
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -167,7 +175,7 @@ internal object LinuxHubPageHeaderMetrics {
 @Composable
 internal fun linuxHubPageContentTopPadding(): androidx.compose.ui.unit.Dp =
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-        LinuxHubPageHeaderMetrics.height +
+        (if (isMaterial3Ui) 64.dp else LinuxHubPageHeaderMetrics.height) +
         LinuxHubPageHeaderMetrics.contentGap
 
 @Composable
@@ -245,6 +253,15 @@ internal fun LinuxHubPageHeaderOverlay(
     trailing: (@Composable () -> Unit)? = null,
     scrollOverlapState: LinuxHubScrollOverlapState? = null,
 ) {
+    if (isMaterial3Ui) {
+        Material3PageTopBar(
+            title = title,
+            onBack = onBack,
+            modifier = modifier,
+            trailing = trailing,
+        )
+        return
+    }
     val backdrop = LocalGlassBackdrop.current
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val titleCoverage = statusBarHeight + LinuxHubPageHeaderMetrics.height
@@ -456,8 +473,65 @@ private class MiuixBackdropAdapter(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Material3PageTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    TopAppBar(
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_keyboard_arrow_left),
+                        contentDescription = "返回",
+                    )
+                }
+            }
+        },
+        actions = {
+            if (trailing != null) {
+                Box(Modifier.padding(end = 12.dp)) { trailing() }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            titleContentColor = MaterialTheme.colorScheme.onBackground,
+            navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+            actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
 @Composable
 internal fun LinuxHubBackButton(onClick: () -> Unit) {
+    if (isMaterial3Ui) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_keyboard_arrow_left),
+                contentDescription = "返回",
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        return
+    }
     LinuxHubPressable(
         onClick = onClick,
         modifier = Modifier.size(44.dp),

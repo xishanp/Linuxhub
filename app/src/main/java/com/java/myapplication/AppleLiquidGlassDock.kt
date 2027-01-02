@@ -78,6 +78,7 @@ import kotlin.math.sin
 internal enum class AppleDockDestination {
     HOME,
     TERMINAL,
+    TRANSFER,
     SETTINGS,
 }
 
@@ -187,6 +188,7 @@ internal fun AppleLiquidGlassDock(
     val selectedIndex = when (destination) {
         AppleDockDestination.HOME -> 0
         AppleDockDestination.TERMINAL -> 1
+        AppleDockDestination.TRANSFER,
         AppleDockDestination.SETTINGS -> 2
     }
 

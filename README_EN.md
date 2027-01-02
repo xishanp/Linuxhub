@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-iris"><img alt="Release: Myth-Iris" src="https://img.shields.io/badge/release-Myth-Iris-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 211" src="https://img.shields.io/badge/versionCode-211-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe"><img alt="Release: Myth-Hebe" src="https://img.shields.io/badge/release-Myth-Hebe-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 212" src="https://img.shields.io/badge/versionCode-212-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,14 +35,14 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.62 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.62%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.65 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.65%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
 </p>
 
 <p align="center">
-  <sub>No bootloader unlock · No VM · No second kernel · No ptrace tracing</sub>
+  <sub>No bootloader unlock · No VM · No second kernel · Zero ptrace for dynamic programs (static-ELF subtrees only are traced on demand for path translation)</sub>
 </p>
 
 <p align="center">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.62 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.65 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Iris | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `211` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Hebe | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `212` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -80,6 +80,7 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 
 - Full GNOME desktop edition of Ubuntu 24.04.4 ARM64 with official GNOME Shell 46, Mutter 46 and the Wayland compositor; not just an Ubuntu userland or terminal.
 - Runs locally through the Husk native userland: no PRoot, no virtual machine.
+- Statically linked programs (Go, Rust musl, busybox-static — ELFs without `PT_INTERP`) now run too: since Husk 0.0.65, when `execve` hits a static ELF only that process subtree is ptrace-traced on demand to translate paths, while dynamic programs never enter ptrace and pay zero overhead (`NR_STATIC_TRACE=0` turns the layer off). Static glibc remains unavailable under Android seccomp.
 - Full Chinese environment, Yaru theme, Ubuntu Dock, desktop icons and window management.
 - Nautilus file manager, GNOME Settings, terminal, text editor and screenshot tool.
 - Multiple windows, workspaces, app grid, desktop icons, drag and drop, two-way clipboard and back gesture.
@@ -133,6 +134,7 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - LinuxHub home dashboard: Ubuntu version, user, device, architecture, GPU path, live memory / storage / network / desktop state, resolution, uptime and connected remote clients.
 - Direct entry points to terminal, desktop, file transfer, USB remote, LAN remote and about.
 - Liquid-glass visuals, a local glass toolbar and a translucent LinuxHub mark.
+- Two UI styles: the default Liquid Glass, plus an independent Google Material 3 (M3) appearance that you can switch in-place from Settings → Appearance → UI style without restarting or losing page state. Both styles share every page and feature: M3 uses plain tonal surfaces (no wallpaper), a phone bottom bar / tablet navigation rail with the same four destinations (Home / Terminal / Transfer / Settings), and the appearance page offers M3 theme settings (light-dark mode plus dynamic colour / seed colours) while the avatar setting stays unchanged.
 - All glass controls use continuous-curvature rounded corners. Press scales with a Snappy spring and releases with Smooth; while held and dragged, the whole glass follows the finger with a small offset and stretches toward the drag direction while the other side contracts and the surface flattens slightly. The whole bottom menu bar follows too; nested glass no longer translates twice, so text and inner content no longer move on their own.
 - The top overlay is a full-width, borderless, highlight-free pure blur that fades continuously from top to bottom and only appears once content actually enters the title coverage area; blank pages and the top of a page show no black layer. The 5% black glass surface remains, while the white backing, white veil and old glass masks that blocked backdrop sampling are removed.
 - The home initialisation state is a floating glass status bubble to the right of the title. The dock drops the selected liquid bubble in favour of filled / outlined icons with a springy swap and a long-press glow. Liquid-glass overscroll samples the screen-space backdrop so the background no longer stretches with the spring.
@@ -154,14 +156,14 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 
 ### Husk native userland
 
-- No `ptrace` syscall interception as in PRoot; Android is the only kernel on the device.
+- Desktop and everyday dynamic programs never go through `ptrace` (unlike PRoot's whole-process interception); only statically linked ELF subtrees are traced on demand via `PTRACE_TRACEME` at `execve` for path translation (`NR_STATIC_TRACE=0` disables it). Android is the only kernel on the device.
 - The Husk loader establishes the guest root view and loads Ubuntu's glibc dynamic linker.
 - It reads the guest's own `/etc/ld.so.cache` so the host's library cache is never used by mistake.
 - `/proc/version`, `/proc/sys/kernel/osrelease` and friends are synthesised, and `stat()` / `statx()` agree with what a read returns.
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.62)
+### Runtime mechanisms (Husk 0.0.65)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -194,7 +196,7 @@ Per-app wrapper scripts used to add the required flags, which meant a bypassed w
 | Target | Injected | Why |
 | --- | --- | --- |
 | Chromium / Electron | `--no-sandbox` (idempotent, once) | this kernel has no user namespace — `unshare --user` returns `EINVAL`; without the flag you get `No usable sandbox!` + SIGTRAP |
-| Static ELF (no `PT_INTERP`) | `HOME` / `CODEX_HOME` / `XDG_*` / `TMPDIR` / `PWD` rewritten to real rootfs paths | a static program never loads our loader, so paths are not translated; handing it guest paths only produces `ENOENT` / `EROFS` |
+| Static ELF (no `PT_INTERP`) | `HOME` / `CODEX_HOME` / `XDG_*` / `TMPDIR` / `PWD` rewritten to real rootfs paths; since 0.0.65 also ptrace path translation (see next section) | a static program never loads our loader, so paths are not translated; handing it guest paths only produces `ENOENT` / `EROFS` |
 | Static ELF | `SSL_CERT_FILE` / `SSL_CERT_DIR` / `CODEX_CA_CERTIFICATE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` → `$NR_ROOTFS/etc/ssl/certs` | a statically linked TLS stack finds no trust anchors on Android (`/etc/ssl/certs` does not exist) and every HTTPS request fails. Injected only when the bundle file actually exists |
 
 Chromium-like targets are recognised by three independent traits (any one is enough): a sibling `chrome-sandbox`, an executable name in the known list, or a sibling `chrome_100_percent.pak` / `resources/app.asar` next to an ELF. The third exists for packaged Electron apps (ChatGPT desktop, VSCode, Claude Desktop).
@@ -206,6 +208,15 @@ Chromium-like targets are recognised by three independent traits (any one is eno
 #### 4. `env -i` no longer dies to seccomp
 
 Any program that cleared its environment and forked a child used to kill that child with `Bad system call` (rc=159): the loader's own parameters (`NR_ROOTFS` / `NR_LD` / `NR_LIBRARY_PATH`) disappeared with the environment, so the child bypassed the loader and hit the kernel raw. The loader now restores them itself.
+
+#### 5. ptrace path translation for static ELFs (0.0.65)
+
+A statically linked program (Go, Rust musl, busybox-static, … — no `PT_INTERP`) never loads our loader, so its paths reach the kernel untranslated. Since 0.0.65, when `execve` hits a static ELF the loader `fork`s and uses `PTRACE_TRACEME` to follow **that process subtree only** (no attach, no Yama dependency, no seccomp-notify, works on 3.x / 4.19 kernels) and rewrites guest paths to real rootfs paths at syscall entry.
+
+- Covers `openat` / `openat2` (rewritten to `openat` to dodge the Android 13 app-domain seccomp filter) / `newfstatat` / `statx` / `faccessat*` / the `*at` family / `statfs` / `truncate` / `chdir` / `chroot` / `inotify_add_watch` / `execve*`; `readlinkat` / `getcwd` results are folded back to guest paths on exit.
+- Registers via `PTRACE_GETREGSET(NT_PRSTATUS)`; on arm64 the syscall number is changed via `NT_ARM_SYSTEM_CALL`; child memory via `process_vm_readv/writev` with `PTRACE_PEEKDATA/POKEDATA` fallback; when no writable buffer exists it injects a single `mmap(64 KiB)` and rewinds the pc to the `svc` instruction to replay the call.
+- Dynamic programs (desktop, browsers, everyday apps) **never enter ptrace and pay zero overhead**; a traced process that `exec`s a dynamic ELF or a `#!/bin/sh` script is rewritten into a loader invocation and detached immediately.
+- Set `NR_STATIC_TRACE=0` (or `off`) to disable this layer and fall back to the old behaviour.
 
 ### Wayland / HuskWD presentation
 
@@ -226,7 +237,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.62 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.65 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -390,7 +401,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 > **The Android non-root app-sandbox ceiling (one root cause):** the host exposes only restricted Android APIs to ordinary apps; it does not expose `MediaCodec / Codec2 / V4L2` hardware-decoding nodes to the Linux userland, does not guarantee user namespaces, and enforces seccomp / SELinux constraints. **4K hardware decoding, browser DRM/GPU acceleration, Chromium's built-in sandbox and static glibc** are therefore different symptoms of the same platform permission gap, not separate LinuxHub bugs. Every Linux-container approach at the same privilege level hits the same wall. The current no-root, no-vendor-privilege path has reached its practical ceiling; going further requires root, vendor privileges or an Android-side dedicated hardware bridge.
 
 - **No user namespace** → Chromium-based apps must use `--no-sandbox`. Not "temporarily disabled": the kernel here does not support it.
-- **glibc static programs cannot run on Android.** This device's seccomp blocks `rseq`(293) / `set_robust_list`(99) / `get_robust_list`(100) / `open_by_handle_at`(265) / `kcmp`(272) / `clone3`(435) / `futex_waitv`(449) / `io_uring_setup`(425), and glibc calls the first two at startup → `rc=159`. Dynamic programs survive because the libc patch bypasses those two calls inside the library; static ones have no such layer. **Static binaries must be musl / Rust.**
+- **glibc static programs cannot run on Android.** This device's seccomp blocks `rseq`(293) / `set_robust_list`(99) / `get_robust_list`(100) / `open_by_handle_at`(265) / `kcmp`(272) / `clone3`(435) / `futex_waitv`(449) / `io_uring_setup`(425), and glibc calls the first two at startup → `rc=159`. Dynamic programs survive because the libc patch bypasses those two calls inside the library; static ones have no such layer. **Static binaries must be musl / Rust** (since 0.0.65 these `PT_INTERP`-less static ELFs get path translation from the on-demand ptrace layer described above).
 - **Not a security sandbox.** The path layer guarantees a self-consistent world for the program, not that untrusted code cannot reach the host. Use real virtualisation for that.
 - Mounts performed by another process are not observed immediately.
 
@@ -413,23 +424,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Iris`
-- Package `com.linuxhub.myth`, versionCode `211`, ARM64 only
-- APK Signature Scheme v3, installer size 1,902,417,548 bytes (about 1.77 GiB)
-- APK SHA-256: 52b54eaf8b6cabf009c859fb028d341a5a8b754700827823e84720e0403844c9
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hebe`
+- Package `com.linuxhub.myth`, versionCode `212`, ARM64 only
+- APK Signature Scheme v3, installer size 1,912,636,817 bytes (about 1.78 GiB)
+- APK SHA-256: 71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.62 (asset revision husk-runtime-0.0.62-20270102-r234)
-Husk loader SHA-256  86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0
+Husk runtime         0.0.65 (asset revision husk-runtime-0.0.65-20270102-r241)
+Husk loader SHA-256  22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62. The bundled rootfs has been rebaked so the compatibility shims, Qt dependency packages, APT pins/holds and the default dock entry for Software are baked into the image; its runtime-identity still records the 0.0.45 base. Existing containers are not re-extracted; the container-assets delta and APK startup migration bring them to the same state.
+> Shipping baseline: rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65. The bundled rootfs has been rebaked so the compatibility shims, Qt dependency packages, APT pins/holds and the default dock entry for Software are baked into the image; its runtime-identity still records the 0.0.45 base. Existing containers are not re-extracted; the container-assets delta and APK startup migration bring them to the same state.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.62).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.65).
 
 ## More documentation
 
@@ -455,6 +466,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Iris</strong><br>
+  <strong>LinuxHub · Myth-Hebe</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

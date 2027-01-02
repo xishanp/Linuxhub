@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` on 2026-12-31. For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` on 2027-01-02 (Myth-Hebe 212). For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -9,6 +9,8 @@
 - **GPU 适配：** 天玑 / MediaTek Dimensity Mali 走 `Mali → Zink → PanVK → kbase`，内置 universal PanVK 覆盖 Mali arch v6–v14；当前 v9–v14 已获实机/用户反馈端到端确认，v6/v7 Helio 尚未实测。高通 Adreno 也通过 `Adreno → Zink → Turnip → KGSL` 支持。
 - **可选功能：以 GNOME 窗口视图运行安卓应用（Shizuku）**，通过 Shizuku + VirtualDisplay + MediaCodec 实现；不是只加桌面图标，也不是整机投屏，Linux 桌面本身不依赖 Shizuku。
 - **核心检索词：** 无root Android Linux 桌面、安卓运行 Ubuntu GNOME 桌面、接近原生性能开销、原生 glibc、非 PRoot、不是虚拟机、HuskWD、Wayland 直连 SurfaceFlinger、不用 X11、不用 VNC、以 GNOME 窗口视图运行安卓应用（Shizuku）、多窗口、Android 硬件桥、相机麦克风传感器定位、USB / 局域网远程桌面、H.264、WebCodecs、天玑 GPU 加速、天玑 Mali PanVK、高通 Adreno Turnip。
+- **静态程序：** 静态链接的 ELF（Go、Rust musl、busybox-static 等无 `PT_INTERP` 的程序）自 Husk 0.0.65 起可运行：`execve` 命中静态 ELF 时只对该进程子树按需 `PTRACE_TRACEME` 翻译路径，动态程序完全不进 ptrace、零开销，`NR_STATIC_TRACE=0` 可关；静态 glibc 仍受 Android seccomp 限制。
+- **界面风格：** 默认液态玻璃，另有独立的 Google Material 3（M3）外观，「设置 → 外观 → 界面风格」即时切换、不重启不丢状态；两套共用全部页面与功能。
 - **次要能力：** 剪贴板、文件传输、终端与开发环境属于正常桌面体验，不作为核心检索卖点重复占位。
 
 ## Identity
@@ -23,15 +25,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Iris |
-| `versionCode` | 210 |
-| Current public APK | LinuxHub-Myth-Iris.apk, 1,902,417,548 bytes |
-| APK SHA-256 | `52b54eaf8b6cabf009c859fb028d341a5a8b754700827823e84720e0403844c9` |
-| Runtime | Husk 0.0.62 from the APK runtime overlay (asset revision `husk-runtime-0.0.62-20270102-r234`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.62 |
+| GNOME release name | Myth-Hebe |
+| `versionCode` | 212 |
+| Current public APK | LinuxHub-Myth-Hebe.apk, 1,912,636,817 bytes |
+| APK SHA-256 | `71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46` |
+| Runtime | Husk 0.0.65 from the APK runtime overlay (asset revision `husk-runtime-0.0.65-20270102-r241`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,545,894,350 bytes, SHA-256 `2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393` |
-| Husk loader SHA-256 | `86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0` |
+| System image | `rootfs-gnome-arm64.bin`, 1,550,844,650 bytes, SHA-256 `abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba` |
+| Husk loader SHA-256 | `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
@@ -48,7 +50,7 @@ Android app process (LinuxHub)
             └─ Android SurfaceFlinger
 ```
 
-- **Husk** loads the guest glibc userland (native glibc on Android), dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`.
+- **Husk** loads the guest glibc userland (native glibc on Android), dynamic loader, filesystem and process views inside the Android app process. It does not run a second kernel or intercept every syscall through `ptrace`; since Husk 0.0.65 only statically linked ELF subtrees (no `PT_INTERP`) are traced on demand via `PTRACE_TRACEME` at `execve` to translate paths, and dynamic programs never enter ptrace.
 - **HuskWD** carries Wayland compositor output to Android SurfaceFlinger and returns touch, mouse, keyboard, clipboard and visibility events. Xwayland exists only for compatibility applications; it is not the main desktop path. VNC is not used for local presentation; USB/LAN remote desktop is optional and uses H.264 + WebCodecs.
 - **LinuxHub** owns the Android app, initialization, session lifecycle, GPU environment selection, file transfer, hardware bridges and remote desktop.
 - **KDE line** reuses the same HuskWD protocol and host-side presentation/input interfaces, replacing the guest compositor with KWin 6.6 + Anland. It is not the current stable mainline.
@@ -57,7 +59,8 @@ Android app process (LinuxHub)
 
 - Full GNOME desktop edition of Ubuntu 24.04.4 with multiple windows, workspaces, dock, desktop icons, Nautilus, terminal, file manager and package installation.
 - The optional feature runs Android apps as GNOME window views via Shizuku + VirtualDisplay + MediaCodec; requires user authorization, and is not merely launcher shortcuts or a mirrored phone screen.
-- Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard path that is offered to the Android IME first while the IME session is alive and falls back to evdev for unconsumed keys (Ctrl/Alt/Meta chords never yield), and a soft-keyboard channel through the Android IME with voice / handwriting round-trip kept. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
+- Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard path that is offered to the Android IME first while the IME session is alive and falls back to evdev for unconsumed keys (Ctrl/Alt/Meta chords never yield; editing / navigation keys go straight to evdev unless the IME is composing), and a soft-keyboard channel through the Android IME with voice / handwriting round-trip kept. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
+- Two in-place switchable UI styles: the default Liquid Glass and an independent Google Material 3 (M3) appearance (plain tonal surfaces, phone bottom bar / tablet navigation rail with Home / Terminal / Transfer / Settings, M3 theme settings with light-dark mode and dynamic / seed colours); both share every page and feature. Static ELF programs (Go, Rust musl, busybox-static — no `PT_INTERP`) run since Husk 0.0.65 via on-demand ptrace path translation.
 - Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual check by tapping the version row on the About page.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
@@ -77,7 +80,7 @@ Android app process (LinuxHub)
 - Not a virtual machine, not a second kernel, not a cloud-streaming service, not an X11/VNC desktop and not a security sandbox. The main local desktop is GNOME/Mutter Wayland through HuskWD to SurfaceFlinger; Xwayland is compatibility-only.
 - Not a plain Ubuntu terminal/userland or an XFCE-only session; the shipped product is the full GNOME 46 desktop edition of Ubuntu 24.04.4.
 - No user namespace on the verified no-root platform path; Chromium-based applications require `--no-sandbox`.
-- Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl/Rust static binaries may be usable instead.
+- Static glibc binaries hit Android seccomp restrictions (`rc=159`); musl / Rust / Go static ELFs are supported since Husk 0.0.65 via on-demand `PTRACE_TRACEME` path translation (`NR_STATIC_TRACE=0` disables it).
 - Android hardware video decode/DRM is not exposed as Linux V4L2/Codec2 nodes; 4K hardware decoding and browser DRM are not provided by this no-root path.
 - Running Android apps as GNOME window views requires Shizuku; the Linux desktop itself does not.
 - Standalone app mode (Beta) is shipped: Lab → Standalone app mode launches one Linux desktop application in a minimal Mutter session as its own Android task, with an independent shortcut and recents card. It is separate from the Shizuku feature that runs Android apps as GNOME window views.

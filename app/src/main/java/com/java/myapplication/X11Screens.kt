@@ -20,6 +20,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -49,6 +52,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -117,9 +122,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal val XAccent: Color get() = AppleInk
-internal val XBackground: Color get() = AppleCanvas
-internal val XText: Color get() = AppleInk
+internal val XAccent: Color get() = AppPalette.accent
+internal val XBackground: Color get() = AppPalette.canvas
+internal val XText: Color get() = AppPalette.ink
 
 @Composable
 fun TerminalSettingsPage(
@@ -161,7 +166,7 @@ fun TerminalSettingsPage(
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 130.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = if (isMaterial3Ui) 28.dp else 130.dp)
                 .padding(top = linuxHubPageContentTopPadding())
         ) {
             LinuxHubContentTopProbe()
@@ -188,6 +193,7 @@ fun TerminalSettingsPage(
                     NoteSetting("上屏", gpuPresentPath(gpu))
                 }
             }
+            // Chromium 硬件加速（实验）已挪到「实验室」页（LabsPage），设置页只留设备信息。
 
             SettingSection("显示输出（WD 直连）")
             SettingGlassGroup {
@@ -259,17 +265,9 @@ fun TerminalSettingsPage(
                 )
             }
 
-            SettingSection("键盘")
-            SettingGlassGroup {
-                // 硬键盘先给 Android 系统输入法（Termux:X11 hardwareKbdScancodesWorkaround
-                // 同款，默认开）：开 = 外部输入法直接打中文（输入法不收的键回落 evdev）；
-                // 关 = 纯 evdev 直通 guest（Anland 原样）。没启用任何输入法时也会自动回落。
-                SwitchSetting("外接键盘使用系统输入法", "hardwareKbdUseIme", true, prefs)
-            }
-            // 其余 Termux:X11 键盘开关（优先扫描码 / DeX Meta / Esc 拦截 / 强制字符输入）是
-            // 它的遗留项，WD 键盘通道不读，已摘掉。
-            // 其他行为：「同步剪贴板 / 上滑动作 / 下滑动作」同理——剪贴板桥常开，
-            // 上滑手势由固定语义接管，故不再给开关。
+            // 键盘（外接键盘使用系统输入法）与诊断（网络诊断导出）两节已从设置页摘掉：
+            // 硬键盘走输入法已是固定默认行为（没启用输入法时自动回落 evdev），不需要开关；
+            // 网络诊断只是排查期的一次性工具，不再占设置页。
             Spacer(Modifier.height(112.dp))
         }
     }
@@ -363,6 +361,7 @@ internal fun LabsPage(
     onOpenStageManager: () -> Unit = {},
     onOpenIsland: () -> Unit = {},
     onOpenTapKeyboard: () -> Unit = {},
+    onOpenChromiumGpu: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val selectedCount = AndroidAppsToDesktop.selected(context).size
@@ -587,6 +586,50 @@ internal fun LabsPage(
                 }
             }
 
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenChromiumGpu,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Chromium 硬件加速",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "Chromium / Electron 不再强制 --disable-gpu · 默认关闭，重启桌面生效",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
             LabsBetaFootnote()
         }
     }
@@ -632,12 +675,99 @@ internal fun LabsTapKeyboardPage(onBack: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         LabsBetaBadge()
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "开启后，在桌面里点输入框、文本光标亮起时才弹出系统键盘，点空白处不弹；关闭后不再自动弹，只能用键条的 ⌨ 或双击返回键。独立应用模式拿不到文本焦点状态，不自动弹键盘。",
+                        color = XText.copy(alpha = 0.62f),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
                     Spacer(Modifier.height(14.dp))
                     LinuxHubPressable(
                         onClick = {
                             enabled = !enabled
                             prefs.edit()
                                 .putBoolean("experimentalTapInputKeyboard", enabled)
+                                .apply()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        pressedScale = 0.97f,
+                    ) {
+                        GlassPane(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = continuousRoundedShape(18.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (enabled) "关闭" else "开启",
+                                    color = XText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 实验室 · Chromium 硬件加速（Beta 二级页）。
+ *
+ * 写的是设置页同一个键 chromiumHardwareAccel：开启后 LinuxContainerManager 给桌面注入
+ * LINUXHUB_CHROMIUM_GPU=1，Husk execpolicy 不再对 Chromium/Electron 注入 --disable-gpu。
+ * 默认关闭（保持当前稳定路径），重启桌面生效。
+ */
+@Composable
+internal fun LabsChromiumGpuPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember {
+        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    }
+    var enabled by remember {
+        mutableStateOf(prefs.getBoolean("chromiumHardwareAccel", false))
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 24.dp)
+        ) {
+            LinuxHubContentTopProbe()
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Chromium 硬件加速",
+                            color = XText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        LabsBetaBadge()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Chromium / Electron 不再强制 --disable-gpu，允许尝试宿主 GPU。默认关闭（当前稳定路径），开启后重启桌面生效。",
+                        color = XText.copy(alpha = 0.62f),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    LinuxHubPressable(
+                        onClick = {
+                            enabled = !enabled
+                            prefs.edit()
+                                .putBoolean("chromiumHardwareAccel", enabled)
                                 .apply()
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -1309,14 +1439,24 @@ internal fun SettingDivider() {
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .height(1.dp)
-            .background(AppleInk.copy(alpha = 0.08f)),
+            .background(
+                if (isMaterial3Ui) MaterialTheme.colorScheme.outlineVariant
+                else AppleInk.copy(alpha = 0.08f)
+            ),
     )
 }
 
 @Composable
 internal fun SettingSection(title: String) {
-    Spacer(Modifier.height(20.dp))
-    Text(title, color = XAccent, fontSize = 19.sp)
+    Spacer(Modifier.height(if (isMaterial3Ui) 18.dp else 20.dp))
+    Text(
+        text = title,
+        color = if (isMaterial3Ui) MaterialTheme.colorScheme.primary else XAccent,
+        fontSize = if (isMaterial3Ui) 14.sp else 19.sp,
+        fontWeight = if (isMaterial3Ui) FontWeight.SemiBold else FontWeight.Normal,
+        letterSpacing = if (isMaterial3Ui) 0.4.sp else 0.sp,
+        modifier = if (isMaterial3Ui) Modifier.padding(horizontal = 4.dp) else Modifier,
+    )
     Spacer(Modifier.height(6.dp))
 }
 
@@ -1329,6 +1469,34 @@ private fun SwitchSetting(
     enabled: Boolean = true
 ) {
     var checked by remember(key) { mutableStateOf(prefs.getBoolean(key, default)) }
+    if (isMaterial3Ui) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) {
+                    checked = !checked
+                    prefs.edit().putBoolean(key, checked).apply()
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = {
+                    checked = it
+                    prefs.edit().putBoolean(key, it).apply()
+                },
+            )
+        }
+        return
+    }
     val press = rowPress(continuousRoundedShape(14.dp), scale = 1.012f, strength = GlassStyle.strength)
     Row(
         Modifier
@@ -1345,11 +1513,69 @@ private fun SwitchSetting(
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked, enabled = enabled, onCheckedChange = {
-            checked = it
-            prefs.edit().putBoolean(key, it).apply()
-        })
-        Text(title, color = XText, fontSize = 15.sp)
+        Text(title, color = XText, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        CapsuleSwitch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = {
+                checked = it
+                prefs.edit().putBoolean(key, it).apply()
+            },
+        )
+    }
+}
+
+/**
+ * 胶囊开关：设置页的开启 / 关闭统一用它，替代原来的打勾 Checkbox。
+ * 轨道是胶囊（关：半透明底色；开：强调色填充），白色圆形滑块左右滑动。
+ */
+@Composable
+internal fun CapsuleSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    if (isMaterial3Ui) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = modifier,
+        )
+        return
+    }
+    val fraction by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "capsule_switch_thumb",
+    )
+    val trackW = 48.dp
+    val trackH = 28.dp
+    val inset = 3.dp
+    val thumb = trackH - inset * 2
+    val travel = trackW - inset * 2 - thumb
+    val trackColor = when {
+        checked && enabled -> XAccent
+        checked -> XAccent.copy(alpha = 0.35f)
+        enabled -> XText.copy(alpha = 0.14f)
+        else -> XText.copy(alpha = 0.08f)
+    }
+    Box(
+        modifier = modifier
+            .size(trackW, trackH)
+            .clip(continuousRoundedShape(14.dp))
+            .background(trackColor)
+            .padding(inset),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = travel * fraction)
+                .size(thumb)
+                .clip(continuousRoundedShape(11.dp))
+                .background(Color.White.copy(alpha = if (enabled) 1f else 0.7f)),
+        )
     }
 }
 
@@ -1371,6 +1597,28 @@ private fun ChoiceSetting(
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    if (isMaterial3Ui) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable {
+                    val index = options.indexOfFirst { it.second == value }.coerceAtLeast(0)
+                    value = options[(index + 1) % options.size].second
+                    prefs.edit().putString(key, value).apply()
+                }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                options.firstOrNull { it.second == value }?.first ?: value,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        return
     }
     val press = rowPress(continuousRoundedShape(14.dp), scale = 1.012f, strength = GlassStyle.strength)
     Row(
@@ -1610,17 +1858,7 @@ internal fun LabsAndroidBridgePage(
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(
-                            checked = enabled && authorized,
-                            enabled = authorized,
-                            onCheckedChange = {
-                                if (authorized) {
-                                    enabled = it
-                                    AndroidBridgeSettings.setEnabled(context, it)
-                                }
-                            },
-                        )
-                        Column(Modifier.padding(start = 4.dp)) {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 "启用安卓直通",
                                 color = if (authorized) XText else XText.copy(alpha = 0.4f),
@@ -1636,6 +1874,16 @@ internal fun LabsAndroidBridgePage(
                                 fontSize = 12.sp,
                             )
                         }
+                        CapsuleSwitch(
+                            checked = enabled && authorized,
+                            enabled = authorized,
+                            onCheckedChange = {
+                                if (authorized) {
+                                    enabled = it
+                                    AndroidBridgeSettings.setEnabled(context, it)
+                                }
+                            },
+                        )
                     }
                 }
 
@@ -2517,8 +2765,8 @@ fun X11DesktopPage(autoStartDesktop: Boolean, onBack: () -> Unit) {
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     show(WindowInsetsCompat.Type.systemBars())
-                    isAppearanceLightStatusBars = !AppPalette.darkBackdrop
-                    isAppearanceLightNavigationBars = !AppPalette.darkBackdrop
+                    isAppearanceLightStatusBars = !AppPalette.isDark
+                    isAppearanceLightNavigationBars = !AppPalette.isDark
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

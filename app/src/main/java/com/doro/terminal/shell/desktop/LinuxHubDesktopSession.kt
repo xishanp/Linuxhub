@@ -158,6 +158,9 @@ object LinuxHubDesktopSession {
         }.start()
     }
 
+    /** 桌面会话进程是否还活着（轻量判断，不触发状态整理）。 */
+    fun isAlive(): Boolean = process?.isAlive == true
+
     fun status(context: Context): Status {
         val managed = process
         val alive = managed?.isAlive == true

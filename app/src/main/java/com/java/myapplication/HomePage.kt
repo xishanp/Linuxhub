@@ -226,7 +226,7 @@ internal fun HomePage(
                 start = horizontalPadding,
                 end = horizontalPadding,
                 top = linuxHubPageContentTopPadding(),
-                bottom = 164.dp,
+                bottom = if (isMaterial3Ui) 28.dp else 164.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -424,14 +424,16 @@ private fun HomeServicesCard(
                 warning = desktopWarning,
                 onClick = onOpenDesktop,
             )
-            HomeDivider()
-            HomeServiceRow(
-                title = "文件传输",
-                value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
-                detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
-                icon = { HomeTransferGlyph(it) },
-                onClick = onOpenFileTransfer,
-            )
+            if (!isMaterial3Ui) {
+                HomeDivider()
+                HomeServiceRow(
+                    title = "文件传输",
+                    value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
+                    detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
+                    icon = { HomeTransferGlyph(it) },
+                    onClick = onOpenFileTransfer,
+                )
+            }
         }
     }
 }
@@ -494,15 +496,17 @@ private fun HomeResourceCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            HomeDivider()
-            HomeServiceRow(
-                title = "文件传输",
-                value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
-                detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
-                icon = { HomeTransferGlyph(it) },
-                onClick = onOpenFileTransfer,
-            )
+            if (!isMaterial3Ui) {
+                Spacer(Modifier.height(10.dp))
+                HomeDivider()
+                HomeServiceRow(
+                    title = "文件传输",
+                    value = if (transferringCount > 0) "$transferringCount 个传输中" else "$transferredCount 个",
+                    detail = if (transferringCount > 0) "正在搬运，点进去看进度" else "安卓 ↔ Linux 双向搬运",
+                    icon = { HomeTransferGlyph(it) },
+                    onClick = onOpenFileTransfer,
+                )
+            }
         }
     }
 }

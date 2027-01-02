@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +54,36 @@ private val DeskBarInk = Color(0xFF2B2530)
 /** 每格固定宽 —— 两行必须同宽同列，▲ 才能正对 ▼。 */
 private val CellWidth = 46.dp
 private val CellHeight = 28.dp
+
+private data class DesktopBarColors(
+    val accent: Color,
+    val ink: Color,
+    val container: Color,
+    val keyShape: RoundedCornerShape,
+    val containerShape: RoundedCornerShape,
+    val tintedBackground: Color,
+    val selectedBackground: Color,
+    val pressedBackground: Color,
+    val selectedContent: Color,
+    val tintedContent: Color,
+    val danger: Color,
+)
+
+private val LocalDesktopBarColors = staticCompositionLocalOf {
+    DesktopBarColors(
+        accent = DeskAccent,
+        ink = DeskBarInk,
+        container = DeskBarFill.copy(alpha = 0.42f),
+        keyShape = RoundedCornerShape(4.dp),
+        containerShape = RoundedCornerShape(3.dp),
+        tintedBackground = DeskAccent.copy(alpha = 0.18f),
+        selectedBackground = DeskAccent.copy(alpha = 0.26f),
+        pressedBackground = DeskAccent.copy(alpha = 0.12f),
+        selectedContent = DeskBarInk,
+        tintedContent = DeskBarInk,
+        danger = DeskAccent,
+    )
+}
 
 /**
  * 桌面端功能键条（双指捏合呼出）。
@@ -91,11 +124,29 @@ internal fun DesktopKeyBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val barColors = if (isMaterial3Ui) {
+        DesktopBarColors(
+            accent = MaterialTheme.colorScheme.primary,
+            ink = MaterialTheme.colorScheme.onSurface,
+            container = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+            keyShape = RoundedCornerShape(10.dp),
+            containerShape = RoundedCornerShape(18.dp),
+            tintedBackground = MaterialTheme.colorScheme.primaryContainer,
+            selectedBackground = MaterialTheme.colorScheme.primary,
+            pressedBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
+            selectedContent = MaterialTheme.colorScheme.onPrimary,
+            tintedContent = MaterialTheme.colorScheme.onPrimaryContainer,
+            danger = MaterialTheme.colorScheme.error,
+        )
+    } else {
+        LocalDesktopBarColors.current
+    }
+    CompositionLocalProvider(LocalDesktopBarColors provides barColors) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(DeskBarFill.copy(alpha = 0.42f))
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .clip(barColors.containerShape)
+            .background(barColors.container, barColors.containerShape)
+            .padding(horizontal = if (isMaterial3Ui) 8.dp else 6.dp, vertical = if (isMaterial3Ui) 6.dp else 4.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             // 第 1–7 列：两行逐列对齐（↑ 正对 ↓，← 正对 Home…）。
@@ -170,6 +221,7 @@ internal fun DesktopKeyBar(
             }
         }
     }
+    }
 }
 
 /**
@@ -201,8 +253,9 @@ private fun DesktopKey(
     )
     val haptic = LocalHapticFeedback.current
     val currentOnClick by rememberUpdatedState(onClick)
+    val colors = LocalDesktopBarColors.current
 
-    val keyShape = RoundedCornerShape(4.dp)
+    val keyShape = colors.keyShape
     Box(
         modifier = Modifier
             .size(width, height)
@@ -218,10 +271,10 @@ private fun DesktopKey(
                 .clip(keyShape)
                 .background(
                     when {
-                        // ⌨ / ✕：常驻淡紫底 —— 就是 Ctrl 选中时那个样子，不是实心紫块。
-                        tinted -> DeskAccent.copy(alpha = 0.18f)
-                        selected -> DeskAccent.copy(alpha = 0.26f)
-                        pressed -> DeskAccent.copy(alpha = 0.12f)
+                        // ⌨ / ✕：常驻强调底；选中/按下都走主题色。
+                        tinted -> colors.tintedBackground
+                        selected -> colors.selectedBackground
+                        pressed -> colors.pressedBackground
                         else -> Color.Transparent
                     },
                     keyShape,
@@ -250,13 +303,18 @@ private fun DesktopKey(
                 Icon(
                     painter = painterResource(id = icon),
                     contentDescription = null,
-                    tint = DeskBarInk,
+                    tint = if (selected) colors.selectedContent else colors.ink,
                     modifier = Modifier.size(20.dp),
                 )
             } else {
                 Text(
                     text = label,
-                    color = if (accent) DeskAccent else DeskBarInk,
+                    color = when {
+                        accent -> colors.danger
+                        selected -> colors.selectedContent
+                        tinted -> colors.tintedContent
+                        else -> colors.ink
+                    },
                     fontSize = if (tinted) 12.sp else 11.sp,
                     fontWeight = if (tinted || accent || selected) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,

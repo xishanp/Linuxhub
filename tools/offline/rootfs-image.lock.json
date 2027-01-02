@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "image_kind": "linuxhub-2.0-gnome-shipping",
-  "release": "Myth-Iris",
-  "version_code": 211,
+  "release": "Myth-Hebe",
+  "version_code": 212,
   "runtime_version": "0.0.45",
   "asset": "app/src/main/assets/offline/rootfs-gnome-arm64.bin",
-  "sha256": "2f8524c9fc4fe397747bebc702db3f5a3a0f3de906754bb164594d99caa0b393",
-  "size": 1545894350,
-  "uncompressed_size": 4455786496,
-  "archive_entries": 115619,
+  "sha256": "abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba",
+  "size": 1550844650,
+  "uncompressed_size": 4476487680,
+  "archive_entries": 117114,
   "apt_suites": [
     "noble",
     "noble-updates",
@@ -70,6 +70,12 @@
     "./etc/apt/preferences.d/90-linuxhub-compat-pins",
     "./usr/share/doc/linuxhub-compat-deepin/README",
     "./var/lib/dpkg/info/linuxhub-compat-deepin.list",
-    "./var/lib/dpkg/info/libqt5core5t64:arm64.list"
+    "./var/lib/dpkg/info/libqt5core5t64:arm64.list",
+    "./usr/bin/gnome-software",
+    "./usr/share/glib-2.0/schemas/org.gnome.software.gschema.xml",
+    "./usr/local/bin/linuxhub-appimage",
+    "./usr/share/applications/linuxhub-appimage.desktop",
+    "./usr/local/libexec/linuxhub-packagekitd",
+    "./usr/local/share/dbus-1/system-services/org.freedesktop.PackageKit.service"
   ]
 }

@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Iris / versionCode 211 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Hebe / versionCode 212 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -38,7 +38,15 @@ LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera
 
 ### 硬键盘和软键盘是怎么处理的？
 
-硬键盘走 **Android 外部输入法**（照 Termux:X11 的「输入法优先、不收回落」）：桌面窗口有焦点时 `WdIme` 的 1×1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活；外接 / 蓝牙硬键盘的打字键先在 `WdKeyRouter.shouldIntercept` 让路给系统输入法（Gboard / 搜狗 / 讯飞…）组字上屏，文字经 `WdIme` 的 InputConnection → `WdBridge.textInput` 进 guest（软键盘中文用的同一条文本通道）。输入法不收的键（Esc、方向、功能键…）落回无障碍拦截的 evdev 直通通道，与 Anland 原样一致。Ctrl / Alt / Meta 命令组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路，直接 evdev（Ctrl+C 不会变成字符；Shift 组合仍交给输入法完成大写/上档）；BACK / HOME / APP_SWITCH / 音量 / 媒体键留给 Android。设置页「外接键盘使用系统输入法」（`hardwareKbdUseIme`，默认开）可关回纯 evdev，没启用任何 Android 输入法时也会自动退回纯 evdev。Android 软键盘走输入法通道，保留语音 / 手写回读，只对本次组字做增量同步（所以不会出现输入 `【】(){}` 之后文本重复）。
+硬键盘走 **Android 外部输入法**（照 Termux:X11 的「输入法优先、不收回落」）：桌面窗口有焦点时 `WdIme` 的 1×1 锚点常驻焦点（不弹软键盘），Android 输入法会话保持存活；外接 / 蓝牙硬键盘的打字键先在 `WdKeyRouter.shouldIntercept` 让路给系统输入法（Gboard / 搜狗 / 讯飞…）组字上屏，文字经 `WdIme` 的 InputConnection → `WdBridge.textInput` 进 guest（软键盘中文用的同一条文本通道）。输入法不收的键（Esc、方向、功能键…）落回无障碍拦截的 evdev 直通通道，与 Anland 原样一致。Ctrl / Alt / Meta 命令组合、Ctrl/Alt/Meta 键本身、CapsLock 永不让路，直接 evdev（Ctrl+C 不会变成字符；Shift 组合仍交给输入法完成大写/上档）；BACK / HOME / APP_SWITCH / 音量 / 媒体键留给 Android。编辑 / 导航键（回车、退格、Tab、Esc、方向、Home / End、PageUp / Down）在输入法没在组字时不再让路给输入法，直接走 evdev 进 guest（修掉「蓝牙键盘回车不起作用、要切一下安卓再回来」）；只有输入法正在组字时才让路给输入法确认候选。Android 软键盘走输入法通道，保留语音 / 手写回读，只对本次组字做增量同步（所以不会出现输入 `【】(){}` 之后文本重复）。
+
+### 静态链接的程序（Go / Rust musl / busybox-static）能跑吗？
+
+能（非 glibc 的）。这些没有 `PT_INTERP` 的静态 ELF 不经过 Husk 加载器，Husk 0.0.65 起在 `execve` 命中静态 ELF 时只对这个进程子树用 `PTRACE_TRACEME` 按需做系统调用级路径翻译，动态程序（桌面、浏览器、日常应用）完全不进 ptrace、零额外开销；环境变量 `NR_STATIC_TRACE=0` 可关掉这一层。静态 glibc 程序仍受 Android seccomp 限制不可用（`rc=159`）。
+
+### 能换界面风格吗？
+
+能。默认是液态玻璃；「设置 → 外观 → 界面风格」可即时切换成独立的 Google Material 3（M3）外观，不重启、不丢页面状态。两套共用全部页面与功能：M3 下为纯色 tonal surface（不铺壁纸），手机底栏 / 平板左侧导航栏统一为「首页 / 终端 / 传输 / 设置」四入口，外观页在 M3 下提供主题设置（明暗模式 + 动态取色 / 种子色），头像设置保持不变。
 
 ## English FAQ
 
@@ -62,7 +70,7 @@ No. LinuxHub runs with ordinary Android app permissions. It does not require roo
 
 ## Does LinuxHub use PRoot?
 
-No. PRoot uses `ptrace` to translate paths and syscalls. Husk instead loads the guest glibc userland inside the app process and supplies the required path and identity views. The local desktop does not use X11/Xorg forwarding, VNC or remote encoding as its main presentation path. Xwayland is compatibility-only; USB/LAN remote desktop is optional and uses H.264 + WebCodecs.
+No. PRoot uses `ptrace` to intercept paths and syscalls for every process. Husk instead loads the guest glibc userland inside the app process and supplies the required path and identity views; the desktop and all dynamic programs run without `ptrace` (since Husk 0.0.65, only statically linked ELF subtrees are traced via `PTRACE_TRACEME` at `execve` to translate their paths, and `NR_STATIC_TRACE=0` disables even that). The local desktop does not use X11/Xorg forwarding, VNC or remote encoding as its main presentation path. Xwayland is compatibility-only; USB/LAN remote desktop is optional and uses H.264 + WebCodecs.
 
 ## Is LinuxHub compatible with Termux? How is it different?
 
@@ -155,13 +163,21 @@ On entering the home page the app checks GitHub Releases once (it reads the rele
 
 ## How are hardware and soft keyboards handled?
 
-The hardware keyboard follows Termux:X11's IME-first model: while the desktop window has focus the 1x1 `WdIme` anchor holds focus (without showing the soft keyboard) so the Android IME session stays alive; ordinary typing keys yield to the system IME (Gboard / Sogou / iFlytek...) for composing and commit their text through `WdIme` -> `WdBridge.textInput`. Keys the IME does not consume (Esc, arrows, function keys, ...) fall back to the accessibility evdev path exactly as in Anland. Ctrl / Alt / Meta chords, the Ctrl / Alt / Meta keys themselves and CapsLock never yield (Ctrl+C stays evdev); BACK / HOME / APP_SWITCH / volume / media keys stay with Android. The soft keyboard uses the same text channel with voice / handwriting round-trip kept, and only the current composing text is synced incrementally (so typing `【】(){}` no longer duplicates earlier text). The setting `hardwareKbdUseIme` (default on) turns the hardware keyboard back to pure evdev, and with no IME session it also falls back automatically.
+The hardware keyboard follows Termux:X11's IME-first model: while the desktop window has focus the 1x1 `WdIme` anchor holds focus (without showing the soft keyboard) so the Android IME session stays alive; ordinary typing keys yield to the system IME (Gboard / Sogou / iFlytek...) for composing and commit their text through `WdIme` -> `WdBridge.textInput`. Keys the IME does not consume (Esc, arrows, function keys, ...) fall back to the accessibility evdev path exactly as in Anland. Ctrl / Alt / Meta chords, the Ctrl / Alt / Meta keys themselves and CapsLock never yield (Ctrl+C stays evdev); BACK / HOME / APP_SWITCH / volume / media keys stay with Android. Editing / navigation keys (Enter, Backspace, Tab, Esc, arrows, Home / End, PageUp / Down) no longer yield to the IME when it is not composing — they go straight to evdev into the guest (fixing the "Bluetooth keyboard Enter does nothing, toggling Android fixes it" bug); they only yield while the IME is actually composing. The soft keyboard uses the same text channel with voice / handwriting round-trip kept, and only the current composing text is synced incrementally (so typing `【】(){}` no longer duplicates earlier text).
+
+## Can LinuxHub run statically linked programs (Go / Rust musl / busybox-static)?
+
+Yes for non-glibc static binaries. Those ELFs have no `PT_INTERP` and never load the Husk loader; since Husk 0.0.65, when `execve` hits a static ELF only that process subtree is traced on demand with `PTRACE_TRACEME` for syscall-level path translation, while dynamic programs (desktop, browsers, everyday apps) never enter ptrace and pay zero overhead. `NR_STATIC_TRACE=0` disables the layer. Static glibc binaries still fail under Android seccomp (`rc=159`).
+
+## Can I switch the UI style?
+
+Yes. The default is Liquid Glass; Settings → Appearance → UI style switches in-place to an independent Google Material 3 (M3) appearance without restarting or losing page state. Both share every page and feature: M3 uses plain tonal surfaces (no wallpaper), a phone bottom bar / tablet navigation rail with the same four destinations (Home / Terminal / Transfer / Settings), and the appearance page offers M3 theme settings (light-dark mode plus dynamic colour / seed colours) while the avatar setting stays unchanged.
 
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Iris**, `versionCode 211`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Hebe**, `versionCode 212`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-iris).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

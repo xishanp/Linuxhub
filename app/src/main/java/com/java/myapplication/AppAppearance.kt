@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -40,41 +41,66 @@ internal object AppPalette {
     var darkBackdrop by mutableStateOf(false)
         private set
 
+    /** 当前 M3 ColorScheme；null 表示走原有液态玻璃/Apple 调色板。 */
+    private var materialScheme by mutableStateOf<ColorScheme?>(null)
+    private var materialDark by mutableStateOf(false)
+
     fun updateDarkBackdrop(value: Boolean) {
         if (darkBackdrop != value) darkBackdrop = value
     }
 
+    fun applyMaterial3(scheme: ColorScheme, dark: Boolean) {
+        if (materialScheme != scheme) materialScheme = scheme
+        if (materialDark != dark) materialDark = dark
+    }
+
+    fun clearMaterial3() {
+        if (materialScheme != null) materialScheme = null
+        if (materialDark) materialDark = false
+    }
+
+    private val m3: ColorScheme? get() = materialScheme
+
+    /** 当前界面是否为深色（M3 主题或液态玻璃暗壁纸）。 */
+    val isDark: Boolean get() = m3 != null && materialDark || m3 == null && darkBackdrop
+
     val canvas: Color
-        get() = if (darkBackdrop) Color(0xFF111114) else Color(0xFFF5F5F7)
+        get() = m3?.background ?: if (darkBackdrop) Color(0xFF111114) else Color(0xFFF5F5F7)
 
     val surface: Color
-        get() = if (darkBackdrop) Color(0xFF24242A) else Color(0xFFFFFFFF)
+        get() = m3?.surfaceContainer ?: if (darkBackdrop) Color(0xFF24242A) else Color(0xFFFFFFFF)
 
     val ink: Color
-        get() = if (darkBackdrop) Color(0xFFF5F5F7) else Color(0xFF1D1D1F)
+        get() = m3?.onSurface ?: if (darkBackdrop) Color(0xFFF5F5F7) else Color(0xFF1D1D1F)
 
     val secondary: Color
-        get() = if (darkBackdrop) Color(0xFFB6B6BF) else Color(0xFF6E6E73)
+        get() = m3?.onSurfaceVariant ?: if (darkBackdrop) Color(0xFFB6B6BF) else Color(0xFF6E6E73)
 
     val hairline: Color
-        get() = if (darkBackdrop) Color(0x33FFFFFF) else Color(0xFFD2D2D7)
+        get() = m3?.outlineVariant ?: if (darkBackdrop) Color(0x33FFFFFF) else Color(0xFFD2D2D7)
 
-    /** 选中态的实心按钮底色：浅色下深底，深色下浅底。 */
+    val accent: Color
+        get() = m3?.primary ?: ink
+
+    /** 选中态的实心按钮底色：浅色下深底，深色下浅底；M3 下走 primary。 */
     val selectionFill: Color
-        get() = if (darkBackdrop) Color(0xFFF5F5F7) else Color(0xFF1D1D1F)
+        get() = m3?.primary ?: if (darkBackdrop) Color(0xFFF5F5F7) else Color(0xFF1D1D1F)
 
     /** 选中态实心按钮上的文字颜色。 */
     val selectionText: Color
-        get() = if (darkBackdrop) Color(0xFF17171A) else Color(0xFFFFFFFF)
+        get() = m3?.onPrimary ?: if (darkBackdrop) Color(0xFF17171A) else Color(0xFFFFFFFF)
 
     val statusGood: Color
-        get() = if (darkBackdrop) Color(0xFF6EE7A0) else Color(0xFF2E9D57)
+        get() = m3?.let { if (materialDark) Color(0xFF7DD99A) else Color(0xFF2E7D32) }
+            ?: if (darkBackdrop) Color(0xFF6EE7A0) else Color(0xFF2E9D57)
 
     val statusWarning: Color
-        get() = if (darkBackdrop) Color(0xFFFFB86B) else Color(0xFFB25000)
+        get() = m3?.let { if (materialDark) Color(0xFFFFB77C) else Color(0xFFB25000) }
+            ?: if (darkBackdrop) Color(0xFFFFB86B) else Color(0xFFB25000)
 
     val statusDanger: Color
-        get() = if (darkBackdrop) Color(0xFFFF7A85) else Color(0xFFD70015)
+        get() = m3?.error
+            ?: if (darkBackdrop) Color(0xFFFF7A85) else Color(0xFFD70015)
 }
 
 internal val AppleCanvas: Color get() = AppPalette.canvas

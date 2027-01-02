@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AppImage
+Comment=Run an AppImage without FUSE
+Exec=/usr/local/bin/linuxhub-appimage %f
+Icon=application-x-executable
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;
+Categories=Utility;

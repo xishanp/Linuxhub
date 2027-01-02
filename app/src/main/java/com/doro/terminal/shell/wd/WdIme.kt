@@ -131,6 +131,13 @@ internal class WdIme(
             return live.any { it.isHardwareImeSessionReady() }
         }
 
+        /**
+         * 输入法此刻是否真的在组字（锚点里有 preedit）：给 `WdKeyRouter` 判「编辑 /
+         * 导航键要不要让路」用。只读 @Volatile 镜像 [composing]，不在无障碍线程上
+         * 碰 UI 线程的 Editable。
+         */
+        fun isComposingNow(): Boolean = composing
+
         /** 系统软键盘此刻是否真的显示着（点按弹键盘的判据）。 */
         fun imeVisible(): Boolean {
             // WindowInsets.Type / isVisible 是 API 30 才加的；Android 11 及以下没有
@@ -587,7 +594,9 @@ internal class WdIme(
             }
             val ok = withInternalEdit { super.setComposingText(s, newCursorPosition) }
             replaceComposing(s)
-            WdIme.composing = composingTrack.isNotEmpty()
+            // 以锚点里真实的组字 span 为准（BaseInputConnection.setComposingText 会打上），
+            // 不只看 composingTrack：输入法清掉 preedit 后这里必须跟着变 false。
+            WdIme.composing = isEditableComposing()
             return ok
         }
 
@@ -621,7 +630,7 @@ internal class WdIme(
                 // 前缀 diff 才会先退掉旧尾巴，不会把 "shado"+"shad" 变成 "shadoshad"。
                 composingTrack.append(ed, a, b)
             }
-            WdIme.composing = composingTrack.isNotEmpty()
+            WdIme.composing = isEditableComposing()
             Log.i(TAG_IME, "setComposingRegion($start,$end) seed=\"${composingTrack.take(24)}\"")
             return ok
         }

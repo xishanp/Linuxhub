@@ -10,21 +10,58 @@ import org.junit.Test
 
 class ContainerAssetUpdaterTest {
     @Test
-    fun parsesManifestWithHomePlaceholderAndDeletion() {
+    fun parsesManifestWithFileAndDeletion() {
         val manifest = ContainerAssetUpdater.parseManifest(
             """
             # linuxhub-container-assets-v1
             revision	test-1
-            file	home/@HOME@/.bashrc	0644	${sha("bash")}
+            file	etc/skel/.bashrc	0644	${sha("bash")}
             delete	etc/obsolete.conf
             """.trimIndent() + "\n",
         )
 
         assertEquals("test-1", manifest.revision)
         assertEquals(1, manifest.files.size)
-        assertEquals("home/@HOME@/.bashrc", manifest.files.single().target)
+        assertEquals("etc/skel/.bashrc", manifest.files.single().target)
         assertEquals(0b110100100, manifest.files.single().mode)
         assertEquals(listOf("etc/obsolete.conf"), manifest.deletions)
+    }
+
+    @Test
+    fun rejectsManifestTargetsInsideUserHome() {
+        // 家目录归用户：增量包既不能覆盖也不能删除 home/ 下的任何文件
+        // （以前 home/@HOME@/.bashrc、.config/dconf/user 每次更新都被冲掉）。
+        val writes = runCatching {
+            ContainerAssetUpdater.parseManifest(
+                """
+                # linuxhub-container-assets-v1
+                revision	test-home
+                file	home/@HOME@/.bashrc	0644	${sha("bash")}
+                """.trimIndent() + "\n",
+            )
+        }.exceptionOrNull()
+        assertTrue(writes?.message.orEmpty().contains("家目录"))
+
+        val deletes = runCatching {
+            ContainerAssetUpdater.parseManifest(
+                """
+                # linuxhub-container-assets-v1
+                revision	test-home
+                delete	home/@HOME@/.config/dconf/user
+                """.trimIndent() + "\n",
+            )
+        }.exceptionOrNull()
+        assertTrue(deletes?.message.orEmpty().contains("家目录"))
+
+        // 只拦 home/ 开头；etc/skel 这类系统侧模板照常允许。
+        val skeleton = ContainerAssetUpdater.parseManifest(
+            """
+            # linuxhub-container-assets-v1
+            revision	test-home
+            file	etc/skel/.bashrc	0644	${sha("bash")}
+            """.trimIndent() + "\n",
+        )
+        assertEquals("etc/skel/.bashrc", skeleton.files.single().target)
     }
 
     @Test
@@ -41,7 +78,7 @@ class ContainerAssetUpdaterTest {
 
             writePayload(payload, "etc/new.txt", "new")
             writePayload(payload, "etc/same.txt", "same")
-            writePayload(payload, "home/@HOME@/.bashrc", "bash")
+            writePayload(payload, "etc/skel/.bashrc", "bash")
 
             val manifest = ContainerAssetUpdater.parseManifest(
                 """
@@ -49,7 +86,7 @@ class ContainerAssetUpdaterTest {
                 revision	test-2
                 file	etc/new.txt	0644	${sha("new")}
                 file	etc/same.txt	0644	${sha("same")}
-                file	home/@HOME@/.bashrc	0644	${sha("bash")}
+                file	etc/skel/.bashrc	0644	${sha("bash")}
                 delete	etc/obsolete.txt
                 """.trimIndent() + "\n",
             )
@@ -71,10 +108,10 @@ class ContainerAssetUpdaterTest {
             assertEquals(1, result.removed)
             assertTrue(result.shouldNotify)
             assertEquals("new", File(rootfs, "etc/new.txt").readText())
-            assertEquals("bash", File(rootfs, "home/husk/.bashrc").readText())
+            assertEquals("bash", File(rootfs, "etc/skel/.bashrc").readText())
             assertFalse(File(rootfs, "etc/obsolete.txt").exists())
             assertEquals(0b110100100, modes[File(rootfs, "etc/new.txt").canonicalPath])
-            assertEquals(0b110100100, modes[File(rootfs, "home/husk/.bashrc").canonicalPath])
+            assertEquals(0b110100100, modes[File(rootfs, "etc/skel/.bashrc").canonicalPath])
             assertTrue(marker.readText().startsWith("fingerprint-test-2\n"))
         } finally {
             directory.deleteRecursively()
@@ -160,9 +197,14 @@ class ContainerAssetUpdaterTest {
             assertTrue(first.shouldNotify)
             assertEquals("Linuxhub\n", File(rootfs, "etc/hostname").readText())
             assertEquals(
-                manifest.files.first { it.target == "home/@HOME@/.bashrc" }.sha256,
-                sha256(File(rootfs, "home/husk/.bashrc")),
+                manifest.files.first { it.target == "etc/skel/.bashrc" }.sha256,
+                sha256(File(rootfs, "etc/skel/.bashrc")),
             )
+            // 家目录一个字节都不能碰：清单里没有 home/，apply 也不会建出 home/husk。
+            assertFalse(manifest.files.any { it.target.startsWith("home/") })
+            assertFalse(manifest.deletions.any { it.startsWith("home/") })
+            assertFalse(File(rootfs, "home/husk/.bashrc").exists())
+            assertFalse(File(rootfs, "home/husk/.config/dconf/user").exists())
 
             val second = ContainerAssetUpdater.apply(
                 manifest = manifest,
@@ -177,6 +219,45 @@ class ContainerAssetUpdaterTest {
             assertEquals(0, second.removed)
             assertEquals(manifest.files.size, second.unchanged)
             assertFalse(second.shouldNotify)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun repairsModeForUnchangedExecutable() {
+        val directory = Files.createTempDirectory("linuxhub-container-assets-mode").toFile()
+        try {
+            val rootfs = File(directory, "rootfs").apply { mkdirs() }
+            val payload = File(directory, "payload").apply { mkdirs() }
+            val marker = File(rootfs, ".doro-container-assets-revision")
+            writePayload(payload, "usr/bin/gnome-control-center", "bin")
+            File(rootfs, "usr/bin").mkdirs()
+            File(rootfs, "usr/bin/gnome-control-center").writeText("bin")
+            val manifest = ContainerAssetUpdater.parseManifest(
+                """
+                # linuxhub-container-assets-v1
+                revision	test-mode
+                file	usr/bin/gnome-control-center	0755	${sha("bin")}
+                """.trimIndent() + "\n",
+            )
+            val modes = mutableMapOf<String, Int>()
+
+            val result = ContainerAssetUpdater.apply(
+                manifest = manifest,
+                manifestFingerprint = "fingerprint-test-mode",
+                payloadRoot = payload,
+                rootfs = rootfs,
+                username = "husk",
+                markerFile = marker,
+                chmod = { file, mode -> modes[file.canonicalPath] = mode },
+            )
+
+            assertEquals(0, result.added)
+            assertEquals(0, result.updated)
+            assertEquals(1, result.unchanged)
+            assertEquals(0b111_101_101, modes[File(rootfs, "usr/bin/gnome-control-center").canonicalPath])
+            assertFalse(result.shouldNotify)
         } finally {
             directory.deleteRecursively()
         }

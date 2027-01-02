@@ -17,9 +17,10 @@ import android.view.KeyEvent
  * `hardwareKbdScancodesWorkaround` 默认 true）：
  *   - 桌面窗口有焦点时，`WdIme` 的 1x1 锚点一直拿着焦点 → Android 输入法会话常驻
  *     （相当于 Termux:X11 的 LorieView；软键盘只是 show/hide，不影响会话）；
- *   - 输入法会话活着、且这条键不是 Ctrl/Alt/Meta 命令组合时，[shouldIntercept] 返回
- *     false（让路）：事件走 Android 正常分发 → ViewPreImeInputStage → ImeInputStage，
- *     输入法（Gboard / 搜狗 / 讯飞…）接手组字、候选、上屏；
+ *   - 输入法会话活着、且这条键不是 Ctrl/Alt/Meta 命令组合、也不是「没在组字时的
+ *     编辑/导航键」时，[shouldIntercept] 返回 false（让路）：事件走 Android 正常分发
+ *     → ViewPreImeInputStage → ImeInputStage，输入法（Gboard / 搜狗 / 讯飞…）接手
+ *     组字、候选、上屏；
  *   - 输入法上屏的文字经 `WdIme` 的 InputConnection（commitText / setComposingText）
  *     → `WdBridge.textInput` 进 guest（软键盘中文用的同一条文本通道）；
  *   - 输入法不收的键（Esc / 方向 / 功能键 / 无输入法会话…）继续落到窗口回调
@@ -100,12 +101,22 @@ internal object WdKeyRouter {
     }
 
     /**
-     * 这一条键是否让路给 Android 输入法：会话活着 + 不是 Ctrl/Alt/Meta 命令组合。
-     * 两条都满足才让；任何一条不满足都回到「无障碍全拦 → evdev」。
+     * 这一条键是否让路给 Android 输入法：会话活着 + 不是 Ctrl/Alt/Meta 命令组合 +
+     * （不是编辑/导航键，或者输入法此刻正在组字）。
+     *
+     * 编辑/导航键（回车、退格、Delete、Tab、Esc、方向、Home/End、翻页、Insert）在
+     * 没组字时**不让路**：输入法会吞掉回车，单行锚点 EditText 也会把回车/Esc 直接
+     * 消费掉，guest 收不到（「蓝牙键盘回车失灵」）。只有输入法有 preedit 时才让路，
+     * 让它确认候选 / 改 preedit。
      */
     private fun shouldYieldToIme(event: KeyEvent): Boolean {
         if (!WdIme.hardwareImeReady()) return false
-        return WdKeyPolicy.shouldYieldToIme(event.keyCode, event.metaState)
+        val composing = WdIme.isComposingNow()
+        val yield = WdKeyPolicy.shouldYieldToIme(event.keyCode, event.metaState, composing)
+        if (WdKeyPolicy.isEditingKey(event.keyCode) && event.action == KeyEvent.ACTION_DOWN) {
+            Log.i(TAG, "editingKey code=${event.keyCode} composing=$composing yield=$yield")
+        }
+        return yield
     }
 
     fun handleAccessibilityKey(event: KeyEvent): Boolean {

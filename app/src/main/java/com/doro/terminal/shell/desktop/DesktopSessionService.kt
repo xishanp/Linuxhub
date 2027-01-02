@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.TrafficStats
 import android.os.IBinder
 import android.os.Process
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.doro.terminal.shell.apps.AndroidAppLaunchRelay
 import com.doro.terminal.shell.apps.GuestAppSession
@@ -24,6 +25,12 @@ class DesktopSessionService : Service() {
         private const val TAG = "DesktopSessionService"
         const val UI_STATE_PREFERENCES = "linuxhub_ui_state"
         const val RETURN_TO_TERMINAL_KEY = "return_to_terminal"
+        private const val PHANTOM_PROCESS_SETTING = "settings_enable_monitor_phantom_procs"
+
+        /** 进程内记录前台服务是否活着（网络诊断里用来判断切后台时 FGS 有没有被收走）。 */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
@@ -39,8 +46,10 @@ class DesktopSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         DesktopDiagnostics.append(this, TAG, "onCreate pid=${Process.myPid()}")
         DesktopForegroundNotification.startForeground(this)
+        ensurePhantomProcessMonitorDisabled()
         /* 桌面一起来就把安卓应用同步到 ~/Desktop/安卓应用，并开始接收桌面图标的启动请求。 */
         AndroidAppLaunchRelay.start(this)
         /* 默认浏览器：会话期间每 2 秒对一次账，用户在浏览器里点「设为默认」当场生效。 */
@@ -90,9 +99,40 @@ class DesktopSessionService : Service() {
     private var netStatsThread: Thread? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        DesktopDiagnostics.append(this, TAG, "onStartCommand startId=$startId")
+        DesktopDiagnostics.append(this, TAG, "onStartCommand startId=$startId sticky=true")
         DesktopForegroundNotification.startForeground(this)
-        return START_NOT_STICKY
+        // B2: 桌面会话由前台服务持有。系统回收服务后要重建它；START_NOT_STICKY
+        // 会让 FGS 在低内存/厂商清理后永久消失，即使 guest 子进程还活着。
+        return START_STICKY
+    }
+
+    /**
+     * B2: Android 12+ 的 phantom process killer 会把前台服务里派生的 guest 子进程
+     * （gnome-shell / 浏览器 / Agent）当成 phantom 清理掉，表现就是切后台后下载停住、
+     * Agent 跑不了。`settings_enable_monitor_phantom_procs=0` 是系统开关；
+     * 只有拿到 WRITE_SECURE_SETTINGS 时才能写成功，失败只记日志、绝不假装成功。
+     */
+    private fun ensurePhantomProcessMonitorDisabled() {
+        val cr = contentResolver
+        val before = runCatching {
+            Settings.Global.getInt(cr, PHANTOM_PROCESS_SETTING, -1)
+        }.getOrDefault(-1)
+        if (before == 0) {
+            DesktopDiagnostics.append(this, TAG, "phantom monitor already disabled")
+            return
+        }
+        runCatching {
+            Settings.Global.putInt(cr, PHANTOM_PROCESS_SETTING, 0)
+            Settings.Global.getInt(cr, PHANTOM_PROCESS_SETTING, -1)
+        }.onSuccess { after ->
+            DesktopDiagnostics.append(this, TAG, "phantom monitor before=$before after=$after")
+        }.onFailure { error ->
+            DesktopDiagnostics.append(
+                this,
+                TAG,
+                "phantom monitor write failed: ${error.javaClass.simpleName}: ${error.message}",
+            )
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -110,6 +150,7 @@ class DesktopSessionService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         DesktopDiagnostics.append(this, TAG, "onDestroy pid=${Process.myPid()}")
         netStatsThread?.interrupt()
         netStatsThread = null

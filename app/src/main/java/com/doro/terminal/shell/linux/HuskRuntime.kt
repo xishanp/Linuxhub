@@ -92,8 +92,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.62"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r234"
+        const val VERSION = "0.0.65"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r241"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -113,7 +113,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0"
+        const val LOADER_SHA256 = "22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
@@ -245,11 +245,11 @@ class HuskRuntime(
          */
         private val vaFiles = listOf(
             Triple("husk_drv_video.so", "usr/lib/aarch64-linux-gnu/dri",
-                "c8e9a7348f049381d6205e5a17aeda30630e4a0a2bc6e9c18958e11d2fd16567"),
+                "5f4b0b673d1d328d981a786928963a0a5387a835ca71ff02fa76827ea4d1d82e"),
             Triple("libgstvaapi.so", "usr/lib/aarch64-linux-gnu/gstreamer-1.0",
                 "1a62d20f205cbf02b6c5499639a0f22f9b04f42c0ea34b47607663df006cdbcb"),
             Triple("libva_node_shim.so", "usr/lib/aarch64-linux-gnu",
-                "b0e2df3319034dbaa82727dd7794521c8a48c54156890a20ab806fc7ddfe57e0"),
+                "356941936418239a8b41bc5d54ef8b6b44e8f01cc14967aa0032abab83dc16f0"),
             Triple("vainfo", "usr/bin",
                 "db14307a3723b8b1a86e173a649688cddd9ffc0035f241da1d9878b6198103b3"),
         )
@@ -1398,6 +1398,13 @@ class HuskRuntime(
         // untrusted_app policy traps that optional syscall, so glibc must take
         // its documented disabled-rseq path from the very first process.
         "GLIBC_TUNABLES" to "glibc.pthread.rseq=0",
+        // B7：QtWebEngine 自己的沙箱同样依赖 user namespace / setuid sandbox，
+        // app 域里建不起来；Chromium/Electron 由 execpolicy 注入 --no-sandbox，
+        // QtWebEngine 只认这个环境变量。
+        "QTWEBENGINE_DISABLE_SANDBOX" to "1",
+        // B9：容器里没有 /dev/fuse，AppImage 默认走 FUSE 挂载必失败；让 AppImage
+        // 运行时统一解包执行（APPIMAGE_EXTRACT_AND_RUN 是 AppImage 官方开关）。
+        "APPIMAGE_EXTRACT_AND_RUN" to "1",
     )
 
     /** `uid:gid:home:shell` for a guest user, read from the guest's own /etc/passwd. */

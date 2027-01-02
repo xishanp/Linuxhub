@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-iris"><img alt="Release: Myth-Iris" src="https://img.shields.io/badge/release-Myth-Iris-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 211" src="https://img.shields.io/badge/versionCode-211-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe"><img alt="Release: Myth-Hebe" src="https://img.shields.io/badge/release-Myth-Hebe-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 212" src="https://img.shields.io/badge/versionCode-212-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,14 +35,14 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.62 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.62%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.65 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.65%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
 </p>
 
 <p align="center">
-  <sub>不解锁 Bootloader · 无虚拟机 · 无第二套内核 · 无 ptrace 跟踪</sub>
+  <sub>不解锁 Bootloader · 无虚拟机 · 无第二套内核 · 桌面动态程序零 ptrace（仅静态 ELF 子树按需 ptrace 翻译路径）</sub>
 </p>
 
 <p align="center">
@@ -55,11 +55,11 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.62 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.65 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Iris | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `211` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Hebe | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `212` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -80,6 +80,7 @@
 
 - 完整 GNOME 桌面版 Ubuntu 24.04.4 ARM64，包含官方 GNOME Shell 46、Mutter 46 和 Wayland 合成器；不是只运行 Ubuntu 用户态或终端。
 - 通过 Husk 原生用户态在 Android 本地运行，不使用 PRoot，也不是虚拟机。
+- 静态链接的程序（Go、Rust musl、busybox-static 等没有 `PT_INTERP` 的 ELF）现在也能运行：Husk 0.0.65 起 `execve` 命中静态 ELF 时只对这个进程子树按需做 ptrace 路径翻译，动态程序完全不进 ptrace、零额外开销，`NR_STATIC_TRACE=0` 可关。静态 glibc 仍受 Android seccomp 限制不可用。
 - 完整中文环境、Yaru 主题、Ubuntu Dock、桌面图标和窗口管理。
 - Nautilus 文件管理器、GNOME 设置、终端、文本编辑器、截图工具。
 - 多窗口、工作区、应用网格、桌面图标、拖放、双向剪贴板和返回手势。
@@ -133,6 +134,7 @@
 - LinuxHub 首页仪表盘：Ubuntu 版本、用户、设备、架构、GPU 线路、内存 / 存储 / 网络 / 桌面状态、分辨率、运行时间、远程连接人数。
 - 首页直接进入终端、桌面、文件传输、USB 远程、局域网远程和关于页。
 - 液态玻璃视觉、局部玻璃工具栏和透明 LinuxHub 标识。
+- 两套界面风格：默认「液态玻璃」，另有一套独立的 Google Material 3（M3）外观，在「设置 → 外观 → 界面风格」里即时切换、不重启也不丢页面状态。两套共用全部页面和功能：M3 下用纯色 tonal surface（不铺壁纸）、手机底栏 / 平板左侧导航栏统一为「首页 / 终端 / 传输 / 设置」四入口，外观页提供 M3 主题设置（明暗模式 + 动态取色 / 种子色），头像设置保持不变。
 - 所有玻璃控件统一使用连续曲率 R 角；按下缩放（Snappy）、松手回弹（Smooth），按住拖动时整块玻璃随手指小范围偏移，并向拖动方向拉伸、另一侧收缩、轻微压扁，底部菜单栏整条跟手；嵌套玻璃不再重复位移，避免只有文字或内部内容被单独拉动。
 - 顶部区域为无圆角、无描边、无高亮的全宽纯模糊带，纵向从上到下连续渐隐，内容真正进入标题覆盖区域后才出现，空白 / 页面顶部不显示黑层；5% 黑玻璃面保留，遮挡采样的白底、白纱与旧遮罩已移除。
 - 主页初始化状态改为标题右侧浮空玻璃状态球；底栏取消选中泡，改为实心 / 空心图标弹性切换与长按跟手光晕；液态玻璃回弹使用屏幕坐标实时采样，背景不会随回弹被一起拉走。
@@ -154,14 +156,14 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 
 ### Husk 原生用户态
 
-- 不通过 PRoot 的 `ptrace` 拦截系统调用；Android 是设备上唯一的内核。
+- 桌面与日常动态程序不经过 `ptrace`（不同于 PRoot 的全进程拦截）；只有静态链接的 ELF 子树在 `execve` 时按需走 `PTRACE_TRACEME` 做路径翻译（`NR_STATIC_TRACE=0` 可关）。Android 是设备上唯一的内核。
 - Husk loader 建立 guest 根目录视图，加载 Ubuntu glibc 动态链接器。
 - 读取 guest 自己的 `/etc/ld.so.cache`，避免误用 Android 宿主的库缓存。
 - 合成 `/proc/version`、`/proc/sys/kernel/osrelease` 等视图，并让 `stat()` / `statx()` 与读取内容一致。
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.62）
+### 运行时机制（Husk 0.0.65）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -194,7 +196,7 @@ guest 里每一次 `stat` / `open` 都要把 guest 路径翻成宿主真实路�
 | 目标 | 注入什么 | 为什么 |
 | --- | --- | --- |
 | Chromium / Electron 系 | `--no-sandbox`（幂等，只补一次） | 本机内核没有 user namespace，`unshare --user` 直接 `EINVAL`，不给这个参数就 `No usable sandbox!` + SIGTRAP |
-| 静态 ELF（无 `PT_INTERP`） | `HOME` / `CODEX_HOME` / `XDG_*` / `TMPDIR` / `PWD` 换成 rootfs 真实路径 | 静态程序不经过加载器，路径不翻译，给它 guest 路径只会 `ENOENT` / `EROFS` |
+| 静态 ELF（无 `PT_INTERP`） | `HOME` / `CODEX_HOME` / `XDG_*` / `TMPDIR` / `PWD` 换成 rootfs 真实路径；0.0.65 起另有 ptrace 路径翻译（见下一节） | 静态程序不经过加载器，路径不翻译，给它 guest 路径只会 `ENOENT` / `EROFS` |
 | 静态 ELF | `SSL_CERT_FILE` / `SSL_CERT_DIR` / `CODEX_CA_CERTIFICATE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` → `$NR_ROOTFS/etc/ssl/certs` | 静态链接的 TLS 栈在 Android 上找不到信任锚（`/etc/ssl/certs` 不存在），每一个 HTTPS 请求都失败。只补证书文件真存在时才注入 |
 
 Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome-sandbox`、可执行名在名字表里、同目录有 `chrome_100_percent.pak` 或 `resources/app.asar` 且目标是 ELF。第三条是为了 Electron 打包版（ChatGPT 桌面端、VSCode、Claude Desktop 都属于这类）。
@@ -206,6 +208,15 @@ Chromium 系按三个特征识别（任一命中即算）：同目录有 `chrome
 #### 4. `env -i` 不再被 seccomp 打死
 
 任何程序把环境清空再起子进程，此前子进程会 `Bad system call`（rc=159）。根因是加载器自己的运行参数（`NR_ROOTFS` / `NR_LD` / `NR_LIBRARY_PATH`）跟着环境一起没了，子进程绕过加载器裸跑。现在这些参数由加载器自己补回去。
+
+#### 5. 静态 ELF 的 ptrace 路径翻译（0.0.65）
+
+静态链接的程序（Go、Rust musl、busybox-static 等，没有 `PT_INTERP`）不经过加载器，路径原样进内核。0.0.65 起 `execve` 命中静态 ELF 时，加载器 `fork` + `PTRACE_TRACEME` **只跟进这一个进程子树**（不 attach、不依赖 Yama、不依赖 seccomp-notify，3.x / 4.19 内核可用），在系统调用入口把 guest 路径改写成 rootfs 真实路径。
+
+- 覆盖 `openat` / `openat2`（改写成 `openat`，避开 Android 13 app 域 seccomp）/ `newfstatat` / `statx` / `faccessat*` / `*at` 系列 / `statfs` / `truncate` / `chdir` / `chroot` / `inotify_add_watch` / `execve*`；`readlinkat` / `getcwd` 的出口结果再折回 guest 路径。
+- 寄存器用 `PTRACE_GETREGSET(NT_PRSTATUS)`；arm64 改系统调用号用 `NT_ARM_SYSTEM_CALL`；子进程内存用 `process_vm_readv/writev`，失败退回 `PTRACE_PEEKDATA/POKEDATA`；没有可写缓冲时注入一次 `mmap(64 KiB)` 并把 pc 拨回 `svc` 重放原调用。
+- 动态程序（桌面、浏览器、日常应用）**完全不进 ptrace、零开销**；被 trace 进程 `exec` 成动态 ELF 或 `#!/bin/sh` 时会改写成加载器调用后立即 detach。
+- 环境变量 `NR_STATIC_TRACE=0`（或 `off`）可关掉这一层，退回旧行为。
 
 ### Wayland / HuskWD 呈现
 
@@ -226,7 +237,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.62 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.65 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -390,7 +401,7 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 > **Android 无 root 应用沙箱上限（同一个根因）：** 宿主只给普通 App 开放受限的 Android API，不向 Linux 用户态暴露 `MediaCodec / Codec2 / V4L2` 硬件解码节点，不保证 user namespace 可用，并施加 seccomp / SELinux 约束。因此 **4K 硬件解码、浏览器 DRM/GPU 加速、Chromium 自带沙箱、静态 glibc** 等限制不是几个独立 bug，而是同一个平台权限缺口的几种表现。所有同权限级别的 Linux 容器方案都会遇到；当前无 root、无厂商特权路径已经做到可实现的边界，继续往下需要 root、厂商特权或 Android 侧专用硬件桥接。
 
 - **没有 user namespace** → Chromium 系必须 `--no-sandbox`。这不是“暂时关掉”，是本机内核根本不支持。
-- **glibc 静态程序在 Android 上不可用**。实测 seccomp 拦 `rseq`(293) / `set_robust_list`(99) / `get_robust_list`(100) / `open_by_handle_at`(265) / `kcmp`(272) / `clone3`(435) / `futex_waitv`(449) / `io_uring_setup`(425)，而 glibc 启动必调前两个 → `rc=159`。动态程序没事，是因为 libc 补丁在库内部绕过了这两个调用；静态程序没有那层。**要用静态程序就走 musl / Rust 路线。**
+- **glibc 静态程序在 Android 上不可用**。实测 seccomp 拦 `rseq`(293) / `set_robust_list`(99) / `get_robust_list`(100) / `open_by_handle_at`(265) / `kcmp`(272) / `clone3`(435) / `futex_waitv`(449) / `io_uring_setup`(425)，而 glibc 启动必调前两个 → `rc=159`。动态程序没事，是因为 libc 补丁在库内部绕过了这两个调用；静态程序没有那层。**要用静态程序就走 musl / Rust 路线**（0.0.65 起这类无 `PT_INTERP` 的静态 ELF 已由按需 ptrace 完成路径翻译，见上文「静态 ELF 的 ptrace 路径翻译」）。
 - **不是安全沙箱**。路径层保证的是“程序看到的世界自洽”，不是“不可信程序访问不到宿主”。要跑不可信代码，请用真正的虚拟化。
 - 另一个进程做的挂载变化，本进程不会立即感知。
 
@@ -413,23 +424,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Iris`
-- 包名 `com.linuxhub.myth`，versionCode `211`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,902,417,548 字节（约 1.77 GiB）
-- APK SHA-256：52b54eaf8b6cabf009c859fb028d341a5a8b754700827823e84720e0403844c9
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hebe`
+- 包名 `com.linuxhub.myth`，versionCode `212`，仅 ARM64
+- APK Signature Scheme v3 签名，安装包大小 1,912,636,817 字节（约 1.78 GiB）
+- APK SHA-256：71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.62（资产修订 husk-runtime-0.0.62-20270102-r234）
-Husk loader SHA-256  86aadaaf75f2ce78c47ad94107544c33266ad8d3dfb823ff7be322ee60bba0a0
+Husk 运行时          0.0.65（资产修订 husk-runtime-0.0.65-20270102-r241）
+Husk loader SHA-256  22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：镜像基线 0.0.45，APK 运行时覆盖为 0.0.62。随包 rootfs 已重打，兼容壳、Qt 依赖包、APT pin/hold 与 dock 默认「软件」已烘焙进镜像；镜像内建 runtime-identity 仍记录底座基线 0.0.45。旧容器不重解压镜像，由 container-assets 差异包与 APK 启动迁移补齐到同一状态。
+> 镜像基线说明：镜像基线 0.0.45，APK 运行时覆盖为 0.0.65。随包 rootfs 已重打，兼容壳、Qt 依赖包、APT pin/hold 与 dock 默认「软件」已烘焙进镜像；镜像内建 runtime-identity 仍记录底座基线 0.0.45。旧容器不重解压镜像，由 container-assets 差异包与 APK 启动迁移补齐到同一状态。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.62) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.65) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
@@ -455,6 +466,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Iris</strong><br>
+  <strong>LinuxHub · Myth-Hebe</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>

@@ -9,6 +9,7 @@ import android.util.Base64
 import com.doro.terminal.shell.linux.ContainerPaths
 import com.doro.terminal.shell.linux.GpuRuntimeEnvironment
 import com.doro.terminal.shell.linux.LinuxContainerManager
+import com.doro.terminal.shell.linux.NetworkDiagnostics
 
 /**
  * DUMP-protected, adb-only bridge for cross-user backend diagnostics.
@@ -27,8 +28,22 @@ class DiagnosticsProvider : ContentProvider() {
         return when (method) {
             "status" -> status(manager)
             "execute" -> execute(manager, arg, extras)
+            "networkDiagnostics" -> networkDiagnostics(arg)
             else -> bundleResult(2, "unknown diagnostics method: $method")
         }
+    }
+
+    /** adb: content call --uri content://com.linuxhub.myth.diagnostics --method networkDiagnostics */
+    private fun networkDiagnostics(arg: String?): Bundle {
+        val app = requireNotNull(context)
+        val wantExport = arg?.trim().equals("export", ignoreCase = true)
+        val text = if (wantExport) {
+            val (report, file) = NetworkDiagnostics.collectAndExport(app)
+            if (file != null) "$report\nEXPORTED=${file.path}\n" else "$report\nEXPORTED=FAILED\n"
+        } else {
+            NetworkDiagnostics.collect(app)
+        }
+        return bundleResult(0, text)
     }
 
     private fun status(manager: LinuxContainerManager): Bundle {
