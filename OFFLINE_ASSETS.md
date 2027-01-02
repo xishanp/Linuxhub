@@ -1,17 +1,17 @@
 # Offline assets / 离线资源
 
-LinuxHub 2.0 当前主线（Myth-Hebe / versionCode 212）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
+LinuxHub 2.0 当前主线（Myth-Athena / versionCode 213）从一份压缩系统镜像加一组辅助离线资源完成初始化，不依赖现场访问 Ubuntu APT 源。系统层镜像只解压一次；证书、sudo、fastfetch、Node 等辅助资源由各自的初始化步骤复制或安装。
 
-> 当前发布口径：整包镜像约 **1.55 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
+> 当前发布口径：整包镜像约 **1.56 GB**。VSCode、Claude Desktop、Chromium 等 Electron 系应用**不在系统镜像内**，而由 [`linuxhub-apps`](https://github.com/xishanp/linuxhub-apps) 的 `.lhapp` 包按需安装。
 
 ## 当前随包系统镜像 / Current shipping image
 
 | 项目 | 当前值 |
 | --- | --- |
 | 文件 / File | `app/src/main/assets/offline/rootfs-gnome-arm64.bin` |
-| 大小 / Size | `1,550,844,650` B（约 1.55 GB） |
-| SHA-256 | `abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba` |
-| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.65 |
+| 大小 / Size | `1,563,427,523` B（约 1.56 GB） |
+| SHA-256 | `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953` |
+| 运行时基线 / Runtime baseline | 镜像基线 0.0.45，APK 运行时覆盖为 0.0.69 |
 | 格式 / Format | gzip 压缩 tar；初始化解压一次 |
 | 内容 / Contents | Ubuntu 24.04.4 ARM64、GNOME Shell 46 / Mutter 46、桌面应用（含 GNOME Software）、系统依赖与 Mesa GPU 运行库（不含 Linux 侧 fcitx5 输入法） |
 | 不含 / Not included | VSCode、Claude Desktop、Chromium 等 Electron 系应用 |
@@ -32,6 +32,7 @@ LinuxHub 2.0 当前主线（Myth-Hebe / versionCode 212）从一份压缩系统�
 | `certificates/ca-certificates_20260601~24.04.1_all.deb` | 离线 CA 信任根 |
 | `fastfetch/fastfetch-linux-aarch64.deb` | 终端系统信息欢迎卡 |
 | `gnome-software/gnome-software-debs.tgz` | 旧容器补齐 GNOME Software 及依赖的离线 .deb 闭包 |
+| `ssh/ssh-server-runtime.tgz` | 可选 SSH 服务运行时（PTY 权限补丁版 Dropbear、`linuxhub-sshd` 与 sftp-server） |
 | `container-assets.manifest` + `container-assets.tar` | APK 覆盖安装后的现有容器差异资源包；按 SHA-256 只改新增/变更/删除项 |
 | `tools/offline/pack_container_assets.py` | 生成上述清单与差异包的通用工具，后续镜像修复不再写专用补丁 |
 | `sudo/sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb` | guest 内 sudo 兼容包 |

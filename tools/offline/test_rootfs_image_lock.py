@@ -48,13 +48,13 @@ class RootfsImageLockTest(unittest.TestCase):
     def test_apt_and_husk_assets_are_required(self):
         required = set(self.lock["required_entries"])
         apt = [p for p in required if "/var/lib/apt/lists/" in p]
-        self.assertEqual(len(apt), 20)
+        self.assertEqual(len(apt), 35)
         self.assertIn("./etc/apt/sources.list", required)
         self.assertIn("./usr/bin/husk-init", required)
         self.assertIn("./usr/sbin/husk-ldconfig", required)
         self.assertEqual(self.lock["runtime_version"], "0.0.45")
-        self.assertEqual(self.lock["release"], "Myth-Hebe")
-        self.assertEqual(self.lock["version_code"], 212)
+        self.assertEqual(self.lock["release"], "Myth-Athena")
+        self.assertEqual(self.lock["version_code"], 213)
 
 
 if __name__ == "__main__":

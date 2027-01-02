@@ -61,28 +61,28 @@ def check_shipping_docs(lock: dict) -> None:
         require(size in text, f"{doc.relative_to(ROOT)} system image size != lock")
         require(digest in text, f"{doc.relative_to(ROOT)} system image sha256 != lock")
     require(
-        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.65" in OFFLINE_DOC.read_text(),
+        "镜像基线 0.0.45，APK 运行时覆盖为 0.0.69" in OFFLINE_DOC.read_text(),
         "OFFLINE_ASSETS missing rootfs baseline / APK overlay statement",
     )
     require(
-        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65" in PROFILE_DOC.read_text(),
+        "rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.69" in PROFILE_DOC.read_text(),
         "PROJECT_PROFILE missing rootfs baseline / APK overlay statement",
     )
 
 
 def check_runtime_assets() -> None:
     gradle = GRADLE.read_text()
-    require(re.search(r"versionCode\s*=\s*212\b", gradle) is not None,
-            "app versionCode is not 212")
-    require('versionName = "Myth-Hebe"' in gradle,
-            "app versionName is not Myth-Hebe")
+    require(re.search(r"versionCode\s*=\s*213\b", gradle) is not None,
+            "app versionCode is not 213")
+    require('versionName = "Myth-Athena"' in gradle,
+            "app versionName is not Myth-Athena")
     about = ABOUT.read_text()
-    require('HuskCoreVersion = "0.0.65"' in about,
-            "AboutPage HuskCoreVersion is not 0.0.65")
+    require('HuskCoreVersion = "0.0.69"' in about,
+            "AboutPage HuskCoreVersion is not 0.0.69")
     text = RUNTIME.read_text()
-    require('const val VERSION = "0.0.65"' in text, "HuskRuntime.VERSION != 0.0.65")
-    require('husk-runtime-0.0.65-20270102-r241' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r241"' in text,
-            "HuskRuntime asset revision is not 0.0.65")
+    require('const val VERSION = "0.0.69"' in text, "HuskRuntime.VERSION != 0.0.69")
+    require('husk-runtime-0.0.69-20270102-r245' in text or 'const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r245"' in text,
+            "HuskRuntime asset revision is not 0.0.69")
     mapping = {
         "libld.so": "LOADER_SHA256",
         "libc.so.6": "LIBC_PATCHED_SHA256",
@@ -136,6 +136,24 @@ def check_runtime_assets() -> None:
             "gnome-software offline pack missing gnome-software deb")
     require(not any(n.startswith("libssl3t64_") for n in names),
             "gnome-software offline pack must not downgrade libssl3t64")
+    ssh_runtime = ROOT / "app/src/main/assets/offline/ssh/ssh-server-runtime.tgz"
+    require(ssh_runtime.is_file(), "missing SSH server runtime asset")
+    match = re.search(r'SSH_SERVER_RUNTIME_SHA256\s*=\s*"([0-9a-f]{64})"', MANAGER.read_text())
+    require(match is not None, "LinuxContainerManager.SSH_SERVER_RUNTIME_SHA256 is missing")
+    require(sha256_file(ssh_runtime) == match.group(1),
+            "SSH server runtime sha256 mismatch")
+    with tarfile.open(ssh_runtime, "r:gz") as archive:
+        ssh_names = {name.removeprefix("./") for name in archive.getnames()}
+    for required_name in (
+        "usr/sbin/dropbear",
+        "usr/bin/dropbearkey",
+        "usr/local/bin/linuxhub-sshd",
+        "usr/lib/sftp-server",
+        "usr/lib/aarch64-linux-gnu/libtomcrypt.so.1",
+        "usr/lib/aarch64-linux-gnu/libtommath.so.1",
+    ):
+        require(required_name in ssh_names,
+                f"SSH server runtime missing {required_name}")
     check_compat_deb()
 
 
@@ -193,7 +211,7 @@ def check_image(lock: dict) -> None:
 
     required = set(lock["required_entries"])
     apt_required = {name for name in required if "/var/lib/apt/lists/" in name}
-    require(len(apt_required) == 20, f"lock must list 20 APT index entries, got {len(apt_required)}")
+    require(len(apt_required) == 35, f"lock must list 35 APT index entries, got {len(apt_required)}")
 
     entries = 0
     found: set[str] = set()
@@ -255,7 +273,7 @@ def payload_text(path: Path, rel: str) -> str:
 def check_delta() -> None:
     lines = MANIFEST.read_text().splitlines()
     require(lines and lines[0] == "# linuxhub-container-assets-v1", "bad container manifest header")
-    require("revision\t2027-01-02-husk063-b-group-v2" in lines, "bad container delta revision")
+    require("revision\t2027-01-03-husk069-ssh-v1" in lines, "bad container delta revision")
     require("delete\topt/kingsoft/wps-office/office6/addons/cef/libm.so.6" in lines,
             "container delta missing WPS bundled libm removal")
     require("delete\tusr/bin/fcitx5" in lines,
@@ -269,7 +287,7 @@ def check_delta() -> None:
         if line.startswith("file\t"):
             _, path, mode, digest = line.split("\t")
             file_entries[path] = (mode, digest)
-    require(len(file_entries) == 177, f"container delta should contain 177 files, got {len(file_entries)}")
+    require(len(file_entries) == 203, f"container delta should contain 203 files, got {len(file_entries)}")
     # 家目录归用户所有：增量包不得写/删 home/ 下的任何文件（以前 .bashrc、dconf
     # 每次 APK 更新都被覆盖回默认值）。
     home_targets = [p for p in list(file_entries) + [l.split("\t")[1] for l in lines if l.startswith("delete\t")]
@@ -293,8 +311,23 @@ def check_delta() -> None:
     ):
         require(file_entries.get(path, ("", ""))[0] == mode,
                 f"container delta missing {path} ({mode})")
+    for path, mode in (
+        ("usr/sbin/dropbear", "0755"),
+        ("usr/bin/dropbearkey", "0755"),
+        ("usr/bin/dbclient", "0755"),
+        ("usr/bin/dropbearconvert", "0755"),
+        ("usr/local/bin/linuxhub-sshd", "0755"),
+        ("usr/lib/sftp-server", "0755"),
+        ("usr/lib/openssh/sftp-server", "0755"),
+        ("usr/lib/aarch64-linux-gnu/libtomcrypt.so.1", "0644"),
+        ("usr/lib/aarch64-linux-gnu/libtomcrypt.so.1.0.1", "0644"),
+        ("usr/lib/aarch64-linux-gnu/libtommath.so.1", "0644"),
+        ("usr/lib/aarch64-linux-gnu/libtommath.so.1.2.1", "0644"),
+    ):
+        require(file_entries.get(path, ("", ""))[0] == mode,
+                f"container delta missing SSH file {path} ({mode})")
     apt_entries = [p for p in file_entries if p.startswith("var/lib/apt/lists/mirrors.ustc.edu.cn_ubuntu-ports_dists_")]
-    require(len(apt_entries) == 20, f"container delta APT list count {len(apt_entries)} != 20")
+    require(len(apt_entries) == 35, f"container delta APT list count {len(apt_entries)} != 35")
     require("etc/apt/sources.list" in file_entries, "container delta missing etc/apt/sources.list")
 
     # Verify the actual delta tar is identical to the manifest claims.
@@ -326,8 +359,8 @@ def main() -> int:
     args = parser.parse_args()
 
     lock = json.loads(LOCK.read_text())
-    require(lock.get("release") == "Myth-Hebe", "lock release is not Myth-Hebe")
-    require(lock.get("version_code") == 212, "lock version_code is not 212")
+    require(lock.get("release") == "Myth-Athena", "lock release is not Myth-Athena")
+    require(lock.get("version_code") == 213, "lock version_code is not 213")
     require(lock.get("runtime_version") == "0.0.45", "shipping image baseline runtime_version is not 0.0.45")
     require(re.fullmatch(r"[0-9a-f]{64}", lock["sha256"]) is not None, "lock sha256 invalid")
     check_manager(lock)
@@ -344,8 +377,8 @@ def main() -> int:
         print("  image: tracked lock + manager constants checked; binary bytes skipped")
     else:
         print(f"  image: {lock['size']} bytes, {lock['sha256']}")
-        print(f"  archive: {lock['archive_entries']} entries, 20 APT indices")
-    print("  APK runtime assets: Husk 0.0.65, 10/10 hashes match")
+        print(f"  archive: {lock['archive_entries']} entries, 35 APT indices")
+    print("  APK runtime assets: Husk 0.0.69, 10/10 hashes match")
     delta_count = sum(1 for line in MANIFEST.read_text().splitlines() if line.startswith("file\t"))
     print(f"  container delta: {delta_count}/{delta_count} payloads match manifest")
     return 0

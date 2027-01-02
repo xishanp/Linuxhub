@@ -65,5 +65,20 @@ internal object UbuntuAptSources {
                 add("${prefix}${suite}_${component}_binary-arm64_Packages")
             }
         }
+        // AppStream（DEP-11）元数据：gnome-software 的「分类 / 推荐 / 截图」只认这些
+        // 文件，缺了它商店里就只剩本地已装应用（真机症状：只有 ChatGPT）。
+        // 哪些套件/组件带 dep11 由各 suite 的 InRelease 决定：noble 主线没有
+        // restricted/dep11，其余三个套件四个组件都有。
+        dep11Targets.forEach { (suite, component) ->
+            add("${prefix}${suite}_${component}_dep11_Components-arm64.yml.gz")
+        }
     }
+
+    /** (suite, component) 组合 → 该套件 InRelease 里确实存在的 dep11 索引。 */
+    private val dep11Targets: List<Pair<String, String>> = listOf(
+        "noble" to listOf("main", "universe", "multiverse"),
+        "noble-updates" to components,
+        "noble-security" to components,
+        "noble-backports" to components,
+    ).flatMap { (suite, comps) -> comps.map { suite to it } }
 }

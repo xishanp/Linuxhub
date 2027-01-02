@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe"><img alt="Release: Myth-Hebe" src="https://img.shields.io/badge/release-Myth-Hebe-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 212" src="https://img.shields.io/badge/versionCode-212-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-athena"><img alt="Release: Myth-Athena" src="https://img.shields.io/badge/release-Myth-Athena-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 213" src="https://img.shields.io/badge/versionCode-213-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.65 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.65%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.69 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.69%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## Two product lines
 
-One runtime (Husk 0.0.65 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
+One runtime (Husk 0.0.69 + HuskWD 1.0.0), two desktop product lines released in parallel. **GNOME is the mainline**; new work lands there first and the KDE build follows one version behind.
 
 | Product line | Desktop | Version | Status |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hebe | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `212` | **current release in this repository** |
+| LinuxHub 2.0 · Myth-Athena | GNOME desktop edition of Ubuntu 24.04.4 (GNOME 46) | versionCode `213` | **current release in this repository** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma (KWin 6.6 Anland backend consuming HuskWD dmabufs directly, no DRM) | version name and versionCode TBD | grayscale test |
 
 Both lines share the same HuskWD protocol, the same relay daemon and the same host-side presentation/input interfaces; only the **guest-side compositor backend** differs (`mutter 46.2 + Anland backend` here, `KWin 6.6 + Anland output backend` there). A device therefore runs one desktop, never both: installing GNOME means not installing KDE.
@@ -148,7 +148,8 @@ Both lines share the same HuskWD protocol, the same relay daemon and the same ho
 - **Standalone app mode (Beta)**: choose a Linux desktop app under Lab → Standalone app mode and launch a minimal Mutter session as its own Android task; each task shows only that app window and supports an independent shortcut, recents card, real icon, custom name / icon and per-session audio / session state. It inherits the full desktop GPU result and does not run a second GPU selection pass.
 - **Stage Manager (Beta)**: a GNOME Shell 46 extension provides window grouping, stage switching, sidebar cards, window snapshots, drag merging, empty-stage switching, maximise / fullscreen / workspace state, lock-screen restore and persistence. Its entry point is the desktop Control Center; the Android Lab page only explains it. Minimisation is a fake minimise: windows stay mapped for live snapshots, with fixes for delayed-restore overlap / stale sidebar cards and desktop blank-hit testing.
 - **Dynamic Island (Beta)**: after the desktop starts, a public Android Live Updates / promoted-ongoing notification shows the running state and the real startup duration. vivo / iQOO use the private atomic-island channel; unsupported systems fall back to an ordinary foreground notification without requesting extra permissions. Tapping the card enters the desktop; no custom content input is provided.
-- Lab entries now read “Open”; Native APK apps, Standalone app mode, Stage Manager and Dynamic Island are all marked Beta, with a Beta note at the bottom of the page.
+- **SSH server (Beta)**: Settings → Lab → SSH server starts an optional Dropbear service on port `2222`, public-key-only, with password and root login disabled; add the public key to the current container user's `~/.ssh/authorized_keys`. The terminal also provides `linuxhub-sshd start | stop | status | fingerprint`. The service is off by default and offers an optional foreground-service background-resident mode, subject to Android battery policies.
+- Lab entries now read “Open”; Native APK apps, Standalone app mode, Stage Manager, Dynamic Island, the Chromium hardware-acceleration switch and the SSH server are all marked Beta, with a Beta note at the bottom of the page.
 
 ## Runtime and presentation
 
@@ -163,7 +164,7 @@ LinuxHub is not a terminal plus a fake desktop. The capabilities missing between
 - Guest user, group and process identity views are provided; `su` only lets the desktop user become guest root, never system root.
 - Children re-enter the same loader via `execve`; argument injection, path translation and caching all live there.
 
-### Runtime mechanisms (Husk 0.0.65)
+### Runtime mechanisms (Husk 0.0.69)
 
 This release actually changed the **path layer and the process-launch layer**. Nothing about it is visible in the UI, but every app launch inside the desktop and every `stat` goes through it.
 
@@ -237,7 +238,7 @@ Since 0.0.45, the Husk runtime provides `husk-init`, a session-level service sup
 - `$NR_ROOTFS/run/husk/init.pid` provides the singleton lock, `$NR_ROOTFS/run/husk/init.status` provides the status snapshot, and `SIGUSR1` forces a refresh.
 - The official entry point is `husk-session-init.sh`, with configuration at `/etc/husk/services.conf`; upgrades preserve existing configuration and never overwrite user-defined services.
 
-LinuxHub's Husk 0.0.65 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
+LinuxHub's Husk 0.0.69 runtime assets install and verify `husk-init`, `husk-session-init.sh` and `services.conf.example`. This is a guest-session capability, not a replacement for Android's system init; the current APK ships and installs these runtime assets, while adopting the supervisor as the entry point for the whole session is not claimed in this release.
 
 ### GNOME session and D-Bus
 
@@ -424,23 +425,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## Version and release
 
-- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Hebe`
-- Package `com.linuxhub.myth`, versionCode `212`, ARM64 only
-- APK Signature Scheme v3, installer size 1,912,636,817 bytes (about 1.78 GiB)
-- APK SHA-256: 71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46
+- Display name `LinuxHub`; desktop family `Myth`; version name `Myth-Athena`
+- Package `com.linuxhub.myth`, versionCode `213`, ARM64 only
+- APK Signature Scheme v3, installer size 1,935,425,960 bytes (about 1.80 GiB)
+- APK SHA-256: 286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2
 - Distributed directly through GitHub Releases, not on Google Play
 
 ```text
-Husk runtime         0.0.65 (asset revision husk-runtime-0.0.65-20270102-r241)
-Husk loader SHA-256  22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695
+Husk runtime         0.0.69 (asset revision husk-runtime-0.0.69-20270102-r245)
+Husk loader SHA-256  37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e
                      identical to assets/husk/arm64-v8a/libld.so inside the APK
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      identical to assets/husk/arm64-v8a/libc.so.6 inside the APK
 ```
 
-> Shipping baseline: rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65. The bundled rootfs has been rebaked so the compatibility shims, Qt dependency packages, APT pins/holds and the default dock entry for Software are baked into the image; its runtime-identity still records the 0.0.45 base. Existing containers are not re-extracted; the container-assets delta and APK startup migration bring them to the same state.
+> Shipping baseline: rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.69. The bundled rootfs has been rebaked so the compatibility shims, Qt dependency packages, APT pins/holds and the default dock entry for Software are baked into the image; its runtime-identity still records the 0.0.45 base. Existing containers are not re-extracted; the container-assets delta and APK startup migration bring them to the same state.
 
-Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.65).
+Runtime asset correspondence is authoritative in `SHA256SUMS` on [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.69).
 
 ## More documentation
 
@@ -466,6 +467,6 @@ Ubuntu, GNOME, Mutter, Husk, HuskWD, Mesa, PanVK, PipeWire, WirePlumber and othe
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Hebe</strong><br>
+  <strong>LinuxHub · Myth-Athena</strong><br>
   <sub>A native GNOME desktop edition of Ubuntu on Android ARM64.</sub>
 </p>

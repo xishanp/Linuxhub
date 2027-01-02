@@ -12,6 +12,7 @@ import android.system.OsConstants
 import java.io.File
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class LinuxContainerManager(private val context: Context) {
@@ -470,6 +471,9 @@ class LinuxContainerManager(private val context: Context) {
         // before the update callback so the completion page cannot appear while
         // its npm tree is still being unpacked.
         ensureHuskRuntime()
+        runCatching { ensureSshServerRuntime() }.onFailure {
+            appendLog("WARN ssh server runtime: ${it.message}")
+        }
         ensureNetworkConfig()
         // APK-owned installer assets are plain file copies and must not depend
         // on slower package maintenance succeeding first.
@@ -481,6 +485,7 @@ class LinuxContainerManager(private val context: Context) {
         ensureStartupMaintenance(config.username)
         ensureSudoInstalled(config.username)
         ensureHuskLibraryPath()
+        ensureAppStreamCatalog()
     }
 
     /**
@@ -1522,12 +1527,187 @@ class LinuxContainerManager(private val context: Context) {
                 val schemaMarker = File(paths.rootfsDir, "var/lib/doro/glib-schema-cache.version")
                 schemaMarker.parentFile?.mkdirs()
                 schemaMarker.writeText("$GLIB_SCHEMA_CACHE_VERSION\n")
+                // 新装的 gnome-software 带私有库目录 /usr/lib/aarch64-linux-gnu/gnome-software；
+                // 立刻重扫 RUNPATH 索引，别等下一次启动。
+                ensureHuskLibraryPath(force = true)
             } catch (e: Exception) {
                 appendLog("WARN gnome-software offline install: ${e.message}")
             } finally {
                 debs.deleteRecursively()
             }
         }
+    }
+
+    /**
+     * Install/repair the bundled Dropbear runtime for containers created before
+     * SSH was added to the shipping image. The same files are also present in
+     * the full rootfs image and the container-assets delta; this small APK
+     * fallback keeps overwrite installs safe when the delta is already current.
+     */
+    fun ensureSshServerRuntime() {
+        if (!paths.rootfsReadyMarker.isFile) return
+        val root = paths.rootfsDir
+        val dropbear = File(root, "usr/sbin/dropbear")
+        val script = File(root, "usr/local/bin/linuxhub-sshd")
+        val libTomCrypt = File(root, "usr/lib/aarch64-linux-gnu/libtomcrypt.so.1")
+        val libTomMath = File(root, "usr/lib/aarch64-linux-gnu/libtommath.so.1")
+        val sftp = File(root, "usr/lib/sftp-server")
+        val marker = File(root, SSH_SERVER_RUNTIME_MARKER)
+        fun healthy(): Boolean =
+            runCatching { marker.readText().trim() == SSH_SERVER_RUNTIME_VERSION }.getOrDefault(false) &&
+                dropbear.isFile && script.isFile && libTomCrypt.isFile && libTomMath.isFile && sftp.isFile &&
+                runCatching { sha256File(dropbear) == SSH_DROPBEAR_SHA256 }.getOrDefault(false)
+        if (healthy()) {
+            ensureSshServerRuntimeModes()
+            return
+        }
+        synchronized(sshServerLock) {
+            if (healthy()) {
+                ensureSshServerRuntimeModes()
+                return
+            }
+            verifyAsset(SSH_SERVER_RUNTIME_ASSET, SSH_SERVER_RUNTIME_SHA256)
+            context.assets.open(SSH_SERVER_RUNTIME_ASSET).use { input ->
+                TarGzExtractor.extract(
+                    input,
+                    root,
+                    totalBytes = SSH_SERVER_RUNTIME_ASSET_SIZE,
+                )
+            }
+            ensureSshServerRuntimeModes()
+            marker.parentFile?.mkdirs()
+            marker.writeText(SSH_SERVER_RUNTIME_VERSION + "\n")
+            appendLog("SSH_SERVER_RUNTIME installed version=$SSH_SERVER_RUNTIME_VERSION")
+        }
+    }
+
+    private fun ensureSshServerRuntimeModes() {
+        val root = paths.rootfsDir
+        listOf(
+            "usr/sbin/dropbear",
+            "usr/bin/dropbearkey",
+            "usr/bin/dbclient",
+            "usr/bin/dropbearconvert",
+            "usr/lib/sftp-server",
+            "usr/lib/openssh/sftp-server",
+            "usr/local/bin/linuxhub-sshd",
+        ).forEach { rel ->
+            val file = File(root, rel)
+            if (file.isFile) runCatching { Os.chmod(file.path, 493) } // 0755
+        }
+        listOf(
+            "usr/lib/aarch64-linux-gnu/libtomcrypt.so.1.0.1",
+            "usr/lib/aarch64-linux-gnu/libtomcrypt.so.1",
+            "usr/lib/aarch64-linux-gnu/libtommath.so.1.2.1",
+            "usr/lib/aarch64-linux-gnu/libtommath.so.1",
+        ).forEach { rel ->
+            val file = File(root, rel)
+            if (file.isFile) runCatching { Os.chmod(file.path, 420) } // 0644
+        }
+    }
+
+    /**
+     * Prepare the active container user's ~/.ssh directory and host key, then
+     * return the data shown in the Labs page. Dropbear runs as this user (not
+     * fake root); root login and password authentication are disabled.
+     */
+    fun prepareSshServer(): SshServerRuntimeInfo {
+        val config = loadConfig() ?: error("容器尚未初始化")
+        val username = config.username.trim()
+        check(username.isNotEmpty() && username != "root") { "当前容器用户不支持 SSH 登录" }
+        ensureSshServerRuntime()
+        val home = File(paths.rootfsDir, "home/$username")
+        check(home.isDirectory) { "容器用户家目录不存在：$username" }
+        val sshDir = File(home, ".ssh")
+        check(sshDir.isDirectory || sshDir.mkdirs()) { "无法创建 ~/.ssh 目录" }
+        runCatching { Os.chmod(sshDir.path, 448) } // 0700
+        val authorized = File(sshDir, "authorized_keys")
+        if (!authorized.exists()) {
+            check(authorized.createNewFile()) { "无法创建 ~/.ssh/authorized_keys" }
+        }
+        runCatching { Os.chmod(authorized.path, 384) } // 0600
+        val output = runAsGuestUser(
+            username,
+            "ssh-prepare",
+            "/usr/local/bin/linuxhub-sshd",
+            "prepare",
+        )
+        val fields = output.lineSequence()
+            .mapNotNull { line ->
+                val index = line.indexOf('=')
+                if (index <= 0) null else line.substring(0, index) to line.substring(index + 1)
+            }
+            .toMap()
+        val fingerprint = fields["FINGERPRINT"]?.trim().orEmpty()
+        check(fingerprint.startsWith("SHA256:")) {
+            "无法读取 SSH 主机密钥指纹：${output.takeLast(512)}"
+        }
+        val hostKey = File(sshDir, "dropbear_ed25519_host_key")
+        check(hostKey.isFile) { "SSH 主机密钥未生成" }
+        runCatching { Os.chmod(hostKey.path, 384) } // 0600
+        return SshServerRuntimeInfo(
+            username = username,
+            port = LINUXHUB_SSH_PORT,
+            fingerprint = fingerprint,
+            authorizedKeys = fields["AUTHORIZED_KEYS"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            hostKeyPath = "/home/$username/.ssh/dropbear_ed25519_host_key",
+        )
+    }
+
+    /** Start Dropbear in the foreground; the foreground service owns this Process. */
+    fun startSshServerProcess(): Process {
+        val config = loadConfig() ?: error("容器尚未初始化")
+        val username = config.username.trim()
+        check(username.isNotEmpty() && username != "root") { "当前容器用户不支持 SSH 登录" }
+        ensureSshServerRuntime()
+        val builder = sessionProcess(username, "/usr/local/bin/linuxhub-sshd", "serve")
+        builder.redirectErrorStream(true)
+        return builder.start()
+    }
+
+    fun cleanupSshServerPidFile() {
+        val username = runCatching { loadConfig()?.username }.getOrNull()?.trim().orEmpty()
+        if (username.isNotEmpty()) {
+            runCatching {
+                File(paths.rootfsDir, "home/$username/.ssh/linuxhub-sshd.pid").delete()
+            }
+        }
+    }
+
+    private fun runAsGuestUser(
+        user: String,
+        operation: String,
+        vararg command: String,
+        timeoutMs: Long = 30_000L,
+    ): String {
+        appendLog("COMMAND $operation user=$user")
+        val builder = sessionProcess(user, *command).redirectErrorStream(true)
+        val process = builder.start()
+        val output = StringBuilder()
+        val reader = Thread({
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) { output.appendLine(line) }
+                    }
+                }
+            }
+        }, "linuxhub-$operation-output").apply {
+            isDaemon = true
+            start()
+        }
+        val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        if (!finished) {
+            process.destroy()
+            if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+            reader.join(1000)
+            error("$operation 超时")
+        }
+        reader.join(2000)
+        val code = process.exitValue()
+        val text = synchronized(output) { output.toString() }
+        check(code == 0) { "$operation 失败（exit=$code）：${text.takeLast(512)}" }
+        return text
     }
 
     /**
@@ -1746,6 +1926,54 @@ class LinuxContainerManager(private val context: Context) {
         }.onFailure {
             appendLog("WARN apt lists refresh failed: ${it.message}")
         }
+    }
+
+    /**
+     * AppStream（「软件」/ gnome-software 的数据后端）的原生缓存刷新。
+     *
+     * 这里不硬塞任何图标或元数据，全部走 Ubuntu 自带的原生链路：
+     *   1. `/etc/apt/apt.conf.d/50appstream` 定义 DEP-11 图标下载目标；
+     *      `apt-config-icons`（已装）启用 48x48 / 64x64，
+     *      `apt-config-icons-hidpi` 启用 64x64@2，`apt-config-icons-large` 启用 128x128；
+     *   2. `apt-get update` 把这些 `*_dep11_icons-*.tar.gz` 下到 /var/lib/apt/lists/；
+     *   3. root 身份运行 `appstreamcli refresh --source=os`，AppStream 自己把 DEP-11
+     *      软链进 /var/lib/swcatalog/yaml，并把图标解到
+     *      /var/lib/swcatalog/icons/<origin>/<size>/。
+     *
+     * 第 3 步只有 root 才会做（libappstream 的 as_pool_scan_apt 仅在 euid==0 时执行），
+     * 容器里此前没人跑过，所以「软件」只剩已装应用、没有任何分类和未安装应用的图标。
+     * GNOME Software 46 的概览/推荐卡片和详情页会按 128px 要图标（找不到 >=128 的
+     * 图标就直接不显示），所以光有 48/64 还不够，必须把 hidpi / large 两个原生配置包
+     * 装上，让 apt 把 64x64@2 与 128x128 的图标包也下下来。
+     *
+     * appstreamcli 自己会比较 APT 缓存时间与缓存年龄，没变化时是空操作；需要时它
+     * 还会整目录重建 icons/（该目录完全归 AppStream 管，外部不该往里写文件）。
+     */
+    private fun ensureAppStreamCatalog() {
+        val listsDir = File(paths.rootfsDir, "var/lib/apt/lists")
+        if (!listsDir.isDirectory) return
+        runCatching {
+            runAsRoot(
+                "if ! dpkg-query -W -f='${'$'}{Status}' apt-config-icons-hidpi 2>/dev/null | grep -q 'install ok installed' || " +
+                    "! dpkg-query -W -f='${'$'}{Status}' apt-config-icons-large 2>/dev/null | grep -q 'install ok installed'; then " +
+                    "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends " +
+                    "apt-config-icons-hidpi apt-config-icons-large || echo APT_ICON_PKGS_FAILED; fi; " +
+                    "if ! ls /var/lib/apt/lists/*_dep11_icons-128x128.tar.gz >/dev/null 2>&1 || " +
+                    "! ls /var/lib/apt/lists/*_dep11_icons-64x64@2.tar.gz >/dev/null 2>&1; then " +
+                    "DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=2 " +
+                    "-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update || echo APT_UPDATE_FAILED; fi; " +
+                    "appstreamcli refresh --source=os",
+                "appstream-refresh",
+                timeoutMs = 240_000L,
+                idleTimeoutMs = 45_000L,
+            )
+            val yamlDir = File(paths.rootfsDir, "var/lib/swcatalog/yaml")
+            val iconsDir = File(paths.rootfsDir, "var/lib/swcatalog/icons")
+            val yamlCount = yamlDir.listFiles()?.count { it.name.endsWith(".yml.gz") } ?: 0
+            val originCount = iconsDir.listFiles()?.count { it.isDirectory } ?: 0
+            val iconCount = if (iconsDir.isDirectory) iconsDir.walkTopDown().count { it.isFile } else 0
+            appendLog("APPSTREAM_CATALOG refreshed yaml=$yamlCount iconOrigins=$originCount iconFiles=$iconCount")
+        }.onFailure { appendLog("WARN appstream catalog: ${it.message}") }
     }
 
     private fun installChineseTranslationPolicy() {
@@ -3354,19 +3582,25 @@ val reader = Thread {
      * seconds), and doing nothing is safe: the fallback list keeps the desktop's
      * known private directories in place.
      */
-    private fun ensureHuskLibraryPath() {
+    private fun ensureHuskLibraryPath(force: Boolean = false) {
         if (!husk.isPresent) return
         if (!File(paths.rootfsDir, "usr/sbin/husk-ldconfig").isFile) return
         val index = husk.huskLibraryPathFile
+        val marker = File(paths.rootfsDir, HUSK_LIBRARY_PATH_MARKER)
         // A previous successful scan already wrote the complete RUNPATH index.
         // Re-running husk-ldconfig on every desktop/guest-app launch is both
         // unnecessary and, on this device, can wedge the whole session in the
-        // loader. The index is refreshed by explicit package maintenance, not
-        // by every app launch.
+        // loader. The marker names the scan generation: a new APK (new marker
+        // value) or a package install (force=true) rescans once, so a stale
+        // index from an old image/container cannot outlive the package set it
+        // was built from. Without this, an old container upgrading to a new
+        // image that baked gnome-software kept reusing the old 20-line index
+        // forever and `gnome-software` died on libgnomesoftware.so.20.
+        val stamp = runCatching { marker.readText().trim() }.getOrNull()
         val existing = runCatching {
             index.isFile && index.length() > 0L && index.readLines().any { it.trim().startsWith("/") }
         }.getOrDefault(false)
-        if (existing) {
+        if (!force && existing && stamp == HUSK_LIBRARY_PATH_VERSION) {
             appendLog("HUSK_LIBRARY_PATH reuse ${index.path}")
             return
         }
@@ -3377,6 +3611,9 @@ val reader = Thread {
                 timeoutMs = 25_000L,
                 idleTimeoutMs = 15_000L,
             )
+            marker.parentFile?.mkdirs()
+            marker.writeText("$HUSK_LIBRARY_PATH_VERSION\n")
+            appendLog("HUSK_LIBRARY_PATH rebuilt ${index.path} marker=$HUSK_LIBRARY_PATH_VERSION")
         }.onFailure { appendLog("WARN husk library path: ${it.message}") }
     }
 
@@ -3487,6 +3724,21 @@ val reader = Thread {
     private fun sha256Bytes(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(bytes)
+        return digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
+    private fun sha256File(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
         return digest.digest().joinToString("") {
             (it.toInt() and 0xff).toString(16).padStart(2, '0')
         }
@@ -3932,6 +4184,7 @@ val reader = Thread {
         private val desktopProfileLock = Any()
         private val vendorRuntimeRepairLock = Any()
         private val containerAssetsLock = Any()
+        private val sshServerLock = Any()
         @Volatile private var startupMaintenanceRevision: String? = null
         /**
          * 整包镜像：Ubuntu 24.04 + GNOME 46 桌面 + 37 个桌面应用 +
@@ -3942,9 +4195,9 @@ val reader = Thread {
          * 所以镜像保持瘦版，APK 体积不随应用增减而变。
          */
         private const val SYSTEM_IMAGE_ASSET = "offline/rootfs-gnome-arm64.bin"
-        private const val SYSTEM_IMAGE_SIZE = 1550844650L
+        private const val SYSTEM_IMAGE_SIZE = 1563427523L
         private const val SYSTEM_IMAGE_SHA256 =
-            "abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba"
+            "e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953"
         private const val GNOME_MARKER_PREFIX = "ubuntu-24.04-gnome-46-"
         private const val GNOME_MARKER_VERSION = "${GNOME_MARKER_PREFIX}r3"
         private const val YARU_THEME_ICON_PACKAGE_FILE =
@@ -3987,7 +4240,17 @@ val reader = Thread {
         private const val GNOME_SOFTWARE_DEBS_SHA256 =
             "112cae7196676a5dbd07c08b062ce0cbd1b5c1d00578a8c4da02dda9796278fa"
         private const val GNOME_SOFTWARE_DEBS_ASSET_SIZE = 5133748L
+        private const val SSH_SERVER_RUNTIME_ASSET = "offline/ssh/ssh-server-runtime.tgz"
+        private const val SSH_SERVER_RUNTIME_SHA256 =
+            "4ab0ad9c13927dc3aaf25dcfe3f1a1e0c17c3ec8dc1c54f8da4def522c8b9f23"
+        private const val SSH_SERVER_RUNTIME_ASSET_SIZE = 1281586L
+        private const val SSH_DROPBEAR_SHA256 =
+            "918110c7f5125deb5ad00270ba745136d24835a2214459b04bdc4063213b2ccc"
+        private const val SSH_SERVER_RUNTIME_MARKER = "var/lib/doro/ssh-server-runtime.version"
+        private const val SSH_SERVER_RUNTIME_VERSION = "dropbear-2022.83-pty-chmod-v1"
         private const val GLIB_SCHEMA_CACHE_VERSION = "linuxhub-glib-schemas-20270102-r1"
+        private const val HUSK_LIBRARY_PATH_MARKER = "var/lib/doro/husk-library-path.version"
+        private const val HUSK_LIBRARY_PATH_VERSION = "linuxhub-husk-library-path-20270102-r2"
         private const val SUDO_PACKAGE_FILE = "sudo_1.9.15p5-3ubuntu5.24.04.4_arm64.deb"
         private const val SUDO_PACKAGE_ASSET = "offline/sudo/$SUDO_PACKAGE_FILE"
         private const val SUDO_PACKAGE_SHA256 =
@@ -4073,6 +4336,7 @@ val reader = Thread {
             OPENSSL_ASSET to OPENSSL_SHA256,
             CA_CERTIFICATES_ASSET to CA_CERTIFICATES_SHA256,
             GNOME_SOFTWARE_DEBS_ASSET to GNOME_SOFTWARE_DEBS_SHA256,
+            SSH_SERVER_RUNTIME_ASSET to SSH_SERVER_RUNTIME_SHA256,
         )
     }
 }

@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe"><img alt="Release: Myth-Hebe" src="https://img.shields.io/badge/release-Myth-Hebe-7C3AED?style=flat-square"></a>
-  <img alt="versionCode 212" src="https://img.shields.io/badge/versionCode-212-2563EB?style=flat-square">
+  <a href="https://github.com/xishanp/Linuxhub/releases/tag/myth-athena"><img alt="Release: Myth-Athena" src="https://img.shields.io/badge/release-Myth-Athena-7C3AED?style=flat-square"></a>
+  <img alt="versionCode 213" src="https://img.shields.io/badge/versionCode-213-2563EB?style=flat-square">
   <img alt="package com.linuxhub.myth" src="https://img.shields.io/badge/package-com.linuxhub.myth-0F766E?style=flat-square">
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="ARM64" src="https://img.shields.io/badge/Architecture-ARM64-334155?style=flat-square">
@@ -35,7 +35,7 @@
 <p align="center">
   <img alt="Ubuntu 24.04.4" src="https://img.shields.io/badge/Ubuntu-24.04.4-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   <img alt="GNOME 46" src="https://img.shields.io/badge/Desktop-GNOME%2046-4A86CF?style=flat-square&logo=gnome&logoColor=white">
-  <img alt="Husk 0.0.65 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.65%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
+  <img alt="Husk 0.0.69 + HuskWD 1.0.0" src="https://img.shields.io/badge/Runtime-Husk%200.0.69%20%2B%20HuskWD%201.0.0-6B7280?style=flat-square">
   <img alt="Adreno / Mali GPU" src="https://img.shields.io/badge/GPU-Adreno%20%2F%20Mali-7C3AED?style=flat-square">
   <img alt="USB / LAN remote desktop" src="https://img.shields.io/badge/Remote-USB%20%2F%20LAN-0F766E?style=flat-square">
   <img alt="Run Android apps as GNOME window views via Shizuku" src="https://img.shields.io/badge/Android%20apps-GNOME%20window%20views%20%28Shizuku%29-F97316?style=flat-square">
@@ -55,11 +55,11 @@
 
 ## 两条产品线
 
-同一个运行时（Husk 0.0.65 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
+同一个运行时（Husk 0.0.69 + HuskWD 1.0.0），两条桌面产品线并行发布。**GNOME 是主线**，新功能先落主线，KDE 版本落后一版。
 
 | 产品线 | 桌面 | 版本 | 状态 |
 | --- | --- | --- | --- |
-| LinuxHub 2.0 · Myth-Hebe | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `212` | **本仓库当前发布版** |
+| LinuxHub 2.0 · Myth-Athena | GNOME 桌面版 Ubuntu 24.04.4（GNOME 46） | versionCode `213` | **本仓库当前发布版** |
 | LinuxHub 2.0 · KDE | Ubuntu 26.04 + KDE Plasma（KWin 6.6 的 Anland 后端，直接消费 HuskWD 的 dmabuf，不经 DRM） | 版本名与 versionCode 待定 | 灰度测试 |
 
 两条线共用同一套 HuskWD 协议、同一个中转 daemon、同一份宿主上屏与输入接口，差别只在**客人侧合成器后端**：GNOME 这条是 `mutter 46.2 + Anland 后端`，KDE 这条是 `KWin 6.6 + Anland 输出后端`。因此一台设备只需要、也只运行一个桌面：装 GNOME 就不装 KDE，反之亦然。
@@ -148,7 +148,8 @@
 - **独立应用模式（Beta）**：在「实验室 → 独立应用模式」里选择一个 Linux 桌面应用，直接以独立 Android 任务启动最小 Mutter 会话；每个任务只显示该应用窗口，支持独立快捷方式、任务卡片、真实图标、自定义名称 / 图标和会话隔离的音频 / 会话状态，继承完整桌面 GPU 结果，不再运行第二套 GPU 选路。
 - **台前调度（Beta）**：GNOME Shell 46 扩展提供窗口分组、舞台切换、侧栏卡片、窗口快照、拖拽合并、空 Stage 切换、最大化 / 全屏 / 工作区状态、锁屏恢复和持久化；入口在桌面控制中心，安卓侧实验室页面只作说明。窗口采用假最小化保持 mapped 以提供实时快照，启动延迟恢复导致的重叠 / 后台卡片误显与空白区命中问题已修复。
 - **上岛（Beta）**：桌面启动后通过 Android 公开的 Live Updates / promoted ongoing 通知显示运行状态和真实启动时长；vivo / iQOO 走私有原子岛通道，其他系统不支持时自然退化为普通前台通知，不申请额外权限。点击通知卡片进入桌面，不提供自定义内容。
-- 实验室入口统一为「进入」，原生 APK 应用、独立应用模式、台前调度和上岛均标注 Beta，并在页面底部补充 Beta 说明。
+- **SSH 服务（Beta）**：在「设置 → 实验室 → SSH 服务」开启可选 Dropbear 服务，端口固定 `2222`，只允许公钥认证并禁止密码 / root 登录；公钥写入当前容器用户的 `~/.ssh/authorized_keys`，终端也可直接运行 `linuxhub-sshd start | stop | status | fingerprint`。默认关闭，可选择前台服务后台常驻（受 Android 省电策略约束）。
+- 实验室入口统一为「进入」；原生 APK 应用、独立应用模式、台前调度、上岛、Chromium 硬件加速和 SSH 服务均标注 Beta，并在页面底部补充 Beta 说明。
 
 ## 运行时与呈现
 
@@ -163,7 +164,7 @@ LinuxHub 不是启动一个终端或套一层仿桌面。Android 与 glibc Ubunt
 - 提供 guest 用户、组和进程身份视图；`su` 只放开桌面用户切换到 guest root，不涉及系统 root。
 - 子进程通过 `execve` 重新进入同一加载器；参数注入、路径翻译、缓存都在这一层。
 
-### 运行时机制（Husk 0.0.65）
+### 运行时机制（Husk 0.0.69）
 
 这一版真正动的是**路径层和进程启动层**。界面上看不出区别，但桌面里每个程序启动、每次 `stat` 都从这里过。
 
@@ -237,7 +238,7 @@ Husk 运行时自 0.0.45 起提供会话级服务监督器 `husk-init`，用于�
 - `$NR_ROOTFS/run/husk/init.pid` 提供单实例锁，`$NR_ROOTFS/run/husk/init.status` 提供状态快照；`SIGUSR1` 强制刷新状态。
 - 官方入口为 `husk-session-init.sh`，配置位于 `/etc/husk/services.conf`；升级时保留已有配置，不覆盖用户自定义服务。
 
-LinuxHub 的 Husk 0.0.65 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
+LinuxHub 的 Husk 0.0.69 运行时资产会安装并校验 `husk-init`、`husk-session-init.sh` 与 `services.conf.example`。该监督器是 guest 会话级能力，不替代 Android 系统 init；当前 APK 提供并安装这套运行时资产，是否由宿主入口接管整个会话不属于本版声明。
 
 ### GNOME 会话与 D-Bus
 
@@ -424,23 +425,23 @@ husk-gpu-probe libvulkan_panfrost_newgen.so
 
 ## 版本与发布
 
-- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Hebe`
-- 包名 `com.linuxhub.myth`，versionCode `212`，仅 ARM64
-- APK Signature Scheme v3 签名，安装包大小 1,912,636,817 字节（约 1.78 GiB）
-- APK SHA-256：71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46
+- 显示名 `LinuxHub`，桌面家族 `Myth`，版本名 `Myth-Athena`
+- 包名 `com.linuxhub.myth`，versionCode `213`，仅 ARM64
+- APK Signature Scheme v3 签名，安装包大小 1,935,425,960 字节（约 1.80 GiB）
+- APK SHA-256：286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2
 - 通过 GitHub Releases 直接分发，不上 Google Play
 
 ```text
-Husk 运行时          0.0.65（资产修订 husk-runtime-0.0.65-20270102-r241）
-Husk loader SHA-256  22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695
+Husk 运行时          0.0.69（资产修订 husk-runtime-0.0.69-20270102-r245）
+Husk loader SHA-256  37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e
                      与 APK 内 assets/husk/arm64-v8a/libld.so 同值
 Husk libc   SHA-256  cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e
                      与 APK 内 assets/husk/arm64-v8a/libc.so.6 同值
 ```
 
-> 镜像基线说明：镜像基线 0.0.45，APK 运行时覆盖为 0.0.65。随包 rootfs 已重打，兼容壳、Qt 依赖包、APT pin/hold 与 dock 默认「软件」已烘焙进镜像；镜像内建 runtime-identity 仍记录底座基线 0.0.45。旧容器不重解压镜像，由 container-assets 差异包与 APK 启动迁移补齐到同一状态。
+> 镜像基线说明：镜像基线 0.0.45，APK 运行时覆盖为 0.0.69。随包 rootfs 已重打，兼容壳、Qt 依赖包、APT pin/hold 与 dock 默认「软件」已烘焙进镜像；镜像内建 runtime-identity 仍记录底座基线 0.0.45。旧容器不重解压镜像，由 container-assets 差异包与 APK 启动迁移补齐到同一状态。
 
-运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.65) 的 `SHA256SUMS` 为准。
+运行时资产的对应关系以 [Husk Releases](https://github.com/xishanp/Husk/releases/tag/v0.0.69) 的 `SHA256SUMS` 为准。
 
 ## 更多文档
 
@@ -466,6 +467,6 @@ Ubuntu、GNOME、Mutter、Husk、HuskWD、Mesa、PanVK、PipeWire、WirePlumber 
 ---
 
 <p align="center">
-  <strong>LinuxHub · Myth-Hebe</strong><br>
+  <strong>LinuxHub · Myth-Athena</strong><br>
   <sub>Android ARM64 上的原生 GNOME 桌面版 Ubuntu。</sub>
 </p>

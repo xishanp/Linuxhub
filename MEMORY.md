@@ -3,12 +3,12 @@
 > 给下一个会话（和我自己）看的：当前状态、发版铁律、待办清单、踩过的坑。
 > 每次动发版或桌面栈之前，先读这一页。
 
-## 一、当前状态（Myth-Hebe 212）
+## 一、当前状态（Myth-Athena 213）
 
-- 已构建并已装机（RMX3357 / Android 13，`adb install -r` 成功；M3 终端点「+」新建标签已验证、`adb logcat -b crash` 无新增崩溃）：versionName **Myth-Hebe**，versionCode **212**，tag `myth-hebe`（Husk 0.0.65 已发）。APK 已拷到 `~/Desktop/LinuxHub-Myth-Hebe.apk`（1,912,636,817 B，SHA-256 `71a3fa2f…4b46`）。
-- 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.65**，呈现 **HuskWD 1.0.0**
+- 已构建、已装机并发布（RMX3357 / Android 13，`UKHMMB8PYTGECMNV`，`adb install -r` 成功，`dumpsys package` 确认 versionCode 213 / Myth-Athena）：versionName **Myth-Athena**，versionCode **213**，tag `myth-athena`（Husk 0.0.69 已发）。APK 已覆盖 `~/Desktop/LinuxHub-Myth-Athena.apk`：1,935,425,960 B，SHA-256 `286f5e94…61b2`；最终镜像 1,563,427,523 B，SHA-256 `e5e42215…b953`。
+- 包名 `com.linuxhub.myth`，显示名 `LinuxHub`；运行时 **Husk 0.0.69**，呈现 **HuskWD 1.0.0**
 - 当前架构：Husk 原生 glibc 用户态 + GNOME/Mutter Wayland → HuskWD → SurfaceFlinger；不是 PRoot、虚拟机或第二套内核
-- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-hebe` 为准（当前尚未上传）
+- 当前 APK 与 SHA-256 以 [README.md](README.md) 和构建产物为准；发布后以 GitHub Releases `myth-athena` 为准（当前尚未上传）
 - 历史版本 Myth-Prometheus（201）的签名、安装包和回滚记录属于旧发布线，不能当作当前版本
 - 源码分支：`main`、`codex/linuxhub-2.0`
 
@@ -18,10 +18,10 @@
    ```sh
    sh ./gradlew :app:assembleRelease -x lintVitalRelease --no-daemon
    ```
-2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 212` / `Myth-Hebe`、Husk `0.0.65`、HuskWD `1.0.0` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
+2. 签名前后按当前发布脚本核对包名 `com.linuxhub.myth`、`versionCode 213` / `Myth-Athena`、Husk `0.0.69`、HuskWD `1.0.0` 与 loader / libc 哈希；`tools/ci/check-doc-consistency.sh` 必须通过。
    每次 Release 还必须多挂 `update.json`（`versionCode`/`versionName`/`apk`/`notes`），否则 app 自动检查更新查不到、不弹窗。
-3. 当前版本 tag 为 `myth-hebe`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
-4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-hebe` 核对 asset 的 `digest=`。
+3. 当前版本 tag 为 `myth-athena`；换版本名才新开 tag，只有同一版本名内的补丁才替换该 tag 资产。
+4. 上传后用 `gh api repos/xishanp/Linuxhub/releases/tags/myth-athena` 核对 asset 的 `digest=`。
 5. 旧包不要删；历史 Myth-Prometheus（201）的 X11 构建步骤不再适用于当前 Husk 主线。
 
 ## 三、待办清单（都能做，按优先级；用户说晚点弄）
@@ -97,6 +97,28 @@
   - loader sha256 `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695`（1,529,344 B）；Husk 0.0.65 已 push + tag + Release（`v0.0.65`）。
   - LinuxHub 侧：`HuskRuntime.VERSION=0.0.65`、资产修订 `husk-runtime-0.0.65-20270102-r241`、`versionCode 212` / `Myth-Hebe`；APK 已编并覆盖安装，用户手机快没电，本轮未做真机复测。
   - 事故记录：测试期有 bug 的 loader 曾删掉容器 `/etc/passwd`、把 `/etc/hostname` 写成 `ok`，已从 `/etc/passwd-` 恢复（1432 B、644），hostname 恢复 `Linuxhub`。
+
+- [x] **18. Husk 0.0.68 + Myth-Athena 213（2027-01-02 已编、已装机，LinuxHub 未发版）**
+  - 1) loader `exec_library_path()` 先 `append_runpath_dirs()` 再合并 `/etc/ld.so.husk-path`，`exec_declared_dirs()` 用 `runpath::out_has_dir` 去重（修 0.0.62 RUNPATH 被 4060/4096 缓冲耗尽的失效）。loader sha256 `114e743f642c8ef4d735b15fd49a0c7468bcca5a888586abad90f85c985ce530`。
+  - 2) 镜像内 `/etc/ld.so.husk-path` 旧索引：`ensureHuskLibraryPath(force)` 加 `var/lib/doro/husk-library-path.version` 代数标记（`linuxhub-husk-library-path-20270102-r2`），新镜像/旧容器首启重扫一次；不重烘镜像。
+  - 3) APK 装包后刷新索引：`ldconfig` 包装脚本追加 `husk-ldconfig --library-path-file /etc/ld.so.husk-path`（保留退出码）；`ensureGnomeSoftwarePackage()` 装完 `force = true` 重扫。
+  - 4) 主页自动检查更新：`UpdateCenter.requestAutoCheck()` 进程级 `SupervisorJob+IO` scope（切页不取消）+ `AtomicBoolean` 防重入 + 全局 `available` 驱动弹窗；新增 `KEY_LAST_CHECK_CODE` 与 `autoCheckDue()`（versionCode 变了立即重查）。
+  - 验证：Gradle 单测 235/235；`verify-shipping-assets.py --source-only` PASS；`check-doc-consistency.sh` PASS；APK `com.linuxhub.myth` 213 Myth-Athena，1,927,709,633 B，SHA-256 `f3772826f5f88cb23718b144f76392653b84fb23ba5fe8c3e57375c144076da3`，已覆盖安装 PLE110；真机功能待用户自测。
+  - Husk Release：[v0.0.68](https://github.com/xishanp/Husk/releases/tag/v0.0.68)（`husk-arm64.tar.gz` 25,395,632 B，SHA-256 `b3392963c3d11906e2152cf130a03040d50e2644dcf61af09b855c8fb3e95a75`）。
+
+- [x] **19. Husk 0.0.69 + Myth-Athena 213 热修（2027-01-02 已装机，LinuxHub 未提交/发版）**
+  - 根因：Husk 0.0.67 的 `cef_like()` 把 `icudtl.dat` / `snapshot_blob.bin` / `v8_context_snapshot.bin` 当作 CEF 特征（Electron / Chromium / CEF 共用），星火商城 `/opt/spark-store/bin/spark-store` 与写作 `/opt/xiezuo` 被 `cef_helper()` 截走，漏注 `--disable-gpu` / `--in-process-gpu` / `--ozone-platform=wayland` / `--password-store=basic`，GPU 进程 `exit_code=11`，星火商城打开一片空白。
+  - 修复：`cef_like()` 只按名字认 `promecefpluginhost` / `QtWebEngineProcess`，结构特征只认 CEF 独有的 `libcef.so`，并显式排除 Chromium 名字、`chrome-sandbox`、`resources/app.asar`；WPS/QtWebEngine 保持 CEF 分支，不写单应用特判。
+  - Husk 0.0.69：commit `d07b1be`，tag `v0.0.69`，Release 已发（`husk-arm64.tar.gz` 25,396,873 B，SHA-256 `b0e8da6420b5d8bed80a1829a40b8924a83df36a3be7020700cd5c6338e6bac3`）；loader SHA-256 `37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e`（1,529,344 B）。
+  - LinuxHub：`HuskRuntime.VERSION=0.0.69`、资产修订 `husk-runtime-0.0.69-20270102-r245`、loader `37dff008115b…`；APK 1,927,709,645 B，SHA-256 `b3970f8ae30842ff737355f829e679bf30b3b9463385fdd474ecc08d32f961c9`，已覆盖桌面与手机。
+  - 验证：`check-loader-repro.sh` PASS（ubuntu-24.04  loader `37dff008…`）；`check-doc-consistency.sh` PASS；`verify-shipping-assets.py` PASS（Husk 0.0.69，10/10 hashes match）；`HuskHardwareAssetsTest` PASS。真机星火商城待用户打开验证。
+
+- [x] **20. Myth-Athena 213 正式发布（2027-01-03）**
+  - SSH：实验室新增可选 Dropbear 服务（端口 2222，仅公钥认证、禁用密码与 root），支持 `linuxhub-sshd` 终端命令与可选前台服务后台常驻；运行时为 Dropbear 0.2022.83 补丁版。
+  - 最终镜像：1,563,427,523 B，SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953`，117,142 个条目（补回 123 个 Yaru 图标别名符号链接）；container-assets revision `2027-01-03-husk069-ssh-v1`（203 payload / 480 delete，manifest SHA-256 `90f5a878b90ddf0163484e764373e4dd5c5e6c418bee897bc157507e92e96c29`）。
+  - APK：`LinuxHub-Myth-Athena.apk`，1,935,425,960 B，SHA-256 `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2`；已覆盖桌面并 `adb install -r` 到 RMX3357。
+  - 验证：`:app:assembleRelease`、`apksigner verify`、`verify-shipping-assets.py` 全量、`check-doc-consistency.sh`、`test_rootfs_image_lock.py` 均通过；SSH 端到端连接待用户真机自测。
+  - GitHub Release：`myth-athena`（LinuxHub 2.0 · Myth-Athena），资源为 APK、`.sha256`、`update.json`、Shizuku、Brevent。
 
 ## 四、不要再犯的坑
 

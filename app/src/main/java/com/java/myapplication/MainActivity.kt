@@ -167,7 +167,7 @@ private val Accent: Color get() = AppleInk
 private val PageBackground: Color get() = AppleCanvas
 private val MainText: Color get() = AppleInk
 
-private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD, LAB_CHROMIUM_GPU }
+private enum class SetupPage { PERMISSIONS, WELCOME, ENV_CHECK, ACCOUNT, INSTALLING, COMPLETE, UPDATE_COMPLETE, HOME, TERMINAL, SETTINGS, APPEARANCE, APPEARANCE_CROP, ABOUT, FILE_TRANSFER, LOCAL_DESKTOP, USB_DESKTOP, LAN_DESKTOP, REPAIR, LABS, LAB_NATIVE_APPS, LAB_NATIVE_APP_PICKER, LAB_GUEST_APPS, LAB_GUEST_APP_PICKER, LAB_ANDROID_BRIDGE, LAB_STAGE_MANAGER, LAB_ISLAND, LAB_TAP_KEYBOARD, LAB_CHROMIUM_GPU, LAB_SSH }
 
 class MainActivity : ComponentActivity() {
     private lateinit var containerManager: LinuxContainerManager
@@ -351,6 +351,11 @@ class MainActivity : ComponentActivity() {
                     "net",
                     "DesktopSessionService was not running while desktop alive; restarted on resume",
                 )
+            }
+        }
+        runCatching {
+            if (containerManager.isInitialized()) {
+                com.doro.terminal.shell.desktop.SshServerManager.ensureStartedIfEnabled(applicationContext)
             }
         }
         if (desktopVisible) {
@@ -1145,6 +1150,7 @@ private fun SetupApp(
                     onOpenIsland = { page = SetupPage.LAB_ISLAND },
                     onOpenTapKeyboard = { page = SetupPage.LAB_TAP_KEYBOARD },
                     onOpenChromiumGpu = { page = SetupPage.LAB_CHROMIUM_GPU },
+                    onOpenSsh = { page = SetupPage.LAB_SSH },
                 )
             }
             SetupPage.LAB_NATIVE_APPS -> SwipeBack(onBack = { page = SetupPage.LABS }) {
@@ -1184,6 +1190,9 @@ private fun SetupApp(
             }
             SetupPage.LAB_CHROMIUM_GPU -> SwipeBack(onBack = { page = SetupPage.LABS }) {
                 LabsChromiumGpuPage(onBack = { page = SetupPage.LABS })
+            }
+            SetupPage.LAB_SSH -> SwipeBack(onBack = { page = SetupPage.LABS }) {
+                LabsSshPage(onBack = { page = SetupPage.LABS })
             }
             SetupPage.FILE_TRANSFER -> if (isMaterial3Ui) {
                 // M3 下「传输」是底部主导航的一级入口，不套二级页返回手势。
@@ -1229,6 +1238,7 @@ private fun SetupApp(
                 page == SetupPage.LAB_ISLAND ||
                 page == SetupPage.LAB_TAP_KEYBOARD ||
                 page == SetupPage.LAB_CHROMIUM_GPU ||
+                page == SetupPage.LAB_SSH ||
                 page == SetupPage.SETTINGS ||
                 page == SetupPage.APPEARANCE ||
                 page == SetupPage.APPEARANCE_CROP
@@ -1264,6 +1274,7 @@ private fun SetupApp(
                         SetupPage.LAB_ISLAND -> "上岛"
                         SetupPage.LAB_TAP_KEYBOARD -> "点按即弹键盘"
                         SetupPage.LAB_CHROMIUM_GPU -> "Chromium 硬件加速"
+                        SetupPage.LAB_SSH -> "SSH 服务"
                         SetupPage.SETTINGS -> "LinuxHub 设置"
                         SetupPage.APPEARANCE -> "外观"
                         SetupPage.APPEARANCE_CROP -> {
@@ -1291,6 +1302,7 @@ private fun SetupApp(
                                     SetupPage.LAB_ISLAND -> SetupPage.LABS
                                     SetupPage.LAB_TAP_KEYBOARD -> SetupPage.LABS
                                     SetupPage.LAB_CHROMIUM_GPU -> SetupPage.LABS
+                                    SetupPage.LAB_SSH -> SetupPage.LABS
                                     SetupPage.LABS -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE -> SetupPage.SETTINGS
                                     SetupPage.APPEARANCE_CROP -> {

@@ -23,11 +23,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** 一次检查更新的结果。 */
 internal sealed interface UpdateCheckResult {
@@ -68,8 +73,9 @@ internal data class UpdateInfo(
 internal object UpdateCenter {
     private const val PREFS = "linuxhub-update"
     private const val KEY_LAST_CHECK = "last_check_ms"
+    private const val KEY_LAST_CHECK_CODE = "last_check_version_code"
     private const val KEY_MUTED_CODE = "muted_version_code"
-    private const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    internal const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
     private const val TIMEOUT_MS = 5_000
     private const val MAX_BODY_BYTES = 256 * 1024
     private const val RELEASES_LATEST =
@@ -79,6 +85,14 @@ internal object UpdateCenter {
 
     /** 进程内共享：本次运行里弹窗关掉后，切回主页不再重复弹。 */
     var available: UpdateInfo? by mutableStateOf(null)
+
+    /**
+     * 自动检查跑在自己的进程级作用域里：主页切到别的页面时组合的
+     * LaunchedEffect 会被取消，之前会把进行中的请求一起掐掉，这次检查
+     * 既没结果也没写节流时间，看起来就是「进主页没弹」。
+     */
+    private val autoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val autoCheckRunning = AtomicBoolean(false)
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -96,10 +110,55 @@ internal object UpdateCenter {
         prefs(context).edit().putInt(KEY_MUTED_CODE, versionCode).apply()
     }
 
-    /** 自动检查节流：距上次检查超过 24 小时（或从没检查过）。 */
+    /**
+     * 自动检查节流：同一版本身份下距上次检查超过 24 小时（或从没检查过）。
+     * 装了另一版 APK（升级 / 降级 / 重装）后 last_check 的 versionCode 对不上，
+     * 立即重新检查——否则刚在别的版本上查过一次，装回旧版测更新会被 24 小时
+     * 节流静默吃掉（手动「版本检查」不看节流，所以看起来像「点进版本才会弹」）。
+     */
+    internal fun autoCheckDue(
+        lastCheckMs: Long,
+        lastCheckCode: Int,
+        currentCode: Int,
+        nowMs: Long,
+    ): Boolean = lastCheckCode != currentCode ||
+        lastCheckMs <= 0L ||
+        nowMs - lastCheckMs >= CHECK_INTERVAL_MS
+
     fun shouldAutoCheck(context: Context): Boolean {
-        val last = prefs(context).getLong(KEY_LAST_CHECK, 0L)
-        return last <= 0L || System.currentTimeMillis() - last >= CHECK_INTERVAL_MS
+        val store = prefs(context)
+        return autoCheckDue(
+            lastCheckMs = store.getLong(KEY_LAST_CHECK, 0L),
+            lastCheckCode = store.getInt(KEY_LAST_CHECK_CODE, -1),
+            currentCode = currentVersionCode(context),
+            nowMs = System.currentTimeMillis(),
+        )
+    }
+
+    private fun recordCheck(context: Context) {
+        prefs(context).edit()
+            .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+            .putInt(KEY_LAST_CHECK_CODE, currentVersionCode(context))
+            .apply()
+    }
+
+    /**
+     * 主页一进来就调用：在进程级作用域里发起自动检查，结果写进 [available]。
+     * 主页组合被销毁（切页、进「关于」等）不会取消请求；有新版时 [available]
+     * 变化会驱动主页 Compose 重绘出更新弹窗。
+     */
+    fun requestAutoCheck(context: Context) {
+        val app = context.applicationContext
+        if (!shouldAutoCheck(app)) return
+        if (!autoCheckRunning.compareAndSet(false, true)) return
+        autoScope.launch {
+            try {
+                val result = check(app, respectMute = true)
+                if (result is UpdateCheckResult.Available) available = result.info
+            } finally {
+                autoCheckRunning.set(false)
+            }
+        }
     }
 
     fun shouldPrompt(remoteCode: Int, currentCode: Int, mutedCode: Int): Boolean =
@@ -155,9 +214,15 @@ internal object UpdateCenter {
      */
     suspend fun check(context: Context, respectMute: Boolean = true): UpdateCheckResult =
         withContext(Dispatchers.IO) {
-            val fetch = runCatching { fetchLatest() }.getOrElse { UpdateFetchResult.Failed }
+            val fetch = try {
+                fetchLatest()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                UpdateFetchResult.Failed
+            }
             if (fetch.completesSuccessfully) {
-                prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+                recordCheck(context)
             }
             resolveCheck(
                 fetch = fetch,

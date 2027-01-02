@@ -2,6 +2,80 @@
 
 > 本文件记录 LinuxHub 2.0 的公开版本改动；旧版本条目保留原样，用于追溯。
 
+## 1 月 3 日 · Myth-Athena 正式发布（versionCode 213，运行时 Husk 0.0.69）
+
+本版是 **Myth-Athena 213** 的正式公开版本，汇总自 **Myth-Hebe 212** 以来的全部更新：Husk 0.0.65 → 0.0.69（RUNPATH 索引自愈、GNOME Software DEP-11 / AppStream 图标、WPS `ppoll`、星火商城 CEF 误判）、自动检查更新修复、兼容层与组件重烘进镜像，以及实验室新增的 SSH 服务。最终发布资产：`LinuxHub-Myth-Athena.apk`，1,935,425,960 字节，SHA-256 `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2`；整包镜像 `rootfs-gnome-arm64.bin`，1,563,427,523 字节，117,142 个条目，SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953`。
+
+### SSH 服务（实验室 Beta）
+
+- 新增可选 Dropbear SSH 服务，入口在「设置 → 实验室 → SSH 服务」，默认关闭，端口固定 `2222`；只允许公钥认证，禁用密码与 root 登录，公钥写入当前容器用户的 `~/.ssh/authorized_keys`。终端可直接运行 `linuxhub-sshd start | stop | status | fingerprint`。
+- 运行时为 Dropbear 0.2022.83 的 `pty_setowner` 做了 PTY 权限补丁，并附带 `dropbearkey` / `dbclient` / `dropbearconvert` / `sftp-server`；由 `SshServerService` 前台服务托管，可选「后台常驻」（受 Android 省电策略约束，不承诺永久存活）。
+- 页面复用共享的 `GlassPane` / `CapsuleSwitch` 与 Material 3 颜色体系，液态玻璃和 M3 两套风格均已适配；SSH 运行时同时随新整包镜像与 `container-assets` 增量包分发，且增量包继续禁止触碰 `home/`。
+
+### 最终镜像、增量包与图标修复
+
+- 新镜像补齐了 123 个 Yaru 图标别名符号链接（大小写共存条目，在大小写不敏感构建机上不能靠普通解包保留），并包含 SSH 运行时；镜像内保留 35 个 APT 索引（含 15 个 DEP-11）。
+- `container-assets` revision 为 `2027-01-03-husk069-ssh-v1`（203 个 payload、480 条删除项；manifest SHA-256 `90f5a878b90ddf0163484e764373e4dd5c5e6c418bee897bc157507e92e96c29`），旧容器覆盖 APK 后按清单补齐 SSH 运行时与兼容层。
+- 验证：`./gradlew :app:assembleRelease`、`apksigner verify`、`tools/ci/verify-shipping-assets.py`（全量镜像 117,142 条目 / 增量 203/203）、`tools/ci/check-doc-consistency.sh`、`tools/offline/test_rootfs_image_lock.py` 通过；APK 已覆盖安装到 RMX3357，SSH 端到端连接留待真机实测。
+
+## 1 月 2 日 · Myth-Athena 热修（versionCode 213，运行时 Husk 0.0.69）
+
+运行时升级到 **Husk 0.0.69**（loader `37dff008115b…`，SHA-256 `37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e`，1,529,344 字节；资产修订 `husk-runtime-0.0.69-20270102-r245`；呈现层 **HuskWD 1.0.0**）。本版修 Husk 0.0.67 引入的 CEF / Electron 误判：星火商城打开一片空白。
+
+### 根因
+
+- Husk 0.0.67 的 `cef_like()` 把 `icudtl.dat`、`snapshot_blob.bin`、`v8_context_snapshot.bin` 当作 CEF 运行时特征，但这些文件 Chromium / Electron / CEF 共用。
+- 星火商城、写作（`/opt/xiezuo`）这类进程名不是 `chrome` / `electron` 的 Electron 应用因此被 `cef_helper()` 提前截走，只拿到 `--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage`，漏掉 `chromium()` 的 `--disable-gpu`、`--in-process-gpu`、`--ozone-platform=wayland` 和 `--password-store=basic`。
+- 真机日志（RMX3357）：`inject|cef|...|/opt/spark-store/bin/spark-store`，随后 GPU 进程反复 `exit_code=11`、EGL `Requested version is not supported`，星火商城窗口一片空白。
+
+### 修复（Husk 0.0.69）
+
+- `cef_like()` 只按名字认 `promecefpluginhost`（WPS）和 `QtWebEngineProcess`；结构特征只认 CEF 独有的 `libcef.so`。
+- 显式排除 Chromium 名字、同目录 `chrome-sandbox` 和 `resources/app.asar`，保证 Electron 永远走完整的 `chromium()` 参数集。
+- WPS、QtWebEngine 与 `addons/cef` 下的 CEF 运行时仍走原 CEF 分支；不编写任何单应用特判。
+- 对应 Husk Release：[v0.0.69](https://github.com/xishanp/Husk/releases/tag/v0.0.69)。
+
+## 1 月 2 日 · Myth-Athena 补丁（versionCode 213，运行时 Husk 0.0.68）
+
+运行时升级到 **Husk 0.0.68**（loader `114e743f642c…`，SHA-256 `114e743f642c8ef4d735b15fd49a0c7468bcca5a888586abad90f85c985ce530`，1,529,344 字节；资产修订 `husk-runtime-0.0.68-20270102-r244`；呈现层 **HuskWD 1.0.0**）。本版修两个 bug：GNOME「软件」只剩已装的 ChatGPT、没有分类（缺 DEP-11 且 libappstream 只读 `/var/lib/swcatalog/yaml`），以及容器内 WPS 新建/云文档一直「加载中」（Husk 的 `ppoll` 互置把 sigsetsize 传成 0，CEF zygote 拿到 EINVAL 直接 FATAL）。
+
+### 一、GNOME「软件」没有分类（DEP-11 + swcatalog 目录）
+
+- **根因（两层）**：① `/var/lib/apt/lists` 里没有 `*_dep11_Components-arm64.yml.gz`，`UbuntuAptSources.expectedListFiles()` 也只列 20 个 Packages/InRelease，缺 DEP-11 永远不会触发 apt 刷新；② 就算文件在盘上，libappstream 1.0 的池子只读 `/var/lib/swcatalog/yaml`（以及 `/usr/share/swcatalog`），把 apt lists 软链进 `yaml/` 是 root 的 `appstreamcli refresh --source=os-catalog` 干的活，容器里没人跑，非 root 又跑不了（`as_pool_scan_apt` 只在 `geteuid()==0` 时执行）。实测补上 DEP-11 后 `appstreamcli status` 仍只有 69 个组件，补了软链立刻变 2603 个。
+- **修复**：`UbuntuAptSources` 新增 `dep11Targets`（noble / updates / security / backports 的 main/universe/multiverse/restricted，共 15 个），`expectedListFiles()` 20 → 35 项；`LinuxContainerManager.ensureAppStreamCatalog()` 每次容器启动以 root 运行原生 `appstreamcli refresh --source=os`（apt 按 `50appstream` + `60icons` 自己下载 DEP-11 Components 与 `icons-48x48` / `icons-64x64` tarball 到 `/var/lib/apt/lists`；列表里还没有图标 tarball 时先跑一次 `apt-get update`），由 AppStream 自己生成 `/var/lib/swcatalog/yaml` 软链与 `/var/lib/swcatalog/icons/<origin>/<size>/`。
+- **镜像重打**：新 `rootfs-gnome-arm64.bin` 大小 `1,558,374,731` 字节，SHA-256 `630b254be360d4a591b0bf98654715e4685137aa263875747c091a253528c30f`，117,129 个条目，原生带 35 个 APT 索引（含 15 个 DEP-11）。
+- **增量包**：`container-assets` revision 升 `2027-01-02-husk067-dep11-v1`（192 个 payload、480 条删除项，manifest SHA-256 `579698c980a3e80d4e1b83aec421b1ea5291d49e3fe91baa6712024b81574ae9`），旧容器覆盖安装即补齐同样 15 个 DEP-11 文件。
+- **「软件」图标全空**：DEP-11 只带图标文件名，图片本体在 apt 的 `dep11/icons-48x48.tar.gz` / `icons-64x64.tar.gz` 里，由 root 的 `appstreamcli refresh --source=os` 解到 `/var/lib/swcatalog/icons/<origin>/<size>/`。容器启动时以 root 跑这条原生命令，并安装 Ubuntu 原生的 `apt-config-icons-hidpi`（64x64@2）与 `apt-config-icons-large`（128x128）——GNOME Software 46 的概览/推荐卡片和详情页按 128px 要图标，光有 48/64 两种尺寸会不显示。缺对应图标 tarball 时先 `apt-get update` 让 apt 自己下载，再 `appstreamcli refresh --source=os`；不往镜像/增量包硬塞图标。
+
+### 二、WPS 新建/云文档卡「加载中」（Husk 0.0.68）
+
+- **根因**：aarch64 的 `ppoll` 系统调用第 5 个参数是 sigsetsize，`sigmask` 非空时内核要求它等于 `sizeof(kernel sigset_t)`（arm64 `_NSIG=64` → 8）；path-shim 的 `ppoll` 互置一直传 0 → 带 sigmask 调 `ppoll` 的进程一律 `EINVAL`。Chromium/CEF 的 zygote（`content/zygote/zygote_linux.cc` 的 `ppoll(&pfd, 1, timeout, &ppoll_sigmask)`）因此 `FATAL:zygote_linux.cc(153)] Check failed: . : 无效的参数 (22)` 退出，GPU 进程跟着 "GPU process isn't usable. Goodbye."，页面永远转圈。
+- **修复（Husk 侧统一，不给 WPS 写特判）**：`path-shim/src/lib.rs` 的 `ppoll` 互置在 `sigmask` 非空时把第 5 个参数传 8。0.0.67 的 CEF/QtWebEngine 沙箱参数（`--no-sandbox`、`--disable-gpu-sandbox`、`--disable-dev-shm-usage`，`execpolicy` 的 `CEF_HELPERS`/`CEF_MARKERS`）保留，两者缺一不可。
+- 对应 Husk Release：[v0.0.68](https://github.com/xishanp/Husk/releases/tag/v0.0.68)。
+
+## 1 月 2 日 · Myth-Athena（versionCode 213）
+
+运行时升级到 **Husk 0.0.66**（loader `bce71d721158…`，SHA-256 `bce71d7211580694d718aab8fb174a4ec089c2428883080ae1c20127aa11f870`，1,529,344 字节；资产修订 `husk-runtime-0.0.66-20270102-r242`；呈现层 **HuskWD 1.0.0**）。本版修四件事：0.0.62 的 RUNPATH 自解析在真实容器里被重复目录撑满缓冲区而失效、镜像自带的过期 `/etc/ld.so.husk-path` 索引、APK 装包后从不刷新该索引，以及进主界面不自动弹更新窗（点进「关于 → 版本检查」才弹）。
+
+### 一、loader 库搜索路径：先 RUNPATH、索引去重（Husk 0.0.66）
+
+- **根因**：`NR_LIBRARY_PATH` 本身已有约 2.3 KiB（与 `/etc/ld.so.husk-path` 的 20 行是同一批目录）。`exec_library_path()` 先把索引原样合并进 4 KiB 缓冲（实测 4060/4096 B），再跑 `append_runpath_dirs()` 想追加 `/usr/lib/aarch64-linux-gnu/gnome-software`（需要 119 B）时空间不足直接退出——0.0.62 的 RUNPATH 解析等于没生效，`gnome-software` 仍报 `libgnomesoftware.so.20: cannot open shared object file`。
+- **修复**：先 `append_runpath_dirs()` 再合并索引；`exec_declared_dirs()` 用 `runpath::out_has_dir` 跳过已在 `--library-path` 里的目录，不再把同一批目录写两遍；`dlopen` 的动态模块仍由索引兜底。
+- **验证（PLE110 / Android 16 / kernel 6.6.118）**：保留旧 20 行索引的同一个容器，0.0.65 loader 下 `gnome-software --version` 报 `libgnomesoftware.so.20: cannot open shared object file`；换 0.0.66 loader 后输出 `gnome-software 46.0`、rc=0；删掉索引时同样通过（RUNPATH 单独生效）。
+- 对应 Husk Release：[v0.0.66](https://github.com/xishanp/Husk/releases/tag/v0.0.66)。
+
+### 二、过期 RUNPATH 索引自愈（镜像 + APK）
+
+- **过期索引**：`rootfs-gnome-arm64.bin` 的 `/etc/ld.so.husk-path` 仍是旧 20 行，没有 gnome-software 的私有库目录。不重烘 1.5 GB 镜像：`ensureHuskLibraryPath()` 增加代数标记 `var/lib/doro/husk-library-path.version`（`linuxhub-husk-library-path-20270102-r2`），标记缺失或不符就重扫一次——新镜像、老容器首次启动都会走到；`force = true` 可强制重扫。
+- **APK 装包后刷新索引**：`ldconfig` 包装脚本执行完 `husk-ldconfig "$@"` 后顺手 `husk-ldconfig --library-path-file /etc/ld.so.husk-path`（保留原退出码），任何 dpkg / apt 安装都不再靠谁记得手动重扫；`ensureGnomeSoftwarePackage()` 装完离线包后立即 `ensureHuskLibraryPath(force = true)`。日志出现 `HUSK_LIBRARY_PATH rebuilt` 即重扫成功。
+
+### 三、主界面自动检查更新不弹
+
+- **切页不再取消请求**：主页的 `LaunchedEffect` 用组合级作用域，切到「关于」等页面时进行中的检查被取消，既没结果也不写节流时间。新增 `UpdateCenter.requestAutoCheck(context)`：进程级 `SupervisorJob + Dispatchers.IO` 作用域、`AtomicBoolean` 防重入，结果写进全局 `UpdateCenter.available`，主页由该状态驱动弹窗。
+- **换版本立即重查**：节流原来只记上次检查时间，新装一个 versionCode 后 24 小时内不再自动查。新增 `KEY_LAST_CHECK_CODE` 与 `autoCheckDue(lastCheckMs, lastCheckCode, currentCode, nowMs)`：versionCode 变了就不受 24 小时限制；手动「版本检查」仍然不看节流。
+- **失败不吞**：`CancellationException` 重抛，其它异常照旧按失败处理、不写节流。
+- 单测：`UpdateCenterTest` 新增 `autoCheckDueRespectsIntervalForSameVersion`、`autoCheckDueAfterInstallingAnotherVersionCode`。
+
 ## 1 月 2 日 · Myth-Hebe（versionCode 212）
 
 运行时升级到 **Husk 0.0.65**（loader `22f0645da7c6…`，SHA-256 `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695`，1,529,344 字节；资产修订 `husk-runtime-0.0.65-20270102-r241`；呈现层 **HuskWD 1.0.0**）。本版同时把 211 阶段（Myth-Iris，未单独发版）已改未发的全部内容一起发布：Husk 0.0.63 的 RUNPATH 自解析与镜像重打、0.0.64 的 VA-API 能力枚举、A1–A3 安装链兼容层、B 组网络与兼容修复、蓝牙键盘回车、增量包不再碰家目录，并新增 D12 静态 ELF 的 ptrace 路径翻译。

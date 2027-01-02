@@ -92,8 +92,8 @@ class HuskRuntime(
         const val CACHE_WARM_MARKER = "cache-warm.marker"
         /** 预热刚完成、但当前这个桌面还是关缓存跑的，提示用户重开一次。 */
         const val CACHE_RESTART_HINT = "cache-restart-hint.marker"
-        const val VERSION = "0.0.65"
-        private const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r241"
+        const val VERSION = "0.0.69"
+        private const val ASSET_REVISION = "husk-runtime-$VERSION-20270102-r245"
 
         /** 预热标记里写的"这批资产"的标识。loader 换代后必须重走一次关缓存的首启。 */
         fun cacheWarmStamp(): String = ASSET_REVISION
@@ -113,7 +113,7 @@ class HuskRuntime(
             return stamp == ASSET_REVISION
         }
 
-        const val LOADER_SHA256 = "22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695"
+        const val LOADER_SHA256 = "37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e"
         private const val LIBC_BASE_SHA256 = "fe5966a43e068ad7cb389c3affa069f4ee6f296e07d7ccc0398a23cfde4f0b7e"
         const val LIBC_PATCHED_SHA256 = "cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e"
         const val USERMGR_SHA256 = "24df40b9a2170e7b53ef1d7c48b474c17ca6a2a41d884ca386b20406643ef34e"
@@ -756,7 +756,15 @@ class HuskRuntime(
      * `ldconfig.ubuntu` for reference and never executed.
      */
     private fun installLdconfigWrapper() {
-        val wrapper = "#!/bin/sh\nexec /usr/sbin/husk-ldconfig \"\$@\"\n"
+        // dpkg 的 postinst 触发器调的是 ldconfig，往年只让它刷新 ld.so.cache；
+        // 会过期的 /etc/ld.so.husk-path（RUNPATH 索引）不跟着包集更新，新装的
+        // 私有库目录（如 gnome-software）就找不到库。每次 ldconfig 顺手刷新
+        // 一次索引，任何 dpkg / apt 安装都不再需要谁记得手动重扫。
+        val wrapper = "#!/bin/sh\n" +
+            "/usr/sbin/husk-ldconfig \"\$@\"\n" +
+            "rc=\$?\n" +
+            "/usr/sbin/husk-ldconfig --library-path-file /etc/ld.so.husk-path >/dev/null 2>&1 || true\n" +
+            "exit \$rc\n"
         val dirs = listOf("usr/sbin", "sbin")
             .map { File(rootfsDir, it) }
             .filter { it.isDirectory }

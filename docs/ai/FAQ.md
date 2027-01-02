@@ -1,6 +1,6 @@
 # LinuxHub FAQ
 
-> Answers in this file summarize the current Myth-Hebe / versionCode 212 mainline. For source-of-truth evidence, follow the links at the end of each answer.
+> Answers in this file summarize the current Myth-Athena / versionCode 213 mainline. For source-of-truth evidence, follow the links at the end of each answer.
 
 ## 中文常见问题
 
@@ -47,6 +47,10 @@ LinuxHub 在自身应用 UID 和用户已授予的权限内，把相机（Camera
 ### 能换界面风格吗？
 
 能。默认是液态玻璃；「设置 → 外观 → 界面风格」可即时切换成独立的 Google Material 3（M3）外观，不重启、不丢页面状态。两套共用全部页面与功能：M3 下为纯色 tonal surface（不铺壁纸），手机底栏 / 平板左侧导航栏统一为「首页 / 终端 / 传输 / 设置」四入口，外观页在 M3 下提供主题设置（明暗模式 + 动态取色 / 种子色），头像设置保持不变。
+
+### 能开 SSH 服务吗？
+
+能，这是默认关闭的实验室 Beta 功能。在「设置 → 实验室 → SSH 服务」开启后，由前台服务运行补丁版 Dropbear，固定端口 2222，只允许公钥认证并禁用密码与 root 登录；把电脑公钥写入当前容器用户的 `~/.ssh/authorized_keys` 即可连接。终端也可直接运行 `linuxhub-sshd start | stop | status | fingerprint`。关闭「后台常驻」时从最近任务划掉 LinuxHub 会停止服务；开启后也仍受 Android 省电策略约束。
 
 ## English FAQ
 
@@ -173,11 +177,15 @@ Yes for non-glibc static binaries. Those ELFs have no `PT_INTERP` and never load
 
 Yes. The default is Liquid Glass; Settings → Appearance → UI style switches in-place to an independent Google Material 3 (M3) appearance without restarting or losing page state. Both share every page and feature: M3 uses plain tonal surfaces (no wallpaper), a phone bottom bar / tablet navigation rail with the same four destinations (Home / Terminal / Transfer / Settings), and the appearance page offers M3 theme settings (light-dark mode plus dynamic colour / seed colours) while the avatar setting stays unchanged.
 
+## Can LinuxHub run an SSH server?
+
+Yes, as an optional off-by-default Lab Beta feature. Settings → Lab → SSH server runs a patched Dropbear foreground service on port 2222 with public-key-only authentication and password/root login disabled. Add your computer's public key to the current container user's `~/.ssh/authorized_keys`; the terminal also exposes `linuxhub-sshd start | stop | status | fingerprint`. With background-resident mode off, removing the recent task stops the service; even when enabled, Android battery policies may still reclaim it.
+
 ## What is the current release and where are the authoritative files?
 
-- Current GNOME line: **LinuxHub 2.0 · Myth-Hebe**, `versionCode 212`.
+- Current GNOME line: **LinuxHub 2.0 · Myth-Athena**, `versionCode 213`.
 - Package: `com.linuxhub.myth`.
-- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-hebe).
+- Release asset: [GitHub Releases](https://github.com/xishanp/Linuxhub/releases/tag/myth-athena).
 - Version identity: [`app/build.gradle.kts`](../../app/build.gradle.kts).
 - Architecture: [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 - GPU evidence: [`docs/gpu-compat-matrix.md`](../gpu-compat-matrix.md).

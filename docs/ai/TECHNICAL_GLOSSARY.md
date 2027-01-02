@@ -18,6 +18,7 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **硬键盘 / 软键盘（输入层）** | 硬键盘会话活着时先让路给 Android 外部输入法（Termux:X11 模型：锚点常驻焦点、IME 先看、上屏文字走 `textInput`、输入法不收的键回落 evdev）；Ctrl/Alt/Meta 组合与 CapsLock 永不让路；回车/退格/Tab/Esc/方向/Home-End/翻页等编辑与导航键在没组字时直接进 evdev，只有组字中才让路给输入法。软键盘走 Android 输入法（含语音/手写），只同步本次组字的增量。 |
 | **静态 ELF / 静态程序** | 没有 `PT_INTERP`、不经过 Husk 加载器的静态链接程序（Go、Rust musl、busybox-static 等）。Husk 0.0.65 起 `execve` 命中静态 ELF 时只对这一棵进程子树按需 `PTRACE_TRACEME` 做路径翻译，动态程序零 ptrace；`NR_STATIC_TRACE=0` 可关。静态 glibc 仍受 seccomp 限制。 |
 | **Material 3 / M3 / 界面风格** | 第二套独立外观：纯色 tonal surface、`NavigationBar` / `NavigationRail` 四入口（首页 / 终端 / 传输 / 设置）、M3 主题设置（明暗模式 + 动态取色 / 种子色）。在「设置 → 外观 → 界面风格」与默认液态玻璃即时切换，不重启不丢状态。 |
+| **SSH 服务 / Dropbear** | 实验室可选 Beta 功能：补丁版 Dropbear 监听 2222，仅公钥认证、禁用密码与 root；默认关闭，由前台服务托管并可选择后台常驻，运行时随整包镜像和 container-assets 分发。 |
 | **update.json / 自动检查更新** | GitHub Release 附带的更新清单；app 进主页读取并比较 `versionCode`，有新版本弹玻璃小窗（前往下载 / 不再提醒），关于页点版本号可手动检查。 |
 
 | Term | Meaning in LinuxHub |
@@ -44,8 +45,9 @@ Short, implementation-oriented definitions for terms used in LinuxHub, Husk and 
 | **MediaCodec** | Android hardware media codec used for the optional Android app GNOME window-view stream and remote desktop video. |
 | **Shizuku** | Optional Android service used by Lab → Native APK apps to create virtual displays for running Android apps as GNOME window views. It is not required for the Linux desktop itself. |
 | **`.lhapp`** | Optional application package format distributed through `linuxhub-apps`; used for Electron-family and other applications that are not baked into the system image. |
-| **Myth-Hebe** | Current GNOME desktop release name (`versionCode 212`) for LinuxHub 2.0. |
-| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public release name. The current pair is `212` / `Myth-Hebe`. |
+| **SSH server / Dropbear** | Optional off-by-default Lab Beta service: patched Dropbear on port 2222, public-key-only authentication, password/root login disabled, with an optional foreground-service background-resident mode; runtime files ship in the image, delta and APK asset. |
+| **Myth-Athena** | Current GNOME desktop release name (`versionCode 213`) for LinuxHub 2.0. |
+| **VersionCode / versionName** | Android's monotonically increasing internal upgrade number and the public release name. The current pair is `213` / `Myth-Athena`. |
 | **KDE line** | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland output backend sharing HuskWD. It is in grayscale testing and is not the stable shipping desktop. |
 | **Universal PanVK** | The new-generation `panvk-kbase-android` Mali Vulkan driver asset covering Mali arch v6–v14; used by default, with legacy FristOneRR only for authoritative `arch <= 9`. v9–v14 are confirmed by real-device tests or user feedback; v6/v7 Helio remains untested. |
 | **Authoritative probe** | The LinuxHub kbase probe that reads `RAW_GPU_ID` and reports arch with `authority=authoritative_arch`. Device-name fallback is diagnostic only. |

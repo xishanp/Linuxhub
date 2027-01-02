@@ -2,9 +2,9 @@
 
 ## Supported version / 支持版本
 
-Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Hebe` / `versionCode 212`, running Husk `0.0.65`.
+Security fixes are provided for the latest source revision and the latest published release. The current stable release is `Myth-Athena` / `versionCode 213`, running Husk `0.0.69`.
 
-安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Hebe` / `versionCode 212`，运行时为 Husk `0.0.65`。
+安全修复覆盖最新源码修订和最新正式发布版本。当前正式版本为 `Myth-Athena` / `versionCode 213`，运行时为 Husk `0.0.69`。
 
 ## Reporting a vulnerability / 报告安全问题
 

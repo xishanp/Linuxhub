@@ -1,6 +1,6 @@
 # LinuxHub Project Profile
 
-> Snapshot checked against `main` on 2027-01-02 (Myth-Hebe 212). For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
+> Snapshot checked against `main` on 2027-01-03 (Myth-Athena 213). For a newer release, verify the version and asset values in [`README.md`](../../README.md), [`app/build.gradle.kts`](../../app/build.gradle.kts) and the [GitHub Releases](https://github.com/xishanp/Linuxhub/releases) page.
 
 ## 中文定位与检索摘要
 
@@ -25,15 +25,15 @@
 
 | Item | Current value |
 | --- | --- |
-| GNOME release name | Myth-Hebe |
-| `versionCode` | 212 |
-| Current public APK | LinuxHub-Myth-Hebe.apk, 1,912,636,817 bytes |
-| APK SHA-256 | `71a3fa2feb804c8bf3744491dedfcb0b9028830fa872e1d9f2419cec32604b46` |
-| Runtime | Husk 0.0.65 from the APK runtime overlay (asset revision `husk-runtime-0.0.65-20270102-r241`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.65 |
+| GNOME release name | Myth-Athena |
+| `versionCode` | 213 |
+| Current public APK | LinuxHub-Myth-Athena.apk, 1,935,425,960 bytes |
+| APK SHA-256 | `286f5e940245d5ef4a75baeb9860a78f469fbed114de6f09eb512bf0e5a061b2` |
+| Runtime | Husk 0.0.69 from the APK runtime overlay (asset revision `husk-runtime-0.0.69-20270102-r245`); rootfs baseline 0.0.45; APK runtime overlay upgrades it to 0.0.69 |
 | Presentation | HuskWD 1.0.0 / Wayland direct to Android SurfaceFlinger; no X11/Xorg main path and no VNC |
 | Guest desktop | GNOME desktop edition of Ubuntu 24.04.4 ARM64 (GNOME Shell 46 / Mutter 46 / Wayland) |
-| System image | `rootfs-gnome-arm64.bin`, 1,550,844,650 bytes, SHA-256 `abb3e22bc334bc3e5eaa665bf5088573deb4750f38f10010f04f0f58a220ddba` |
-| Husk loader SHA-256 | `22f0645da7c67b1a84d33608a96b9ef1aa121e1557ee75da95efce396cd86695` |
+| System image | `rootfs-gnome-arm64.bin`, 1,563,427,523 bytes, SHA-256 `e5e42215a282df8db2e111d171f52c822e07d98f6168a9b102e6a5362e01b953` |
+| Husk loader SHA-256 | `37dff008115bfd9bd84fa68b1ee49d7ee8c34c6875355ab4d813638647d0434e` |
 | Patched glibc SHA-256 | `cf5c65f0823b33a62d332830f410df62b6574c4f052211a6af4e5b8e33509b4e` |
 | KDE line | Ubuntu 26.04 + KDE Plasma / KWin 6.6 Anland backend; grayscale testing, release name and versionCode not assigned |
 
@@ -62,6 +62,7 @@ Android app process (LinuxHub)
 - Local input through touch, touchpad, mouse, wheel, clipboard, a hardware keyboard path that is offered to the Android IME first while the IME session is alive and falls back to evdev for unconsumed keys (Ctrl/Alt/Meta chords never yield; editing / navigation keys go straight to evdev unless the IME is composing), and a soft-keyboard channel through the Android IME with voice / handwriting round-trip kept. Natural scrolling is a setting; hardware acceleration is always on (no software-render switch).
 - Two in-place switchable UI styles: the default Liquid Glass and an independent Google Material 3 (M3) appearance (plain tonal surfaces, phone bottom bar / tablet navigation rail with Home / Terminal / Transfer / Settings, M3 theme settings with light-dark mode and dynamic / seed colours); both share every page and feature. Static ELF programs (Go, Rust musl, busybox-static — no `PT_INTERP`) run since Husk 0.0.65 via on-demand ptrace path translation.
 - Built-in update check against GitHub Releases (`update.json`): checked once when entering the home page, 24 h throttle, glass dialog with Download / Don't remind (per versionCode), plus a manual check by tapping the version row on the About page.
+- Optional Lab SSH server (Beta, off by default): patched Dropbear on port 2222 with public-key-only authentication, password/root login disabled, managed by a foreground service with an optional background-resident mode. The SSH runtime is baked into the shipping image and the container-assets delta.
 - Hardware bridges for camera, microphone, audio output, sensors, location, battery and storage, limited to permissions granted to the Android app.
 - USB and LAN remote desktop using Android H.264 encoding and browser WebCodecs; optional and independent of the local desktop.
 - Bidirectional Android/Linux file exchange and APK overwrite upgrades that preserve the rootfs and user data.

@@ -39,8 +39,9 @@ class UbuntuAptSourcesTest {
     @Test
     fun declaresTheCompleteAptListSetForAllFourSuites() {
         val files = UbuntuAptSources.expectedListFiles()
-        assertEquals(20, files.size)
-        assertEquals(20, files.toSet().size)
+        // 20 个 InRelease/Packages + 15 个 DEP-11（AppStream）索引。
+        assertEquals(35, files.size)
+        assertEquals(35, files.toSet().size)
         listOf("noble", "noble-updates", "noble-security", "noble-backports").forEach { suite ->
             assertTrue(files.contains("mirrors.ustc.edu.cn_ubuntu-ports_dists_${suite}_InRelease"))
             listOf("main", "restricted", "universe", "multiverse").forEach { component ->
@@ -48,6 +49,26 @@ class UbuntuAptSourcesTest {
                     files.contains(
                         "mirrors.ustc.edu.cn_ubuntu-ports_dists_${suite}_${component}_binary-arm64_Packages",
                     ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun expectsTheDep11AppStreamIndicesThatGnomeSoftwareReads() {
+        val files = UbuntuAptSources.expectedListFiles()
+        val prefix = "mirrors.ustc.edu.cn_ubuntu-ports_dists_"
+        // noble 主线没有 restricted/dep11；其余套件四个组件都有。
+        listOf("main", "universe", "multiverse").forEach { component ->
+            assertTrue(
+                files.contains("${prefix}noble_${component}_dep11_Components-arm64.yml.gz"),
+            )
+        }
+        assertFalse(files.contains("${prefix}noble_restricted_dep11_Components-arm64.yml.gz"))
+        listOf("noble-updates", "noble-security", "noble-backports").forEach { suite ->
+            listOf("main", "restricted", "universe", "multiverse").forEach { component ->
+                assertTrue(
+                    files.contains("${prefix}${suite}_${component}_dep11_Components-arm64.yml.gz"),
                 )
             }
         }

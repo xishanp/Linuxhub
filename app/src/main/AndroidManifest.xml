@@ -129,6 +129,15 @@
                 android:value="Keeps the locally hosted Husk Linux userland and GNOME desktop session alive while the Android task is not visible" />
         </service>
         <service
+            android:name="com.doro.terminal.shell.desktop.SshServerService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the optional local Dropbear SSH server alive for the active Husk container user" />
+        </service>
+        <service
             android:name="com.doro.terminal.shell.x11.X11ServerService"
             android:exported="false"
             android:stopWithTask="false"

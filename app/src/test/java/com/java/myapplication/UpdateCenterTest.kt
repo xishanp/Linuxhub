@@ -96,6 +96,52 @@ class UpdateCenterTest {
     }
 
     @Test
+    fun autoCheckDueRespectsIntervalForSameVersion() {
+        val now = 10_000_000_000L
+        // 同一版本、刚查过 1 分钟 → 不重复查
+        assertFalse(
+            UpdateCenter.autoCheckDue(
+                lastCheckMs = now - 60_000L,
+                lastCheckCode = 212,
+                currentCode = 212,
+                nowMs = now,
+            ),
+        )
+        // 同一版本、超过 24 小时 → 再查
+        assertTrue(
+            UpdateCenter.autoCheckDue(
+                lastCheckMs = now - UpdateCenter.CHECK_INTERVAL_MS - 1L,
+                lastCheckCode = 212,
+                currentCode = 212,
+                nowMs = now,
+            ),
+        )
+    }
+
+    @Test
+    fun autoCheckDueAfterInstallingAnotherVersionCode() {
+        val now = 10_000_000_000L
+        // 刚在 212 上查过，装回旧版 210：节流不能把新装的版本吞掉
+        assertTrue(
+            UpdateCenter.autoCheckDue(
+                lastCheckMs = now - 60_000L,
+                lastCheckCode = 212,
+                currentCode = 210,
+                nowMs = now,
+            ),
+        )
+        // 从没查过
+        assertTrue(
+            UpdateCenter.autoCheckDue(
+                lastCheckMs = 0L,
+                lastCheckCode = -1,
+                currentCode = 212,
+                nowMs = now,
+            ),
+        )
+    }
+
+    @Test
     fun failedCheckDoesNotConsumeAutoCheckThrottle() {
         assertFalse(UpdateFetchResult.Failed.completesSuccessfully)
         assertTrue(UpdateFetchResult.NoManifest.completesSuccessfully)

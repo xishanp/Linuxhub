@@ -5,9 +5,9 @@
 - Desktop family: `Myth`
 - Display name: `LinuxHub`
 - Android application ID: `com.linuxhub.myth`
-- Current version name: `Myth-Hebe`
+- Current version name: `Myth-Athena`
 
-`Myth-Hebe` identifies the current GNOME desktop release; the app display name
+`Myth-Athena` identifies the current GNOME desktop release; the app display name
 remains `LinuxHub`.
 
 ## Android fields
@@ -24,14 +24,14 @@ remains `LinuxHub`.
 
 LinuxHub release names are one-off names chosen per release; most earlier
 releases use Greek mythology (209 was named `Myth-NewYearsDay` for the holiday it
-shipped on; 210 is `Myth-Horae`, 211 was staged as `Myth-Iris` and shipped as 212 `Myth-Hebe`). New releases always use a different name. The order is
+shipped on; 210 is `Myth-Horae`, 211 was staged as `Myth-Iris` and shipped as 212 `Myth-Hebe`, 213 is `Myth-Athena`). New releases always use a different name. The order is
 tracked separately; alphabetical or mythological order does not determine
 Android upgrade order.
 
 Current version:
 
 ```text
-Myth-Hebe
+Myth-Athena
 ```
 
 The next name has not been assigned yet. Do not append `Alpha`, `Beta`, or a

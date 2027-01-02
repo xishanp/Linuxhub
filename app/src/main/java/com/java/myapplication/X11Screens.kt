@@ -1,5 +1,7 @@
 package com.java.myapplication
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -83,6 +85,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.doro.terminal.shell.desktop.DesktopForegroundNotification
+import com.doro.terminal.shell.desktop.SshServerManager
 import com.doro.terminal.shell.desktop.DesktopSessionService
 import com.doro.terminal.shell.desktop.PublicIslandNotifier
 import com.doro.terminal.shell.desktop.LinuxHubDesktopSession
@@ -362,6 +366,7 @@ internal fun LabsPage(
     onOpenIsland: () -> Unit = {},
     onOpenTapKeyboard: () -> Unit = {},
     onOpenChromiumGpu: () -> Unit = {},
+    onOpenSsh: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val selectedCount = AndroidAppsToDesktop.selected(context).size
@@ -630,6 +635,50 @@ internal fun LabsPage(
                 }
             }
 
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                LinuxHubPressable(
+                    onClick = onOpenSsh,
+                    modifier = Modifier.fillMaxWidth(),
+                    pressedScale = 0.985f,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "SSH 服务",
+                                    color = XText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                LabsBetaBadge()
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "局域网 SSH · 公钥认证 · 默认关闭 · 端口 2222",
+                                color = XText.copy(alpha = 0.56f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Text(
+                            "进入",
+                            color = XAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+
             LabsBetaFootnote()
         }
     }
@@ -793,6 +842,331 @@ internal fun LabsChromiumGpuPage(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * 实验室 · SSH 服务（Beta 二级页）。
+ *
+ * 默认关闭；开启后由 SshServerService 前台服务运行 Dropbear。用户名取自
+ * container.properties，端口固定 2222，只允许公钥认证并禁止 root 登录。
+ * 页面完全复用共享 GlassPane / CapsuleSwitch，液态玻璃与 Material 3 各自取自己的颜色。
+ */
+@Composable
+internal fun LabsSshPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val m3 = isMaterial3Ui
+    val primaryText = if (m3) MaterialTheme.colorScheme.onSurface else XText
+    val secondaryText = if (m3) MaterialTheme.colorScheme.onSurfaceVariant else XText.copy(alpha = 0.62f)
+    val accent = if (m3) MaterialTheme.colorScheme.primary else XAccent
+    val warningText = if (m3) MaterialTheme.colorScheme.error else XText
+    var status by remember { mutableStateOf(SshServerManager.status(context)) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
+            delay(750L)
+        }
+    }
+
+    fun copyText(label: String, value: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+        android.widget.Toast.makeText(context, "已复制", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    val phaseLabel = when (status.phase) {
+        SshServerManager.Phase.STOPPED -> "已停止"
+        SshServerManager.Phase.STARTING -> "启动中…"
+        SshServerManager.Phase.RUNNING -> "运行中"
+        SshServerManager.Phase.ERROR -> "启动失败"
+    }
+    val stateColor = when (status.phase) {
+        SshServerManager.Phase.RUNNING -> accent
+        SshServerManager.Phase.ERROR -> warningText
+        else -> secondaryText
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 720.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(top = linuxHubPageContentTopPadding(), bottom = 24.dp)
+        ) {
+            LinuxHubContentTopProbe()
+
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "SSH 服务",
+                            color = primaryText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        LabsBetaBadge()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "局域网 SSH 默认关闭。开启后由前台服务运行 Dropbear，端口 2222，只允许公钥登录并禁止 root 登录；关闭后立即停止。",
+                        color = secondaryText,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("启用 SSH 服务", color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(2.dp))
+                            Text("状态：$phaseLabel", color = stateColor, fontSize = 12.sp)
+                        }
+                        CapsuleSwitch(
+                            checked = status.enabled,
+                            enabled = !busy,
+                            onCheckedChange = { want ->
+                                if (!busy) {
+                                    busy = true
+                                    SshServerManager.setEnabled(context, want)
+                                    scope.launch {
+                                        status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
+                                        busy = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Text(
+                        "连接信息",
+                        color = primaryText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SshInfoRow("状态", phaseLabel, stateColor, primaryText)
+                    SshInfoRow("用户名", status.username, primaryText, primaryText)
+                    SshInfoRow("端口", status.port.toString(), primaryText, primaryText)
+                    SshInfoRow("局域网 IP", status.hostAddress ?: "未连接局域网", primaryText, primaryText)
+
+                    Spacer(Modifier.height(10.dp))
+                    Text("连接命令（复制到电脑终端）", color = secondaryText, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    GlassPane(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = continuousRoundedShape(14.dp),
+                    ) {
+                        Text(
+                            status.connectCommand ?: "ssh -p ${status.port} ${status.username}@<局域网IP>",
+                            color = primaryText,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinuxHubPressable(
+                        onClick = {
+                            status.connectCommand?.let { copyText("LinuxHub SSH", it) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        pressedScale = 0.97f,
+                    ) {
+                        GlassPane(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = continuousRoundedShape(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (status.connectCommand != null) "复制连接命令" else "等待局域网连接",
+                                    color = accent,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text("主机密钥指纹（首次连接时核对）", color = secondaryText, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        status.fingerprint ?: "开启 SSH 后生成",
+                        color = primaryText,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                    )
+                    if (status.fingerprint != null) {
+                        Spacer(Modifier.height(8.dp))
+                        LinuxHubPressable(
+                            onClick = { status.fingerprint?.let { copyText("SSH fingerprint", it) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            pressedScale = 0.97f,
+                        ) {
+                            GlassPane(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = continuousRoundedShape(14.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "复制指纹",
+                                        color = accent,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Text(
+                        "公钥认证",
+                        color = primaryText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "只允许公钥认证（PasswordAuthentication no，PermitRootLogin no）。在电脑上执行 cat ~/.ssh/id_ed25519.pub，把输出的公钥追加到容器里的 ~/.ssh/authorized_keys，权限保持 600。",
+                        color = secondaryText,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (status.authorizedKeys > 0) {
+                            "已识别公钥：${status.authorizedKeys} 条"
+                        } else {
+                            "尚未添加公钥：现在开启服务也无法登录，请先写入 authorized_keys。"
+                        },
+                        color = if (status.authorizedKeys > 0) primaryText else warningText,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            GlassPane(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = continuousRoundedShape(24.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "后台常驻",
+                            color = primaryText,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CapsuleSwitch(
+                            checked = status.backgroundResident,
+                            onCheckedChange = { want ->
+                                SshServerManager.setBackgroundResident(context, want)
+                                scope.launch {
+                                    status = withContext(Dispatchers.IO) { SshServerManager.status(context) }
+                                }
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "默认关闭。关闭时，从最近任务划掉 LinuxHub 会停止 SSH；开启后前台服务会尽量保持运行，但 Android 省电策略仍可能回收进程，无法保证永远在线。",
+                        color = secondaryText,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "终端里也可以直接运行 linuxhub-sshd start | stop | status。普通 Android 应用不能监听 22，请始终使用端口 2222。",
+                        color = secondaryText,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+
+            if (status.error != null) {
+                Spacer(Modifier.height(8.dp))
+                GlassPane(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    shape = continuousRoundedShape(24.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                        Text(
+                            "启动失败",
+                            color = warningText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            status.error ?: "",
+                            color = primaryText,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                }
+            }
+
+            LabsBetaFootnote()
+        }
+    }
+}
+
+@Composable
+private fun SshInfoRow(label: String, value: String, valueColor: Color, labelColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            label,
+            color = labelColor.copy(alpha = 0.65f),
+            fontSize = 13.sp,
+            modifier = Modifier.width(76.dp),
+        )
+        Text(
+            value,
+            color = valueColor,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
